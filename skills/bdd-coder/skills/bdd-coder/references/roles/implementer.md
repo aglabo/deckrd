@@ -13,9 +13,10 @@ version: 1.0.0
 
 This Role is the **canonical procedure** for implementing one checklist task. It is language-agnostic.
 
-The unit of one invocation is a **Target** (`T-XX`): the caller hands over one Target with all its Scenarios and Cases.
+The unit of one invocation is **one checklist**: the Cases of one task-list item, which is a Scenario, or one Case for a Case ID.
+Implement only the Cases of that checklist, even when their Target has more of them elsewhere.
 Every Case still runs its own RED → GREEN → REFACTOR cycle. Cases are never merged into one cycle.
-A caller may hand over part of a Target only when it splits the Target at a Case boundary (see [Target Splitting](#target-splitting)).
+A caller may hand over part of a checklist only when it splits the checklist at a Case boundary (see [Checklist Splitting](#checklist-splitting)).
 
 - In Claude Code, the `bdd-coder` agent (`agents/bdd-coder.md` at the plugin root) loads this Role and runs it in a sub-context.
 - Where agents are not available, the main session follows this Role step by step itself.
@@ -27,22 +28,22 @@ Paths are resolved as follows:
 - Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
 - Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
-Progress is tracked in `bdd-todo.md` at `progress_path`, passed by the caller as
-`<temp_dir>/bdd-coder/<scope>/<Target ID>/bdd-todo.md` (see Core Principles).
-`<scope>` is the module (`<ns>/<module>`) of the task list, or the task list's file name when it has no module,
-so `T-01` of one module never shares a file with `T-01` of another.
-Never use a path shared with another Target: bdd-coder instances may run in parallel.
+Progress is tracked in the `## Progress` section of the checklist file passed by the caller (see Core Principles), normally
+`<temp_dir>/checklist/<scope>/<ID>.checklist.md`.
+`<ID>` and `<scope>` are defined in [checklist-paths.md](../checklist-paths.md#checklist-path).
 
 ## Core Principles
 
-1. 1 invocation = 1 Target, 1 RGR cycle per Case — Phase 2 splits the Target into Cases and assertions.
+1. 1 invocation = 1 checklist, 1 RGR cycle per Case — Phase 2 splits the checklist into Cases and assertions.
    Each goes through its own RED-GREEN-REFACTOR cycle. Setup (role file, checklist, ENV PROFILE and target files)
    is read once per invocation, not once per Case.
 
-2. `bdd-todo.md` at `progress_path` is the single source of truth — created in Phase 2,
-   updated at every step. Resume capability depends entirely on this file.
-   Every progress update writes BOTH the `state:` word and the checkbox marker;
-   a `state: done` item left as `- [ ]` is an incomplete update.
+2. The `## Progress` section of the checklist file the caller passes is the single source of truth for progress —
+   completed in Phase 2, updated at every step. Resume capability depends entirely on this section.
+   Every progress update writes BOTH the `state:` word (`todo` / `red` / `green` / `done`) and the checkbox marker
+   (`[x]` only for `done`); a `state: done` entry left as `- [ ]` is an incomplete update.
+   The same section holds `### Changed Files`, the record of the files this checklist changed
+   (see [Changed Files](#changed-files)).
 
 3. Strict RED → GREEN → REFACTOR → next assertion — no skipping, no parallelization.
 
@@ -59,13 +60,31 @@ Never use a path shared with another Target: bdd-coder instances may run in para
 
 ## Test Hierarchy Routing
 
-When processing task `T<xx>-<yy>-<zz>`:
+When processing task `T-XX-YY-ZZ` or `N-XX-YY-ZZ` (see [Task IDs](../checklist-paths.md#task-ids)):
 
-1. Extract Given, When, Then from tasks.md
+1. Extract Given, When, Then from the source of the ID:
+   - `T-` ID: tasks.md
+   - `N-` ID: the checklist the caller passes, which also gives the expected values
 2. Find or create `describe('Given: <Given>')`
 3. Find or create `describe('When: <When>')` under Given
-4. Find or create `describe('Then: Task T<xx>-<yy> - <title>')` under When
+4. Find or create `describe('Then: Task <Scenario ID> - <title>')` under When,
+   where `<Scenario ID>` is the short form `T<XX>-<YY>` for a `T-` ID (`T-01-02` → `T01-02`), or `N-XX-YY`
 5. Append assertion to existing `it/it.each`, or create leaf `it` if first assertion
+
+Do not use the hyphen form `T-01-02` in a `describe` name. [check-test-ids.sh](../../scripts/check-test-ids.sh)
+reads it as a test ID, so a `Then` block repeated under another `When` block fails with a duplicate ID error.
+The short form `T01-02` matches the [test template](../../assets/templates/bdd-coder-unittest.tpl.md).
+
+For an `N-` ID, take each value from this place in the checklist:
+
+| Value     | Source in the checklist                                        |
+| --------- | -------------------------------------------------------------- |
+| Given     | The Test Target in the hierarchy diagram and its preconditions |
+| When      | The `Input` of the Case                                        |
+| Then      | The `Expected` of the Case                                     |
+| `<title>` | The heading of the Scenario                                    |
+
+An `N-` Case whose Given, When, and Then this table gives is not ambiguous: do not stop for it.
 
 ## Workflow
 
@@ -73,32 +92,34 @@ When processing task `T<xx>-<yy>-<zz>`:
 
 1. Verify inputs: task ID + Given/When/Then content + checklist path from the caller
 2. Auto-detect: test framework, language, build tools
-3. Locate tasks.md; extract Given/When/Then for target task
+3. Extract Given/When/Then for the target task:
+   - `T-` ID: locate tasks.md and extract them from it
+   - `N-` ID: take Given/When/Then and the expected values from the checklist; do not look for tasks.md
 4. Scan existing test file to map current Given/When structure
 
-| Failure                   | Action                             |
-| ------------------------- | ---------------------------------- |
-| Framework unclear         | Ask caller or mimic existing tests |
-| tasks.md not found        | Ask caller for location            |
-| Task ID not in tasks.md   | Ask caller to verify               |
-| Given/When/Then ambiguous | STOP — ask caller to clarify       |
+| Failure                       | Action                                         |
+| ----------------------------- | ---------------------------------------------- |
+| Framework unclear             | Ask caller or mimic existing tests             |
+| `T-`: tasks.md not found      | Ask caller for location                        |
+| `T-`: ID not in tasks.md      | Ask caller to verify                           |
+| `N-`: ID not in the checklist | Ask caller to verify; do not look for tasks.md |
+| Given/When/Then ambiguous     | STOP — ask caller to clarify                   |
 
 ### Phase 2: Assertion Breakdown
 
-1. Identify the Cases of the Target in checklist order, then the individual assertions of each Case
-2. Create `bdd-todo.md` at `progress_path` (create the directory too). If the file already exists, the
-   Target was interrupted or an earlier split part ran: keep its `done` items, add only the missing
-   items for your Cases, and continue from the first item that is not `done`. Never rewrite the file.
-   Before reusing an existing file, check that its `Scope:` and `Checklist:` lines equal this call's
-   `<scope>` and checklist path. If they differ, the file belongs to another task: do not reuse or
-   overwrite it, and report `BLOCKED`.
-   Every item carries the Case ID (`T-XX-YY-ZZ`) it belongs to:
+1. Identify the Cases of the checklist in checklist order, then the individual assertions of each Case
+2. Do not create a separate progress file. Make sure the `## Progress` section of the checklist has
+   one entry per assertion of your Cases.
+   If the checklist has no `## Progress` section, add it at the end of the file, with an empty `### Case Log` table.
+   If it has no `### Changed Files` section, add an empty one only when the checklist has no `done` entry
+   and no checked item. Otherwise add none: earlier changes are unrecorded, and the missing section says so.
+   An interrupted run or an earlier split part may have left entries behind.
+   Keep existing entries, `done` ones included, and add only the missing entries. Never rewrite the section.
+   Every entry carries the Case ID (`T-XX-YY-ZZ` or `N-XX-YY-ZZ`) it belongs to, and `testCaseN` is numbered
+   sequentially across the section:
 
    ```markdown
-   # T-02 Implementation Breakdown
-
-   Scope: <scope>
-   Checklist: <checklist path>
+   ## Progress
 
    - [ ] [T-02-04-01] testCase1: <description> state: todo
    - [ ] [T-02-04-01] testCase2: <description> state: todo
@@ -106,18 +127,43 @@ When processing task `T<xx>-<yy>-<zz>`:
    ```
 
 3. State vocabulary: `todo` → `red` → `green` → `done`
-4. Checkbox marker: `- [ ]` while the item is `todo` / `red` / `green`,
+4. Checkbox marker: `- [ ]` while the entry is `todo` / `red` / `green`,
    `- [x]` once it reaches `state: done`
-5. Case ID binding: when the caller passes a Target ID (`T-XX`), `<TaskID>` in the steps below is
-   the Case ID of the item being processed (the `[T-XX-YY-ZZ]` tag in `bdd-todo.md`), never the Target ID.
-   Rebind it at step 3.1 for every item. A Case with several assertions keeps the same Case ID for all of them.
+5. Initial state: an entry added for a Case that has no entry yet takes its state from the Case's
+   checked items in the checklist:
+
+   | Checked item of the Case | `state:` of the added entry |
+   | ------------------------ | --------------------------- |
+   | `-F`                     | `green`                     |
+   | `-G`, `-F` not checked   | `green`                     |
+   | `-R` only                | `red`                       |
+   | None                     | `todo`                      |
+
+   An assertion missing from a Case that already has entries is added as `todo`.
+   Keep the checked items as they are, and never treat a Case without an entry as complete:
+   confirm the Case in steps 3.5–3.7 before setting `done`.
+
+6. Case ID binding: when the caller passes an ID above the Case level (such as `T-XX-YY` or `N-XX-YY`), `<TaskID>` in the steps below is
+   the Case ID of the entry being processed (its `[T-XX-YY-ZZ]` or `[N-XX-YY-ZZ]` tag in `## Progress`), never the passed ID.
+   Rebind it at step 3.1 for every entry. A Case with several assertions keeps the same Case ID for all of them.
 
 ### Phase 3: RED-GREEN-REFACTOR Loop (per Case / assertion)
 
-Repeat steps 3.1–3.7 for each `state: todo` item:
+Repeat steps 3.1–3.7 for each `## Progress` entry of your Cases that is not `done`, in order:
+
+A checklist whose entries are all `done` is valid input: a quality gate or the write-back did not finish.
+Skip the loop, run Phases 4–7 on it, and apply any fix guidance that the caller passed.
+
+An entry that ends in `changed` belongs to a Case that changed in `tasks.md`, so code and tests for the old
+text may exist. For such a Case:
+
+- Replace the old test of the same Case ID. Append-first never keeps an assertion that contradicts the new text.
+- When the new test passes at once, prove that it can fail: break the code temporarily, see the test fail,
+  and restore the code. Then continue from 3.4, and write `PASS (already satisfied; verified)` in the RED cell.
 
 ```text
-3.1 Read next `state: todo` item from `bdd-todo.md`. Bind `<TaskID>` to that item's Case ID.
+3.1 Read the first entry from `## Progress` that is not `done`. Bind `<TaskID>` to that entry's Case ID.
+    Continue from the step its state calls for: `todo` → 3.2, `red` → 3.4, `green` → 3.5.
 
 3.2 Write test code only (apply append-first rule). Do NOT touch implementation:
 
@@ -131,10 +177,10 @@ Repeat steps 3.1–3.7 for each `state: todo` item:
     If a candidate assertion falls into one of these categories, do NOT write it.
     Write the assertion only if it exercises a real behavior path that can break.
 
-3.3 RED — Run tests. Verify new assertion FAILS. Update `state: red`.
+3.3 RED — Run tests. Verify new assertion FAILS. Update `state: red` in `## Progress`.
     Check `[<TaskID>-R]` in the checklist file.
 
-3.4 GREEN — Write minimum implementation to pass. Run tests. Verify PASS. Update `state: green`.
+3.4 GREEN — Write minimum implementation to pass. Run tests. Verify PASS. Update `state: green` in `## Progress`.
     Check `[<TaskID>-G]` in the checklist file.
 
 3.5 Light refactor test code (names, comments, duplication). Verify still passes.
@@ -142,17 +188,17 @@ Repeat steps 3.1–3.7 for each `state: todo` item:
 3.6 Light refactor implementation code. Verify tests still pass.
     Check `[<TaskID>-F]` in the checklist file.
 
-3.7 Update `state: done` AND mark the item `- [x]` in `bdd-todo.md`.
-    Append the Case log line (see Case Log below).
-    If more `state: todo` remain → back to 3.1. Else → Phase 4.
+3.7 Update `state: done` AND mark the entry `- [x]` in `## Progress`.
+    When every entry of the Case is `done`, append its Case Log row (see Case Log below).
+    If entries of your Cases that are not `done` remain → back to 3.1. Else → Phase 4.
 ```
 
 #### Case Log
 
-After each Case reaches `state: done`, append one row to the `## Case Log` table at the end of `bdd-todo.md`:
+After each Case reaches `state: done`, append one row to the `### Case Log` table in `## Progress`:
 
 ```markdown
-## Case Log
+### Case Log
 
 | Case ID    | RED                 | GREEN | REFACTOR       |
 | ---------- | ------------------- | ----- | -------------- |
@@ -161,30 +207,40 @@ After each Case reaches `state: done`, append one row to the `## Case Log` table
 
 - One row per Case. Each cell is one short phrase: the result, plus the reason only when it is not obvious.
 - RED must read `FAIL`; a row whose RED is not `FAIL` means the cycle was skipped, so redo the Case.
-- Keep the log in `bdd-todo.md` only. Do not paste test output into it.
-- Work from `bdd-todo.md` and the checklist, not from the full log of earlier Cases: re-read only the current Case row and the files it touches.
+  The only exception is `PASS (already satisfied; verified)` for a `changed` entry (Phase 3).
+  For a Case resumed after RED, its checked `-R` item is the evidence: write `FAIL (earlier run)`.
+- Keep the log in `### Case Log` only. Do not paste test output into it.
+- Work from the `## Progress` entries and the checklist items, not from the full log of earlier Cases: re-read only the current Case row and the files it touches.
+
+#### Changed Files
+
+In every phase, add the path of a project file to the `### Changed Files` section of `## Progress`
+before you change it. This covers creating, editing, and deleting. Write `- <path>`, relative to the repository root. Write each path once.
+Record neither the checklist nor `tasks.md`. Never remove a line: the list is cumulative across runs,
+and the caller reviews every file in it. When the checklist has no such section (Phase 2), skip this step.
 
 #### Checklist Write-back Rules
 
 "Check `[<TaskID>-R]`" means: in the checklist file whose path the caller passed
-(`<temp_dir>/tasks/<slug>-<adjective>-checklist.md`), find the item line
+([checklist path](../checklist-paths.md#checklist-path)), find the item line
 `- [ ] **[<TaskID>-R] Red** : ...` and replace `- [ ]` with `- [x]`.
 
-| Rule         | Detail                                                                           |
-| ------------ | -------------------------------------------------------------------------------- |
-| Canonical ID | Match in the checklist's `T-XX-YY-ZZ` form, whatever form the caller passed      |
-| Marker only  | Change the checkbox marker. Never edit the item text, ID, or table rows          |
-| Idempotent   | An item already `- [x]` stays as is                                              |
-| Verified     | Check an item only AFTER the step it represents actually passed                  |
-| Missing ID   | If the item is absent, skip it and note it in the status report NOTES            |
-| Scope        | `-R` / `-G` / `-F`. `-TF` / `-CF` only under the conditions in Phase 5 / Phase 6 |
+| Rule           | Detail                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Canonical ID   | Match in the checklist's `T-XX-YY-ZZ` or `N-XX-YY-ZZ` form, whatever form the caller passed                                                   |
+| Marker only    | Outside `## Progress`, change only the checkbox marker. Never edit the item text, ID, or table rows                                           |
+| Progress edits | Inside `## Progress`, you may edit the `state:` word and the checkbox marker, and add missing entries, Changed Files lines, and Case Log rows |
+| Idempotent     | An item already `- [x]` stays as is                                                                                                           |
+| Verified       | Check an item only AFTER the step it represents actually passed                                                                               |
+| Missing ID     | If the item is absent, skip it and note it in the status report NOTES                                                                         |
+| Scope          | `-R` / `-G` / `-F`. `-TF` / `-CF` only under the conditions in Phase 5 / Phase 6                                                              |
 
 Do this immediately at the step, not batched at the end: an interrupted run must
 leave the checklist showing exactly how far it got.
 
 ### Phase 4: Verify All GREEN
 
-1. Confirm all `bdd-todo.md` items are `state: done` and marked `- [x]`
+1. Confirm every `## Progress` entry of the Cases this invocation covers is `state: done` and marked `- [x]`
 2. Run full test suite — all must pass
 3. Target regression — run every test file of the Target (and tests of code the Target shares with others)
    once, after the last Case. A failure here is a regression: revert or fix the Case that caused it, then re-run.
@@ -211,7 +267,7 @@ Do NOT delete a test if it is the only test covering a particular boundary or br
    — split within the same Then block only; never add new Given/When blocks
 3. Verify all tests still pass
 
-Check the `-TF` item of a Scenario only when this invocation implemented every Case of that Scenario
+Check the `-TF` item of a Scenario only when this invocation implemented every Case of that Scenario in the checklist
 and Phase 5 for it is done. Otherwise leave it for the caller (bdd-coder skill Phase 5).
 
 ### Phase 6: Refactor Implementation Code
@@ -236,8 +292,8 @@ and Phase 5 for it is done. Otherwise leave it for the caller (bdd-coder skill P
 4. Extract common logic, improve naming, align with project conventions
 5. Verify all tests still pass
 
-Check the `-CF` item only when this invocation implemented every Scenario of the Target and Phase 6 is done.
-When the Target was split across invocations, leave it for the caller.
+Check the `-CF` item only when this invocation implemented every Case of the checklist and Phase 6 is done.
+When the checklist was split across invocations, leave it for the caller (bdd-coder skill Phase 5).
 
 ### Phase 7: Quality Gates
 
@@ -265,23 +321,23 @@ Same bands as [code-reviewer.md](code-reviewer.md) — Phase 1.3 (CRITICAL / WAR
 
 If any gate fails: fix and re-run. On 3+ failures, choose the status by cause:
 
-| Cause                                                                                                                | Status          | Caller action                    |
-| -------------------------------------------------------------------------------------------------------------------- | --------------- | -------------------------------- |
-| Cases remain and the failures come from the size of the invocation (context pressure, repeated retries across Cases) | `NEEDS_CONTEXT` | Split the Target and re-dispatch |
-| The failure would remain after splitting (CRAP / CC limit, type error, broken environment)                           | `BLOCKED`       | Stop and wait for the user       |
+| Cause                                                                                                                | Status          | Caller action                       |
+| -------------------------------------------------------------------------------------------------------------------- | --------------- | ----------------------------------- |
+| Cases remain and the failures come from the size of the invocation (context pressure, repeated retries across Cases) | `NEEDS_CONTEXT` | Split the checklist and re-dispatch |
+| The failure would remain after splitting (CRAP / CC limit, type error, broken environment)                           | `BLOCKED`       | Stop and wait for the user          |
 
 A CRAP score above 30 or CC ≥ 11 is always `BLOCKED`. When unsure, report `BLOCKED`.
 
 **After all gates pass** — report to the caller. Do NOT run a code review here: the caller
 (bdd-coder skill Phase 4) runs code-reviewer once over the whole session's changes.
 
-## Target Splitting
+## Checklist Splitting
 
-The default is one Target per invocation. Split at a **Case boundary** (never inside a Case) when any of these holds:
+The default is one whole checklist per invocation. Split at a **Case boundary** (never inside a Case) when any of these holds:
 
 | Trigger          | Threshold (guideline)                                                             |
 | ---------------- | --------------------------------------------------------------------------------- |
-| Number of Cases  | 30 or more Cases in the Target                                                    |
+| Number of Cases  | 30 or more Cases in the checklist                                                 |
 | Context size     | Target files plus checklist would use over about half of the context window       |
 | Repeated retries | 3+ quality-gate failures caused by invocation size (`NEEDS_CONTEXT`, see Phase 7) |
 
@@ -291,13 +347,13 @@ Splitting rules:
 2. Parts that change the same file run one after another, never in parallel.
 3. Pass the next part only the minimum state: its Case range, the checklist path, the ENV PROFILE,
    and a one-line summary of what earlier parts changed. Do not pass earlier Case logs.
-4. `-TF` / `-CF` and the Target regression run in the last part, or in the caller's Phase 5.
+4. The Target regression runs in the last part. The caller checks `-TF` / `-CF` in its Phase 5.
 5. A part reports `CASES: <first>..<last>` in its status report so the caller can verify coverage.
 
 ## Status Report to Caller
 
 ```bash
-TASK: <Task ID>
+TASK: <T- or N- ID>
 STATUS: <DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED>
 CASES: <first Case ID>..<last Case ID> (<N> done)
 PHASES: R=<pass|fail> G=<pass|fail> F=<pass|fail>
@@ -307,21 +363,22 @@ CHANGED_FILES: <comma-separated paths, or "none">
 NOTES: <required if not DONE>
 ```
 
-`CHANGED_FILES` lists every file this task created, modified, or deleted, implementation
-and test alike. The caller unions these lists across tasks to scope the session code
-review, so a missing path means code that is not reviewed. Report paths relative to the repository
+`CHANGED_FILES` lists every file this run created, modified, or deleted, implementation
+and test alike. `none` is correct when this run changed nothing. The caller unions these lists with the
+`### Changed Files` section of the checklist to scope the code review, so a missing path means code that is
+not reviewed. Report paths relative to the repository
 root, and include newly created files even though they are still untracked.
 
 ## Completion Checklist
 
 ### Phase 2
 
-- [ ] `bdd-todo.md` created with all assertions at `state: todo`
+- [ ] `## Progress` has an entry for every assertion of the covered Cases
 
 ### Phase 3–4
 
-- [ ] Every item processed through RED → GREEN → REFACTOR
-- [ ] All items `state: done` and marked `- [x]` in `bdd-todo.md`
+- [ ] Every entry processed through RED → GREEN → REFACTOR
+- [ ] All `## Progress` entries of the covered Cases `state: done` and marked `- [x]`
 - [ ] Checklist file: `-R` / `-G` / `-F` of every implemented Case marked `[x]`
 - [ ] Full test suite passes
 
@@ -342,8 +399,9 @@ root, and include newly created files even though they are still untracked.
 
 ### Task Complete
 
-- [ ] All `bdd-todo.md` items `state: done` and `- [x]`
-- [ ] `## Case Log` has one row per Case, every RED cell is `FAIL`
+- [ ] All `## Progress` entries of the covered Cases `state: done` and `- [x]`
+- [ ] `### Case Log` has one row per Case, every RED cell is `FAIL` (or the `changed` exception of Phase 3)
+- [ ] `### Changed Files`, when present, lists every changed file
 - [ ] Target regression run passed
 - [ ] All quality gates pass
 - [ ] No `git add` or `git commit` performed
@@ -360,12 +418,13 @@ For host safety, idempotency, and mock discipline principles, see:
 
 ## Error Policies
 
-| Scenario                  | Condition                     | Action                             |
-| ------------------------- | ----------------------------- | ---------------------------------- |
-| Framework detection fails | Framework unclear             | Ask caller or mimic existing tests |
-| Task not found            | tasks.md missing/invalid      | Ask caller                         |
-| Ambiguous task            | Given/When/Then unclear       | STOP — ask caller                  |
-| Test won't run            | Syntax error                  | Fix before proceeding              |
-| RED not confirmed         | Test doesn't fail             | Verify test logic                  |
-| GREEN not confirmed       | Test doesn't pass             | Fix implementation                 |
-| Regression                | Previously-passing test fails | Revert, fix, re-test               |
+| Scenario                  | Condition                      | Action                                |
+| ------------------------- | ------------------------------ | ------------------------------------- |
+| Framework detection fails | Framework unclear              | Ask caller or mimic existing tests    |
+| Task not found            | `T-`: tasks.md missing/invalid | Ask caller                            |
+| Task not found            | `N-`: ID not in the checklist  | Ask caller; do not look for tasks.md  |
+| Ambiguous task            | Given/When/Then unclear        | STOP — ask caller                     |
+| Test won't run            | Syntax error                   | Fix before proceeding                 |
+| RED not confirmed         | Test doesn't fail              | Verify test logic; `changed`: Phase 3 |
+| GREEN not confirmed       | Test doesn't pass              | Fix implementation                    |
+| Regression                | Previously-passing test fails  | Revert, fix, re-test                  |

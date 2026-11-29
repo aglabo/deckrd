@@ -25,15 +25,15 @@ The Role holds the full procedure, inputs, outputs, and failure handling. This f
 
 ## Inputs
 
-| Parameter       | Description                                                       |
-| --------------- | ----------------------------------------------------------------- |
-| `skill_dir`     | Absolute path of the skill directory (where `SKILL.md` is)        |
-| `local_dir`     | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)      |
-| `temp_dir`      | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)    |
-| `task_id`       | Task ID being reviewed (e.g. `T-01-02-01`)                        |
-| `changed_files` | List of files created, modified, or deleted during implementation |
-| `test_files`    | List of test files added, modified, or deleted                    |
-| `env_profile`   | Path to env-profile.md (language, quality gate cmds)              |
-| `coverage_cmd`  | Command that produces per-function coverage report                |
+| Parameter       | Description                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| `skill_dir`     | Absolute path of the skill directory (where `SKILL.md` is)                                    |
+| `local_dir`     | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)                                  |
+| `temp_dir`      | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                                |
+| `task_id`       | `T-` or `N-` ID being reviewed (e.g. `T-01-02-01`, `N-03-01-02`), or `N/A` for multiple tasks |
+| `changed_files` | List of files created, modified, or deleted during implementation                             |
+| `test_files`    | List of test files added, modified, or deleted                                                |
+| `env_profile`   | Path to env-profile.md (language, quality gate cmds)                                          |
+| `coverage_cmd`  | Command that produces per-function coverage report                                            |
 
 Return only the report defined by the Role.

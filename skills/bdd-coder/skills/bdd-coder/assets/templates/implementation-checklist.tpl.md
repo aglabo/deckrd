@@ -1,13 +1,16 @@
 ---
 title: "Implementation Checklist"
-source: "natural-language instruction"
+source: "tasks.md task or natural-language task"
 status: Active
 created: "{{ YYYY-MM-DD HH:MM:SS }}"
+task_id: "{{ TASK_ID }}"
+tasks_md: "{{ TASKS_MD }}"
+write_back: pending
 ---
 
 <!-- markdownlint-disable line-length -->
 
-> This checklist is derived from a natural-language implementation request.
+> This checklist is derived from a task in `tasks.md` or from a natural-language task.
 > Each test case expands into Red-Green-Refactor cycle check items with unique task IDs.
 
 ---
@@ -15,6 +18,8 @@ created: "{{ YYYY-MM-DD HH:MM:SS }}"
 ## 1. Overview
 
 ### 1.1 Task Hierarchy
+
+ID の接頭辞は `T-` (`tasks.md` のタスク) または `N-` (自然言語タスク) で、`task_id` の接頭辞に合わせる。
 
 | Level    | ID Format    | Definition                                                           |
 | -------- | ------------ | -------------------------------------------------------------------- |
@@ -24,13 +29,13 @@ created: "{{ YYYY-MM-DD HH:MM:SS }}"
 
 ### 1.2 BDD サイクル凡例
 
-| フェーズ      | 記号  | 意味                                              |
-| ------------- | ----- | ------------------------------------------------- |
-| Red           | `-R`  | テストを先に書き、失敗することを確認する          |
-| Green         | `-G`  | テストが通る最小限の実装を行う                    |
-| Refactor      | `-F`  | 動作を変えずに実装コードを整理する                |
-| Test Refactor | `-TF` | Scenario 内の全 Case 完了後にテストを最適化       |
-| Code Refactor | `-CF` | Target 内の全 Scenario 完了後に実装コードを最適化 |
+| フェーズ      | 記号  | 意味                                             |
+| ------------- | ----- | ------------------------------------------------ |
+| Red           | `-R`  | テストを先に書き、失敗することを確認する         |
+| Green         | `-G`  | テストが通る最小限の実装を行う                   |
+| Refactor      | `-F`  | 動作を変えずに実装コードを整理する               |
+| Test Refactor | `-TF` | Scenario 内の全 Case 完了後にテストを最適化      |
+| Code Refactor | `-CF` | この文書の全 Scenario 完了後に実装コードを最適化 |
 
 ---
 
@@ -153,8 +158,43 @@ T-01: {{TEST_TARGET_NAME}}
 
 ---
 
+## Source
+
+`T-` の項目だけが持つ。値は `case-hashes.sh` の出力とし、`tasks.md` との照合に使う。
+
+| Case ID    | Hash                |
+| ---------- | ------------------- |
+| T-01-01-01 | {{CASE_HASH}}       |
+| T-01-02-01 | {{CASE_ERROR_HASH}} |
+| T-01-03-01 | {{CASE_EDGE_HASH}}  |
+
+---
+
+## Progress
+
+`state:` の値は `todo` → `red` → `green` → `done` の順に進み、初期値は `todo` とする。
+チェックは `done` の行のみ `[x]` とし、それ以外は `[ ]` とする。
+行末の `changed` は、`tasks.md` の変更後にやり直す Case を表す。
+
+- [ ] [T-01-01-01] testCase1: {{CASE_DESCRIPTION}} state: todo
+- [ ] [T-01-02-01] testCase2: {{CASE_ERROR_DESCRIPTION}} state: todo
+- [ ] [T-01-03-01] testCase3: {{CASE_EDGE_DESCRIPTION}} state: todo
+
+### Changed Files
+
+実装で作成・変更・削除するファイルを、編集の前に `- <path>` で 1 行ずつ追記する。
+
+### Case Log
+
+完了した Case ごとに 1 行を追記する。
+
+| Case ID | RED | GREEN | REFACTOR |
+| ------- | --- | ----- | -------- |
+
+---
+
 <!--
-Task ID Format: T-<Target>-<Scenario>-<Case>[-Phase]
+Task ID Format: <T or N>-<Target>-<Scenario>-<Case>[-Phase]
 
 Levels:
   Target   (T-01)        : function or class under test
@@ -164,5 +204,5 @@ Levels:
 
 Special suffixes:
   -TF  = Test Refactor  (after all Cases in a Scenario are done)
-  -CF  = Code Refactor  (after all Scenarios in a Target are done)
+  -CF  = Code Refactor  (after all Scenarios of the Target in this checklist are done)
 -->
