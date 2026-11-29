@@ -24,10 +24,11 @@ Paths are resolved as follows:
 
 - Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the bdd-coder skill directory passed by the caller.
 - Everything else is relative to the project root and stays under it: project files, `docs/...`, and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
-- Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json` and `<local_dir>/temp/...`, never a literal `.local/deckrd`. `temp` is always `<local_dir>/temp`.
+- Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
+- Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
 Progress is tracked in `bdd-todo.md` at `progress_path`, passed by the caller as
-`<local_dir>/temp/bdd-coder/<scope>/<Target ID>/bdd-todo.md` (see Core Principles).
+`<temp_dir>/bdd-coder/<scope>/<Target ID>/bdd-todo.md` (see Core Principles).
 `<scope>` is the module (`<ns>/<module>`) of the task list, or the task list's file name when it has no module,
 so `T-01` of one module never shares a file with `T-01` of another.
 Never use a path shared with another Target: bdd-coder instances may run in parallel.
@@ -166,7 +167,7 @@ After each Case reaches `state: done`, append one row to the `## Case Log` table
 #### Checklist Write-back Rules
 
 "Check `[<TaskID>-R]`" means: in the checklist file whose path the caller passed
-(`<local_dir>/temp/tasks/<slug>-<adjective>-checklist.md`), find the item line
+(`<temp_dir>/tasks/<slug>-<adjective>-checklist.md`), find the item line
 `- [ ] **[<TaskID>-R] Red** : ...` and replace `- [ ]` with `- [x]`.
 
 | Rule         | Detail                                                                           |

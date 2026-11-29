@@ -19,7 +19,7 @@ Supports scope `pattern-detection` only.
 Spawned by the bdd-coder skill to detect language, test framework, and tool commands.
 Do NOT invoke directly.
 
-Read `<skill_dir>/references/roles/explorer.md` and follow it. `skill_dir` and `local_dir` are in the Inputs table.
+Read `<skill_dir>/references/roles/explorer.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
 The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
 
 For the Role's "semantic code search tool", use `mcp__plugin_deckrd_cocoindex-code__search`.
@@ -30,6 +30,7 @@ For the Role's "semantic code search tool", use `mcp__plugin_deckrd_cocoindex-co
 | ----------- | ---------------------------------- | ----------------------------------------- |
 | `skill_dir` | Absolute path                      | Skill directory (where `SKILL.md` is)     |
 | `local_dir` | Absolute path                      | Deckrd local data (`DECKRD_LOCAL_DATA`)   |
+| `temp_dir`  | Absolute path                      | Temporary directory (`DECKRD_LOCAL_TEMP`) |
 | `directory` | Path string                        | Repository root to investigate            |
 | `scope`     | `pattern-detection`                | Always `pattern-detection` for this agent |
 | `focus`     | e.g., `test-framework,build-tools` | Comma-separated areas to detect           |
