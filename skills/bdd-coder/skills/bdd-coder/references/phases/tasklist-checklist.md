@@ -53,10 +53,17 @@ or bdd-coder: it lists other tasks, which breaks "1 delegation = 1 task"
 
 Spawn **checklist-builder** ([Role](../roles/checklist-builder.md)) with `skill_dir`, `local_dir`, `temp_dir`,
 the routed input, `tasks_md` for a Task ID, and `directory` (repository root).
-It writes `<temp_dir>/tasks/<slug>-<adjective>-checklist.md`.
+It writes the checklist to the path that [checklist-paths.md](../checklist-paths.md#checklist-path) defines.
 
 When the path is returned (or given by `--checklist`), keep it as **CHECKLIST PATH**
 and write the [session entry](../session-resume.md#session-entry).
+
+If checklist-builder reports `INTERRUPTED` (the checklist of the task is unfinished), tell the user,
+keep the reported path as **CHECKLIST PATH**, write the session entry, and continue with that file.
+Do NOT rebuild or replace it.
+
+If checklist-builder returns `invalid-input`, no checklist exists:
+report `DETAIL` to the user and end the session (Phase 6).
 
 If checklist-builder reports `BLOCKED` (a Case lists more than one input), no checklist exists:
 
