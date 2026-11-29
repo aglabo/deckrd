@@ -18,7 +18,8 @@ Paths are resolved as follows:
 
 - Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the deckrd skill directory passed by the caller.
 - Everything else is relative to the project root and stays under it: project files, `<modulePath>` (`docs/.deckrd/<namespace>/<module>`), and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
-- Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json` and `<local_dir>/temp/...`, never a literal `.local/deckrd`. `temp` is always `<local_dir>/temp`.
+- Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
+- Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
 ## Responsibility
 
@@ -31,6 +32,7 @@ The main session reads the summary and proceeds without holding raw file content
 | ----------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `skill_dir` | Absolute path                                                                   | Skill directory (where `SKILL.md` is)                             |
 | `local_dir` | Absolute path                                                                   | Deckrd local data (`DECKRD_LOCAL_DATA`)                           |
+| `temp_dir`  | Absolute path                                                                   | Temporary directory (`DECKRD_LOCAL_TEMP`)                         |
 | `directory` | Path string                                                                     | Root directory to investigate                                     |
 | `paths`     | Comma-separated paths (optional; `codebase-extraction` only)                    | Files or directories to investigate instead of all of `directory` |
 | `scope`     | `codebase-extraction` / `codebase-survey` / `prior-art` / `pattern-detection`   | Investigation mode                                                |
@@ -62,7 +64,7 @@ Read `workspaces` / `packages` in the root manifest (e.g., `pnpm-workspace.yaml`
 against package names and directories. Investigate the matched package first. Read the others only where the matched package
 imports them (shared types, config). List the packages you left out in `## Gaps`.
 
-Output file: `<local_dir>/temp/deckrd-work/codebase-extraction.md`
+Output file: `<temp_dir>/deckrd-work/codebase-extraction.md`
 
 Its `## Details` section MUST have these four parts, so `rev` can use it without re-reading the code:
 
@@ -85,7 +87,7 @@ Survey the module and surrounding codebase:
 4. Use `Grep` to locate source files relevant to `focus` keywords
 5. Identify existing patterns, naming conventions, and integration points
 
-Output file: `<local_dir>/temp/deckrd-work/codebase-context.md`
+Output file: `<temp_dir>/deckrd-work/codebase-context.md`
 
 ### `prior-art`
 
@@ -95,7 +97,7 @@ Search for prior experiments and related work:
 2. Run `git log --oneline --all` to find branches with related work
 3. Note any decisions already made in prior experiments
 
-Output file: `<local_dir>/temp/deckrd-work/prior-art.md`
+Output file: `<temp_dir>/deckrd-work/prior-art.md`
 
 ### `pattern-detection`
 
@@ -107,7 +109,7 @@ Detect development environment configuration (used by bdd-coder):
 3. Identify tool configurations: build, lint, type-check, test, formatter
 4. Read `<local_dir>/.project.json` if present
 
-Output file: `<local_dir>/temp/deckrd-work/env-profile.md`
+Output file: `<temp_dir>/deckrd-work/env-profile.md`
 
 ## Output Format
 
@@ -141,7 +143,7 @@ The main session reads the full output file only when needed.
 
 - Allowed tools: `Read`, `Grep`, `Glob`, `Bash` (read-only commands only, e.g., `git log --oneline`), `Write` (output file only)
 
-- Output file exception: MAY write to `<local_dir>/temp/deckrd-work/*.md`
+- Output file exception: MAY write to `<temp_dir>/deckrd-work/*.md`
 
 ## Agent Invocation Pattern
 
@@ -159,4 +161,4 @@ The main session then:
 
 1. Continues with non-blocking work while the agent runs
 2. Reads the Summary from the agent result
-3. Reads `<local_dir>/temp/deckrd-work/codebase-context.md` only when deeper context is needed
+3. Reads `<temp_dir>/deckrd-work/codebase-context.md` only when deeper context is needed
