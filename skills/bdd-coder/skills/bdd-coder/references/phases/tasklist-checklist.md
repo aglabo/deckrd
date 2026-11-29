@@ -7,66 +7,185 @@
 Pick exactly one task and get its checklist. Read [session-resume.md](../session-resume.md)
 before you write the session entry, handle `--resume`, or restore a selected item.
 
+## Spawning the Roles
+
+Only the orchestrator (this skill) spawns these Roles. An agent never spawns another agent:
+it returns its output to the orchestrator, which passes it to the next Role.
+
+Every Role call in this phase passes `skill_dir`, `local_dir`, and `temp_dir`: the path arguments
+defined in [Spawning a Role](../../SKILL.md#spawning-a-role).
+The inputs listed for each call below come in addition to them.
+
+When id-manager, tasklist-builder, or checklist-builder returns `invalid-input`,
+report `DETAIL` to the user and end the session (Phase 6). No later step runs.
+
 ## Input routing
 
-| Input                             | Phase 1a: tasklist-builder   | Phase 1b: checklist-builder input                                    |
-| --------------------------------- | ---------------------------- | -------------------------------------------------------------------- |
-| Natural-language                  | Run                          | `Handoff` of the selected item                                       |
-| Target ID (`T01`)                 | Run                          | `Handoff` of the selected item (`T01-02`)                            |
-| Range (`T01-01..03`)              | Run with the Target ID `T01` | `Handoff` of each item in the range, in order                        |
-| All under a Target (`T01-*`)      | Run with the Target ID `T01` | `Handoff` of each `pending` item, in order                           |
-| Scenario ID (`T01-02`)            | Skip                         | The Task ID as given                                                 |
-| `--tasklist <path> [--item L-02]` | Skip                         | `Handoff` of the given item, or first `pending`                      |
-| `--checklist <path>`              | Skip                         | Skip checklist-builder; use the file                                 |
-| `--resume`                        | Skip                         | Restored from `session.json` ([Resume](../session-resume.md#resume)) |
+| Input                                                         | Phase 1a: id-manager -> tasklist-builder            | Phase 1b: checklist-builder `instruction`     |
+| ------------------------------------------------------------- | --------------------------------------------------- | --------------------------------------------- |
+| Natural-language                                              | Interpret and split -> `assign` -> tasklist-builder | `Handoff` of the selected item                |
+| Target ID (`T01`)                                             | `resolve` -> tasklist-builder                       | `Handoff` of the selected item (`T01-02`)     |
+| Scenario ID (`T01-02`)                                        | `resolve` -> tasklist-builder                       | `Handoff` of the only item                    |
+| Case ID (`T-01-02-03`)                                        | `resolve` -> tasklist-builder                       | `Handoff` of the only item                    |
+| Range (`T01-01..03`)                                          | `resolve` -> tasklist-builder                       | `Handoff` of each item in the range, in order |
+| All under a Target (`T01-*`)                                  | `resolve` -> tasklist-builder                       | `Handoff` of each `pending` item, in order    |
+| `--tasklist <path> [--item L-02]`, `source: tasks`            | `resolve` -> tasklist-builder                       | `Handoff` of the `--item` or selected item    |
+| `--tasklist <path> [--item L-02]`, `source: natural-language` | tasklist-builder                                    | `Handoff` of the `--item` or selected item    |
 
 For a range or `T01-*`, follow [multi-task-run.md](multi-task-run.md).
 
+### Inputs that use an existing checklist
+
+- `--checklist <path>`: skip id-manager, tasklist-builder, and checklist-builder.
+  Use `<path>` as given as **CHECKLIST PATH**, and save it in the [session entry](../session-resume.md#session-entry).
+- `--resume`: follow [Resume](../session-resume.md#resume). When it continues with the recorded `checklist`,
+  skip id-manager, tasklist-builder, and checklist-builder, and use that checklist.
+
 ## Phase 1a: Tasklist Build
 
-Spawn **tasklist-builder** ([Role](../roles/tasklist-builder.md)) with `skill_dir`, `local_dir`, `temp_dir`,
-`instruction`, and `tasks_md` for a Target ID.
+### Natural-language split
 
-| Returned status                  | Handling                                                         |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `questions`                      | Ask the user the returned question, then re-run with `answers`   |
-| `invalid-input`                  | Report `DETAIL` to the user and end the session (Phase 6)        |
-| `created` / `reused` / `updated` | Select one item, and keep the returned path as **TASKLIST PATH** |
+The orchestrator interprets the request and splits it into a Target hierarchy.
+When this needs to look at the code, it investigates the code with explore-agent ([Role](../roles/explorer.md)).
 
-Select the item:
+When the target of the request is unclear, the orchestrator asks the user directly.
+Such questions are allowed until the split is final in Phase 1a.
+Finalize the split from the answers, then call `assign`. After the split is final, ask no scope questions.
 
+Write the hierarchy in this form, the [input of `assign`](../roles/id-manager.md#assign):
+
+```text
+- Target: <name>
+  - Scenario: <title>
+    - Handoff: <handoff>
+    - Depends-on: <dependencies>
+```
+
+Every Scenario has a `Handoff` and a `Depends-on`. `Depends-on` is one line: the titles of the Scenarios
+it depends on, separated by commas, or `-` when there are none.
+
+Each `Handoff` is complete within its own item: checklist-builder receives only that one,
+so it names the target and the behaviors without relying on another item or on the conversation.
+
+Before `assign`, check that the hierarchy has no omissions and no duplicates:
+the Scenarios cover the whole request, and no two of them cover the same behavior.
+
+### Role calls
+
+When tasklist-builder returns, [select the item](#item-selection) and go on to checklist-builder in Phase 1b.
+A range or `T01-*` builds a queue instead ([multi-task run](multi-task-run.md#resolve-the-selection-before-any-code-is-written)).
+
+For a Task ID input, pass `tasks_md` relative to the project root, as
+`docs/.deckrd/<namespace>/<module>/tasks/tasks.md`. Do not make it absolute.
+`/deckrd tasks` records this form in its task lists, and tasklist-builder rejects a rerun
+whose `tasks_md` differs from the list. For `--tasklist`, pass the frontmatter value unchanged.
+
+For a Task ID input, spawn the two Roles in this order:
+
+1. Spawn **id-manager** ([Role](../roles/id-manager.md#resolve)) with `operation: resolve`,
+   `instruction` (the Task ID input), and `tasks_md`.
+2. Spawn **tasklist-builder** ([Role](../roles/tasklist-builder.md)) with `input` (the Task ID input),
+   `tasks` (the output of `resolve`, unchanged), and `tasks_md`.
+
+For a natural-language input, the orchestrator first [interprets the request and splits it](#natural-language-split)
+into a Target hierarchy. Then:
+
+1. Spawn **id-manager** ([Role](../roles/id-manager.md#assign)) with `operation: assign` and
+   `instruction` (the Target hierarchy).
+2. Spawn **tasklist-builder** with `input=natural-language` and `tasks` (the output of `assign`, unchanged).
+
+`assign` creates the `N-` tasks and [reserves](../roles/id-manager.md#reservation) their numbers
+before the task list and the session entry are written. Another session therefore never gets the same `N-XX`.
+
+With two or more natural-language requests, run these two steps for one request at a time.
+
+For `--tasklist <path>`, read `source` in the frontmatter of the list.
+
+- `source: tasks`: spawn **id-manager** with `operation: resolve`, `instruction` (the frontmatter `task_id`),
+  and `tasks_md` (the frontmatter `tasks_md`). Then spawn **tasklist-builder** with `input` (`--tasklist <path>`),
+  `tasks` (the output of `resolve`, unchanged), and that `tasks_md`.
+- `source: natural-language`: the items already have `N-` IDs, so do not run `assign`.
+  Spawn **tasklist-builder** with `input` (`--tasklist <path>`).
+
+### Item selection
+
+When tasklist-builder returns `created`, `reused`, or `updated`, keep the returned path as **TASKLIST PATH**.
+
+Select exactly one item. A range, `T01-*`, and a resumed queue do not use the rules below:
+they follow the [multi-task run](multi-task-run.md). Before you ask, check whether [Resume](../session-resume.md#resume)
+restores the recorded item without asking.
+
+- `--item <L-XX>`: use that item without asking.
+  When the list has no such item, report the reason and end the session (Phase 6).
 - Exactly one `pending` item: use it without asking.
 - Two or more `pending` items: show the list (ID / Title / Status) and ask which one to run.
   Default: the first `pending` item whose `Depends-on` items are all `done`.
 - `needs-split`, `done`, and `removed` items cannot be selected. For `needs-split`, tell the user to split
-  the Case in tasks.md via `/deckrd tasks`, then run the same Target ID again.
+  the Case in tasks.md (by hand or via `/deckrd tasks`), then run the same Target ID again.
+  When `--item` names such an item, report the reason and end the session (Phase 6).
 - On `updated`, show the `CHANGED` line before selecting.
 - No `pending` item: report it and end the session (Phase 6).
 
 Then write the [session entry](../session-resume.md#session-entry).
-
-Pass **only the selected item's `Handoff`** to Phase 1b. Never pass the task list file to checklist-builder
-or bdd-coder: it lists other tasks, which breaks "1 delegation = 1 task"
-(`docs/.deckrd/rules/deckrd-rule-bdd-cycle.md`). "Pass the list and say to do only `L-02`" breaks it too.
+Its `checklist` stays `null` until Phase 1b returns the path.
 
 ## Phase 1b: Checklist Build
 
-Spawn **checklist-builder** ([Role](../roles/checklist-builder.md)) with `skill_dir`, `local_dir`, `temp_dir`,
-the routed input, `tasks_md` for a Task ID, and `directory` (repository root).
-It writes the checklist to the path that [checklist-paths.md](../checklist-paths.md#checklist-path) defines.
+Spawn **checklist-builder** ([Role](../roles/checklist-builder.md)) for the selected item with these
+[inputs](../roles/checklist-builder/io.md#inputs):
 
-When the path is returned (or given by `--checklist`), keep it as **CHECKLIST PATH**
+| Input            | Value                                      |
+| ---------------- | ------------------------------------------ |
+| `instruction`    | The `Handoff` of the item                  |
+| `task_id`        | The `Task ID` of the item                  |
+| `checklist_path` | The `Checklist` of the item                |
+| `tasks_md`       | `T-` item only: the `tasks_md` of Phase 1a |
+| `directory`      | Repository root                            |
+
+Pass only these inputs and the path arguments `skill_dir`, `local_dir`, and `temp_dir`.
+For an `N-` item, do not pass `tasks_md`.
+
+Never pass the task list or `scope` to checklist-builder.
+Do not pass the task list to bdd-coder either: it lists other tasks, which breaks "1 delegation = 1 task"
+(`docs/.deckrd/rules/deckrd-rule-bdd-cycle.md`). "Pass the list and say to do only `L-02`" breaks it too.
+
+tasklist-builder decides the `<scope>` and the checklist path of each item, as
+[checklist-paths.md](../checklist-paths.md#checklist-path) and its [`<scope>`](../checklist-paths.md#scope) section define.
+checklist-builder writes the checklist to the `checklist_path` that it receives.
+
+### Checklist-builder results
+
+When the path is returned, keep it as **CHECKLIST PATH**
 and write the [session entry](../session-resume.md#session-entry).
 
-If checklist-builder reports `INTERRUPTED` (the checklist of the task is unfinished), tell the user,
-keep the reported path as **CHECKLIST PATH**, write the session entry, and continue with that file.
+A checklist is not reused. The only checklist used again is one whose implementation was interrupted
+([One task, one checklist](../checklist-paths.md#one-task-one-checklist)).
+For an unfinished checklist that is not stale, checklist-builder returns `INTERRUPTED: <path>`:
+tell the user, keep `<path>` as **CHECKLIST PATH**, write the session entry, and continue with that file.
 Do NOT rebuild or replace it.
 
-If checklist-builder returns `invalid-input`, no checklist exists:
-report `DETAIL` to the user and end the session (Phase 6).
+When a `REBUILT` line comes with the path, show it to the user. For removed Cases, say that their tests
+stay in the code.
 
-If checklist-builder reports `BLOCKED` (a Case lists more than one input), no checklist exists:
+If checklist-builder reports `BLOCKED` (a Case lists more than one input), it wrote no checklist:
 
-1. Report the `BLOCKED` line verbatim, with the remedy: split the Case via `/deckrd tasks`,
-   then re-run bdd-coder with the Task ID.
+1. Report the `BLOCKED` line verbatim, with the remedy: split the Case in tasks.md, by hand or via
+   `/deckrd tasks`. Then re-run bdd-coder with the Task ID.
+   For an `N-` ID, the remedy is to split the task, as the line says.
 2. End the session (Phase 6). Do NOT expand the inputs yourself or fall back to a natural-language checklist.
+
+In a multi-task run, the re-run is `--resume` ([Stop on failure](multi-task-run.md#stop-on-failure)).
+
+### Gaps
+
+When checklist-builder returns `GAPS` lines, make a task list for them in this order:
+
+1. Spawn **id-manager** ([Role](../roles/id-manager.md#add-gaps)) with `operation: add-gaps`,
+   `instruction` (the `GAPS` lines, unchanged), and `tasks_md`.
+2. Spawn **id-manager** with `operation: resolve`, `instruction` (the added Target ID in `ADDED`), and `tasks_md`.
+3. Spawn **tasklist-builder** with `input` (that Target ID),
+   `tasks` (the output of `resolve`, unchanged), and `tasks_md`.
+
+Then tell the user the added IDs (the `ADDED` line) and continue with the current item.
+
+Without a `GAPS` line, do not run `add-gaps`.

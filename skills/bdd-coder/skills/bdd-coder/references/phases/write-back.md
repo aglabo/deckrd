@@ -15,14 +15,41 @@ nothing updates `tasks.md` before this phase, and a checklist can lag behind an 
 | `DONE` / `DONE_WITH_CONCERNS`  | completed — check it        |
 | `BLOCKED` / `SKIPPED` / absent | not completed — leave as is |
 
-Checklist items (`[T-XX-YY-ZZ-R]`, `-G`, `-F`) may corroborate but MUST NOT override the report.
+A Case that was already `done` in the checklist before the delegation is covered by that report:
+it is completed when the delegation reports `DONE` / `DONE_WITH_CONCERNS`.
 
-## Step 2: Case checkboxes in tasks.md (Task ID input only)
+Checklist items (`[T-XX-YY-ZZ-R]` or `[N-XX-YY-ZZ-R]`, `-G`, `-F`) may corroborate but MUST NOT override the report.
 
-In `docs/.deckrd/<namespace>/<module>/tasks/tasks.md`:
+### Stale Cases
+
+`tasks.md` may have changed since the checklist was built. Before Step 2, for a checklist that meets the
+[condition for tasks.md](#condition-for-tasksmd), compare it with `tasks.md` as in
+[Stale checklist](../checklist-paths.md#stale-checklist).
+
+- A changed, added, or removed Case is not completed, whatever the report says. An added Case was not implemented.
+- Then the invocation is not complete: Steps 4b, 4c, and 4d treat it so. Name those Cases in the Step 5 report,
+  and tell the user to run the Task ID again (not `--resume`), which rebuilds the checklist.
+- A checklist without a `## Source` table cannot be compared. checklist-builder rebuilds an interrupted one,
+  so this happens with `--checklist`. Warn the user, and write back as the report says.
+
+## Condition for tasks.md
+
+Step 2, Step 3, and the `STATUS WRITE-BACK (tasks.md)` block of Step 5 run only for a `T-` ID
+whose checklist file records a path in the `tasks_md` frontmatter key.
+Otherwise, skip all three and never read or write `tasks.md`. This applies to:
+
+- A `T-` ID with `tasks_md: -` or no `tasks_md` key.
+- An `N-` ID: `N-` tasks are not in `tasks.md`.
+
+Step 4 (checklist file) and Step 4b (task list) still run in these cases, each as its heading defines.
+
+## Step 2: Case checkboxes in tasks.md
+
+In the file at the `tasks_md` path:
 
 1. Normalize each completed Case ID to `T-XX-YY-ZZ` and find `- [ ] **T-XX-YY-ZZ**: <description>`.
-   An invocation-form ID (`T01-02`) names a Scenario: it covers every Case line under `T-01-02`.
+   An invocation-form ID (`T01-02`) names a Scenario: it covers the Cases of `T-01-02` that the checklist holds,
+   never a Case line that the checklist does not have.
 2. Replace only the marker `- [ ]` with `- [x]`. Leave the description and the
    `Target` / `Scenario` / `Expected` lines untouched. A line already checked stays as is.
 3. Report in Step 5 any completed Case that has no matching line.
@@ -40,23 +67,28 @@ by counting their `**T-XX-YY-ZZ**` Case lines.
 
 Change nothing else in `tasks.md`.
 
-## Step 4: Checklist file (all inputs)
+## Step 4: Checklist file (all inputs, `T-` and `N-` IDs)
 
 1. For every completed Case, confirm its `-R` / `-G` / `-F` items are `[x]`. Check any that were left,
    and list them in the Step 5 report.
-2. Check the refactor gates here, not in bdd-coder (a split Target hides parts of a Scenario from each instance):
-   - `[T-XX-YY-TF]` when every Case of the Scenario has `-R` / `-G` / `-F` checked
-   - `[T-XX-CF]` when every Scenario of the Target has `-TF` checked
+2. Check the refactor gates here, not in bdd-coder (a split checklist hides parts of a Scenario from each instance):
+   - `[T-XX-YY-TF]` or `[N-XX-YY-TF]` when every Case of the Scenario in the checklist has `-R` / `-G` / `-F` checked
+   - `[T-XX-CF]` or `[N-XX-CF]` when every Scenario of the Target in the checklist has `-TF` checked
    - A gate that does not hold yet stays unchecked; that is not an error
 3. Set the Test Target status: update the per-target status field if the file has one;
    otherwise add `<!-- status: done -->` or `<!-- status: in-progress -->` below the target heading.
 
-## Step 4b: Task list (only when TASKLIST PATH was used)
+## Step 4b: Task list (`T-` and `N-` IDs, only when TASKLIST PATH was used)
 
 1. If every Case of this invocation is completed, set the selected item to `- [x]` and `Status: done`.
    Do not touch other items.
-2. Add `NEXT: <next pending item ID> → <Handoff>` (or `NEXT: none`) to the report, with
-   `/bdd-coder:bdd-coder --tasklist <TASKLIST PATH>`.
+2. Add `NEXT` to the report as [tasklist-builder](../roles/tasklist-builder.md#step-5-return-the-summary) defines it:
+   the first `pending` item, in list order, whose `Depends-on` items are all `done`.
+   A `Depends-on` of `-` meets this condition. Write `NEXT: <item ID> → <Handoff>`:
+   - `T-` item: `<Handoff>` is the short form, such as `T01-02`.
+   - `N-` item: end the `NEXT` line after `→` and put the block quote of the item below it, every line unchanged.
+   - No such item, including when every `pending` item left has a `Depends-on` item that is not `done`: `NEXT: none`.
+3. Add `/bdd-coder:bdd-coder --tasklist <TASKLIST PATH>` to the report.
 
 ## Step 4c: Session entry
 
@@ -65,11 +97,23 @@ If every Case of this invocation is completed, set `status: done` in the
 `/bdd-coder:bdd-coder --resume` to the report.
 
 In a [multi-task run](multi-task-run.md), "this invocation" means the current item. While later items remain
-in `queue`, advance `index` and `item` instead; set `status: done` only after the last one.
+in `queue`, advance `index` and `item` and set `checklist: null` instead; set `status: done` only after the last one.
+
+## Step 4d: Write-back mark
+
+If every Case of this invocation is completed, and Steps 2 to 4c that apply are written, set `write_back: done`
+in the frontmatter of the checklist, adding the key when it is missing. Otherwise leave it.
+Do this for every input, in single-task and multi-task runs, even when there is no `session.json`.
+Without the mark, the next run treats the checklist as
+[interrupted](../checklist-paths.md#one-task-one-checklist).
 
 ## Step 5: Report
 
-Output both blocks:
+Output these blocks:
+
+- `STATUS WRITE-BACK (tasks.md)`, including its `not found in tasks.md` lines: only under the
+  [condition for tasks.md](#condition-for-tasksmd).
+- `CHECKLIST BACKFILL`: `T-` and `N-` IDs.
 
 ```text
 STATUS WRITE-BACK (tasks.md):

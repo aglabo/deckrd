@@ -18,7 +18,7 @@ On failure, analyze, fix, and re-run. After 3 failures, ask the user instead of 
 ## Code review
 
 After the first three gates pass, spawn **code-reviewer** ([Role](../roles/code-reviewer.md)) **ONCE**:
-one aggregate review over every file changed in Phase 3, not one per task.
+one aggregate review over every file in the [session scope](#session-scope), not one per task.
 In a [multi-task run](multi-task-run.md), run Phase 4 once per item, over that item's files.
 
 | Input           | Value                                                                          |
@@ -26,7 +26,7 @@ In a [multi-task run](multi-task-run.md), run Phase 4 once per item, over that i
 | `skill_dir`     | This skill directory (absolute path)                                           |
 | `local_dir`     | `DECKRD_LOCAL_DATA` (absolute path)                                            |
 | `temp_dir`      | The temporary directory defined in `SKILL.md` (absolute path)                  |
-| `task_id`       | The Task ID of this invocation, or `N/A` for multiple tasks                    |
+| `task_id`       | The `T-` or `N-` ID of this invocation, or `N/A` for multiple tasks            |
 | `changed_files` | Implementation files from the session scope                                    |
 | `test_files`    | Test files from that same scope, split by the ENV PROFILE test-file convention |
 | `env_profile`   | `<temp_dir>/deckrd-work/env-profile.md`                                        |
@@ -37,13 +37,24 @@ and this aggregate one are intentionally separate; do not remove either as a dup
 
 ## Session scope
 
-Resolve in this order:
+The scope is the union of these two, deduplicated. Keep deleted paths.
 
-1. The union of the `CHANGED_FILES` lists that Phase 3 collected.
-2. Only if those lists are unavailable: every working-tree change minus the SESSION BASELINE of Phase 0.
+1. The `### Changed Files` section of the checklist at CHECKLIST PATH. It covers earlier runs too.
+2. The `CHANGED_FILES` lists that Phase 3 collected in this run.
+   Only if those lists are unavailable, use instead every working-tree change minus the SESSION BASELINE of Phase 0.
    "Every working-tree change" is `git diff --name-only`, `git diff --name-only --cached`, and
    `git ls-files --others --exclude-standard`, merged and deduplicated (the third lists new files).
-   Keep deleted paths.
+
+When you fix a gate failure, add each path that the fix changes to `### Changed Files`.
+
+Ask the user which files to review, and add them to the scope, in either case:
+
+- The checklist has no `### Changed Files` section: changes of earlier runs may be missing.
+  The baseline of this run cannot find them.
+- The scope is empty.
+
+If the user names no file in such a case, Phase 4 does not pass.
+Never spawn code-reviewer with an empty scope.
 
 Never send the raw working-tree diff: unrelated edits of the user would be reviewed and could block the session.
 
