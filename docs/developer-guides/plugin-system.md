@@ -4,7 +4,7 @@ description: "Detailed documentation of the deckrd plugin architecture and imple
 category: "developer-guides"
 tags: ["plugins", "skills", "architecture", "modular"]
 created: "2026-01-14"
-version: "0.6.1"
+version: "0.6.2"
 authors:
   - atsushifx <https://github.com/atsushifx>
 changes:
@@ -14,6 +14,7 @@ changes:
   - 0.5.0   2026-09-06  Correct per-plugin MCP table, add codex-mcp and scoped tool naming
   - 0.6.0   2026-09-24  Remove codex-mcp from the per-plugin MCP table
   - 0.6.1   2026-11-10  Fix session example, bootstrap path, set options, version examples; gitleaks to betterleaks
+  - 0.6.2   2026-11-30  Add the temp_dir path argument and the cautions for DECKRD_LOCAL_TEMP
 copyright:
   - Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
   - This software is released under the MIT License.
@@ -239,42 +240,50 @@ model: inherit
 ---
 
 Read `<skill_dir>/references/roles/{agent-name}.md` and follow it.
-`skill_dir` and `local_dir` come from the Inputs table below.
+`skill_dir`, `local_dir` and `temp_dir` come from the Inputs table below.
 This file only wraps the Role for Claude Code.
 
 ## Inputs
 
-| Parameter   | Description                                              |
-| ----------- | -------------------------------------------------------- |
-| `skill_dir` | Absolute path of the skill directory (has `SKILL.md`)    |
-| `local_dir` | Absolute path of the deckrd local data (`.local/deckrd`) |
+| Parameter   | Description                                                    |
+| ----------- | -------------------------------------------------------------- |
+| `skill_dir` | Absolute path of the skill directory (has `SKILL.md`)          |
+| `local_dir` | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)   |
+| `temp_dir`  | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`) |
 ```
 
-#### Path arguments (`skill_dir` / `local_dir`)
+#### Path arguments (`skill_dir` / `local_dir` / `temp_dir`)
 
 A subagent knows neither where its wrapper file sits nor where the project root is.
-The orchestrator therefore passes two absolute paths on every delegation.
-The Role and the wrapper resolve every path from these two values and never guess.
+The orchestrator therefore passes three absolute paths on every delegation.
+The Role and the wrapper resolve every path from these three values and never guess.
 
-| Argument    | Value                                                                   | Use                                                                                                              |
-| ----------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `skill_dir` | The skill directory (where `SKILL.md` is), as an absolute path          | Base of every "path relative to the skill directory". The wrapper reads `<skill_dir>/references/roles/<name>.md` |
-| `local_dir` | The value of `DECKRD_LOCAL_DATA` (`.local/deckrd`), as an absolute path | Replaces `.local/deckrd` in a Role: write `<local_dir>/session.json`, `<local_dir>/temp/...`                     |
+| Argument    | Value                                                                                               | Use                                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `skill_dir` | The skill directory (where `SKILL.md` is), as an absolute path                                      | Base of every "path relative to the skill directory". The wrapper reads `<skill_dir>/references/roles/<name>.md` |
+| `local_dir` | The value of `DECKRD_LOCAL_DATA` (`.local/deckrd`), as an absolute path                             | Replaces `.local/deckrd` in a Role: write `<local_dir>/session.json`                                             |
+| `temp_dir`  | The value of `DECKRD_LOCAL_TEMP`, as an absolute path. When it is not set, it is `<local_dir>/temp` | Base of every temporary file: write `<temp_dir>/...`                                                             |
 
-- A Role never hard-codes `.local/deckrd`. It writes `<local_dir>/...`.
-- `temp` is always `<local_dir>/temp`. A Role does not read `DECKRD_LOCAL_TEMP`.
-  Overriding `DECKRD_LOCAL_TEMP` moves only what the Bash scripts write.
+- A Role never hard-codes `.local/deckrd`. It writes `<local_dir>/...` or `<temp_dir>/...`.
+- A Role never builds the temporary directory from `local_dir`, and does not read `DECKRD_LOCAL_TEMP`.
+  The orchestrator reads the variable. A relative value starts at the project root.
+- `session.json` and `.project.json` stay under `<local_dir>`.
 - The orchestrator knows `skill_dir` when it loads the skill.
-  It takes `local_dir` from `DECKRD_LOCAL_DATA` (`bootstrap.lib.sh`).
-- A Role stays client-neutral. It names the two arguments and never a Claude Code variable.
-- When no subagent is available, the orchestrator follows the Role itself with the same two values.
+  It takes `local_dir` and `temp_dir` from the same variables as `bootstrap.lib.sh`.
+- A Role stays client-neutral. It names the three arguments and never a Claude Code variable.
+- When no subagent is available, the orchestrator follows the Role itself with the same three values.
+
+Take care when you override `DECKRD_LOCAL_TEMP`:
+
+- If the directory is deleted, `--resume` cannot continue.
+- Another directory inside the project needs its own ignore setting.
 
 #### Orchestrator (`SKILL.md` and command references)
 
 Write each phase that uses a Role like this:
 
-> If you can start a subagent, hand it `skill_dir` and `local_dir` and let it run the Role.
-> If you cannot, follow the same Role file yourself with the same two values, step by step.
+> If you can start a subagent, hand it `skill_dir`, `local_dir` and `temp_dir` and let it run the Role.
+> If you cannot, follow the same Role file yourself with the same three values, step by step.
 
 ### Agent Types in deckrd
 
@@ -293,10 +302,10 @@ Steps live in the Role file `references/roles/explorer.md`.
 **Purpose**: Breaks a request or a tasks.md Target (`T-XX`) into a task list. Each item makes one checklist
 
 **Entry point**: bdd-coder skill Phase 1a, before checklist-builder.
-Writes `<local_dir>/temp/tasklist/<ns>/<module>/<name>.tasklist.md`.
-Example: `<local_dir>/temp/tasklist/deckrd/libs/T-01.tasklist.md`.
+Writes `<temp_dir>/tasklist/<ns>/<module>/<name>.tasklist.md`.
+Example: `<temp_dir>/tasklist/deckrd/libs/T-01.tasklist.md`.
 A natural-language request goes under the active module's directory.
-With no active module, it goes directly under `<local_dir>/temp/tasklist/`.
+With no active module, it goes directly under `<temp_dir>/tasklist/`.
 Only the selected item's `Handoff` goes to checklist-builder, never the task list file.
 Steps live in the Role file `references/roles/tasklist-builder.md`. Never invoked directly by the user.
 

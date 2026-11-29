@@ -138,14 +138,14 @@ Delegate deep codebase extraction to explore-agent:
 
 1. Use the module from "Module Resolution"
 2. Spawn **explore-agent** with:
-   - `skill_dir`, `local_dir`: absolute paths, see "Path arguments" in SKILL.md
+   - `skill_dir`, `local_dir`, `temp_dir`: absolute paths, see "Path arguments" in SKILL.md
    - `scope`: `codebase-extraction`
    - `directory`: project root
    - `module`: the module from "Module Resolution"
    - `focus`: module name + `implementation`
    - `paths`: the `--path` values, comma-separated (omit when `--path` is not given)
    - Role: [`roles/explorer.md`](../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
-3. The agent writes findings to `<local_dir>/temp/deckrd-work/codebase-extraction.md`
+3. The agent writes findings to `<temp_dir>/deckrd-work/codebase-extraction.md`
 4. Read the **Summary** returned by the agent and store as **EXTRACTION CONTEXT**
 
 #### `--to spec` / `--to req`: Read the Source Document

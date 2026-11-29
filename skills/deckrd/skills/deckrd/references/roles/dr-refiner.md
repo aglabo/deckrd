@@ -20,7 +20,8 @@ Paths are resolved as follows:
 
 - Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the deckrd skill directory passed by the caller.
 - Everything else is relative to the project root and stays under it: project files, `<modulePath>` (`docs/.deckrd/<namespace>/<module>`), and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
-- Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json` and `<local_dir>/temp/...`, never a literal `.local/deckrd`. `temp` is always `<local_dir>/temp`.
+- Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
+- Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
 ## Responsibility
 
@@ -38,6 +39,7 @@ or decide whether the user approves the result. The caller ([dr command](../comm
 | ------------- | ------------ | ---------------------------------------------------------------------------------------- |
 | `skill_dir`   | both         | Absolute path of the skill directory (where `SKILL.md` is)                               |
 | `local_dir`   | both         | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)                             |
+| `temp_dir`    | both         | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                           |
 | `mode`        | both         | `draft` or `apply`                                                                       |
 | `module_id`   | both         | `<namespace>/<module>` (the caller reads it from the session)                            |
 | `module_path` | both         | `docs/.deckrd/<namespace>/<module>` (`session.modules[active].path`)                     |
@@ -78,7 +80,7 @@ or decide whether the user approves the result. The caller ([dr command](../comm
    - Any `ask` finding without an answer → `status: questions`. Still write the draft file with the rewrites done so far, so the next run can build on it.
    - No refined section (every target unchanged, excluded, or `supersede` only) → `status: no-change`. Do not write a draft file.
    - Otherwise → `status: drafted`.
-8. Write the draft to `<local_dir>/temp/deckrd-work/dr-refine-<module>.md`, where `<module>` is `module_id` with `/` replaced by `-`, in the [Draft File Format](../commands/dr.md#draft-file-format) exactly.
+8. Write the draft to `<temp_dir>/deckrd-work/dr-refine-<module>.md`, where `<module>` is `module_id` with `/` replaced by `-`, in the [Draft File Format](../commands/dr.md#draft-file-format) exactly.
    - Metadata list:
      - `base_version`: frontmatter version of `decision-records.md`
      - `targets`: the refined DRs only
@@ -93,7 +95,7 @@ or decide whether the user approves the result. The caller ([dr command](../comm
    - questions for the user, if `status` is `questions`, each tagged with DR-ID and rule ID
    - file-level findings (E-6 `based-on` mismatch)
 
-Draft mode MUST NOT touch `decision-records.md` or any file outside `<local_dir>/temp/deckrd-work/`.
+Draft mode MUST NOT touch `decision-records.md` or any file outside `<temp_dir>/deckrd-work/`.
 
 ## Mode: apply
 

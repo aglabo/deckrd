@@ -66,10 +66,15 @@ Each agent's procedure is a Role file:
 - bdd-coder → [implementer.md](references/roles/implementer.md)
 - code-reviewer → [code-reviewer.md](references/roles/code-reviewer.md)
 
-On every "Spawn", also pass two absolute paths. The Role resolves every path from them (`temp` is `<local_dir>/temp`).
+On every "Spawn", also pass three absolute paths. The Role resolves every path from them.
 
 - `skill_dir`: this skill directory, the one that holds this `SKILL.md`.
 - `local_dir`: the value of `DECKRD_LOCAL_DATA` (`.local/deckrd` under the project root).
+- `temp_dir`: the value of the environment variable `DECKRD_LOCAL_TEMP`, as an absolute path.
+  When it is not set, it is `<local_dir>/temp`. A relative value starts at the project root.
+
+Check the environment variable before the first delegation.
+Every `<temp_dir>` in a reference file means this value.
 
 If you can start a subagent, hand it these paths and the Role file. If you cannot, follow the same Role file
 yourself, step by step.

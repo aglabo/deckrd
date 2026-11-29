@@ -7,14 +7,15 @@ How the orchestrator saves and restores the work in progress.
 
 ## Session entry
 
-The work in progress is the `bdd_coder` entry of `<local_dir>/session.json`. Stored paths start with `<local_dir>`.
+The work in progress is the `bdd_coder` entry of `<local_dir>/session.json`.
+Stored task list and checklist paths start with `<temp_dir>`.
 
 ```json
 {
   "bdd_coder": {
-    "tasklist": "<local_dir>/temp/tasklist/deckrd/libs/T-01.tasklist.md",
+    "tasklist": "<temp_dir>/tasklist/deckrd/libs/T-01.tasklist.md",
     "item": "L-02",
-    "checklist": "<local_dir>/temp/tasks/parse-config-calm-checklist.md",
+    "checklist": "<temp_dir>/tasks/parse-config-calm-checklist.md",
     "queue": null,
     "index": null,
     "status": "in-progress",

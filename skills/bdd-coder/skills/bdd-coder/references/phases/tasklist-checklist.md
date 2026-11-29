@@ -24,9 +24,8 @@ For a range or `T01-*`, follow [multi-task-run.md](multi-task-run.md).
 
 ## Phase 1a: Tasklist Build
 
-Spawn **tasklist-builder** ([Role](../roles/tasklist-builder.md)) with `skill_dir`, `local_dir`,
+Spawn **tasklist-builder** ([Role](../roles/tasklist-builder.md)) with `skill_dir`, `local_dir`, `temp_dir`,
 `instruction`, and `tasks_md` for a Target ID.
-Task lists stay under `<local_dir>/temp`; do not pass a `DECKRD_LOCAL_TEMP` override to the Role.
 
 | Returned status                  | Handling                                                         |
 | -------------------------------- | ---------------------------------------------------------------- |
@@ -52,9 +51,9 @@ or bdd-coder: it lists other tasks, which breaks "1 delegation = 1 task"
 
 ## Phase 1b: Checklist Build
 
-Spawn **checklist-builder** ([Role](../roles/checklist-builder.md)) with `skill_dir`, `local_dir`, the routed input,
-`tasks_md` for a Task ID, and `directory` (repository root).
-It writes `<local_dir>/temp/tasks/<slug>-<adjective>-checklist.md`.
+Spawn **checklist-builder** ([Role](../roles/checklist-builder.md)) with `skill_dir`, `local_dir`, `temp_dir`,
+the routed input, `tasks_md` for a Task ID, and `directory` (repository root).
+It writes `<temp_dir>/tasks/<slug>-<adjective>-checklist.md`.
 
 When the path is returned (or given by `--checklist`), keep it as **CHECKLIST PATH**
 and write the [session entry](../session-resume.md#session-entry).

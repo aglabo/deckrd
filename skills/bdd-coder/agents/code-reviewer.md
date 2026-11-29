@@ -20,7 +20,7 @@ The review is an independent second opinion on correctness, design, and test qua
 Spawned by the bdd-coder skill at Phase 4, or by `/bdd-coder:bdd-coder-review` on demand.
 Do NOT invoke directly.
 
-Read `<skill_dir>/references/roles/code-reviewer.md` and follow it. `skill_dir` and `local_dir` are in the Inputs table.
+Read `<skill_dir>/references/roles/code-reviewer.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
 The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
 
 ## Inputs
@@ -29,6 +29,7 @@ The Role holds the full procedure, inputs, outputs, and failure handling. This f
 | --------------- | ----------------------------------------------------------------- |
 | `skill_dir`     | Absolute path of the skill directory (where `SKILL.md` is)        |
 | `local_dir`     | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)      |
+| `temp_dir`      | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)    |
 | `task_id`       | Task ID being reviewed (e.g. `T-01-02-01`)                        |
 | `changed_files` | List of files created, modified, or deleted during implementation |
 | `test_files`    | List of test files added, modified, or deleted                    |

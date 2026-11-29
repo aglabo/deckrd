@@ -64,6 +64,10 @@ Inside `/bdd-coder:bdd-coder`, Phase 4 already runs this review; invoking it man
 `local_dir` is the value of `DECKRD_LOCAL_DATA` (`.local/deckrd` by default), as an absolute path.
 Every `<local_dir>` below means this value.
 
+`temp_dir` is the value of the environment variable `DECKRD_LOCAL_TEMP`, as an absolute path.
+When it is not set, it is `<local_dir>/temp`. A relative value starts at the project root.
+Check the environment variable first. Every `<temp_dir>` below means this value.
+
 ### Step 1: Resolve review targets
 
 | Condition            | Command                                                                                                             |
@@ -107,7 +111,7 @@ If the resolved list is empty: report `No changes to review` with the resolution
 
 ### Step 2: Split into `changed_files` and `test_files`
 
-If `<local_dir>/temp/deckrd-work/env-profile.md` exists, follow its test-file convention.
+If `<temp_dir>/deckrd-work/env-profile.md` exists, follow its test-file convention.
 
 If it does not, fall back to the common conventions below and **state in the report which rule was used**:
 
@@ -120,17 +124,17 @@ If it does not, fall back to the common conventions below and **state in the rep
 
 ### Step 3: Resolve `task_id`
 
-Argument → the Target ID of the single `<local_dir>/temp/bdd-coder/<scope>/<Target ID>/bdd-todo.md` → `N/A`, in that order.
+Argument → the Target ID of the single `<temp_dir>/bdd-coder/<scope>/<Target ID>/bdd-todo.md` → `N/A`, in that order.
 If several `bdd-todo.md` files exist, the task is ambiguous: use `N/A`.
 
 `N/A` is normal, not an error: an aggregate review spanning several tasks has no single task ID.
 
 ### Step 4: Resolve `env_profile` and `coverage_cmd`
 
-| Input          | Resolution                                                           |
-| -------------- | -------------------------------------------------------------------- |
-| `env_profile`  | `<local_dir>/temp/deckrd-work/env-profile.md` if present, else `N/A` |
-| `coverage_cmd` | `--coverage-cmd` argument → coverage command in ENV PROFILE → `N/A`  |
+| Input          | Resolution                                                          |
+| -------------- | ------------------------------------------------------------------- |
+| `env_profile`  | `<temp_dir>/deckrd-work/env-profile.md` if present, else `N/A`      |
+| `coverage_cmd` | `--coverage-cmd` argument → coverage command in ENV PROFILE → `N/A` |
 
 Do NOT spawn explore-agent and do NOT define degraded behaviour here. When coverage is
 unavailable, code-reviewer applies its own fallback: CC-only classification reported as `cov=N/A`
@@ -142,6 +146,7 @@ Spawn **code-reviewer** with:
 
 - `skill_dir`: the bdd-coder skill directory (`../bdd-coder/` from this file), as an absolute path
 - `local_dir`: the value of `DECKRD_LOCAL_DATA` (`.local/deckrd`), as an absolute path
+- `temp_dir`: the temporary directory defined above, as an absolute path
 - `task_id`: resolved in Step 3
 - `changed_files`: implementation files from Step 2
 - `test_files`: test files from Step 2
