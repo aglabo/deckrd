@@ -31,14 +31,15 @@ Split only when one of these holds:
 | ----------------- | -------------------------------------------------------------------------------- |
 | `skill_dir`       | This skill directory (absolute path)                                             |
 | `local_dir`       | `DECKRD_LOCAL_DATA` (absolute path)                                              |
+| `temp_dir`        | The temporary directory defined in `SKILL.md` (absolute path)                    |
 | Target ID         | e.g. `T-01` (plus a Case range when the Target is split)                         |
 | Task description  | Full Given/When/Then of the Target's Cases from the checklist                    |
 | Quality gate cmds | Commands table from ENV PROFILE                                                  |
 | Checklist path    | CHECKLIST PATH                                                                   |
-| `progress_path`   | `<local_dir>/temp/bdd-coder/<scope>/<Target ID>/bdd-todo.md` (one per Target)    |
+| `progress_path`   | `<temp_dir>/bdd-coder/<scope>/<Target ID>/bdd-todo.md` (one per Target)          |
 | Prior state       | Split parts only: one-line summary of files changed so far. No earlier Case logs |
 
-`<scope>` is the `<ns>/<module>` directory of the task list under `<local_dir>/temp/tasklist/`;
+`<scope>` is the `<ns>/<module>` directory of the task list under `<temp_dir>/tasklist/`;
 for a task list with no module it is the task list's file name without `.tasklist.md`.
 
 Do NOT pass session-wide context, other Targets' information, Case logs of finished Cases, or session.json.

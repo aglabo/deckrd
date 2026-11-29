@@ -25,10 +25,11 @@ In a [multi-task run](multi-task-run.md), run Phase 4 once per item, over that i
 | --------------- | ------------------------------------------------------------------------------ |
 | `skill_dir`     | This skill directory (absolute path)                                           |
 | `local_dir`     | `DECKRD_LOCAL_DATA` (absolute path)                                            |
+| `temp_dir`      | The temporary directory defined in `SKILL.md` (absolute path)                  |
 | `task_id`       | The Task ID of this invocation, or `N/A` for multiple tasks                    |
 | `changed_files` | Implementation files from the session scope                                    |
 | `test_files`    | Test files from that same scope, split by the ENV PROFILE test-file convention |
-| `env_profile`   | `<local_dir>/temp/deckrd-work/env-profile.md`                                  |
+| `env_profile`   | `<temp_dir>/deckrd-work/env-profile.md`                                        |
 | `coverage_cmd`  | Coverage command from ENV PROFILE                                              |
 
 CRAP thresholds are defined in the Role. The per-task CRAP gate in [implementer.md](../roles/implementer.md)

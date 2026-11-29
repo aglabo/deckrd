@@ -47,11 +47,12 @@ description: bdd-coder の Phase ごとの実行内容、遷移条件、参照�
    `git status --porcelain=v1 --untracked-files=all` の各行からパス (3 文字目以降) を取り出す。
    リネーム行は旧パスと新パスの両方を入れる。空でもよい。
 2. **explore-agent** ([Role](roles/explorer.md)) を Spawn する。
-   渡す値: `skill_dir`, `local_dir`, `scope: pattern-detection`,
+   渡すパス: `skill_dir`, `local_dir`, `temp_dir`。
+   ほかに渡す値: `scope: pattern-detection`,
    `directory` (リポジトリルート。monorepo はサブパッケージルート),
    `focus: test-framework,build-tools,lint,type-check`
 3. 返された Commands 表を **ENV PROFILE** として保持する
-   (`<local_dir>/temp/deckrd-work/env-profile.md`)。
+   (`<temp_dir>/deckrd-work/env-profile.md`)。
 
 ## Phase 2: 依存関係分析
 
