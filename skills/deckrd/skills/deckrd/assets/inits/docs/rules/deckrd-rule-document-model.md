@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: ドキュメントモデル"
 description: "設計チェーン・ID 採番・ドキュメント命名・ディレクトリ配置を定める統一モデル"
-version: 1.8.0
+version: 1.9.0
 ---
 
 <!-- textlint-disable
@@ -376,6 +376,13 @@ grep -rn "UD-<章コード>-<NNN>" --include=*.md docs/.deckrd/<namespace>/<modu
 その値に読み替える。`DECKRD_LOCAL_WORKSPACES` は常に `${DECKRD_LOCAL_DATA}/workspaces` であり、
 上書きできない。共通メモ層は `.local/deckrd/.gitignore` の許可リストで追跡されるため、
 `DECKRD_LOCAL_DATA` の外には置けない。
+
+`DECKRD_LOCAL_TEMP` の上書きは、スクリプトだけでなくコマンドとエージェントの手順にも適用する。
+オーケストレーターは、解決した絶対パスを `temp_dir` として委譲先に渡す。相対パスの値はプロジェクトルートを起点とする。
+上書きするときは、次の 2 点に注意する。
+
+- 一時ディレクトリを削除すると、`--resume` で作業を再開できない
+- プロジェクト内の別のディレクトリを指定する場合は、そのディレクトリを git の追跡対象から外す設定が別途必要になる
 
 ### 仕様書を分割する場合
 
