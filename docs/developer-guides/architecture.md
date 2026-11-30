@@ -179,11 +179,17 @@ Session State (.local/deckrd/session.json)
 ### BDD Implementation Workflow (bdd-coder)
 
 ```text
-tasks.md
+tasks.md or natural-language request
     ↓
-/bdd-coder:bdd-coder <task-id>
+/bdd-coder:bdd-coder <task-id | instruction>  (orchestrator)
     ↓
-checklist-builder → implementation checklist
+id-manager → Task IDs
+    ↓
+tasklist-builder → task list
+    ↓
+checklist-builder → implementation checklist of one item
+    ↓
+bdd-coder agent
     ↓
 RED: Write failing test
     ↓
@@ -192,6 +198,8 @@ GREEN: Minimal implementation
 REFACTOR: Clean up
     ↓
 Quality Gates (test / lint / type-check)
+    ↓
+Code Review (code-reviewer)
 ```
 
 ### Issue-Driven Workflow (IDD Framework)

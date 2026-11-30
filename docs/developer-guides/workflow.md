@@ -99,6 +99,11 @@ See [Deckrd Commands Reference](./deckrd-commands.md) for detailed command docum
 # Contains: actionable task list, acceptance criteria
 ```
 
+If the bdd-coder plugin is installed, the command also creates a detailed task list for each Target (`T-XX`)
+after the Verification Gate passes. It creates no checklist.
+If the plugin is not installed, the command shows a notice that no detailed task list was generated, and why,
+and still finishes successfully.
+
 #### 6. Check Status
 
 ```bash
@@ -139,18 +144,39 @@ Implement tasks from `tasks.md` using a strict Red-Green-Refactor BDD cycle.
 ```bash
 # Implement a single task
 /bdd-coder:bdd-coder T01-01
-
-# The skill automatically:
-# 1. Builds an implementation checklist (checklist-builder agent)
-# 2. Executes RED → GREEN → REFACTOR per test assertion
-# 3. Runs quality gates (test / lint / type-check)
 ```
+
+A natural-language input or a Task ID input passes through these in order:
+
+```text
+bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder -> bdd-coder agent
+```
+
+- bdd-coder (orchestrator): interprets a natural-language request, asks the user, and splits it into Targets and Scenarios.
+  It selects one task-list item and passes only that item on.
+- id-manager: resolves a Task ID against `tasks.md`, or reserves and assigns `N-` IDs to natural-language tasks.
+- tasklist-builder: lists the tasks as a task list, and decides the `<scope>` and checklist path of each item.
+- checklist-builder: creates and reviews the checklist of one item.
+- bdd-coder agent: runs RED → GREEN → REFACTOR per test assertion.
+
+After the agent finishes, the orchestrator runs the quality gates (test / lint / type-check) and a code review.
+
+Only two inputs skip all of id-manager, tasklist-builder, and checklist-builder:
+`--checklist <path>`, and `--resume` with a recorded checklist.
+`--tasklist <path>` does not skip all three: a `source: natural-language` task list skips id-manager only.
+
+### Task IDs
+
+- `T-` IDs are the IDs of tasks in `tasks.md`.
+- `N-` IDs identify natural-language tasks, and are not written in `tasks.md`.
 
 ### Workflow Stages
 
-tasks.md → checklist → RED (failing test) → GREEN (minimal impl) → REFACTOR (clean up) → Quality Gates
+tasks.md or natural language → task list → checklist →
+RED (failing test) → GREEN (minimal impl) → REFACTOR (clean up) → Quality Gates → Code Review
 
-**Important**: Run one task at a time. Do not combine multiple tasks in one invocation.
+**Important**: One task per delegation. A range (`T01-01..03`) or `T01-*` runs its tasks one by one,
+with a separate delegation for each.
 
 ## IDD Framework Workflow: Execution and GitHub Integration
 
@@ -364,24 +390,24 @@ temp/idd/
 ### bdd-coder Working Files
 
 ```text
-.local/deckrd/temp/bdd-coder/
-└── <Target ID>/
-    └── bdd-todo.md            # BDD task progress tracking (one file per Target)
+<temp_dir>/tasklist/                           # Task lists (*.tasklist.md)
+<temp_dir>/checklist/<scope>/<ID>.checklist.md # One checklist per task
 ```
 
-### Migrating Old Working Files
+`<temp_dir>` defaults to `.local/deckrd/temp`. The `DECKRD_LOCAL_TEMP` environment variable overrides it.
 
-Working files used to live under `temp/deckrd-work/`, `temp/tasks/` and
-`temp/bdd-coder/`. They now live under `.local/deckrd/temp/`.
+Progress is recorded in the `## Progress` section of each checklist.
+There is no separate progress file.
+The same section lists the files changed for the checklist, which scopes the code review across runs.
+A checklist is finished only after the write-back sets `write_back: done` in its frontmatter.
 
-No automatic migration is provided. Handle the old files as follows:
+The `bdd_coder` entry of `.local/deckrd/session.json` records the work in progress,
+including the task list and checklist in use. `--resume` continues from it.
 
-- `temp/deckrd-work/` and `temp/tasks/`: machine-generated and reproducible by re-running
-  the command that wrote them, so they can be deleted by hand at any time.
-- `temp/bdd-coder/bdd-todo.md`: the only resume checkpoint of an unfinished bdd-coder task.
-  Re-running the command does not restore its RED/GREEN/done state. If a task is still in
-  progress, move the file to `.local/deckrd/temp/bdd-coder/<scope>/<Target ID>/bdd-todo.md`; otherwise delete
-  it only after the task is complete.
+When the Cases of a task change in `tasks.md`, an unfinished checklist is rebuilt:
+unchanged Cases keep their progress, and changed or added Cases are implemented again.
+
+Old-format working files are not supported.
 
 ## Quality Assurance
 

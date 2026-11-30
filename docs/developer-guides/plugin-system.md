@@ -118,7 +118,7 @@ skills/{skill-name}/
   - bdd-coder-review (`/bdd-coder:bdd-coder-review`)
   - comment-review (`/bdd-coder:comment-review`)
 - Agents:
-  - tasklist-builder, checklist-builder, bdd-coder
+  - id-manager, tasklist-builder, checklist-builder, bdd-coder
   - code-reviewer, comment-refiner, explore-agent
 - Templates: Test templates per language
 - References: BDD cycle documentation
@@ -297,11 +297,39 @@ Steps live in the Role file `references/roles/explorer.md`.
 
 ### Agent Types in bdd-coder
 
+A natural-language input or a Task ID input passes through these in order:
+
+```text
+bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder -> bdd-coder agent
+```
+
+The orchestrator (the bdd-coder skill) interprets a natural-language request and asks the user.
+It then splits the request into Targets and Scenarios.
+These agents never spawn each other. In this flow, only the orchestrator spawns them.
+`/deckrd tasks` also launches id-manager and tasklist-builder to create detailed task lists.
+
+#### id-manager
+
+**Purpose**: Manages the Task IDs and `tasks.md`
+
+| Operation  | Responsibility                                                 | Changes `tasks.md` |
+| ---------- | -------------------------------------------------------------- | ------------------ |
+| `resolve`  | Expands a Task ID input into the tasks of `tasks.md`           | No                 |
+| `assign`   | Reserves and gives `N-` IDs to a natural-language request      | No                 |
+| `add-gaps` | Adds the gaps that checklist-builder reports as new `T-` tasks | Yes                |
+
+**Entry point**: bdd-coder skill Phase 1a (`resolve` or `assign`), before tasklist-builder.
+`add-gaps` runs in Phase 1b, only when checklist-builder reports gaps.
+`/deckrd tasks` is another entry point (`resolve`).
+Steps live in the Role file `references/roles/id-manager.md`. Never invoked directly by the user.
+
 #### tasklist-builder
 
-**Purpose**: Breaks a request or a tasks.md Target (`T-XX`) into a task list. Each item makes one checklist
+**Purpose**: Turns the tasks with IDs from id-manager into a task list. Each item makes one checklist.
+It also decides the `<scope>` and the checklist path of each item.
 
-**Entry point**: bdd-coder skill Phase 1a, before checklist-builder.
+**Entry point**: bdd-coder skill Phase 1a, after id-manager and before checklist-builder.
+`/deckrd tasks` is another entry point, after id-manager.
 Writes `<temp_dir>/tasklist/<ns>/<module>/<name>.tasklist.md`.
 Example: `<temp_dir>/tasklist/deckrd/libs/T-01.tasklist.md`.
 A natural-language request goes under the active module's directory.
@@ -311,8 +339,12 @@ Steps live in the Role file `references/roles/tasklist-builder.md`. Never invoke
 
 #### checklist-builder
 
-**Purpose**: Converts natural-language instructions into BDD implementation checklists
+**Purpose**: Creates and reviews the Cases of one task-list item as a BDD implementation checklist
 
+**Entry point**: bdd-coder skill Phase 1b, after tasklist-builder.
+Writes the checklist to the path that it receives.
+It rebuilds an unfinished checklist whose Cases changed in `tasks.md`.
+Unchanged Cases keep their progress.
 Steps live in the Role file `references/roles/checklist-builder.md`.
 
 #### bdd-coder
