@@ -25,6 +25,9 @@ description: Invocation examples, when to use each form, and related documents
 
 # Review with an explicit task ID and coverage command
 /bdd-coder:bdd-coder-review T-01-02-01 --coverage-cmd "pnpm run test:coverage"
+
+# Review with the task ID of a natural-language task (N- form)
+/bdd-coder:bdd-coder-review N-03-01-02
 ```
 
 ## When to Use
@@ -37,8 +40,24 @@ description: Invocation examples, when to use each form, and related documents
 
 Inside `/bdd-coder:bdd-coder`, Phase 4 already runs this review; invoking it manually is unnecessary there.
 
+## `task_id` Resolution
+
+The `task_id` in the report header is resolved as follows:
+
+Argument → `<ID>` from the file name `<ID>.checklist.md` of `bdd_coder.checklist` in `<local_dir>/session.json`
+→ `N/A`, in that order.
+
+`<local_dir>` is the value of `DECKRD_LOCAL_DATA` (`.local/deckrd` by default), as an absolute path.
+
+`<ID>` is a `T-XX-YY[-ZZ]` or `N-XX-YY[-ZZ]` ID (`-ZZ` is optional).
+Without the argument, use `N/A` if `session.json` or its `bdd_coder` key is missing, `checklist` is `null`,
+or the file name does not have this form.
+
+`N/A` is normal, not an error: an aggregate review spanning several tasks has no single task ID.
+
 ## Reference
 
+- Task ID forms and checklist paths: [bdd-coder/references/checklist-paths.md](../../bdd-coder/references/checklist-paths.md)
 - Role: [roles/code-reviewer.md](../../bdd-coder/references/roles/code-reviewer.md)
 - CRAP formula and thresholds: [bdd-coder/assets/test-quality.md](../../bdd-coder/assets/test-quality.md)
 - Phase 4 in the BDD flow: [bdd-coder/references/phases/quality-gate.md](../../bdd-coder/references/phases/quality-gate.md)

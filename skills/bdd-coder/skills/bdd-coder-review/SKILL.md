@@ -52,12 +52,12 @@ Inside `/bdd-coder:bdd-coder`, Phase 4 already runs this review; invoking it man
 
 ### Arguments
 
-| Argument         | Required | Description                                                                          |
-| ---------------- | -------- | ------------------------------------------------------------------------------------ |
-| `task_id`        | No       | Task ID for the report header (e.g. `T-01-02-01`). Resolved automatically if omitted |
-| `--branch`       | No       | Review the whole branch (`<base>...HEAD`). Takes an optional base branch name        |
-| `<paths...>`     | No       | Explicit file paths to review. Overrides git-diff resolution                         |
-| `--coverage-cmd` | No       | Coverage command to use when ENV PROFILE has none                                    |
+| Argument         | Required | Description                                                                       |
+| ---------------- | -------- | --------------------------------------------------------------------------------- |
+| `task_id`        | No       | `T-`/`N-` ID for the report header (`T-01-02-01`, `N-03-01`). Resolved if omitted |
+| `--branch`       | No       | Review the whole branch (`<base>...HEAD`). Takes an optional base branch name     |
+| `<paths...>`     | No       | Explicit file paths to review. Overrides git-diff resolution                      |
+| `--coverage-cmd` | No       | Coverage command to use when ENV PROFILE has none                                 |
 
 ## Execution Steps
 
@@ -124,8 +124,11 @@ If it does not, fall back to the common conventions below and **state in the rep
 
 ### Step 3: Resolve `task_id`
 
-Argument → the Target ID of the single `<temp_dir>/bdd-coder/<scope>/<Target ID>/bdd-todo.md` → `N/A`, in that order.
-If several `bdd-todo.md` files exist, the task is ambiguous: use `N/A`.
+Argument → `<ID>` from the file name `<ID>.checklist.md` of `bdd_coder.checklist` in `<local_dir>/session.json`
+→ `N/A`, in that order. `<ID>` is a `T-XX-YY[-ZZ]` or `N-XX-YY[-ZZ]` ID (`-ZZ` is optional).
+Use `N/A` if `session.json` or its `bdd_coder` key is missing, `checklist` is `null`,
+or the file name does not have this form.
+For the ID forms and checklist paths, see [checklist-paths.md](../bdd-coder/references/checklist-paths.md).
 
 `N/A` is normal, not an error: an aggregate review spanning several tasks has no single task ID.
 
