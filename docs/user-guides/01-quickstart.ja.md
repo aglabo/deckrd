@@ -72,10 +72,19 @@ deckrd は **Goals → Requirements → Specifications → Implementation → Ta
 > git に無視されます。`/deckrd update` で `[local-deckrd] .gitignore (workspaces rule)` と表示された場合は、
 > `/deckrd update --update` を実行して workspaces ルールを `.gitignore` の末尾に追記してください。
 >
-> **旧作業ファイルの移行:** 作業ファイルの置き場所は `temp/deckrd-work/`・`temp/tasks/`・`temp/bdd-coder/` から
-> `.local/deckrd/temp/` に移りました。自動移行はありません。`temp/deckrd-work/` と `temp/tasks/` は
-> コマンドを再実行すれば再生成できるため、削除して構いません。作業途中の bdd-coder タスクがある場合だけ、
-> `temp/bdd-coder/bdd-todo.md` を `.local/deckrd/temp/bdd-coder/<scope>/<Target ID>/bdd-todo.md` へ移動してください。
+> 旧形式の作業ファイルはサポートしません。
+> bdd-coder を更新したら、旧形式のタスクリストを削除してください。残っていると、実行が `invalid-input` で終了します。
+> 旧形式のファイルは `- Task ID:` の行がなく、次のコマンドで一覧できます。
+> `DECKRD_LOCAL_TEMP` を設定している場合は、パスを置き換えてください。
+>
+> ```bash
+> grep -rL --include='*.tasklist.md' -e '- Task ID:' .local/deckrd/temp/tasklist
+> ```
+>
+> - Task ID のリスト (`T-01.tasklist.md` など): 削除後に Task ID を指定して実行すると作り直されます。
+>   完了状態は `tasks.md` のチェックから判定します。`--resume` は使えません。
+> - 自然言語のリスト: 未完了の項目は復元できません。
+>   必要な `Handoff` の内容を控えてから削除し、依頼し直してください。
 >
 > **Codex CLI:** `/deckrd:deckrd-review` と bdd-coder のコードレビューは、Codex CLI (`codex exec`) を直接呼び出します。
 > codex-mcp サーバー (`codex mcp-server`) は使えなくなりました。これらのレビューを使う場合は、次の手順で準備してください。
@@ -196,6 +205,12 @@ HTTP クライアントにリトライ機能を追加したい。
 
 - `tasks/tasks.md` — タスク一覧
 
+**詳細タスクリスト:**
+
+bdd-coder プラグインがインストールされていれば、Verification Gate の合格後に、Target (`T-XX`) ごとに詳細タスクリストも作成します。
+チェックリストは作成しません。
+プラグインがない場合は、詳細タスクリストを作成しなかったことと理由を通知し、コマンドは正常に終了します。
+
 **タスク ID 形式:**
 
 ```text
@@ -223,15 +238,21 @@ T-<Target>-<Scenario>-<Case>
 
 `/bdd-coder:bdd-coder` スキルはオーケストレーター専用です。BDD 実装（Red → Green → Refactor）は **bdd-coder** エージェントに委譲します。
 
-| Phase   | 内容                                                    |
-| ------- | ------------------------------------------------------- |
-| Phase 0 | 開発環境検出（言語・テストフレームワーク・lint 設定）   |
-| Phase 1 | tasks.md・チェックリストからタスク情報取得              |
-| Phase 2 | タスク間の依存関係分析（直列 / 並列グループ分類）       |
-| Phase 3 | bdd-coder に委譲して BDD 実装（Red → Green → Refactor） |
-| Phase 4 | 全体品質ゲート（lint + 型チェック + テスト）            |
-| Phase 5 | 完了確認（チェックリスト全項目）                        |
-| Phase 6 | セッション終了（コミットはユーザーが手動実施）          |
+自然言語の指示と Task ID は、次の順で処理します。
+
+```text
+bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder -> bdd-coder agent
+```
+
+| Phase   | 内容                                                                                         |
+| ------- | -------------------------------------------------------------------------------------------- |
+| Phase 0 | 開発環境検出（言語・テストフレームワーク・lint 設定）                                        |
+| Phase 1 | id-manager → tasklist-builder → checklist-builder の順でタスクを解決し、チェックリストを生成 |
+| Phase 2 | タスク間の依存関係分析（直列 / 並列グループ分類）                                            |
+| Phase 3 | bdd-coder に委譲して BDD 実装（Red → Green → Refactor）                                      |
+| Phase 4 | 全体品質ゲート（lint + 型チェック + テスト）とコードレビュー                                 |
+| Phase 5 | 完了確認（チェックリスト全項目）                                                             |
+| Phase 6 | セッション終了（コミットはユーザーが手動実施）                                               |
 
 > **原則:** bdd-coder は 1 タスクずつ起動。複数タスクの同時実装は NG。
 
