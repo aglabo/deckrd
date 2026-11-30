@@ -93,11 +93,13 @@ not `--resume`: only that run reads `tasks.md` again for a recorded checklist an
 
 ### Unexpected files
 
-Before an item starts, record each path of `git status --porcelain=v1 --untracked-files=all`, with the
-`git hash-object` value of each file that exists. After Phase 4 passes and before Phase 5, record them again.
-A path that is new, gone, or has another hash changed during this item.
-When such a path is one that the item should not touch, stop. Changes made before the item started,
-by the user or by earlier items, are in the first record, so they alone do not stop the run.
+Just before the first Phase 3 delegation of an item, record each path of
+`git status --porcelain=v1 --untracked-files=all`, with the `git hash-object` value of each file that exists.
+Take this first record after Phase 1b, including its [Gaps](tasklist-checklist.md#gaps) steps,
+and also when a resumed item skips Phase 1b. After Phase 4 passes and before Phase 5, record them again.
+A path that is new, gone, or has another hash changed after the first record.
+When such a path is one that the item should not touch, stop. Changes made before the first record
+do not stop the run on their own. They come from the user, earlier items, or `add-gaps` in Phase 1b.
 The Phase 5 write-backs come after this check.
 
 ## Stop on failure
