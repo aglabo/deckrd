@@ -70,8 +70,9 @@ Every other key is kept.
 
 ### `bdd_coder` (written by bdd-coder)
 
-The bdd-coder skill adds this entry when it builds a task list or a checklist.
-`/bdd-coder:bdd-coder --resume` reads it to restore an interrupted session.
+The bdd-coder skill records its work in progress here.
+It writes the entry when it selects a task list item or receives a checklist path.
+`/bdd-coder:bdd-coder --resume` reads it to continue that work.
 deckrd commands do not read or write it. They must keep it when they rewrite `session.json`.
 
 ```json
@@ -79,20 +80,24 @@ deckrd commands do not read or write it. They must keep it when they rewrite `se
   "bdd_coder": {
     "tasklist": "<temp_dir>/tasklist/deckrd/libs/T-01.tasklist.md",
     "item": "L-02",
-    "checklist": "<temp_dir>/tasks/parse-config-calm-checklist.md",
+    "checklist": "<temp_dir>/checklist/deckrd/libs/T-01-02.checklist.md",
+    "queue": null,
+    "index": null,
     "status": "in-progress",
     "updated_at": "2026-11-09T00:00:00Z"
   }
 }
 ```
 
-| Field                  | Type           | Description                                 |
-| ---------------------- | -------------- | ------------------------------------------- |
-| `bdd_coder.tasklist`   | string \| null | Task list in use (starts with `<temp_dir>`) |
-| `bdd_coder.item`       | string \| null | Selected task list item (`L-XX`)            |
-| `bdd_coder.checklist`  | string \| null | Checklist in use (starts with `<temp_dir>`) |
-| `bdd_coder.status`     | string         | `in-progress` or `done`                     |
-| `bdd_coder.updated_at` | string         | UTC timestamp of the last write             |
+| Field                  | Type           | Description                                                                                         |
+| ---------------------- | -------------- | --------------------------------------------------------------------------------------------------- |
+| `bdd_coder.tasklist`   | string \| null | Task list in use (starts with `<temp_dir>`); `null` when no task list is used                       |
+| `bdd_coder.item`       | string \| null | Selected task list item (`L-XX`), in a multi-task run the one being run; `null` without a task list |
+| `bdd_coder.checklist`  | string \| null | Checklist in use (starts with `<temp_dir>`); `null` until the path is known                         |
+| `bdd_coder.queue`      | array \| null  | Multi-task run only: item IDs to run, in order; `null` otherwise                                    |
+| `bdd_coder.index`      | number \| null | Multi-task run only: 0-based position in `queue` of the item being run; `null` otherwise            |
+| `bdd_coder.status`     | string         | `in-progress`, or `done` when every case is complete (in a multi-task run, of the last queue item)  |
+| `bdd_coder.updated_at` | string         | UTC timestamp of the last write                                                                     |
 
 Write rules and the resume procedure: bdd-coder `references/session-resume.md`.
 
