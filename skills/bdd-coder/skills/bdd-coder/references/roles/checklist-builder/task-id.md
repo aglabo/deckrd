@@ -78,7 +78,7 @@ Do not add a [gap](review.md#gaps) to the checklist, and do not edit `tasks_md`.
 A case that any Case of `tasks_md` already covers is not a gap.
 
 Give each gap a concrete Input and Expected, with no abstract placeholder.
-For a spec gap, take them from the spec, and choose its `[<category>]` from the [5 categories](build.md#wbs-100-ルールと-mece-原則)
+For a spec gap, take them from the spec, and choose its `[<category>]` from the [5 categories](build.md#wbs-100-rule-and-mece-principle)
 by the nature of the Input, such as `[異常]` for an invalid input.
 For a category gap, choose the happy path for `[正常]`, the most likely invalid input for `[異常]`,
 and a boundary value (empty input or maximum) for `[エッジケース]`.
@@ -97,14 +97,14 @@ Apply these to the [MECE Review](review.md#mece-review).
 
 ### Adjustments for a `T-` Task
 
-- 重複検出: `tasks_md` から取り込んだ Case は、統合と再採番の対象にしない。
-- 漏れ検出: `tasks_md` にある元の Target 全体で件数を数える。
-  別の Target にある Case でも、元の Target を補完すると記録されたものは件数に含める。
-  必須カテゴリが 0 件でも Case を追加せず、[Gaps of a `T-` Task](#gaps-of-a-t--task) に従って抜けとして報告する。
-- 入力表の行数チェック: 2 行以上の Case は [Multiple Inputs](#multiple-inputs) に従う。
+- Duplicate detection: do not merge or renumber Cases taken from `tasks_md`.
+- Missing-case detection: count over the whole original Target in `tasks_md`.
+  Also count a Case in another Target when it is recorded as supplementing the original Target.
+  Do not add a Case, even when a required category has 0 Cases. Report it as a gap as [Gaps of a `T-` Task](#gaps-of-a-t--task) says.
+- Input table row check: a Case with 2 or more rows follows [Multiple Inputs](#multiple-inputs).
 
 ### Adjustments for an `N-` Task
 
-- 漏れ検出: 必須カテゴリを確認せず、Case も追加しない ([Gaps of an `N-` Task](#gaps-of-an-n--task))。`GAPS` は出さない。
-- `N-XX-YY-ZZ` の項目の入力表の行数チェック: 2 行以上の Case は [Multiple Inputs](#multiple-inputs) に従う。
-- `N-XX-YY` の項目の入力表の行数チェック: Case の表が 2 行以上なら、入力ごとに Case を分け、次の空き Case ID を振る。Case を分けるのは、この項目だけとする。
+- Missing-case detection: do not check the required categories, and do not add Cases ([Gaps of an `N-` Task](#gaps-of-an-n--task)). Do not output `GAPS`.
+- Input table row check for an `N-XX-YY-ZZ` item: a Case with 2 or more rows follows [Multiple Inputs](#multiple-inputs).
+- Input table row check for an `N-XX-YY` item: when the table of a Case has 2 or more rows, split it into one Case per input, and assign the next free Case IDs. Only this item splits Cases.

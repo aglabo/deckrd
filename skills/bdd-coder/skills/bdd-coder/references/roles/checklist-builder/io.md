@@ -46,7 +46,7 @@ CHECKLIST: <checklist_path>
 TASKS: <count> targets, <count> scenarios, <count> cases
 COVERAGE: spec gaps=<N>, category gaps=<N>
 GAPS: <Scenario ID> [<category>] <Input> -> <Expected>
-HANDOFF: /bdd-coder --checklist <path>
+HANDOFF: /bdd-coder:bdd-coder --checklist <path>
 ```
 
 `<path>` is `checklist_path`.
@@ -71,7 +71,7 @@ If stopped because the checklist of the task was interrupted and is not stale, r
 
 ```bash
 INTERRUPTED: <checklist_path>
-HANDOFF: /bdd-coder --checklist <path>
+HANDOFF: /bdd-coder:bdd-coder --checklist <path>
 ```
 
 If stopped because a task lists multiple inputs in one Case, report one of these instead.

@@ -69,6 +69,11 @@ Use the template at:
 
 Fill in all `{{...}}` placeholders based on the analyzed task:
 
+The fixed text of the template is in English; keep it as it is.
+Write the values that you fill in (Scenario behaviors, Scenario names, and Case descriptions)
+in the document language (`lang` in `<local_dir>/session.json`).
+If `lang` is absent or `system`, use the language of the user and the task source.
+
 | Placeholder             | How to fill                                        |
 | ----------------------- | -------------------------------------------------- |
 | `{{TEST_TARGET_NAME}}`  | Exact function/method/class name to implement      |
@@ -101,47 +106,47 @@ Guidelines:
 - Append `-TF` items after every Scenario group; append `-CF` after all Scenarios.
   `-TF` uses the same Scenario ID and `-CF` the same Target ID: in the example above, they are `T-03-02-TF` and `T-03-CF`.
 
-## WBS 100% ルールと MECE 原則
+## WBS 100% Rule and MECE Principle
 
-生成するチェックリストは各階層で MECE (漏れなし・ダブり無し) でなければならない。
+The generated checklist must be MECE (mutually exclusive and collectively exhaustive: no gaps and no duplicates) at every level.
 
-**各階層の 100% ルール:**
+**The 100% rule at each level:**
 
-| 階層     | 100% ルールの意味                                                          |
-| -------- | -------------------------------------------------------------------------- |
-| Target   | 実装対象のすべての関数・クラスを T-XX または N-XX に割り当てる。漏れなし。 |
-| Scenario | 各 T-XX または N-XX の全振る舞いを Scenario として列挙する。重複なし。     |
-| Case     | 各 Scenario の全同値クラスを Case に割り当てる。重複なし。                 |
+| Level    | Meaning of the 100% rule                                                        |
+| -------- | ------------------------------------------------------------------------------- |
+| Target   | Assign every function and class to implement to a T-XX or N-XX. Leave none out. |
+| Scenario | List all behaviors of each T-XX or N-XX as Scenarios. No duplicates.            |
+| Case     | Assign all equivalence classes of each Scenario to Cases. No duplicates.        |
 
-**同値分割 + 境界値分析 (Case の MECE 化手順):**
+**Equivalence partitioning + boundary value analysis (how to make Cases MECE):**
 
-この手順で Case を作るのは `N-XX-YY` の項目だけとする。他の項目の Case は [Case IDs](task-id.md#case-ids) が決める。
+Create Cases with this procedure only for an `N-XX-YY` item. [Case IDs](task-id.md#case-ids) fixes the Cases of the other items.
 
-1. 関数の入力ドメインを **同値クラス** に分割する:
-   - 有効クラス: 期待どおりに動作する入力群 (複数の値域がある場合はクラスごとに分割)
-   - 無効クラス: 型違い / null / undefined / 空文字 / 範囲外など (クラスごとに 1 Case)
-2. 境界値: 各クラスの上限・下限・その±1 を Case として追加する
-3. 同じ同値クラスから 2 つ以上の Case を作らない (ME の保証)
-4. すべての同値クラスに Case が 1 つ以上あることを確認する (CE の保証)
+1. Split the input domain of the function into **equivalence classes**:
+   - Valid classes: groups of inputs that work as expected (when there are several value ranges, split per class)
+   - Invalid classes: wrong type / null / undefined / empty string / out of range, and so on (1 Case per class)
+2. Boundary values: add the upper limit, the lower limit, and their ±1 of each class as Cases
+3. Do not create 2 or more Cases from the same equivalence class (this guarantees ME)
+4. Confirm that every equivalence class has 1 or more Cases (this guarantees CE)
 
-**1 Case = 1 入力 (有効クラス・無効クラス共通):**
+**1 Case = 1 input (for both valid and invalid classes):**
 
-- 1 Case の Input/Expected 表は 1 行だけにする。入力が 2 つあれば、Case と Task ID を 2 つずつに分ける。
-- 振る舞いが起きてはならない入力 (対照ケース) は、独立した Case にする。
-- 集合全体の性質を 1 回で比べるアサーション (例: 全 ID が一意) は、その集合を 1 行の Input として書く。
-- Case を分ける規則は `N-XX-YY` の項目だけに適用する。`T-` と `N-XX-YY-ZZ` の項目は [Multiple Inputs](task-id.md#multiple-inputs) に従う。
+- The Input/Expected table of 1 Case has only 1 row. For 2 inputs, split them into 2 Cases with 2 Task IDs.
+- Make an input for which the behavior must not occur (a control case) a separate Case.
+- For an assertion that compares a property of a whole set at once (for example, all IDs are unique), write the set as one Input row.
+- The rule to split Cases applies only to an `N-XX-YY` item. `T-` and `N-XX-YY-ZZ` items follow [Multiple Inputs](task-id.md#multiple-inputs).
 
-**5 カテゴリ基準 (Case の分類ラベル):**
+**5 category criteria (Case classification labels):**
 
-| ラベル           | 対象                                                | 必須           |
-| ---------------- | --------------------------------------------------- | -------------- |
-| `[正常]`         | 有効入力の happy path (同値クラス × 境界値)         | 必須           |
-| `[異常]`         | 無効入力 / エラー状態 / 型違い / null / 空 / 過大   | 必須           |
-| `[エッジケース]` | 境界値 (min/max/min±1/max±1) 、特殊文字             | 必須           |
-| `[FN確認]`       | False-negative 確認 (実装を壊したとき RED になるか) | 対象がある場合 |
-| `[状態遷移]`     | 状態依存の振る舞い (初期→有効→終了、認可→非認可)    | 対象がある場合 |
+| Label            | Covers                                                                           | Required        |
+| ---------------- | -------------------------------------------------------------------------------- | --------------- |
+| `[正常]`         | Happy path with valid input (equivalence classes × boundary values)              | Required        |
+| `[異常]`         | Invalid input / error state / wrong type / null / empty / too large              | Required        |
+| `[エッジケース]` | Boundary values (min/max/min±1/max±1), special characters                        | Required        |
+| `[FN確認]`       | False-negative check (does the test turn RED when the implementation is broken?) | When applicable |
+| `[状態遷移]`     | State-dependent behavior (initial→active→closed, authorized→unauthorized)        | When applicable |
 
-`N-` の項目では必須カテゴリを確認せず、カテゴリを満たすための Case も追加しない。Scenario の分割は orchestrator が担当する。
+For an `N-` item, do not check the required categories, and do not add Cases to satisfy a category. The orchestrator is responsible for splitting Scenarios.
 
 ## Fill Progress
 

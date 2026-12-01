@@ -46,30 +46,30 @@ Skip this review for an `N-` task.
 
 ## MECE Review
 
-チェックリスト草稿を MECE (漏れなし・ダブり無し) の観点で検証する。
-各項目には、[MECE Review Adjustments](task-id.md#mece-review-adjustments) を適用する。
+Check the checklist draft from the MECE viewpoint (no gaps and no duplicates).
+Apply [MECE Review Adjustments](task-id.md#mece-review-adjustments) to each item.
 
-1. 重複検出 (ME チェック)
+1. Duplicate detection (ME check)
 
-   各 Target の Case 一覧を走査し、**同じ同値クラスを指す Case が複数ないか** を確認する。
-   `tasks_md` から取り込んだ Case は、[MECE Review Adjustments](task-id.md#mece-review-adjustments) に従い、統合と再採番の対象にしない。
-   その Case どうしが同じ同値クラスでも報告はせず、末尾の進行条件「重複がない」の対象から外して次の手順に進む。
+   Scan the Case list of each Target and check **whether several Cases point to the same equivalence class**.
+   As [MECE Review Adjustments](task-id.md#mece-review-adjustments) says, do not merge or renumber Cases taken from `tasks_md`.
+   Do not report such Cases, even when they share an equivalence class. Leave them out of the final proceed condition "no duplicates", and go to the next step.
 
-   - 同じ入力域を分割して 2 件以上に書いている場合 → 代表 1 件に統合し、残りを削除する
-   - 異なる Task ID でも Expected 値と入力の意味が同じ場合 → 統合する
-   - 統合後は次の空き Case ID を振り直す
-   - 統合した Case がある場合は、Task ID Mapping テーブルも更新する
+   - When the same input domain is split and written 2 or more times → merge into 1 representative and delete the rest
+   - When the Task IDs differ but the Expected value and the meaning of the input are the same → merge
+   - After merging, reassign the next free Case ID
+   - When you merged Cases, also update the Task ID Mapping table
 
-2. 漏れ検出 (CE チェック)
+2. Missing-case detection (CE check)
 
-   `T-` の項目では、[5 カテゴリ基準](build.md#wbs-100-ルールと-mece-原則) の必須カテゴリが 0 件の Target を検出する。
-   Case は追加せず、件数の数え方と報告は [Adjustments for a `T-` Task](task-id.md#adjustments-for-a-t--task) に従う。
-   `N-` の項目では漏れ検出をせず、Case も追加しない ([Adjustments for an `N-` Task](task-id.md#adjustments-for-an-n--task))。
+   For a `T-` item, detect a Target that has 0 Cases in a required category of the [5 category criteria](build.md#wbs-100-rule-and-mece-principle).
+   Do not add Cases. Count and report as [Adjustments for a `T-` Task](task-id.md#adjustments-for-a-t--task) says.
+   For an `N-` item, do not run this detection, and do not add Cases ([Adjustments for an `N-` Task](task-id.md#adjustments-for-an-n--task)).
 
-3. 入力表の行数チェック
+3. Input table row check
 
-   各 Case の Input/Expected 表が 1 行であることを確認する。
-   2 行以上の Case を分割するのは `N-XX-YY` の項目だけとする。`T-` と `N-XX-YY-ZZ` の項目は [Multiple Inputs](task-id.md#multiple-inputs) に従い `BLOCKED` にする。
+   Confirm that the Input/Expected table of each Case has 1 row.
+   Only an `N-XX-YY` item splits a Case with 2 or more rows. `T-` and `N-XX-YY-ZZ` items become `BLOCKED` as [Multiple Inputs](task-id.md#multiple-inputs) says.
 
-重複がなく、全 Case の入力表が 1 行なら [Fill Progress](build.md#fill-progress) に進む。
-`T-` の項目の必須カテゴリの抜けは、`GAPS` で報告すれば足り、進行を止めない。
+When there are no duplicates and the input table of every Case has 1 row, go to [Fill Progress](build.md#fill-progress).
+For a missing required category of a `T-` item, reporting it under `GAPS` is enough. It does not stop progress.
