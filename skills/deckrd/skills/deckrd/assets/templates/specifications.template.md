@@ -55,7 +55,7 @@ This specification cites them by UD-ID and does not redefine them.
 
 ### 2.3 External Design Summary
 
-> **Source**: Derived from the external design dialogue (Phase E) and user-confirmed design direction (Phase D).
+> **Source**: Derived from the external design dialogue (Phase 5) and user-confirmed design direction (Phase 4).
 
 #### Feature Decomposition
 

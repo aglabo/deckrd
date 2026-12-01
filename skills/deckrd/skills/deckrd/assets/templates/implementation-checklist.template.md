@@ -11,6 +11,7 @@ spec: specifications.md
   ja-technical-writing/sentence-length,
   ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
+<!-- Write the checklist text in Japanese unless a different document language is specified. -->
 
 > This document is the BDD execution checklist derived from tasks.md.
 > Each test case expands into Red-Green-Refactor cycle check items with unique task IDs.
@@ -30,15 +31,15 @@ spec: specifications.md
 > **Scenario** = a group of cases sharing the same behavioral contract from the specification.
 > **Case** = one concrete input-output pair that exercises that behavior.
 
-### 1.2 BDD サイクル凡例
+### 1.2 BDD Cycle Legend
 
-| フェーズ      | 記号  | 意味                                              |
-| ------------- | ----- | ------------------------------------------------- |
-| Red           | `-R`  | テストを先に書き、失敗することを確認する          |
-| Green         | `-G`  | テストが通る最小限の実装を行う                    |
-| Refactor      | `-F`  | 動作を変えずに個別実装コードを整理する            |
-| Test Refactor | `-TF` | Scenario 内の全 Case 完了後にテストを最適化       |
-| Code Refactor | `-CF` | Target 内の全 Scenario 完了後に実装コードを最適化 |
+| Phase         | Symbol | Meaning                                                                     |
+| ------------- | ------ | --------------------------------------------------------------------------- |
+| Red           | `-R`   | Write the test first and confirm that it fails                              |
+| Green         | `-G`   | Write the minimum implementation that makes the test pass                   |
+| Refactor      | `-F`   | Clean up the individual implementation code without changing behavior       |
+| Test Refactor | `-TF`  | Optimize the tests after all Cases in the Scenario are done                 |
+| Code Refactor | `-CF`  | Optimize the implementation code after all Scenarios in the Target are done |
 
 ---
 
@@ -49,21 +50,21 @@ T-01: {{TEST_TARGET_NAME}}
   T-01-01: [正常] {{SCENARIO_BEHAVIOR_1}}
     T-01-01-01: {{CASE_INPUT_EXAMPLE_1}}  (R/G/F)
     T-01-01-02: {{CASE_INPUT_EXAMPLE_2}}  (R/G/F)
-    T-01-01-TF: Scenario テストリファクタリング
+    T-01-01-TF: Scenario test refactoring
 
   T-01-02: [正常] {{SCENARIO_BEHAVIOR_2}}
     T-01-02-01: {{CASE_INPUT_EXAMPLE_1}}  (R/G/F)
-    T-01-02-TF: Scenario テストリファクタリング
+    T-01-02-TF: Scenario test refactoring
 
   T-01-03: [異常] {{SCENARIO_ERROR_BEHAVIOR}}
     T-01-03-01: {{CASE_ERROR_INPUT_EXAMPLE}}  (R/G/F)
-    T-01-03-TF: 異常系テストリファクタリング
+    T-01-03-TF: Error case test refactoring
 
   T-01-04: [エッジケース] {{SCENARIO_EDGE_BEHAVIOR}}
     T-01-04-01: {{CASE_EDGE_INPUT_EXAMPLE}}  (R/G/F)
-    T-01-04-TF: エッジケーステストリファクタリング
+    T-01-04-TF: Edge case test refactoring
 
-  T-01-CF: 実装コードリファクタリング
+  T-01-CF: Implementation code refactoring
 ```
 
 ---
@@ -80,9 +81,9 @@ T-01: {{TEST_TARGET_NAME}}
 | ---------------------------- | ------------------------------- |
 | `{{INPUT_STRING_EXAMPLE_1}}` | `{{EXPECTED_STRING_EXAMPLE_1}}` |
 
-- [ ] **[T-01-01-01-R] Red** : `{{FUNCTION_NAME}}({{INPUT_STRING_EXAMPLE_1}})` のテストを書き、失敗を確認する
-- [ ] **[T-01-01-01-G] Green** : テストが通る最小限の実装をする
-- [ ] **[T-01-01-01-F] Refactor** : 実装を整理し、テストが引き続き通ることを確認する
+- [ ] **[T-01-01-01-R] Red** : Write a test for `{{FUNCTION_NAME}}({{INPUT_STRING_EXAMPLE_1}})` and confirm that it fails
+- [ ] **[T-01-01-01-G] Green** : Write the minimum implementation that makes the test pass
+- [ ] **[T-01-01-01-F] Refactor** : Clean up the implementation and confirm that the tests still pass
 
 #### T-01-01-02 — {{CASE_DESCRIPTION_STRING_2}}
 
@@ -90,15 +91,15 @@ T-01: {{TEST_TARGET_NAME}}
 | ---------------------------- | ------------------------------- |
 | `{{INPUT_STRING_EXAMPLE_2}}` | `{{EXPECTED_STRING_EXAMPLE_2}}` |
 
-- [ ] **[T-01-01-02-R] Red** : `{{FUNCTION_NAME}}({{INPUT_STRING_EXAMPLE_2}})` のテストを書き、失敗を確認する
-- [ ] **[T-01-01-02-G] Green** : テストが通る最小限の実装をする
-- [ ] **[T-01-01-02-F] Refactor** : 実装を整理し、テストが引き続き通ることを確認する
+- [ ] **[T-01-01-02-R] Red** : Write a test for `{{FUNCTION_NAME}}({{INPUT_STRING_EXAMPLE_2}})` and confirm that it fails
+- [ ] **[T-01-01-02-G] Green** : Write the minimum implementation that makes the test pass
+- [ ] **[T-01-01-02-F] Refactor** : Clean up the implementation and confirm that the tests still pass
 
-#### T-01-01-TF — {{SCENARIO_BEHAVIOR_1}} テストリファクタリング
+#### T-01-01-TF — {{SCENARIO_BEHAVIOR_1}} test refactoring
 
-> T-01-01 の全 Case 完了後に実施する
+> Do this after all Cases in T-01-01 are done
 
-- [ ] **[T-01-01-TF] Test Refactor**: {{SCENARIO_BEHAVIOR_1}} テストケースの重複・冗長性を排除し、可読性を高める
+- [ ] **[T-01-01-TF] Test Refactor**: Remove duplication and redundancy from the {{SCENARIO_BEHAVIOR_1}} test cases and improve readability
 
 ---
 
@@ -112,15 +113,15 @@ T-01: {{TEST_TARGET_NAME}}
 | ---------------------------- | ------------------------------- |
 | `{{INPUT_STRING_EXAMPLE_1}}` | `{{EXPECTED_STRING_EXAMPLE_1}}` |
 
-- [ ] **[T-01-02-01-R] Red** : `{{FUNCTION_NAME}}({{INPUT_STRING_EXAMPLE_1}})` のテストを書き、失敗を確認する
-- [ ] **[T-01-02-01-G] Green** : テストが通る最小限の実装をする
-- [ ] **[T-01-02-01-F] Refactor** : 実装を整理し、テストが引き続き通ることを確認する
+- [ ] **[T-01-02-01-R] Red** : Write a test for `{{FUNCTION_NAME}}({{INPUT_STRING_EXAMPLE_1}})` and confirm that it fails
+- [ ] **[T-01-02-01-G] Green** : Write the minimum implementation that makes the test pass
+- [ ] **[T-01-02-01-F] Refactor** : Clean up the implementation and confirm that the tests still pass
 
-#### T-01-02-TF — {{SCENARIO_BEHAVIOR_2}} テストリファクタリング
+#### T-01-02-TF — {{SCENARIO_BEHAVIOR_2}} test refactoring
 
-> T-01-02 の全 Case 完了後に実施する
+> Do this after all Cases in T-01-02 are done
 
-- [ ] **[T-01-02-TF] Test Refactor**: {{SCENARIO_BEHAVIOR_2}} テストケースの重複・冗長性を排除し、可読性を高める
+- [ ] **[T-01-02-TF] Test Refactor**: Remove duplication and redundancy from the {{SCENARIO_BEHAVIOR_2}} test cases and improve readability
 
 ---
 
@@ -134,15 +135,15 @@ T-01: {{TEST_TARGET_NAME}}
 | -------------------------------- | ----------------------------------- |
 | `{{INPUT_ERROR_STRING_EXAMPLE}}` | `{{EXPECTED_ERROR_STRING_EXAMPLE}}` |
 
-- [ ] **[T-01-03-01-R] Red** : `{{FUNCTION_NAME}}({{INPUT_ERROR_STRING_EXAMPLE}})` のテストを書き、失敗を確認する
-- [ ] **[T-01-03-01-G] Green** : エラー処理を実装し、テストが通ることを確認する
-- [ ] **[T-01-03-01-F] Refactor** : エラー処理の実装を整理する
+- [ ] **[T-01-03-01-R] Red** : Write a test for `{{FUNCTION_NAME}}({{INPUT_ERROR_STRING_EXAMPLE}})` and confirm that it fails
+- [ ] **[T-01-03-01-G] Green** : Implement the error handling and confirm that the test passes
+- [ ] **[T-01-03-01-F] Refactor** : Clean up the error handling implementation
 
-#### T-01-03-TF — 異常系テストリファクタリング
+#### T-01-03-TF — Error case test refactoring
 
-> T-01-03 の全 Case 完了後に実施する
+> Do this after all Cases in T-01-03 are done
 
-- [ ] **[T-01-03-TF] Test Refactor**: 異常系テストケースの重複・冗長性を排除し、可読性を高める
+- [ ] **[T-01-03-TF] Test Refactor**: Remove duplication and redundancy from the error test cases and improve readability
 
 ---
 
@@ -156,23 +157,23 @@ T-01: {{TEST_TARGET_NAME}}
 | ------------------------------- | ---------------------------------- |
 | `{{INPUT_EDGE_STRING_EXAMPLE}}` | `{{EXPECTED_EDGE_STRING_EXAMPLE}}` |
 
-- [ ] **[T-01-04-01-R] Red** : `{{FUNCTION_NAME}}({{INPUT_EDGE_STRING_EXAMPLE}})` のテストを書き、失敗を確認する
-- [ ] **[T-01-04-01-G] Green** : エッジケースが正しく処理されることを確認する
-- [ ] **[T-01-04-01-F] Refactor** : エッジケース処理に特別な分岐がないことを確認し、整理する
+- [ ] **[T-01-04-01-R] Red** : Write a test for `{{FUNCTION_NAME}}({{INPUT_EDGE_STRING_EXAMPLE}})` and confirm that it fails
+- [ ] **[T-01-04-01-G] Green** : Confirm that the edge case is handled correctly
+- [ ] **[T-01-04-01-F] Refactor** : Confirm that the edge case handling has no special branch, and clean it up
 
-#### T-01-04-TF — エッジケーステストリファクタリング
+#### T-01-04-TF — Edge case test refactoring
 
-> T-01-04 の全 Case 完了後に実施する
+> Do this after all Cases in T-01-04 are done
 
-- [ ] **[T-01-04-TF] Test Refactor**: エッジケース系テストケースの重複・冗長性を排除し、可読性を高める
+- [ ] **[T-01-04-TF] Test Refactor**: Remove duplication and redundancy from the edge test cases and improve readability
 
 ---
 
-### T-01-CF — 実装コードリファクタリング
+### T-01-CF — Implementation code refactoring
 
-> 全 Scenario (T-01-01 〜 T-01-04) の完了後に実施する
+> Do this after all Scenarios (T-01-01 to T-01-04) are done
 
-- [ ] **[T-01-CF] Code Refactor**: 実装コード全体を見直し、重複排除・命名改善・構造最適化を行う。全テストが引き続き通ることを確認する
+- [ ] **[T-01-CF] Code Refactor**: Review the whole implementation code. Remove duplication, improve naming, and optimize the structure. Confirm that all tests still pass
 
 ---
 
@@ -182,14 +183,14 @@ T-01: {{TEST_TARGET_NAME}}
 | ---------- | ------------------- | -------------------------------- | ----------------------------------- | ------------- |
 | T-01-01-01 | 正常                | `{{INPUT_STRING_EXAMPLE_1}}`     | `{{EXPECTED_STRING_EXAMPLE_1}}`     | {{REQ_F_NNN}} |
 | T-01-01-02 | 正常                | `{{INPUT_STRING_EXAMPLE_2}}`     | `{{EXPECTED_STRING_EXAMPLE_2}}`     | {{REQ_F_NNN}} |
-| T-01-01-TF | 正常 (テスト整理)   | —                                | テスト最適化                        | —             |
+| T-01-01-TF | 正常 (テスト整理)   | —                                | Optimize tests                      | —             |
 | T-01-02-01 | 正常                | `{{INPUT_STRING_EXAMPLE_1}}`     | `{{EXPECTED_STRING_EXAMPLE_1}}`     | {{REQ_F_NNN}} |
-| T-01-02-TF | 正常 (テスト整理)   | —                                | テスト最適化                        | —             |
+| T-01-02-TF | 正常 (テスト整理)   | —                                | Optimize tests                      | —             |
 | T-01-03-01 | 異常                | `{{INPUT_ERROR_STRING_EXAMPLE}}` | `{{EXPECTED_ERROR_STRING_EXAMPLE}}` | {{REQ_F_NNN}} |
-| T-01-03-TF | 異常 (テスト整理)   | —                                | テスト最適化                        | —             |
+| T-01-03-TF | 異常 (テスト整理)   | —                                | Optimize tests                      | —             |
 | T-01-04-01 | エッジケース        | `{{INPUT_EDGE_STRING_EXAMPLE}}`  | `{{EXPECTED_EDGE_STRING_EXAMPLE}}`  | {{REQ_F_NNN}} |
-| T-01-04-TF | エッジ (テスト整理) | —                                | テスト最適化                        | —             |
-| T-01-CF    | 実装コード整理      | —                                | 実装コード最適化                    | —             |
+| T-01-04-TF | エッジ (テスト整理) | —                                | Optimize tests                      | —             |
+| T-01-CF    | 実装コード整理      | —                                | Optimize implementation code        | —             |
 
 ---
 

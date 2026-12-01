@@ -63,7 +63,7 @@ New requirements added to fill identified gaps.
 
 ## 5. Decision Records
 
-### DR-XX: {{DECISION_TITLE}}
+## DR-XX: {{DECISION_TITLE}} - {{YYYY-MM-DD HH:MM:SS}}
 
 **Phase**: review-harden
 **Status**: Accepted
@@ -76,10 +76,16 @@ New requirements added to fill identified gaps.
 
 {{DR_DECISION}}
 
+### Scope
+
+- Applies to: {{DR_SCOPE}}
+- Not decided here:
+  - {{NOT_DECIDED}} → {{DELEGATED_TO}}
+
 ### Alternatives Considered
 
-- Option A: {{OPTION_A}}
-- Option B: {{OPTION_B}}
+- {{OPTION_A}}. {{REJECTION_REASON_A}}
+- {{OPTION_B}}. {{REJECTION_REASON_B}}
 
 ### Rationale
 
@@ -91,6 +97,12 @@ New requirements added to fill identified gaps.
   - {{POSITIVE_CONSEQUENCE}}
 - Negative:
   - {{NEGATIVE_CONSEQUENCE}}
+- Revisit Trigger:
+  - {{REVISIT_TRIGGER}}
+
+### Related
+
+- {{RELATED_FILE}}: {{RELATED_ID}}
 
 ---
 
