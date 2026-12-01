@@ -19,7 +19,7 @@ write_back: pending
 
 ### 1.1 Task Hierarchy
 
-ID の接頭辞は `T-` (`tasks.md` のタスク) または `N-` (自然言語タスク) で、`task_id` の接頭辞に合わせる。
+The ID prefix is `T-` (a task in `tasks.md`) or `N-` (a natural-language task). Match the prefix of `task_id`.
 
 | Level    | ID Format    | Definition                                                           |
 | -------- | ------------ | -------------------------------------------------------------------- |
@@ -27,15 +27,15 @@ ID の接頭辞は `T-` (`tasks.md` のタスク) または `N-` (自然言語�
 | Scenario | `T-01-01`    | Specification behavior group (e.g. "Trim whitespace")                |
 | Case     | `T-01-01-01` | Concrete input-output example (e.g. `" Alice "` → `"Hello, Alice!"`) |
 
-### 1.2 BDD サイクル凡例
+### 1.2 BDD Cycle Legend
 
-| フェーズ      | 記号  | 意味                                             |
-| ------------- | ----- | ------------------------------------------------ |
-| Red           | `-R`  | テストを先に書き、失敗することを確認する         |
-| Green         | `-G`  | テストが通る最小限の実装を行う                   |
-| Refactor      | `-F`  | 動作を変えずに実装コードを整理する               |
-| Test Refactor | `-TF` | Scenario 内の全 Case 完了後にテストを最適化      |
-| Code Refactor | `-CF` | この文書の全 Scenario 完了後に実装コードを最適化 |
+| Phase         | Symbol | Meaning                                                                    |
+| ------------- | ------ | -------------------------------------------------------------------------- |
+| Red           | `-R`   | Write the test first and confirm that it fails                             |
+| Green         | `-G`   | Write the minimum implementation that makes the test pass                  |
+| Refactor      | `-F`   | Clean up the implementation code without changing behavior                 |
+| Test Refactor | `-TF`  | Optimize the tests after all Cases in the Scenario are done                |
+| Code Refactor | `-CF`  | Optimize the implementation code after all Scenarios in this file are done |
 
 ---
 
@@ -44,28 +44,28 @@ ID の接頭辞は `T-` (`tasks.md` のタスク) または `N-` (自然言語�
 ```text
 T-01: {{TEST_TARGET_NAME}}
   T-01-01: [正常] {{SCENARIO_BEHAVIOR_1}}
-    T-01-01-01: {{CASE_DESCRIPTION}}  (R/G/F)   ← 同値クラスごとに 1 Case
-    T-01-01-TF: Scenario テストリファクタリング
+    T-01-01-01: {{CASE_DESCRIPTION}}  (R/G/F)   ← 1 Case per equivalence class
+    T-01-01-TF: Scenario test refactoring
 
   T-01-02: [異常] {{SCENARIO_ERROR_BEHAVIOR}}
     T-01-02-01: {{CASE_ERROR_DESCRIPTION}}  (R/G/F)
-    T-01-02-TF: 異常系テストリファクタリング
+    T-01-02-TF: Error test refactoring
 
   T-01-03: [エッジケース] {{SCENARIO_EDGE_BEHAVIOR}}
     T-01-03-01: {{CASE_EDGE_DESCRIPTION}}  (R/G/F)
-    T-01-03-TF: エッジケーステストリファクタリング
+    T-01-03-TF: Edge case test refactoring
 
-  <!-- Optional: 対象に状態遷移がある場合のみ追加 -->
-  T-01-04: [FN確認] 実装破壊時に RED になること
+  <!-- Optional: add only when the target has state transitions -->
+  T-01-04: [FN確認] Turns RED when the implementation is broken
     T-01-04-01: {{CASE_FN_DESCRIPTION}}  (R/G/F)
-    T-01-04-TF: FN確認テストリファクタリング
+    T-01-04-TF: False-negative check test refactoring
 
-  <!-- Optional: 対象に状態依存の振る舞いがある場合のみ追加 -->
+  <!-- Optional: add only when the target has state-dependent behavior -->
   T-01-05: [状態遷移] {{SCENARIO_STATE_BEHAVIOR}}
     T-01-05-01: {{CASE_STATE_DESCRIPTION}}  (R/G/F)
-    T-01-05-TF: 状態遷移テストリファクタリング
+    T-01-05-TF: State transition test refactoring
 
-  T-01-CF: 実装コードリファクタリング
+  T-01-CF: Implementation code refactoring
 ```
 
 ---
@@ -80,15 +80,15 @@ T-01: {{TEST_TARGET_NAME}}
 | ------------------- | ---------------------- |
 | `{{INPUT_EXAMPLE}}` | `{{EXPECTED_EXAMPLE}}` |
 
-- [ ] **[T-01-01-01-R] Red** : `{{FUNCTION_NAME}}({{INPUT_EXAMPLE}})` のテストを書き、失敗を確認する
-- [ ] **[T-01-01-01-G] Green** : テストが通る最小限の実装をする
-- [ ] **[T-01-01-01-F] Refactor** : 実装を整理し、テストが引き続き通ることを確認する
+- [ ] **[T-01-01-01-R] Red** : Write a test for `{{FUNCTION_NAME}}({{INPUT_EXAMPLE}})`. Confirm that it fails
+- [ ] **[T-01-01-01-G] Green** : Write the minimum implementation that makes the test pass
+- [ ] **[T-01-01-01-F] Refactor** : Clean up the implementation and confirm that the tests still pass
 
-#### T-01-01-TF — {{SCENARIO_BEHAVIOR_1}} テストリファクタリング
+#### T-01-01-TF — {{SCENARIO_BEHAVIOR_1}} Test Refactoring
 
-> T-01-01 の全 Case 完了後に実施する
+> Do this after all Cases of T-01-01 are done
 
-- [ ] **[T-01-01-TF] Test Refactor**: テストケースの重複・冗長性を排除し、可読性を高める
+- [ ] **[T-01-01-TF] Test Refactor**: Remove duplicated and redundant test cases. Improve readability
 
 ---
 
@@ -100,15 +100,15 @@ T-01: {{TEST_TARGET_NAME}}
 | ------------------------- | ---------------------------- |
 | `{{INPUT_ERROR_EXAMPLE}}` | `{{EXPECTED_ERROR_EXAMPLE}}` |
 
-- [ ] **[T-01-02-01-R] Red** : `{{FUNCTION_NAME}}({{INPUT_ERROR_EXAMPLE}})` のテストを書き、失敗を確認する
-- [ ] **[T-01-02-01-G] Green** : エラー処理を実装し、テストが通ることを確認する
-- [ ] **[T-01-02-01-F] Refactor** : エラー処理の実装を整理する
+- [ ] **[T-01-02-01-R] Red** : Write a test for `{{FUNCTION_NAME}}({{INPUT_ERROR_EXAMPLE}})`. Confirm that it fails
+- [ ] **[T-01-02-01-G] Green** : Implement the error handling and confirm that the test passes
+- [ ] **[T-01-02-01-F] Refactor** : Clean up the error handling implementation
 
-#### T-01-02-TF — 異常系テストリファクタリング
+#### T-01-02-TF — Error Test Refactoring
 
-> T-01-02 の全 Case 完了後に実施する
+> Do this after all Cases of T-01-02 are done
 
-- [ ] **[T-01-02-TF] Test Refactor**: 異常系テストケースの重複・冗長性を排除し、可読性を高める
+- [ ] **[T-01-02-TF] Test Refactor**: Remove duplicated and redundant error test cases. Improve readability
 
 ---
 
@@ -120,47 +120,47 @@ T-01: {{TEST_TARGET_NAME}}
 | ------------------------ | --------------------------- |
 | `{{INPUT_EDGE_EXAMPLE}}` | `{{EXPECTED_EDGE_EXAMPLE}}` |
 
-- [ ] **[T-01-03-01-R] Red** : `{{FUNCTION_NAME}}({{INPUT_EDGE_EXAMPLE}})` のテストを書き、失敗を確認する
-- [ ] **[T-01-03-01-G] Green** : エッジケースが正しく処理されることを確認する
-- [ ] **[T-01-03-01-F] Refactor** : エッジケース処理を整理する
+- [ ] **[T-01-03-01-R] Red** : Write a test for `{{FUNCTION_NAME}}({{INPUT_EDGE_EXAMPLE}})`. Confirm that it fails
+- [ ] **[T-01-03-01-G] Green** : Confirm that the edge case is handled correctly
+- [ ] **[T-01-03-01-F] Refactor** : Clean up the edge case handling
 
-#### T-01-03-TF — エッジケーステストリファクタリング
+#### T-01-03-TF — Edge Case Test Refactoring
 
-> T-01-03 の全 Case 完了後に実施する
+> Do this after all Cases of T-01-03 are done
 
-- [ ] **[T-01-03-TF] Test Refactor**: エッジケース系テストケースの重複・冗長性を排除し、可読性を高める
+- [ ] **[T-01-03-TF] Test Refactor**: Remove duplicated and redundant edge case tests. Improve readability
 
 ---
 
-### T-01-CF — 実装コードリファクタリング
+### T-01-CF — Implementation Code Refactoring
 
-> 全 Scenario (T-01-01 〜 T-01-03) の完了後に実施する
+> Do this after all Scenarios (T-01-01 to T-01-03) are done
 
-- [ ] **[T-01-CF] Code Refactor**: 実装コード全体を見直し、重複排除・命名改善・構造最適化を行う。全テストが引き続き通ることを確認する
+- [ ] **[T-01-CF] Code Refactor**: Review all the implementation code. Remove duplication, improve names, and optimize the structure. Confirm that all tests still pass
 
 ---
 
 ## 4. Task ID Mapping
 
-| Task ID    | Category              | Input                     | Expected                     |
-| ---------- | --------------------- | ------------------------- | ---------------------------- |
-| T-01-01-01 | 正常                  | `{{INPUT_EXAMPLE}}`       | `{{EXPECTED_EXAMPLE}}`       |
-| T-01-01-TF | 正常 (テスト整理)     | —                         | テスト最適化                 |
-| T-01-02-01 | 異常                  | `{{INPUT_ERROR_EXAMPLE}}` | `{{EXPECTED_ERROR_EXAMPLE}}` |
-| T-01-02-TF | 異常 (テスト整理)     | —                         | テスト最適化                 |
-| T-01-03-01 | エッジケース          | `{{INPUT_EDGE_EXAMPLE}}`  | `{{EXPECTED_EDGE_EXAMPLE}}`  |
-| T-01-03-TF | エッジ (テスト整理)   | —                         | テスト最適化                 |
-| T-01-04-01 | FN確認 (任意)         | `{{INPUT_EXAMPLE}}`       | RED になること               |
-| T-01-04-TF | FN確認 (テスト整理)   | —                         | テスト最適化                 |
-| T-01-05-01 | 状態遷移 (任意)       | `{{INPUT_STATE_EXAMPLE}}` | `{{EXPECTED_STATE_EXAMPLE}}` |
-| T-01-05-TF | 状態遷移 (テスト整理) | —                         | テスト最適化                 |
-| T-01-CF    | 実装コード整理        | —                         | 実装コード最適化             |
+| Task ID    | Category                            | Input                     | Expected                     |
+| ---------- | ----------------------------------- | ------------------------- | ---------------------------- |
+| T-01-01-01 | Normal                              | `{{INPUT_EXAMPLE}}`       | `{{EXPECTED_EXAMPLE}}`       |
+| T-01-01-TF | Normal (test cleanup)               | —                         | Test optimization            |
+| T-01-02-01 | Error                               | `{{INPUT_ERROR_EXAMPLE}}` | `{{EXPECTED_ERROR_EXAMPLE}}` |
+| T-01-02-TF | Error (test cleanup)                | —                         | Test optimization            |
+| T-01-03-01 | Edge case                           | `{{INPUT_EDGE_EXAMPLE}}`  | `{{EXPECTED_EDGE_EXAMPLE}}`  |
+| T-01-03-TF | Edge (test cleanup)                 | —                         | Test optimization            |
+| T-01-04-01 | False-negative check (optional)     | `{{INPUT_EXAMPLE}}`       | Turns RED                    |
+| T-01-04-TF | False-negative check (test cleanup) | —                         | Test optimization            |
+| T-01-05-01 | State transition (optional)         | `{{INPUT_STATE_EXAMPLE}}` | `{{EXPECTED_STATE_EXAMPLE}}` |
+| T-01-05-TF | State transition (test cleanup)     | —                         | Test optimization            |
+| T-01-CF    | Implementation code cleanup         | —                         | Implementation optimization  |
 
 ---
 
 ## Source
 
-`T-` の項目だけが持つ。値は `case-hashes.sh` の出力とし、`tasks.md` との照合に使う。
+Only a `T-` item has this section. Each value is the output of `case-hashes.sh`. It is used to compare with `tasks.md`.
 
 | Case ID    | Hash                |
 | ---------- | ------------------- |
@@ -172,9 +172,9 @@ T-01: {{TEST_TARGET_NAME}}
 
 ## Progress
 
-`state:` の値は `todo` → `red` → `green` → `done` の順に進み、初期値は `todo` とする。
-チェックは `done` の行のみ `[x]` とし、それ以外は `[ ]` とする。
-行末の `changed` は、`tasks.md` の変更後にやり直す Case を表す。
+The `state:` value moves in the order `todo` → `red` → `green` → `done`. The initial value is `todo`.
+Check only the `done` rows with `[x]`. All other rows are `[ ]`.
+`changed` at the end of a row marks a Case to redo after a change in `tasks.md`.
 
 - [ ] [T-01-01-01] testCase1: {{CASE_DESCRIPTION}} state: todo
 - [ ] [T-01-02-01] testCase2: {{CASE_ERROR_DESCRIPTION}} state: todo
@@ -182,11 +182,12 @@ T-01: {{TEST_TARGET_NAME}}
 
 ### Changed Files
 
-実装で作成・変更・削除するファイルを、編集の前に `- <path>` で 1 行ずつ追記する。
+Before you edit a file, append it as a `- <path>` line.
+Do this for each file that the implementation creates, changes, or deletes.
 
 ### Case Log
 
-完了した Case ごとに 1 行を追記する。
+Append 1 row for each completed Case.
 
 | Case ID | RED | GREEN | REFACTOR |
 | ------- | --- | ----- | -------- |

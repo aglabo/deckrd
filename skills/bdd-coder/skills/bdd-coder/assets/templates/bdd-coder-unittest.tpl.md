@@ -4,7 +4,7 @@ description: >
   Reference template for bdd-coder test implementation.
   Covers append-first principle, 4-level test hierarchy, and RED-GREEN-REFACTOR patterns.
 meta:
-  author: atsushifx <https://github.com/atsuishifx>
+  author: atsushifx <https://github.com/atsushifx>
   license: MIT
 ---
 
@@ -111,7 +111,7 @@ describe('Given: runtime parameter provided', () => {
 
 **Before Starting**:
 
-- [ ] Read bdd-coder.md "Append-first principle" section
+- [ ] Read the "Append-first" rule in the Core Principles section of implementer.md
 - [ ] Understand Given/When/Then context matching
 - [ ] Review existing test patterns in project
 
