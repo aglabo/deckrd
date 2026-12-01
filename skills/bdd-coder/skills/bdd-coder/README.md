@@ -47,7 +47,7 @@ bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder 
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | 0     | 開発環境検出 (言語・テストフレームワーク・ツールコマンド)                                                                                                   | explore-agent                                     |
 | 1     | id-manager が ID を解決・採番 → tasklist-builder がタスクリストを生成 (1 項目 = 1 チェックリスト) → checklist-builder が選んだ 1 項目のチェックリストを生成 | id-manager → tasklist-builder → checklist-builder |
-| 2     | タスク依存関係分析 (直列/並列グループ分類)                                                                                                                  | orchestrator                                      |
+| 2     | タスク依存関係分析 (分割と実行順の決定。委譲は常に直列)                                                                                                     | orchestrator                                      |
 | 3     | BDD 実装 (Red → Green → Refactor を1アサーションずつ)                                                                                                       | bdd-coder agent                                   |
 | 4     | グローバル品質ゲート (Lint・型チェック・テスト・CRAP・コードレビュー)                                                                                       | orchestrator + code-reviewer                      |
 | 5     | 完了確認                                                                                                                                                    | orchestrator                                      |
