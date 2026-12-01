@@ -21,7 +21,7 @@ argument-hint: "<file_or_phase> [--focus completeness|risk|consistency|feasibili
 Invoke codex as an **independent critical reviewer** on any document.
 
 Codex acts as a critical reviewer: it challenges assumptions and surfaces blind spots
-from a different angle than Claude's primary analysis.
+from a different angle than the primary analysis.
 Use it after `/deckrd review`, before phase transitions, or when a design decision is unclear.
 Target is any document or deckrd phase.
 The final judgment always stays with the user (accept / reject / follow-up).
@@ -80,7 +80,7 @@ Read the resolved file content in full.
 
 ### Step 3: Build codex prompt
 
-1. `--focus` からテンプレートファイルを選ぶ。
+1. Choose the template file from `--focus`.
 
    | `--focus`      | File                                    |
    | -------------- | --------------------------------------- |
@@ -90,10 +90,10 @@ Read the resolved file content in full.
    | `consistency`  | `assets/prompts/consistency.prompt.md`  |
    | `feasibility`  | `assets/prompts/feasibility.prompt.md`  |
 
-2. そのファイルを Read し、`text` コードブロックの中身をそのまま使う。
-   記憶や推測でプロンプトを組み立ててはならない。
-3. `<target>` を Step 1 で解決したターゲット名に、
-   `<document content>` を Step 2 で読んだ本文に置換する。
+2. Read that file and use the content of its `text` code block as it is.
+   You MUST NOT build the prompt from memory or guesswork.
+3. Replace `<target>` with the target name resolved in Step 1.
+   Replace `<document content>` with the text read in Step 2.
 
 ### Step 4: Call codex and display result
 
@@ -239,5 +239,5 @@ Exit silently.
 
 ## Reference
 
-呼び出し例と focus の使い分けは [usage.md](references/usage.md) にあります。
-どの focus を選ぶか迷ったときに読んでください。
+Invocation examples and guidance on choosing a focus are in [usage.md](references/usage.md).
+Read it when you are not sure which focus to choose.
