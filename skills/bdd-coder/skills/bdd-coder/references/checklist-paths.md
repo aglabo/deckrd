@@ -91,6 +91,11 @@ Rows become `done` in Phase 3, before the quality gate and the write-back.
 Only Phase 5 sets `write_back: done` ([write-back](phases/write-back.md#step-4d-write-back-mark)),
 so a checklist without the key is not finished.
 
+A finished checklist is built again only when its task has work again, such as an added Case.
+The task then goes from done back to in progress: every `- [x]` Case of the task is unchecked, and implemented again.
+No hash is compared ([Replace a finished checklist](roles/checklist-builder/build.md#replace-a-finished-checklist),
+[Reopened tasks](phases/tasklist-checklist.md#reopened-tasks)).
+
 An interrupted checklist is not created again: the run continues with that file.
 The exception is a [stale](#stale-checklist) one, which checklist-builder rebuilds.
 A rebuild keeps the progress of the Cases that did not change

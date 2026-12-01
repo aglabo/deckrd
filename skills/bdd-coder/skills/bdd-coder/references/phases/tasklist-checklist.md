@@ -187,6 +187,26 @@ If checklist-builder reports `BLOCKED` (a Case lists more than one input), it wr
 
 In a multi-task run, the re-run is `--resume` ([Stop on failure](multi-task-run.md#stop-on-failure)).
 
+### Reopened tasks
+
+A task or a Case added to `tasks.md` turns done work back into work in progress.
+Run these steps for a `T-` item after checklist-builder returns the path, and before [Gaps](#gaps):
+
+1. When a `REPLACED` line comes with the path, uncheck each Case that it names, without any further condition.
+   Replace `<Case IDs>` with those IDs, separated by `|`:
+
+   ```bash
+   tmp="<temp_dir>/tasks-uncheck-$$.md"
+   sed -E 's/^([[:space:]]*)- \[[xX]\] (\*\*(<Case IDs>)\*\*)/\1- [ ] \2/' "<tasks_md>" >"$tmp" &&
+     cat "$tmp" >"<tasks_md>" && rm "$tmp"
+   ```
+
+   Tell the user which Cases were unchecked. When the command fails, report the error and end the session (Phase 6).
+2. In the Task Summary table of `tasks_md`, when the row of the item's Target is `done` and the Target has a
+   `- [ ]` Case line, set that row to `in progress`. This also covers an added Scenario.
+
+Change nothing else in `tasks.md`.
+
 ### Gaps
 
 When checklist-builder returns `GAPS` lines, make a task list for them in this order:
