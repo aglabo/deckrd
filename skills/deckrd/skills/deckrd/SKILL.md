@@ -135,7 +135,7 @@ Gate Rule: each command requires the previous command's document. No skipping.
 > `project` is project-scoped and can run any time. See [commands/project.md](references/commands/project.md).
 > `update` refreshes deployed assets and can run any time after `init`. See [commands/update.md](references/commands/update.md).
 > Full command list: [commands/index.md](references/commands/index.md)
-> Workflow overview: [workflow.md](references/workflow.md) — 経路を選ぶとき、呼び出し例を見たいとき
+> Workflow overview: [workflow.md](references/workflow.md) — read it when you choose a path or want to see call examples
 > Session management: [session.md](references/session.md)
-> DR writing guideline: [guidelines/decision-record-authoring.md](references/guidelines/decision-record-authoring.md) — DR を書く・レビューするとき
-> Troubleshooting: [troubleshooting.md](references/troubleshooting.md) — コマンドが失敗した / 順序ゲートに弾かれたとき
+> DR writing guideline: [guidelines/decision-record-authoring.md](references/guidelines/decision-record-authoring.md) — read it when you write or review a DR
+> Troubleshooting: [troubleshooting.md](references/troubleshooting.md) — read it when a command failed or the order gate rejected it
