@@ -1,45 +1,46 @@
 ---
-title: "Deckrd Rule: テストコード規約 (汎用)"
-description: "テストの階層・テーブル駆動・テストデータ・テスト ID・ファイル構成の規約"
-version: 3.1.2
+title: "Deckrd Rule: Test Code Guidelines (General)"
+description: "Rules for test hierarchy, table-driven tests, test data, test IDs, and file structure"
+version: 4.0.0
 ---
 
 <!-- textlint-disable
   ja-technical-writing/sentence-length,
   ja-technical-writing/max-comma,
+  ja-technical-writing/ja-no-mixed-period,
   -->
 
-## Deckrd Rule: テストコード規約 (汎用)
+## Deckrd Rule: Test Code Guidelines (General)
 
-TEST は設計チェーンの成果物とする。検証内容は TEST ドキュメントが定義するが
-（[ドキュメントモデル](deckrd-rule-document-model.md) 参照）、それを実装する
-テストコードの構造にも規約を置く。
+TEST is an artifact of the design chain. The TEST document defines what is verified
+(see [Document Model](deckrd-rule-document-model.md)), and the structure of the test code that
+implements it also has rules.
 
-言語・テストフレームワークは問わない。以下では説明のため BDD スタイルの
-`describe`/`it` を用いる。`context`/`test`、`Feature`/`Scenario`、
-テーブル駆動テストなど、各言語の同等構文に読み替えること。
+These rules apply to any language and test framework. For explanation, BDD-style
+`describe`/`it` is used below. Read it as the equivalent syntax of each language, such as
+`context`/`test`, `Feature`/`Scenario`, or table-driven tests.
 
-## 1. グループとケースの階層原則
+## 1. Hierarchy Principle for Groups and Cases
 
-- グループ (`describe` 相当) = 機能・シナリオのまとまり
-- ケース (`it` 相当) = 単一の振る舞いだけを検証する
+- Group (equivalent of `describe`) = a set of a feature or scenario
+- Case (equivalent of `it`) = verifies only a single behavior
 
-1 ケースが複数の振る舞いをまとめて検証すると、失敗時にどの振る舞いが壊れたのか
-テスト名から特定できなくなる。
+If one case verifies multiple behaviors together, the test name cannot identify which behavior
+broke when it fails.
 
-## 2. テーブル駆動テストのループ位置
+## 2. Loop Position in Table-Driven Tests
 
-**ケースを生成するループは、グループの内側・ケースの外側に置く。**
+**Put the loop that generates cases inside the group and outside the case.**
 
 ```text
-Good — ループがケースを生成する (失敗したケースが名前で特定できる)
+Good — the loop generates cases (a failed case can be identified by name)
 
   group "normalize"
     for (input, expected) in cases
       case "normalize({input}) -> {expected}"
         assert normalize(input) == expected
 
-Bad — ケースの内側でループする (どの入力で落ちたか分からない)
+Bad — loops inside the case (you cannot tell which input failed)
 
   group "normalize"
     case "all cases pass"
@@ -47,151 +48,161 @@ Bad — ケースの内側でループする (どの入力で落ちたか分か�
         assert normalize(input) == expected
 ```
 
-生成される各ケースの名前には、ケース識別子と入出力値を埋め込む。
-識別子の埋め込み方は [5.1 書式](#51-書式) の「表駆動・fixture テストの ID」に従う。
+Embed the case identifier and the input and output values in the name of each generated case.
+For how to embed the identifier, follow "IDs for Table-Driven and Fixture Tests" in [5.1 Format](#51-format).
 
-集合全体の性質を 1 回で比べるアサーション (例: 抽出した ID 列の重複が 0 件) は、
-ケースの内側のループに当たらない。Bad 例は、入力ごとの期待値をケースの内側で順に確かめる形を指す。
+An assertion that compares a property of the whole set at once (example: zero duplicates in the extracted
+ID list) does not count as a loop inside the case. The Bad example means a form that checks the expected
+value for each input one by one inside the case.
 
-## 3. テストデータの定義場所
+## 3. Where to Define Test Data
 
-テストデータ (ケース配列・フィクスチャ) は、テストケースの内側にも
-ファイルのトップレベルにも直書きしない。テストファイル内の内部ヘルパー領域に
-まとめて定義する。
+Do not write test data (case arrays, fixtures) directly inside a test case or at the top level of a
+file. Define it together in the internal helper area of the test file.
 
-- 内部ヘルパーであることが名前から分かるようにする
-  (言語の慣習に従う。例: 先頭アンダースコア、`private`、ローカルスコープ)
-- 同じデータを複数のグループが参照する場合も、定義は 1 箇所に保つ
+- Make it clear from the name that it is an internal helper
+  (follow the language's convention. Examples: leading underscore, `private`, local scope)
+- Even when multiple groups reference the same data, keep the definition in one place
 
-内部ヘルパーの命名は [Coding Guidelines](deckrd-rule-coding-guidelines.md) の
-「内部シンボルの命名」に従う。
+Name internal helpers according to 「内部シンボルの命名」 (Naming internal symbols) in the
+[Coding Guidelines](deckrd-rule-coding-guidelines.md).
 
-## 4. 階層と分類ラベル
+## 4. Hierarchy and Category Labels
 
-テストは 4 階層を基本とする。Given は省略し、対象 → 機能 → 分類 → ケースの順に整理する。
+Tests have 4 levels, in the order Given → When → Then → case.
 
-| 階層   | 内容                           | 名前の例                                             |
-| ------ | ------------------------------ | ---------------------------------------------------- |
-| 対象   | テスト対象のクラス・関数       | `GlobalConfig` / `normalize`                         |
-| 機能   | メソッド・機能の単位           | `<グループ ID>: getInstance`                         |
-| 分類   | 正常系 / 異常系 / エッジケース | `When: 正常系`                                       |
-| ケース | 単一の振る舞い                 | `[Normal] <テストケース ID>: 2 回目は同一参照を返す` |
+| Level | Content                                         | Name example                                         |
+| ----- | ----------------------------------------------- | ---------------------------------------------------- |
+| Given | The class or function under test, and its state | `Given: <グループ ID>: getInstance`                  |
+| When  | The action or input                             | `When: 2 回取得する`                                 |
+| Then  | The expected result                             | `Then: 同一のインスタンスになる`                     |
+| Case  | A single behavior                               | `[Normal] <テストケース ID>: 2 回目は同一参照を返す` |
 
-**機能階層のグループがテスト ID を宣言する。** 対象階層と分類階層のグループは
-ID を持たない（[5. テスト ID](#5-テスト-id) 参照）。
+(`<グループ ID>` = group ID, `<テストケース ID>` = test case ID)
 
-分類は 3 種類とし、ケース名の先頭に対応する prefix を付ける。
+**The Given group declares the group ID.** When and Then groups have no ID
+(see [5. Test IDs](#5-test-ids)).
+A target has only one group ID. When one target needs several Given groups, put them inside one group named
+`<グループ ID>: <名前>` (`<名前>` = name) that declares the ID. The Given groups inside it have no ID.
 
-| 分類         | 分類グループ名       | ケース名の prefix |
-| ------------ | -------------------- | ----------------- |
-| 正常系       | `When: 正常系`       | `[Normal]`        |
-| 異常系       | `When: 異常系`       | `[Error]`         |
-| エッジケース | `When: エッジケース` | `[Edge]`          |
+There are 3 categories, and the matching prefix goes at the start of the case name.
+
+| Category                  | Case name prefix |
+| ------------------------- | ---------------- |
+| 正常系 (normal cases)     | `[Normal]`       |
+| 異常系 (error cases)      | `[Error]`        |
+| エッジケース (edge cases) | `[Edge]`         |
 
 ```text
-group "GlobalConfig"                     -- 対象
-  group "T-CFG-GI: getInstance"          -- 機能（グループ ID を宣言する）
-    group "When: 正常系"                 -- 分類
+group "Given: T-CFG-GI: getInstance"     -- Given (declares the group ID)
+  group "When: 2 回取得する"             -- When
+    group "Then: 同一のインスタンスになる" -- Then
       case "[Normal] T-CFG-GI-01: 2 回の取得は同一参照を返す"
-    group "When: 異常系"
+  group "When: 不正な設定で取得する"
+    group "Then: 設定エラーになる"
       case "[Error] T-CFG-GI-04: 不正な設定 -> 設定エラーを送出する"
 ```
 
-分類が 1 種類しかない場合は分類階層を省略し、機能の直下にケースを置いてよい。
-その場合もケース名の prefix は省略しない。
+## 5. Test IDs
 
-対象が 1 個しかなく機能階層を別に立てない場合は、最上位のグループがグループ ID を持つ。
+IDs related to tests have 2 layers. Do not confuse them.
 
-## 5. テスト ID
+| Layer         | ID format  | Declared in                             | Referenced by                        |
+| ------------- | ---------- | --------------------------------------- | ------------------------------------ |
+| TEST document | `TEST-XXX` | Frontmatter of `test-NNN-<slug>.md`     | Design chain, commit body            |
+| Test code     | `T-...`    | Group names and case names in test code | Test run results, TEST document body |
 
-テストに関わる ID は 2 層ある。混同してはならない。
+For `TEST-XXX` numbering, the [Document Model](deckrd-rule-document-model.md) is correct.
+The Test ID that a commit body references is `TEST-XXX`, not the test ID of this section.
+One `TEST-XXX` bundles multiple test IDs.
 
-| 層                | ID 書式    | 宣言場所                            | 参照するもの                          |
-| ----------------- | ---------- | ----------------------------------- | ------------------------------------- |
-| TEST ドキュメント | `TEST-XXX` | `test-NNN-<slug>.md` の frontmatter | 設計チェーン、コミット本文            |
-| テストコード      | `T-...`    | テストコードのグループ名・ケース名  | テスト実行結果、TEST ドキュメント本文 |
+The rules for test IDs in test code are shown below.
 
-`TEST-XXX` の採番は [ドキュメントモデル](deckrd-rule-document-model.md) が正とする。
-コミット本文が参照する Test ID は `TEST-XXX` であり、本節のテスト ID ではない。
-1 個の `TEST-XXX` は複数のテスト ID を束ねる。
+### 5.1 Format
 
-以下にテストコードのテスト ID の規約を示す。
-
-### 5.1 書式
-
-テスト ID はグループ ID とテストケース ID の 2 段からなる。
-**採番の単位はグループ ID であり、テストケース ID はその中の連番にすぎない。**
+A test ID has 2 levels: group ID and test case ID.
+**The unit of numbering is the group ID; the test case ID is only a sequence number within it.**
 
 ```text
-グループ ID       T-<scope>-<target>
-テストケース ID   T-<scope>-<target>-<連番>[-<枝番>]
+Group ID          T-<scope>-<target>
+Test case ID      T-<scope>-<target>-<連番>[-<枝番>]
 ```
 
-| セグメント | 内容                              | 一意性の範囲       |
-| ---------- | --------------------------------- | ------------------ |
-| `scope`    | モジュールが宣言する `test_scope` | 宣言リポジトリ全体 |
-| `target`   | テスト対象の関数・クラスの略語    | 宣言リポジトリ全体 |
-| 連番・枝番 | 2 桁ゼロ埋め                      | グループ内         |
+(`<連番>` = sequence number, `<枝番>` = branch number)
 
-- `scope` は大文字英数 2〜4 文字とする (規約であり、ID の検査は文字数を確かめない)
-- `target` は大文字英数とする
-- `scope` と `target` には数字を使ってよい（例: `T-CF2-GI2`）。
-  略語が既存のものと重複するときの打開策として使う
-- **グループ ID は機能階層のグループ名の先頭に置く。** 書式は `<グループ ID>: <名前>`
-- **ケース名の先頭に必ずテストケース ID を埋め込む。** 分類 prefix の直後に置く
-- **宣言は 1 行で書く。** 行の先頭にキーワード、その直後に題名の文字列リテラルを置き、題名に ID を含める。
-  例外として、`ts`・`js` の `it(` / `test(` と、`dart` の `test(` / `testWidgets(` に限り、題名の文字列リテラルを次の行から始めてよい
-  （条件は bdd-coder の `references/test-id-check-syntax.md` が定める）
-- `it.each` などの派生形は使わず、表駆動はループと枝番で書く。派生形の ID は機械検査の対象外となる
+| Segment                        | Content                                          | Uniqueness range               |
+| ------------------------------ | ------------------------------------------------ | ------------------------------ |
+| `scope`                        | The `test_scope` that the module declares        | The whole declaring repository |
+| `target`                       | Abbreviation of the function or class under test | The whole declaring repository |
+| Sequence number, branch number | Zero-padded to 2 digits                          | Within the group               |
+
+- `scope` is 2 to 4 uppercase alphanumeric characters (this is a convention; the ID check does not check the length)
+- `target` is uppercase alphanumeric
+- Digits may be used in `scope` and `target` (example: `T-CF2-GI2`).
+  Use this to resolve a case where an abbreviation duplicates an existing one
+- **Put the group ID in the name of the group that declares it** (see [4](#4-hierarchy-and-category-labels)).
+  The format is `Given: <グループ ID>: <名前>`, or `<グループ ID>: <名前>` for a group that wraps several Given groups
+- **Always embed the test case ID at the start of the case name.** Put it right after the category prefix
+- **Write a declaration on one line.** Put the keyword at the start of the line, followed immediately by the title
+  string literal, and include the ID in the title.
+  As an exception, only for `it(` / `test(` in `ts` and `js`, and `test(` / `testWidgets(` in `dart`, the title string
+  literal may start on the next line
+  (the conditions are defined by `references/test-id-check-syntax.md` of bdd-coder)
+- Do not use derived forms such as `it.each`; write table-driven tests with a loop and branch numbers. IDs in derived
+  forms are not covered by the machine check
 
 ```text
-group "T-CFG-GI: getInstance"
+group "Given: T-CFG-GI: getInstance"
   case "[Normal] T-CFG-GI-01: 2 回の取得は同一参照を返す"
 ```
 
-#### 表駆動・fixture テストの ID
+#### IDs for Table-Driven and Fixture Tests
 
-表駆動・fixture テストは、**連番までを静的に埋め込み、枝番だけを変数で展開する。**
-ID 全体を変数で展開してはならない。ID がソースに現れないと、スクリプトで一意性を検査できない。
+In table-driven and fixture tests, **embed statically up to the sequence number, and expand only the branch number with
+a variable.**
+Do not expand the whole ID with a variable. If the ID does not appear in the source, a script cannot check uniqueness.
 
 ```text
-Good — 連番までが literal、枝番だけが変数
+Good — literal up to the sequence number; only the branch number is a variable
   for (branch, input, expected) in cases
     case "[Normal] T-CFG-GI-03-{branch}: normalize({input}) -> {expected}"
 
-Bad — ID 全体が変数 (ソースから ID を取り出せない)
+Bad — the whole ID is a variable (the ID cannot be extracted from the source)
   for (id, input, expected) in cases
     case "[Normal] {id}: normalize({input}) -> {expected}"
 ```
 
-- 1 つのテーブルは 1 つの連番を占める。同じ連番を別のケース・別のテーブルが使ってはならない
-- 枝番は 2 桁ゼロ埋めとし、テーブルの行ごとに異なる値を割り当てる
-- 一意性は連番までの ID で担保する。**枝番の有無は検査し、値の重複は検査しない。**
-  値の重複を検査しないのは変数が展開する枝番であり、固定値で書いた ID の重複はエラーになる
-- 有無の検査では、書かれたままの ID が次の形かを確かめる。末尾の `-` の後に変数が続くかは確かめない
+- One table takes one sequence number. Another case or another table must not use the same sequence number
+- Branch numbers are zero-padded to 2 digits, and each table row gets a different value
+- Uniqueness is guaranteed by the ID up to the sequence number. **The presence of the branch number is checked, but
+  duplicate values are not checked.**
+  The values not checked for duplication are branch numbers expanded by variables; duplicate IDs written with fixed
+  values are errors
+- The presence check confirms that the ID as written has the following form. It does not check whether a variable
+  follows the trailing `-`
 
   ```text
-  ループ外                       : T-([A-Z0-9]+-)+[A-Z0-9]+-?   末尾の - は任意
-  ループ内 (ts・js・dart の for) : T-([A-Z0-9]+-)+[A-Z0-9]+-    末尾の - が必須
+  Outside loops                    : T-([A-Z0-9]+-)+[A-Z0-9]+-?   the trailing - is optional
+  Inside loops (ts, js, dart for)  : T-([A-Z0-9]+-)+[A-Z0-9]+-    the trailing - is required
   ```
 
-- テストケース ID は、末尾の `-` を除いた部分が連番（と枝番）で終わる。
-  `-` の直後の英数字と `-` は ID の一部として読まれる
-- 検査が認識できるループの書き方には制限がある
-  （bdd-coder の `references/test-id-check-syntax.md` の「Loop blocks」と「Loop branch check」が定める）
+- A test case ID, excluding the trailing `-`, ends with the sequence number (and branch number).
+  Alphanumerics and `-` right after a `-` are read as part of the ID
+- There are limits on the loop syntax the check can recognize
+  (defined by "Loop blocks" and "Loop branch check" in `references/test-id-check-syntax.md` of bdd-coder)
 
-同一対象を複数のレイヤで検証する場合は、レイヤごとに別の略語を割り当てる
-（例: unit を `GI`、integration を `GII`、functional を `GIF`）。
-**`target` は綴り全体で 1 個の略語とする。** 末尾の文字をレイヤの印として
-切り離してはならない。`CINI` は `CIN` + `I` ではなく `CINI` の 1 語とする。
+When you verify the same target at multiple layers, assign a different abbreviation to each layer
+(example: `GI` for unit, `GII` for integration, `GIF` for functional).
+**The whole spelling of `target` is one abbreviation.** Do not split off the last character as a layer
+mark. `CINI` is one word, `CINI`, not `CIN` + `I`.
 
-### 5.2 スコープはモジュールが宣言する
+### 5.2 Modules Declare the Scope
 
-`scope` を書くたびに未使用かを全テストから探してはならない。
-**モジュールが自分の `scope` を宣言し、テスト ID はその宣言から導く。**
+Do not search all tests to see whether a `scope` is unused every time you write one.
+**A module declares its own `scope`, and test IDs are derived from that declaration.**
 
-モジュールの `workspaces/module/module.md` が宣言を持つ
-（配置は [ドキュメントモデル](deckrd-rule-document-model.md) 参照）。
+The module's `workspaces/module/module.md` holds the declaration
+(for its location, see [Document Model](deckrd-rule-document-model.md)).
 
 ```yaml
 ---
@@ -202,20 +213,20 @@ owns:
 ---
 ```
 
-| フィールド   | 必須 | 内容                                                              |
-| ------------ | ---- | ----------------------------------------------------------------- |
-| `test_scope` | 必須 | テスト ID の第 1 セグメント。宣言リポジトリ内で一意               |
-| `owns`       | 必須 | このモジュールが所有するソース・テストのルート（glob 可・複数可） |
+| Field        | Required | Content                                                                           |
+| ------------ | -------- | --------------------------------------------------------------------------------- |
+| `test_scope` | Required | The first segment of the test ID. Unique within the declaring repository          |
+| `owns`       | Required | Roots of the sources and tests this module owns (globs allowed, multiple allowed) |
 
-`owns` を省いてはならない。所有関係が引けないと、どの `scope` でテストを書くかが決まらない。
-`test_scope` と `owns` は規約であり、テスト ID の検査は `module.md` を読まない。
+Do not omit `owns`. If ownership cannot be looked up, you cannot decide which `scope` to write a test with.
+`test_scope` and `owns` are conventions; the test ID check does not read `module.md`.
 
-本文にはモジュールの概要と、割り当て済みの `target` 略語の対応
-（例: `GI = getInstance`）を書く。**連番の台帳は書かない。**
-連番は実体から導出する（[6. テスト ID の機械検査](#6-テスト-id-の機械検査)）。
+In the body, write the module overview and the mapping of assigned `target` abbreviations
+(example: `GI = getInstance`). **Do not write a ledger of sequence numbers.**
+Derive sequence numbers from the actual code ([6. Machine Checks for Test IDs](#6-machine-checks-for-test-ids)).
 
-略語の対応は「テスト対象の略語」という見出しの下に、次の 2 列の表で書く。
-見出しと列は略語の検査が読むため、書式を変えてはならない。
+Write the abbreviation mapping as the following 2-column table under the heading 「テスト対象の略語」.
+The abbreviation check reads the heading and columns, so do not change the format.
 
 ```markdown
 ## テスト対象の略語
@@ -225,92 +236,94 @@ owns:
 | `GI` | `getInstance` |
 ```
 
-**略語は宣言リポジトリ全体で一意とする。** ほかのモジュールの略語表で宣言済みの略語を、新しい
-`module.md` で使ってはならない。重複するときは数字を足して別の綴りにする（`GI` → `GI2`）。
+**Abbreviations are unique across the whole declaring repository.** Do not use, in a new `module.md`,
+an abbreviation already declared in another module's abbreviation table. If it duplicates, add a digit to make a
+different spelling (`GI` → `GI2`).
 
-**表にはテストが使う略語を、綴りのまま 1 行ずつ書く。** `GI` を unit で、`GII` を
-integration で使っているなら、表は `GI` と `GII` の 2 行になる。綴りを分解して
-1 行にまとめてはならない（[5.1](#51-書式)）。
+**In the table, write each abbreviation that tests use, one per line, with its exact spelling.** If you use `GI` for
+unit and
+`GII` for integration, the table has 2 rows, `GI` and `GII`. Do not break down spellings and
+merge them into one row ([5.1](#51-format)).
 
-### 5.3 モジュールを持たないリポジトリ
+### 5.3 Repositories Without Modules
 
-Deckrd のモジュール構成を採らないリポジトリは、リポジトリに 1 本の宣言表を置く。
-フィールドの意味は `module.md` と同じであり、行が `module.md` 1 個分に対応する。
+A repository that does not use the Deckrd module structure keeps one declaration table for the repository.
+The meaning of the fields is the same as in `module.md`, and a row corresponds to one `module.md`.
 
-| `test_scope` | 対象               | `owns`          |
-| ------------ | ------------------ | --------------- |
-| `LIB`        | 共有ライブラリ     | `src/libs/**`   |
-| `CFG`        | 設定クラス         | `src/config/**` |
-| `CLI`        | コマンドライン入力 | `src/cli/**`    |
+| `test_scope` | Target              | `owns`          |
+| ------------ | ------------------- | --------------- |
+| `LIB`        | Shared library      | `src/libs/**`   |
+| `CFG`        | Configuration class | `src/config/**` |
+| `CLI`        | Command-line input  | `src/cli/**`    |
 
-宣言の置き場所が違うだけで、以降の規約は module.md の場合と同一とする。
-略語の検査は `module.md` の略語表を読むため、このリポジトリには適用しない。
+Only the location of the declaration differs; the rules that follow are the same as with module.md.
+The abbreviation check reads the abbreviation table in `module.md`, so it does not apply to such a repository.
 
-### 5.4 一意性の範囲
+### 5.4 Uniqueness Range
 
-**同一のテスト ID を 2 つ以上の宣言に割り当ててはならない。** テスト種別が違っても
-同じ制約がかかる。ID だけでテストを一意に特定できることを、この規則の目的とする。
+**Do not assign the same test ID to two or more declarations.** The same constraint applies even when the
+test types differ. The purpose of this rule is that the ID alone identifies a test uniquely.
 
-次の 3 つを守る。
+Keep the following 3 rules.
 
-| 規則         | 内容                                                                 | 検査       |
-| ------------ | -------------------------------------------------------------------- | ---------- |
-| ID の一意性  | グループ ID もテストケース ID も、リポジトリ内で 2 回宣言しない      | ID の検査  |
-| ケース所属   | テストケース ID は、同じファイルで直前に宣言したグループ ID で始まる | ID の検査  |
-| 略語の一意性 | `target` の略語は、プロジェクト内で一意とする                        | 略語の検査 |
+| Rule                    | Content                                                                                   | Check              |
+| ----------------------- | ----------------------------------------------------------------------------------------- | ------------------ |
+| ID uniqueness           | Neither a group ID nor a test case ID is declared twice in the repository                 | ID check           |
+| Case membership         | A test case ID starts with the group ID declared most recently before it in the same file | ID check           |
+| Abbreviation uniqueness | The `target` abbreviation is unique within the project                                    | Abbreviation check |
 
-`scope` にはモジュールの `test_scope` を使う。この対応は機械検査しない。
+Use the module's `test_scope` for `scope`. This correspondence is not machine-checked.
 
-`target` はファイル単位ではなくテスト対象の関数・クラス単位で決める。
-**1 個の `target` には 1 個のグループだけが対応する。** 同じ `target` を
-複数のグループが名乗ることはできない。
+Decide `target` per function or class under test, not per file.
+**Only one group corresponds to one `target`.** Multiple groups cannot claim the same `target`.
 
-ドキュメントコメントから他ファイルのテスト ID を参照するのは構わない。
-ここでいう「割り当て」とは、グループ名とケース名に書かれた ID だけを指す。
+It is fine to reference test IDs of other files from documentation comments.
+"Assignment" here means only the IDs written in group names and case names.
 
-## 6. テスト ID の機械検査
+## 6. Machine Checks for Test IDs
 
-prefix 一覧や ID 台帳を人手で維持してはならない。実体から導出する。
-この原則は [ドキュメントモデル](deckrd-rule-document-model.md) の重複検出と同じ考え方に従う。
-本節はテスト ID 固有の注意点だけを定める。
+Do not maintain a prefix list or ID ledger by hand. Derive them from the actual code.
+This principle follows the same idea as duplicate detection in the [Document Model](deckrd-rule-document-model.md).
+This section defines only the points specific to test IDs.
 
-| 検査       | 内容                                                   | 読むもの       | 実行する場面     |
-| ---------- | ------------------------------------------------------ | -------------- | ---------------- |
-| ID の検査  | ID の付与、ケース所属、ID の一意性、ループ内の枝番有無 | テストファイル | テストを書いた後 |
-| 略語の検査 | 略語がプロジェクト内で一意であること                   | `module.md`    | 略語を追加した後 |
+| Check              | Content                                                                      | Reads       | When to run                  |
+| ------------------ | ---------------------------------------------------------------------------- | ----------- | ---------------------------- |
+| ID check           | ID presence, case membership, ID uniqueness, branch number presence in loops | Test files  | After writing tests          |
+| Abbreviation check | Abbreviations are unique within the project                                  | `module.md` | After adding an abbreviation |
 
-- bdd-coder では、ID の検査に `check-test-ids.sh`、略語の検査に `check-test-abbrs.sh` を使う。
-  使い方は bdd-coder の `references/test-id-check.md` と `references/test-abbr-check.md` が定める
-- ほかの手段で検査する場合も、抽出対象を宣言の行（折り返した宣言では題名の行を含む）に限り、ID はトークン全体で照合する
-- 抽出が 0 件のときは失敗とする。標準エラー出力を捨ててはならない
+- In bdd-coder, use `check-test-ids.sh` for the ID check and `check-test-abbrs.sh` for the abbreviation check.
+  Their usage is defined by `references/test-id-check.md` and `references/test-abbr-check.md` of bdd-coder
+- When you check by other means, also limit extraction to declaration lines (including the title line for wrapped
+  declarations), and match IDs as whole tokens
+- Zero extracted items is a failure. Do not discard standard error output
 
-## 7. テストファイルの構成順序
+## 7. Test File Section Order
 
-テストファイルは、区切りコメントで示した 5 セクションを決まった順序で並べる。
-グループ間は空行 1 行で区切る。
+A test file arranges 5 sections, marked by separator comments, in a fixed order.
+Separate groups with one blank line.
 
-| 順序 | セクション   | 内容                                                 |
-| ---- | ------------ | ---------------------------------------------------- |
-| 1    | テスト基盤   | テストフレームワーク・アサーション・モックの取り込み |
-| 2    | テスト対象   | テスト対象の関数・クラス・定数の取り込み             |
-| 3    | ヘルパー     | 検証に必要な補助関数・共有ライブラリの取り込み       |
-| 4    | 内部ヘルパー | このファイル内でのみ使う定数・型・関数・スタブの定義 |
-| 5    | テスト本体   | テストグループの定義                                 |
+| Order | Section                          | Content                                                                      |
+| ----- | -------------------------------- | ---------------------------------------------------------------------------- |
+| 1     | テスト基盤 (test infrastructure) | Imports of the test framework, assertions, and mocks                         |
+| 2     | テスト対象 (test target)         | Imports of the functions, classes, and constants under test                  |
+| 3     | ヘルパー (helpers)               | Imports of auxiliary functions and shared libraries needed for verification  |
+| 4     | 内部ヘルパー (internal helpers)  | Definitions of constants, types, functions, and stubs used only in this file |
+| 5     | テスト本体 (test body)           | Test group definitions                                                       |
 
-- セクション 1〜3 は、言語の取り込み構文（import 相当）をこの順に並べる
-- 型・定数・スタブが混在する場合は、1 行コメントを付けたサブブロックに分ける
-- セクション 4 は `定数` / `型` / `関数` のサブブロックに分ける
-- 不要なセクション・サブブロックは省略してよい
+- In sections 1 to 3, put the language's import syntax (equivalent of import) in this order
+- When types, constants, and stubs are mixed, split them into sub-blocks with a one-line comment
+- Split section 4 into `定数` (constants) / `型` (types) / `関数` (functions) sub-blocks
+- Unneeded sections and sub-blocks may be omitted
 
 ```text
 --- テスト基盤 ---
-  アサーション / テストグループ・ケース定義 / モック
+  assertions / test group and case definitions / mocks
 
 --- テスト対象 ---
-  テスト対象の関数・クラス
+  functions and classes under test
 
 --- ヘルパー ---
-  補助関数
+  auxiliary functions
   # 定数
   # 型
 
@@ -323,44 +336,46 @@ prefix 一覧や ID 台帳を人手で維持してはならない。実体から
   group "..."
 ```
 
-## 8. 内部ヘルパーのドキュメントコメント
+## 8. Documentation Comments for Internal Helpers
 
-内部ヘルパーのシンボルには、言語のドキュメントコメント記法で説明を付ける。
-何のためのヘルパーかが分からないと、既存ヘルパーが再実装される。
+Describe internal helper symbols with the language's documentation comment syntax.
+If the purpose of a helper is unclear, existing helpers get reimplemented.
 
-| 対象         | 分量                                      | 記載内容                             |
-| ------------ | ----------------------------------------- | ------------------------------------ |
-| 定数・スタブ | 1 行                                      | 値の意味と、どのケースで使うか       |
-| 関数         | 複数行（引数・戻り値を明記）              | 役割、前提となる状態、引数、戻り値   |
-| クラス       | 本体・コンストラクタ・各メソッドの 3 箇所 | 何を差し替えるモックか、各操作の結果 |
+| Target           | Length                                             | What to write                                            |
+| ---------------- | -------------------------------------------------- | -------------------------------------------------------- |
+| Constants, stubs | 1 line                                             | The meaning of the value and which cases use it          |
+| Functions        | Multiple lines (state arguments and return values) | Role, assumed state, arguments, return value             |
+| Classes          | 3 places: the class, the constructor, each method  | What the mock replaces, and the result of each operation |
 
-テストグループにもドキュメントコメントを付ける。
+Also add documentation comments to test groups.
 
-| 階層 | 分量   | 記載内容                           |
-| ---- | ------ | ---------------------------------- |
-| 対象 | 複数行 | 対象の責務                         |
-| 機能 | 複数行 | 機能の責務、検証するシナリオの概要 |
-| 分類 | 1 行   | その分類が何を指すか（省略可）     |
+| Level    | Length         | What to write                                                                |
+| -------- | -------------- | ---------------------------------------------------------------------------- |
+| Target   | Multiple lines | The responsibility of the target                                             |
+| Function | Multiple lines | The responsibility of the function and an overview of the verified scenarios |
+| Category | 1 line         | What the category means (may be omitted)                                     |
 
-**割り当てたテスト ID の範囲をコメントに書いてはならない。** グループ ID は
-グループ名が宣言しており、連番は実体から導出する（[5.2](#52-スコープはモジュールが宣言する)）。
-コメントに書いた範囲は更新されなくなり、実体と静かに乖離する。
+**Do not write the range of assigned test IDs in comments.** The group name declares the group ID,
+and sequence numbers are derived from the actual code ([5.2](#52-modules-declare-the-scope)).
+A range written in a comment stops being updated and silently diverges from the actual code.
 
-## 9. テストファイル名
+## 9. Test File Names
 
 ```text
 <テスト対象名>.<テスト種別>.<テストファイルの拡張子>
 ```
 
-テスト種別は次の 5 つを使う。
+(`<テスト対象名>` = test target name, `<テスト種別>` = test type, `<テストファイルの拡張子>` = test file extension)
 
-| テスト種別  | 検証する範囲                 |
-| ----------- | ---------------------------- |
-| unit        | 単一の関数・クラス           |
-| functional  | 機能単位の振る舞い           |
-| integration | 複数モジュールの結合         |
-| e2e         | 入口から出口までの一連の流れ |
-| system      | 実行環境を含めた全体         |
+Use the following 5 test types.
+
+| Test type   | Verified range                                 |
+| ----------- | ---------------------------------------------- |
+| unit        | A single function or class                     |
+| functional  | Behavior per function                          |
+| integration | Combination of multiple modules                |
+| e2e         | A series of flows from entry to exit           |
+| system      | The whole, including the execution environment |
 
 ```text
 period-filter.unit.spec.<ext>
@@ -369,16 +384,16 @@ find-sessions.integration.spec.<ext>
 main.e2e.spec.<ext>
 ```
 
-テスト種別ごとの配置場所は、プロジェクトの慣習に従う。
+The location for each test type follows the project's convention.
 
 ## Common Rationalizations
 
-| 言い訳                                           | 反論                                                                                             |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| 1 ケースにまとめた方がテストが速く書ける         | 失敗時にどの振る舞いが壊れたか分からず、デバッグ時間が書いた時間を上回る                         |
-| ループはケースの中でも動く                       | 動くが、最初の失敗で止まり残りのケースが検証されない。網羅性が失われる                           |
-| テストデータは使う場所の近くが読みやすい         | 同じデータが複数箇所に複製され、片方だけ更新されて静かに乖離する                                 |
-| テスト ID は後からまとめて振ればよい             | 後から振ると既存 ID との衝突検査をやり直すことになる。書いた時点で振る                           |
-| ケース名に ID があるならグループ名は不要         | 採番の単位はグループである。グループが名乗らないと、連番の衝突検査をどの範囲で行うかが決まらない |
-| ID はテーブルの `id` 列に持たせると 1 箇所で済む | ID がソースに現れないと一意性を機械検査できない。連番までは静的に書き、枝番だけを変数にする      |
-| 略語の末尾の文字はレイヤなので落とせる           | 綴りから推測すると `CINI` を `CIN` + `I` と誤分解する。略語は綴り全体で 1 個とする               |
+| Excuse                                                                | Rebuttal                                                                                                                                                         |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Putting it all in one case lets me write tests faster                 | On failure you cannot tell which behavior broke, and debugging time exceeds the writing time                                                                     |
+| A loop works inside a case too                                        | It works, but it stops at the first failure and the remaining cases are not verified. Coverage is lost                                                           |
+| Test data is easier to read near where it is used                     | The same data gets duplicated in multiple places, only one side is updated, and they silently diverge                                                            |
+| Test IDs can be assigned together later                               | Assigning later means redoing the collision check against existing IDs. Assign them when you write                                                               |
+| If case names have IDs, group names are unneeded                      | The unit of numbering is the group. If the group does not name itself, the range for the sequence collision check is undefined                                   |
+| Keeping IDs in a table `id` column puts them in one place             | If IDs do not appear in the source, uniqueness cannot be machine-checked. Write statically up to the sequence number, and make only the branch number a variable |
+| The last letter of an abbreviation is the layer, so it can be dropped | Guessing from the spelling wrongly splits `CINI` into `CIN` + `I`. The whole spelling is one abbreviation                                                        |

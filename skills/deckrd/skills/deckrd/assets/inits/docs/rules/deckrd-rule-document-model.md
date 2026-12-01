@@ -1,58 +1,60 @@
 ---
-title: "Deckrd Rule: ドキュメントモデル"
-description: "設計チェーン・ID 採番・ドキュメント命名・ディレクトリ配置を定める統一モデル"
-version: 1.9.0
+title: "Deckrd Rule: Document Model"
+description: "A unified model that defines the design chain, ID numbering, document naming, and directory layout"
+version: 1.9.1
 ---
 
 <!-- textlint-disable
   ja-technical-writing/sentence-length,
   ja-technical-writing/max-comma,
+  ja-technical-writing/ja-no-mixed-period,
   -->
 
-## Deckrd Rule: ドキュメントモデル
+## Deckrd Rule: Document Model
 
-Deckrd の設計ドキュメントは、種別ごとに ID 書式・ファイル名・置き場所が決まっている。
-この 3 つは常に同時に決まるため、本ルール 1 本にまとめて定義する。
+For Deckrd design documents, the ID format, file name, and location are fixed per kind.
+These three are always decided together, so this single rule defines them.
 
-本ルールに現れる `docs/.deckrd/` は既定のドキュメントルートを指す。プロジェクトが
-ドキュメントルートを上書きしている場合、このパスは設定済みのルートに読み替える。
-読み替えは本ルールが示すすべてのパスとコマンドの検索対象に及ぶ。
+`docs/.deckrd/` in this rule refers to the default document root. If the project overrides
+the document root, read this path as the configured root.
+This substitution applies to every path and every command search target shown in this rule.
 
-## 1. 設計チェーン
+## 1. Design Chain
 
-Deckrd プロジェクトは次の依存フローを維持する。
+A Deckrd project keeps the following dependency flow.
 
 ```text
 REQ → SPEC → TASK → IMPL → TEST → COMMIT
 ```
 
-下流のドキュメントは、必ず上流の ID を参照する。参照のないドキュメントは
-チェーンから切れており、変更の影響範囲を追跡できない。
+A downstream document always references upstream IDs. A document with no reference is cut off
+from the chain, and the impact range of changes cannot be traced.
 
-モジュール直下の `decision-records.md` と `universal-dictionary.md` は、このチェーンの段に属さない。
-どちらも、チェーンのすべての段から参照してよい。
-`decision-records.md` は設計判断の正本、`universal-dictionary.md` はすべての段が共有する用語と概念の正本とする
-（[universal-dictionary.md](#universal-dictionarymd-概念の正本) 参照）。
+`decision-records.md` and `universal-dictionary.md` directly under a module do not belong to any stage of this chain.
+Every stage of the chain may reference both of them.
+`decision-records.md` is the canonical source of design decisions, and `universal-dictionary.md` is the canonical source
+of the terms and concepts shared by all stages
+(see [universal-dictionary.md](#universal-dictionarymd-概念の正本)).
 
-## 2. 種別の定義
+## 2. Kind Definitions
 
-| 種別 | 役割                                | ID 書式  | ファイル名           | 置き場所          |
-| ---- | ----------------------------------- | -------- | -------------------- | ----------------- |
-| REQ  | システムが持つ能力を定義する        | REQ-XXX  | `req-NNN-<slug>.md`  | `requirements/`   |
-| SPEC | 振る舞いと制約を定義する            | SPEC-XXX | `spec-NNN-<slug>.md` | `specifications/` |
-| TASK | 実装のための設計作業を定義する      | TASK-XXX | `task-NNN-<slug>.md` | `tasks/`          |
-| IMPL | コミット 1 個分の実装単位を定義する | IMPL-XXX | `impl-NNN-<slug>.md` | `implementation/` |
-| TEST | 検証基準を定義する                  | TEST-XXX | `test-NNN-<slug>.md` | 上流種別に準ずる  |
+| Kind | Role                                            | ID format | File name            | Location                  |
+| ---- | ----------------------------------------------- | --------- | -------------------- | ------------------------- |
+| REQ  | Defines capabilities the system has             | REQ-XXX   | `req-NNN-<slug>.md`  | `requirements/`           |
+| SPEC | Defines behavior and constraints                | SPEC-XXX  | `spec-NNN-<slug>.md` | `specifications/`         |
+| TASK | Defines design work for implementation          | TASK-XXX  | `task-NNN-<slug>.md` | `tasks/`                  |
+| IMPL | Defines an implementation unit worth one commit | IMPL-XXX  | `impl-NNN-<slug>.md` | `implementation/`         |
+| TEST | Defines verification criteria                   | TEST-XXX  | `test-NNN-<slug>.md` | Follows the upstream kind |
 
-TEST が定義した検証基準を実装するテストコードの構造は
-[Testing Guidelines](deckrd-rule-testing-guidelines.md) に従う。
+The structure of test code that implements the verification criteria defined by TEST follows
+[Testing Guidelines](deckrd-rule-testing-guidelines.md).
 
-### ファイル名の規則
+### File Name Rules
 
 `<prefix>-<number>-<slug>.md`
 
-- `number`: 連番、3 桁ゼロ埋め (`001`, `002`, `003`)
-- `slug`: 小文字・ケバブケース・人が読んで意味が分かること
+- `number`: sequence number, zero-padded to 3 digits (`001`, `002`, `003`)
+- `slug`: lowercase, kebab-case, with a meaning a human can understand
 
 ```text
 req-001-cli-input.md
@@ -62,11 +64,11 @@ impl-001-cli-parser.md
 test-001-cli-input.md
 ```
 
-## 3. ID の採番
+## 3. ID Numbering
 
-- ID は一意でなければならない
-- ID を再利用してはならない
-- ドキュメントは自身の ID を frontmatter で宣言する
+- An ID must be unique
+- Do not reuse an ID
+- A document declares its own ID in frontmatter
 
 ```yaml
 ---
@@ -76,21 +78,21 @@ status: approved
 ---
 ```
 
-**採番にあたるのは frontmatter の `id:` 宣言だけとする。** 他のドキュメントの散文中で ID を
-参照することは常に許される。
+**Only the `id:` declaration in frontmatter counts as numbering.** Referencing an ID in the prose of other
+documents is always allowed.
 
-### 名前空間
+### Namespaces
 
-同じ主題が複数のモジュールに現れる場合、ベース ID を再利用しない。
-後から作る方に名前空間セグメントを足す。**元の番号はリナンバーしない。**
+When the same subject appears in multiple modules, do not reuse the base ID.
+Add a namespace segment to the one created later. **Do not renumber the original number.**
 
 ```text
-REQ-001      ベース
-REQ-F-001    機能要件の名前空間
-REQ-NF-001   非機能要件の名前空間
+REQ-001      base
+REQ-F-001    namespace for functional requirements
+REQ-NF-001   namespace for non-functional requirements
 ```
 
-新しい名前空間セグメントを導入する前に、未使用であることを確認する。
+Before introducing a new namespace segment, confirm that it is unused.
 
 ```bash
 grep -rl "REQ-<new-namespace>-" --include=*.md docs/.deckrd/
@@ -98,25 +100,32 @@ grep -rl "REQ-<new-namespace>-" --include=*.md docs/.deckrd/
 
 ### 用語の ID (UD)
 
-`UD-<章コード>-NNN` は、モジュールの `universal-dictionary.md` が用語ごとに割り当てる ID とする。
-名前空間はモジュール単位であり、別のモジュールの `UD-ST-001` とは別のものを指す。
-モジュールの外から参照するときは、モジュールのパスを添える。
+(Term IDs (UD))
 
-- 採番にあたるのは、`universal-dictionary.md` の用語の見出し (`### UD-<章コード>-NNN <用語>` など) だけとする。ほかの文書での記載は参照とする
-- 章コードは、辞書の章 (カテゴリ) ごとに 1 つ定める。英大文字で始まる 2〜6 文字の英大文字・数字とし (`ST`、`CON`)、モジュール内で重複させない。章と章コードの対応は、辞書の冒頭の「章コード」表に書く
-- NNN は、章コードごとの 3 桁ゼロ埋めの連番とする (`UD-ST-001`、`UD-CON-001`)。次の番号は、その章コードの最大番号の次とする
-- 新しい ID は、次の順で発行する。
+`UD-<章コード>-NNN` is the ID that a module's `universal-dictionary.md` assigns to each term. `<章コード>` is the chapter code.
+The namespace is per module. `UD-ST-001` of another module refers to a different thing.
+When you reference it from outside the module, add the module path.
 
-  1. 用語ごとにふさわしい章を選ぶ
-  2. その章の章コードを使う
-  3. その章コードの最大番号の次を NNN とする
+- Only the term headings in `universal-dictionary.md` (such as `### UD-<章コード>-NNN <用語>`, where `<用語>` is the term) count
+  as numbering. Mentions in other documents are references
+- Define one chapter code per dictionary chapter (category). It is 2 to 6 uppercase letters or digits starting with an
+  uppercase letter (`ST`, `CON`), and is not duplicated within the module. Write the mapping between chapters and
+  chapter codes in the 「章コード」 (Chapter Codes) table at the top of the dictionary
+- NNN is a sequence number per chapter code, zero-padded to 3 digits (`UD-ST-001`, `UD-CON-001`). The next number is the
+  one after the largest number of that chapter code
+- Issue a new ID in the following order.
 
-  **どの章か (章コード) と、その章の何番目か (NNN) を、この順に決める**。
-  章に当てはまらない用語は、無理に既存の章へ入れず、新しい章と章コードを立てる
-- 番号は振り直さない。廃止した用語は行を残して廃止と記し、その ID を再利用しない
-- 用語を別の章へ移しても ID は変えない。章コードは、ID を発行した時点の章を示す識別子であり、現在の章を表すとは限らない
+  1. Choose a suitable chapter for each term
+  2. Use the chapter code of that chapter
+  3. Use as NNN the number after the largest number of that chapter code
 
-重複は、用語の見出しから導出して検出する。出力は空でなければならない。
+  **Decide which chapter (chapter code), and then which number within that chapter (NNN), in this order**.
+  For a term that fits no chapter, do not force it into an existing chapter. Create a new chapter and chapter code
+- Do not renumber. For a deprecated term, keep the row, mark it as deprecated, and do not reuse its ID
+- Do not change the ID even if you move a term to another chapter. The chapter code is an identifier that shows the
+  chapter at the time the ID was issued, and does not necessarily show the current chapter
+
+Detect duplicates by deriving them from the term headings. The output must be empty.
 
 ```bash
 grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " \
@@ -124,17 +133,17 @@ grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " \
   | awk '{print $2}' | sort | uniq -d
 ```
 
-ここで定めるのはドキュメントの ID に限る。テストコードのケースに割り当てる
-テストケース ID の第 1 セグメント (`test_scope`) は、本ルールの名前空間ではなく
-モジュールの `workspaces/module/module.md` が宣言する
-（[Testing Guidelines](deckrd-rule-testing-guidelines.md) 参照）。
+What is defined here is limited to document IDs. The first segment (`test_scope`) of the
+test case ID assigned to test code cases is not a namespace of this rule. It is declared by
+the module's `workspaces/module/module.md`
+(see [Testing Guidelines](deckrd-rule-testing-guidelines.md)).
 
-### 重複検出
+### Duplicate Detection
 
-「ID は一意」はドキュメントを読むだけでは担保できない。採番済み ID の台帳を手書きで
-維持してはならない。チェックはドキュメント自身から導出する。
+"IDs are unique" cannot be guaranteed just by reading documents. Do not maintain a hand-written
+ledger of assigned IDs. Derive the check from the documents themselves.
 
-宣言済みの ID をすべて抽出し、2 回以上採番されたものを報告する。出力は空でなければならない。
+Extract all declared IDs and report those numbered two or more times. The output must be empty.
 
 ```bash
 grep -rhoE "^id:[[:space:]]*\S+" --include=*.md docs/.deckrd/ \
@@ -143,25 +152,25 @@ grep -rhoE "^id:[[:space:]]*\S+" --include=*.md docs/.deckrd/ \
   | sort | uniq -d
 ```
 
-報告された ID があれば、その宣言箇所を特定する。
+If any ID is reported, locate where it is declared.
 
 ```bash
 grep -rn "<reported ID>" --include=*.md docs/.deckrd/
 ```
 
-このコマンドには 3 つの要点がある。どれか 1 つでも落とすと、検出漏れか誤検出が起きる。
+This command has three key points. Dropping any one of them causes missed or false detections.
 
-1. **宣言箇所に限定する** (`^id:`)。ドキュメント全体を走査すると、下流からの相互参照を
-   採番と取り違える
-2. **トークン境界で一致させる** (`tr -c` で分割し `grep -x` で比較)。部分一致にすると
-   `REQ-F-001` の中の `001` が `REQ-001` と衝突していると報告される
-3. **全ファイルを通して出現回数を数える**。ファイルごとの `sort -u` は同一ドキュメント内の
-   重複を隠してしまう
+1. **Limit to declaration sites** (`^id:`). Scanning whole documents mistakes downstream cross-references
+   for numbering
+2. **Match at token boundaries** (split with `tr -c` and compare with `grep -x`). With partial matching,
+   the `001` inside `REQ-F-001` is reported as colliding with `REQ-001`
+3. **Count occurrences across all files**. A per-file `sort -u` hides duplicates within the same
+   document
 
-## 4. ディレクトリ配置
+## 4. Directory Layout
 
-Deckrd の成果物は、初期化されたドキュメントルート `docs/.deckrd/` 配下に置く。
-ドキュメントは名前空間・モジュールの 2 階層でモジュールごとに格納する。
+Put Deckrd artifacts under the initialized document root `docs/.deckrd/`.
+Store documents per module, in two levels: namespace and module.
 
 ```text
 docs/.deckrd/
@@ -175,46 +184,47 @@ docs/.deckrd/
         module/
           module.md
       decision-records.md
-      universal-dictionary.md   # 任意
+      universal-dictionary.md   # optional
 ```
 
-セッション状態はドキュメントルート配下ではなく `.local/deckrd/session.json` にある
-（[Workflow](deckrd-rule-workflow.md) 参照）。
+Session state is not under the document root. It is in `.local/deckrd/session.json`
+(see [Workflow](deckrd-rule-workflow.md)).
 
-`workspaces/module/module.md` はモジュールのメタデータを持つ。テストケース ID の
-スコープ宣言 (`test_scope` / `owns`) はここに置く
-（[Testing Guidelines](deckrd-rule-testing-guidelines.md) 参照）。
-`/deckrd module` が生成し、テスト ID 検査が読む。`workspaces/` 配下にあっても
-作業用ファイルではないので、削除・移動してはならない。
+`workspaces/module/module.md` holds the module metadata. Put the scope declaration of test case IDs
+(`test_scope` / `owns`) here
+(see [Testing Guidelines](deckrd-rule-testing-guidelines.md)).
+`/deckrd module` generates it, and the test ID check reads it. Although it is under `workspaces/`,
+it is not a working file, so do not delete or move it.
 
-旧配置（モジュールディレクトリ直下の `module.md`）は読まれない。旧配置のまま残っている
-場合は `workspaces/module/module.md` へ移す。
+The old layout (`module.md` directly under the module directory) is not read. If a file remains in the
+old layout, move it to `workspaces/module/module.md`.
 
-`workspaces/` はそのモジュールに関する、次のセッションに残すメモを置く場所とする。
-作業メモ・下書き・調査結果・設計メモはここに入れる。`requirements/` などと同列の
-ディレクトリとする。チェックリストやフェーズ中間生成物のように再生成できるものは
-ここに置かず、`.local/deckrd/temp/` に置く（[作業用ファイルの 3 層](#作業用ファイルの-3-層) 参照）。
+`workspaces/` is the place for notes about that module that are kept for the next session.
+Put working notes, drafts, investigation results, and design notes here. It is a directory on the same level
+as `requirements/` and the others. Do not put reproducible things such as checklists or phase intermediate
+artifacts here. Put them in `.local/deckrd/temp/` (see [Three Layers of Working Files](#three-layers-of-working-files)).
 
-`workspaces/` の中身は設計チェーンの一部ではない。ID を採番せず、下流ドキュメントから
-参照もしない。
+The content of `workspaces/` is not part of the design chain. Do not number IDs there, and do not
+reference it from downstream documents.
 
-### モジュールディレクトリに置いてよいファイル
+### Files Allowed in a Module Directory
 
-置いてよいファイルは次の表のとおりとする。これ以外のファイルは、モジュールに関するもので
-あってもすべて `workspaces/` に入れる。
+The allowed files are as shown in the following table. Put every other file in `workspaces/`, even if
+it is about the module.
 
-| 場所                                                         | 置いてよいもの                                                                                      |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| モジュールディレクトリ直下                                   | `decision-records.md`、`universal-dictionary.md`（任意）、および上のツリーが示す 5 つのディレクトリ |
-| `requirements/` `specifications/` `tasks/` `implementation/` | [2. 種別の定義](#2-種別の定義) が定めるファイル名、集約ファイル、分割時の index ファイル            |
-| `workspaces/module/`                                         | `module.md`（作業用ファイルを置かない）                                                             |
+| Location                                                     | What may be placed                                                                                            |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Directly under the module directory                          | `decision-records.md`, `universal-dictionary.md` (optional), and the 5 directories shown in the tree above    |
+| `requirements/` `specifications/` `tasks/` `implementation/` | File names defined in [2. Kind Definitions](#2-kind-definitions), aggregate files, and index files for splits |
+| `workspaces/module/`                                         | `module.md` (put no working files here)                                                                       |
 
-規定のファイルだけが並んでいれば、一覧を見たときに消してよいものと消してはならないものが
-区別できる。作業用ファイルが混ざると、正規のドキュメントごと誤って削除・編集する危険がある。
+If only the prescribed files are present, a listing shows what may be deleted and what must not be.
+When working files are mixed in, there is a risk of deleting or editing them together with official documents by
+mistake.
 
-ドキュメントルート直下も同様とし、モジュールに関する作業用ファイルを置いてはならない。
+The same applies directly under the document root. Do not put working files about modules there.
 
-例:
+Example:
 
 ```text
 docs/.deckrd/chatlog/normalize/
@@ -228,165 +238,200 @@ docs/.deckrd/chatlog/normalize/
   universal-dictionary.md
 ```
 
-やってはならない配置:
+Layouts that are not allowed:
 
 ```text
 docs/.deckrd/chatlog/normalize/
-  todo.md                            # モジュール直下の作業メモ
-  requirements/req-draft-memo.md     # 規定の命名でない下書き
+  todo.md                            # working note directly under the module
+  requirements/req-draft-memo.md     # draft without the prescribed naming
 ```
 
-どちらも `workspaces/` に移す。
+Move both of them to `workspaces/`.
 
 ### universal-dictionary.md (概念の正本)
 
-`universal-dictionary.md` は、モジュール内のすべての設計工程 (requirements、decision records、specifications、implementation、tasks) が共有する、用語と概念の唯一の正本とする。置くかどうかは任意とする。
-目的は、辞書を参照すれば、どの DR や仕様を読んでも同じ用語を同じ意味で解釈できる状態を保つことにある。
-同じ用語を複数の文書で定義すると、文書ごとに意味がずれる。辞書はそれを防ぐために 1 か所で定義する。
+(The canonical source of concepts)
 
-#### 正本の分担
+`universal-dictionary.md` is the single canonical source of the terms and concepts shared by all design stages in a
+module (requirements, decision records, specifications, implementation, tasks). Having one is optional.
+Its purpose is to keep a state where, by consulting the dictionary, every DR and specification interprets the same term
+with the same meaning.
+If the same term is defined in multiple documents, its meaning drifts between documents. The dictionary defines it in
+one place to prevent this.
 
-| 文書                                | 正本として定めるもの                                       |
-| ----------------------------------- | ---------------------------------------------------------- |
-| `universal-dictionary.md`           | 概念の定義、同一性、概念どうしの関係、視点、安定した UD-ID |
-| `decision-records.md`               | 判断、理由、採用した選択肢                                 |
-| `requirements/`、`specifications/`  | 要求、保証、条件、振る舞い                                 |
-| `implementation/`、`tasks/`、テスト | 確定した概念と仕様にもとづく実現と検証                     |
+#### Division of Canonical Sources
 
-- 用語の定義には、MUST・SHOULD などによる行動の義務、振る舞いの条件、保証の範囲、期間の起点や長さなどの具体値を入れない。それらは各文書に書き、辞書は関連規則として参照するだけにする
-- ただし、概念を識別する本質的な性質は定義に残す。例えば、処理権が「同じキーの登録処理のうち、登録へ進むことを許された権利」であることは意味そのものであり、規則の再掲ではない
-- 辞書を参照しても、各工程の責務の境界は変わらない
+| Document                           | What it is canonical for                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------------------- |
+| `universal-dictionary.md`          | Concept definitions, identity, relations between concepts, perspective, stable UD-IDs |
+| `decision-records.md`              | Decisions, reasons, adopted options                                                   |
+| `requirements/`, `specifications/` | Requirements, guarantees, conditions, behavior                                        |
+| `implementation/`, `tasks/`, tests | Realization and verification based on the settled concepts and specifications         |
 
-#### 辞書と DR・仕様の関係
+- Do not put into a term definition any obligation to act (MUST, SHOULD, and so on), behavioral conditions, scope of
+  guarantees, or concrete values such as the start point or length of a period. Write those in the respective documents;
+  the dictionary only references them as related rules
+- However, keep in the definition the essential properties that identify the concept. For example, that a processing
+  right is "the right, among registration processes with the same key, that is allowed to proceed to registration" is
+  the meaning itself, not a restatement of a rule
+- Consulting the dictionary does not change the boundaries of responsibility of each stage
 
-辞書は設計判断の代替物ではない。しかし、DR や仕様が、辞書と異なる意味で概念を使うことは認めない。ほかの文書は、用語の意味を定義し直さず、UD-ID で参照する。
+#### Relation Between the Dictionary and DRs and Specifications
 
-- 辞書と Accepted の DR の記述が食い違う場合は、辞書を正本とすることを理由に DR を暗黙に読み替えない
-- 食い違いは、辞書と DR のどちらが誤っているかを個別に検証して解消する
-  - 辞書が誤っている場合は、辞書を直す
-  - DR の文言が概念を不正確に使っている場合は、`/deckrd dr --refine` で文言を直す。設計判断の意味は変えない
-  - 設計判断そのものを変える必要がある場合は、文言の修正と区別する。変更の理由と影響範囲を記録し、DR の手順 (追加・置き換え) に従う
-- 解消するまでは、辞書に不整合として記録する。解消したと記録するのは、解消後の DR の本文を照合して確かめた場合に限る
+The dictionary is not a substitute for design decisions. However, DRs and specifications are not allowed to use a
+concept with a meaning different from the dictionary. Other documents do not redefine the meaning of a term; they
+reference it by UD-ID.
 
-**辞書だけを直して済ませてはならない。** 辞書の定義を変えると、それを参照する DR や仕様の意味も変わり得る。
-辞書の変更と、影響を受ける文書の変更は、同じ変更単位で整合させる。
+- When the dictionary and the text of an Accepted DR conflict, do not silently reinterpret the DR on the ground that the
+  dictionary is canonical
+- Resolve a conflict by verifying case by case whether the dictionary or the DR is wrong
+  - If the dictionary is wrong, fix the dictionary
+  - If the DR wording uses a concept inaccurately, fix the wording with `/deckrd dr --refine`. Do not change the meaning
+    of the design decision
+  - If the design decision itself must change, distinguish it from a wording fix. Record the reason for the change and
+    the impact range, and follow the DR procedure (add or replace)
+- Until it is resolved, record it in the dictionary as an inconsistency. Record it as resolved only when you have
+  checked the revised DR text and confirmed it
+
+**Do not finish by fixing only the dictionary.** Changing a dictionary definition can also change the meaning of the DRs
+and specifications that reference it.
+Keep the dictionary change and the changes to affected documents consistent within the same change unit.
 
 #### 新しい概念を見つけたとき
 
-辞書を確定した後でも、DR や仕様を検討する中で新しい概念が見つかる。その場合は次の順で扱う。
+(When you find a new concept)
 
-1. 既存の UD に、該当する概念があるかを調べる。重複・包含・区別の関係を確かめる
-2. 既存の概念を再利用できない場合に限り、新しい UD-ID を発行する
-3. 既存の概念の意味が変わる場合は、参照する文書への影響を評価する
-4. 辞書と DR・仕様を、同じ変更単位で整合させる
-5. 矛盾が解消したことをレビューで確かめてから確定する
+Even after the dictionary is settled, new concepts are found while studying DRs and specifications. In that case, handle
+them in the following order.
 
-#### 項目
+1. Check whether an existing UD has the concept. Confirm the relations of duplication, inclusion, and distinction
+2. Issue a new UD-ID only if an existing concept cannot be reused
+3. If the meaning of an existing concept changes, evaluate the impact on referencing documents
+4. Make the dictionary and DRs and specifications consistent within the same change unit
+5. Confirm in review that the contradiction is resolved, then finalize
 
-用語は、1 語ごとに見出し `UD-<章コード>-NNN <用語>` を立て、その下に定義の段落と項目の箇条書きを置く (定義リストの形)。
-項目が多く横に長くなるため、用語の一覧を 1 つの表にしない。
+#### Items
 
-| 項目       | 内容                                                                           | 省略 |
-| ---------- | ------------------------------------------------------------------------------ | ---- |
-| UD-ID      | [用語の ID (UD)](#用語の-id-ud) に従う                                         | 不可 |
-| 用語       | 文書で使う表記                                                                 | 不可 |
-| 定義       | 見出しの直後の段落。概念の意味と、概念を識別する本質的な性質                   | 不可 |
-| 抽象度     | 辞書が定める段階 (原則・概念・状態・判断・時間・範囲・具体など)                | 不可 |
-| 立場       | 誰の視点の概念か (クライアント・サーバー・共通)                                | 不可 |
-| 確定状況   | 下の 4 区分のいずれか                                                          | 不可 |
-| 上位概念   | この概念が、その一種または値である概念                                         | 可   |
-| 構成要素   | この概念を構成する概念                                                         | 可   |
-| 状態       | この概念がとる状態を表す概念                                                   | 可   |
-| 対立・区別 | 意味が異なるのに取り違えやすい概念。同義の言い換えを禁止するための項目ではない | 可   |
-| 関連       | 上の関係にあたらない、関係する概念                                             | 可   |
-| 定義根拠   | 定義の意味の根拠となる記述                                                     | 不可 |
-| 関連規則   | この概念を使って判断・義務・保証・具体値を定める DR の決定・要件・規則         | 可   |
+For each term, create a heading `UD-<章コード>-NNN <用語>`, and under it place a definition paragraph and a bullet list of
+items (definition-list form).
+Because there are many items and it would become very wide, do not put the term list in a single table.
 
-関係の方向は統一する。上位概念・構成要素・状態は、いずれもその用語から見た相手だけを書き、逆向きの関係は書かない。
-例えば、状態の値の用語には上位概念として状態の概念を書き、状態の概念の側には値を列挙しない。
+When the document language is `ja`, use the Japanese item labels and values shown in this section. When it is `en`, use
+the English labels of the dictionary template.
 
-確定状況は、次の 4 区分で示す。
+| Item                          | Content                                                                                                                                      | Omittable |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| UD-ID                         | Follows [用語の ID (UD)](#用語の-id-ud) (Term IDs)                                                                                           | No        |
+| 用語 (Term)                   | The notation used in documents                                                                                                               | No        |
+| 定義 (Definition)             | The paragraph right after the heading. The meaning of the concept and the essential properties that identify it                              | No        |
+| 抽象度 (Abstraction)          | A level defined by the dictionary (原則 principle, 概念 concept, 状態 state, 判断 decision, 時間 time, 範囲 scope, 具体 concrete, and so on) | No        |
+| 立場 (Perspective)            | Whose viewpoint the concept belongs to (クライアント client, サーバー server, 共通 common)                                                   | No        |
+| 確定状況 (Settlement)         | One of the 4 categories below                                                                                                                | No        |
+| 上位概念 (Broader concept)    | A concept that this concept is a kind of, or a value of                                                                                      | Yes       |
+| 構成要素 (Components)         | Concepts that make up this concept                                                                                                           | Yes       |
+| 状態 (States)                 | Concepts that represent states this concept takes                                                                                            | Yes       |
+| 対立・区別 (Distinguish from) | Concepts with a different meaning that are easy to confuse. This item is not for banning synonyms                                            | Yes       |
+| 関連 (Related)                | Related concepts that do not fall under the relations above                                                                                  | Yes       |
+| 定義根拠 (Evidence)           | The text that grounds the meaning of the definition                                                                                          | No        |
+| 関連規則 (Related rules)      | DR decisions, requirements, or rules that use this concept to set judgments, obligations, guarantees, or concrete values                     | Yes       |
 
-| 区分                      | 意味                                                                    |
-| ------------------------- | ----------------------------------------------------------------------- |
-| 確定                      | 意味が確定している                                                      |
-| 確定 (実現可能性は未確認) | 意味は確定しているが、兄弟 issue などが実現できるかの照合が済んでいない |
-| 未確定                    | 意味または内容が、まだ決まっていない                                    |
-| 廃止                      | 用語を使わなくなった。見出しと UD-ID は残す                             |
+Keep the direction of relations uniform. For broader concept, components, and states, write only the other side as seen
+from this term, and do not write the reverse relation.
+For example, a term for a state value writes the state concept as its broader concept, and the state concept side does
+not list the values.
 
-廃止した用語は、定義の段落に廃止の理由と、後継の UD-ID (あれば) を書く。
+Show the settlement (確定状況) with the following 4 categories.
 
-#### 版
+| Category                                                      | Meaning                                                                                                |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 確定 (Confirmed)                                              | The meaning is settled                                                                                 |
+| 確定 (実現可能性は未確認) (Confirmed, feasibility unverified) | The meaning is settled, but it has not been checked whether sibling issues and the like can realize it |
+| 未確定 (Unsettled)                                            | The meaning or content is not yet decided                                                              |
+| 廃止 (Deprecated)                                             | The term is no longer used. Keep the heading and UD-ID                                                 |
 
-版と Change History は [Document Versioning](deckrd-rule-document-versioning.md) に従う。辞書では、増分を次のとおり判断する。
+For a deprecated term, write in the definition paragraph the reason for deprecation and the successor UD-ID (if any).
 
-| 部    | 該当する変更                                       |
-| ----- | -------------------------------------------------- |
-| MAJOR | 定義の意味の変更、用語の廃止                       |
-| MINOR | 用語の追加、項目の追加など構造の変更               |
-| PATCH | 意味を変えない説明の明確化、関係・根拠の補足、誤字 |
+#### Versions
+
+Versions and Change History follow [Document Versioning](deckrd-rule-document-versioning.md). For the dictionary, judge
+the increment as follows.
+
+| Part  | Applicable changes                                                                                   |
+| ----- | ---------------------------------------------------------------------------------------------------- |
+| MAJOR | Change in the meaning of a definition, deprecation of a term                                         |
+| MINOR | Addition of a term, structural changes such as adding items                                          |
+| PATCH | Clarification of an explanation without changing meaning, supplementing relations or evidence, typos |
 
 #### 整合性の検証
 
-辞書を作るとき、辞書を改訂するとき、辞書を参照する文書を改訂するときに、次の 4 つを検証する。
+(Consistency verification)
 
-| 検証       | 内容                                                        | 方法                                   |
-| ---------- | ----------------------------------------------------------- | -------------------------------------- |
-| 定義整合性 | 同じ概念の意味が、文書の間で異ならない                      | レビュー                               |
-| 参照整合性 | UD-ID が存在し、意図した概念を指す                          | 機械検査とレビュー                     |
-| 責務整合性 | 辞書が、DR や仕様の義務・保証を重複して定義しない           | レビュー                               |
-| 変更影響   | 辞書を改訂したときに、その UD-ID を参照する文書を再確認する | 機械検査で参照元を列挙し、レビューする |
+When you create the dictionary, revise the dictionary, or revise a document that references the dictionary, verify the
+following 4 points.
 
-機械検査で確かめられるのは、ID の重複と参照切れ、参照元の列挙までとする。意味の矛盾は lint では検出できないので、レビューで確かめる。
+| Verification                            | Content                                                                                          | Method                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| 定義整合性 (Definition consistency)     | The meaning of the same concept does not differ between documents                                | Review                                                 |
+| 参照整合性 (Reference consistency)      | The UD-ID exists and points to the intended concept                                              | Machine check and review                               |
+| 責務整合性 (Responsibility consistency) | The dictionary does not define obligations and guarantees of DRs or specifications a second time | Review                                                 |
+| 変更影響 (Change impact)                | When the dictionary is revised, recheck the documents that reference that UD-ID                  | List referencing sources by machine check, then review |
 
-参照元の列挙:
+Machine checks can verify only duplicate IDs, broken references, and the listing of referencing sources. Lint cannot
+detect contradictions in meaning, so confirm them in review.
+
+Listing referencing sources:
 
 ```bash
 grep -rn "UD-<章コード>-<NNN>" --include=*.md docs/.deckrd/<namespace>/<module>/
 ```
 
-辞書を改訂したときは、影響を受ける文書 (DR、requirements、specifications、implementation、tasks) を参照元の列挙で特定し、その意味で読んでも判断・保証が変わらないかを確かめる。
-辞書の Change History には、影響を確認した文書と結果を記す。判断・保証が変わる場合は、辞書の改訂を止め、該当する文書の改訂と合わせて扱う。
+When you revise the dictionary, identify the affected documents (DRs, requirements, specifications, implementation,
+tasks) by listing the referencing sources, and confirm that decisions and guarantees do not change when read with the
+new meaning.
+In the dictionary's Change History, record the documents whose impact was checked and the result. If a decision or
+guarantee changes, stop the dictionary revision and handle it together with the revision of the relevant documents.
 
-### 作業用ファイルの 3 層
+### Three Layers of Working Files
 
-作業用ファイルは `workspaces/` だけではない。**git 追跡の有無で 3 層に分ける。**
+`workspaces/` is not the only place for working files. **Split them into 3 layers by whether git tracks them.**
 
-| 層             | 置き場所                              | git 追跡 | 置くもの                                                       |
-| -------------- | ------------------------------------- | -------- | -------------------------------------------------------------- |
-| 一時作業       | `.local/deckrd/temp/`                 | しない   | チェックリスト、フェーズ中間生成物、環境プロファイル、進捗ログ |
-| 共通メモ       | `.local/deckrd/workspaces/`           | する     | モジュールに属さない、残すべきメモ                             |
-| モジュールメモ | `docs/.deckrd/<ns>/<mod>/workspaces/` | する     | モジュール単位のメモ                                           |
+| Layer          | Location                              | git tracked | What goes there                                                               |
+| -------------- | ------------------------------------- | ----------- | ----------------------------------------------------------------------------- |
+| Temporary work | `.local/deckrd/temp/`                 | No          | Checklists, phase intermediate artifacts, environment profiles, progress logs |
+| Shared notes   | `.local/deckrd/workspaces/`           | Yes         | Notes to keep that belong to no module                                        |
+| Module notes   | `docs/.deckrd/<ns>/<mod>/workspaces/` | Yes         | Per-module notes                                                              |
 
-振り分けは 2 問で決まる。
+Two questions decide the layer.
 
-1. **次のセッションに残す必要があるか。** No なら一時作業層に置く
-2. Yes なら、**特定のモジュールに属するか。** 属するならモジュールメモ、属さないなら共通メモ
+1. **Does it need to be kept for the next session?** If No, put it in the temporary work layer
+2. If Yes, **does it belong to a specific module?** If it does, module notes; if not, shared notes
 
-コマンドやエージェントが生成する中間ファイルは、ほぼすべて一時作業層に当たる。
-`codebase-context.md`・`prior-art.md`・`codebase-extraction.md`・`env-profile.md` は
-機械生成であり、同じコマンドを再実行すれば作り直せる。人が書いたメモと同じ場所に置くと、
-消してよいものと消してはならないものが混ざる。
+Almost all intermediate files generated by commands and agents belong to the temporary work layer.
+`codebase-context.md`, `prior-art.md`, `codebase-extraction.md`, and `env-profile.md` are
+machine-generated, and can be recreated by running the same command again. If they are put in the same place
+as notes written by people, what may be deleted and what must not be get mixed.
 
-一時作業層は git 追跡しない。**再生成できるものだけを置く。**
-追跡されないため、消えても復元されない。
+The temporary work layer is not tracked by git. **Put only reproducible things there.**
+Because it is not tracked, lost files cannot be restored.
 
-`.local/deckrd/` 配下の 2 つは、それぞれ `DECKRD_LOCAL_TEMP` と
-`DECKRD_LOCAL_WORKSPACES` が指す。`DECKRD_LOCAL_TEMP` が環境変数で上書きされている場合は、
-その値に読み替える。`DECKRD_LOCAL_WORKSPACES` は常に `${DECKRD_LOCAL_DATA}/workspaces` であり、
-上書きできない。共通メモ層は `.local/deckrd/.gitignore` の許可リストで追跡されるため、
-`DECKRD_LOCAL_DATA` の外には置けない。
+The two locations under `.local/deckrd/` are pointed to by `DECKRD_LOCAL_TEMP` and
+`DECKRD_LOCAL_WORKSPACES` respectively. If `DECKRD_LOCAL_TEMP` is overridden by an environment variable,
+read the path as that value. `DECKRD_LOCAL_WORKSPACES` is always `${DECKRD_LOCAL_DATA}/workspaces` and
+cannot be overridden. The shared notes layer is tracked through the allow list in `.local/deckrd/.gitignore`,
+so it cannot be placed outside `DECKRD_LOCAL_DATA`.
 
-`DECKRD_LOCAL_TEMP` の上書きは、スクリプトだけでなくコマンドとエージェントの手順にも適用する。
-オーケストレーターは、解決した絶対パスを `temp_dir` として委譲先に渡す。相対パスの値はプロジェクトルートを起点とする。
-上書きするときは、次の 2 点に注意する。
+The override of `DECKRD_LOCAL_TEMP` applies not only to scripts but also to the steps of commands and agents.
+The orchestrator passes the resolved absolute path to the delegate as `temp_dir`. A relative path value starts from the
+project root.
+When you override it, note the following 2 points.
 
-- 一時ディレクトリを削除すると、`--resume` で作業を再開できない
-- プロジェクト内の別のディレクトリを指定する場合は、そのディレクトリを git の追跡対象から外す設定が別途必要になる
+- If you delete the temporary directory, you cannot resume work with `--resume`
+- If you specify another directory inside the project, you separately need a setting that excludes that directory from
+  git tracking
 
-### 仕様書を分割する場合
+### When Splitting Specifications
 
-領域ごとに 1 ファイルとし、必ず index ファイルを追加する（spec コマンド参照）。
+Use one file per area, and always add an index file (see the spec command).
 
 ```text
 specifications/specifications-index.md
@@ -396,17 +441,17 @@ specifications/specifications-notify.md
 
 ## Common Rationalizations
 
-| 言い訳                                                           | 反論                                                                                         |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 番号が飛ぶのは気持ち悪いのでリナンバーする                       | 上流 ID は下流から参照されている。振り直せば参照先が静かに別物を指す                         |
-| この ID は削除したドキュメントのものだから再利用してよい         | 過去のコミットメッセージや履歴が旧 ID を指したまま残り、追跡が壊れる                         |
-| 採番済み ID の一覧をメモに書いておけば十分                       | メモは更新されなくなる。ドキュメント自身から導出できるものを二重管理しない                   |
-| 作業メモは一時的なので置き場所はどこでもよい                     | 置き場所が決まっていないメモは他の人から見えず、同じ調査が繰り返される                       |
-| requirements/ の中の下書きなら設計チェーンの一部だから置いてよい | 規定の命名に従わないファイルは下流から参照できない。正規のドキュメントに紛れて誤って消される |
-| 中間生成物も調査結果なのでモジュールの workspaces に入れる       | 機械生成物は再実行で作り直せる。人が書いたメモと混ぜると、消してよいものが判別できなくなる   |
-| 文書ごとに用語の表を持てば足りる                                 | 同じ用語を複数の文書で定義すると、改訂のたびに意味がずれる。定義は辞書の 1 か所に置く        |
-| 辞書に定義したのだから、辞書を根拠に規則や DR を読み替えてよい   | 辞書は概念の正本であり、判断と規則の正本ではない。食い違いはどちらが誤りかを個別に検証する   |
-| 辞書を直しただけなので、参照元の文書は見なくてよい               | 定義の意味が変われば、参照元の規則や DR の保証も変わり得る。参照元を列挙して再確認する       |
-| lint が通ったので辞書と文書は整合している                        | lint が確かめるのは ID と参照だけである。意味の整合はレビューでしか確かめられない            |
-| 辞書が正本なので、辞書だけを直せばよい                           | 辞書の意味を変えれば参照する DR や仕様の意味も変わる。同じ変更単位で整合させる               |
-| 用語の定義に MUST を書けば、規則を書く手間が省ける               | 定義に義務を埋め込むと、規則の帯や ID から追跡できなくなる。義務は規則に書く                 |
+| Excuse                                                                                               | Rebuttal                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gaps in numbers feel bad, so I will renumber                                                         | Upstream IDs are referenced from downstream. If you renumber, the references silently point to different things                                       |
+| This ID belonged to a deleted document, so I may reuse it                                            | Past commit messages and history still point to the old ID, and traceability breaks                                                                   |
+| Writing a list of assigned IDs in a note is enough                                                   | The note stops being updated. Do not double-manage what can be derived from the documents themselves                                                  |
+| Working notes are temporary, so they can go anywhere                                                 | Notes with no fixed location are invisible to others, and the same investigation is repeated                                                          |
+| A draft inside requirements/ is part of the design chain, so it may be placed there                  | A file that does not follow the prescribed naming cannot be referenced from downstream. It hides among official documents and gets deleted by mistake |
+| Intermediate artifacts are also investigation results, so I will put them in the module's workspaces | Machine-generated files can be recreated by rerunning. Mixed with human-written notes, you cannot tell what may be deleted                            |
+| A term table in each document is enough                                                              | If the same term is defined in multiple documents, the meaning drifts at every revision. Put the definition in one place, the dictionary              |
+| It is defined in the dictionary, so I may reinterpret rules or DRs based on the dictionary           | The dictionary is canonical for concepts, not for decisions and rules. Verify case by case which side of a conflict is wrong                          |
+| I only fixed the dictionary, so I need not look at the referencing documents                         | If the meaning of a definition changes, the guarantees of referencing rules and DRs can change. List the referencing sources and recheck them         |
+| Lint passed, so the dictionary and documents are consistent                                          | Lint checks only IDs and references. Consistency of meaning can be confirmed only by review                                                           |
+| The dictionary is canonical, so I only need to fix the dictionary                                    | Changing the meaning in the dictionary also changes the meaning of referencing DRs and specifications. Make them consistent in the same change unit   |
+| Writing MUST in a term definition saves the effort of writing a rule                                 | An obligation buried in a definition cannot be traced from rule tags or IDs. Write obligations in rules                                               |

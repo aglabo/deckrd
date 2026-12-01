@@ -1,99 +1,100 @@
 ---
-title: "Deckrd Rule: ワークフロー"
-description: "コマンド順序ゲート、BDD ファースト原則、ブランチ・コミット規約"
-version: 2.2.0
+title: "Deckrd Rule: Workflow"
+description: "Command order gates, BDD-first principle, and branch and commit rules"
+version: 2.2.1
 ---
 
 <!-- textlint-disable
-  ja-technical-writing/sentence-length,
   ja-technical-writing/max-comma,
+  ja-technical-writing/sentence-length,
   -->
 
-## Deckrd Rule: ワークフロー
+## Deckrd Rule: Workflow
 
-## コマンド順序（ゲートルール）
+## Command Order (Gate Rule)
 
-各ステップは順番に実行する。飛ばしてはならない。
+Run each step in order. Do not skip steps.
 
 ```text
 init → module → req → [dr] → spec → impl → tasks
 ```
 
-- `init <project> <type>` — プロジェクトを 1 度だけ初期化する。`.project.json` とセッションを作る
-- `module <ns>/<mod>` — モジュールディレクトリを作り、アクティブにする。機能ごとに実行する。
-  `module <mod>` と書くと、名前空間は `.project.json` の `project` を使う
-- `req` → `spec` → `impl` → `tasks` — ドキュメントを順に導出する
+- `init <project> <type>` — Initializes the project only once. Creates `.project.json` and the session
+- `module <ns>/<mod>` — Creates the module directory and makes it active. Run it for each feature.
+  If you write `module <mod>`, the namespace is the `project` in `.project.json`
+- `req` → `spec` → `impl` → `tasks` — Derive the documents in order
 
-### セッション
+### Session
 
-アクティブなセッション: `.local/deckrd/session.json`
+Active session: `.local/deckrd/session.json`
 
-すべてのコマンドの前にセッションを読み、アクティブなモジュールと現在のステップを確認する。
+Before every command, read the session and confirm the active module and the current step.
 
-### 経路の選択
+### Choosing a Path
 
-| 状況                               | 経路                                                 |
-| ---------------------------------- | ---------------------------------------------------- |
-| 新規機能                           | 標準フロー (`init` → `module` → `req` → … → `tasks`) |
-| 既存コードがありドキュメントがない | `rev --to impl` → `spec` → `req` の順に逆向きで導出  |
-| ドキュメントの品質を確認する       | `review <doc>`（任意のタイミング）                   |
+| Situation                       | Path                                                    |
+| ------------------------------- | ------------------------------------------------------- |
+| New feature                     | Standard flow (`init` → `module` → `req` → … → `tasks`) |
+| Existing code without documents | Derive in reverse: `rev --to impl` → `spec` → `req`     |
+| Checking document quality       | `review <doc>` (at any time)                            |
 
-### impl はコードではない
+### impl Is Not Code
 
-`impl` が記録するのは判断基準だけであり、実際のコードではない。
-コードは `tasks` の後に `/bdd-coder:bdd-coder` で書く。
+`impl` records only the decision criteria, not actual code.
+Write code after `tasks`, with `/bdd-coder:bdd-coder`.
 
-## BDD ファースト原則
+## BDD-First Principle
 
-**すべてのコード変更作業は BDD/RGR サイクルに従う。**
+**All work that changes code follows the BDD/RGR cycle.**
 
-適用トリガー・免除条件・各フェーズの手順とゲート条件は
-[BDD 開発サイクル](deckrd-rule-bdd-cycle.md) が定める。コードを書く・直す・動かす前に
-必ずそちらを読み、作業が適用対象かを判断する。
+Triggers, exemptions, and the steps and gate conditions of each phase are defined in
+[BDD Development Cycle](deckrd-rule-bdd-cycle.md). Before writing, fixing, or running code,
+always read it and judge whether the work is covered.
 
-## ブランチ戦略
+## Branch Strategy
 
-- ブランチ名: `<type>-<issue-number>/<scope>/<description>`
-  - 例: `feat-42/auth/add-oauth`, `fix-55/api/fix-encoding`
-- `main` への直接 push 禁止
+- Branch name: `<type>-<issue-number>/<scope>/<description>`
+  - Examples: `feat-42/auth/add-oauth`, `fix-55/api/fix-encoding`
+- Direct push to `main` is forbidden
 
-### 統合ブランチとタスクブランチ
+### Integration Branches and Task Branches
 
-実装が複数タスクにまたがり、完成前に `main` へマージできない場合は、2 階層で進める。
-コミット履歴が 1 本のブランチに積み上がることを防ぐ。
+When implementation spans multiple tasks and cannot be merged into `main` before completion, proceed in 2 levels.
+This prevents commit history from piling up on a single branch.
 
-| ブランチ       | 役割                                               | 例                                 |
-| -------------- | -------------------------------------------------- | ---------------------------------- |
-| 統合ブランチ   | 機能全体のブランチ。完成するまで `main` に入れない | `feat-19/windows-dist-verify/impl` |
-| タスクブランチ | 1 タスク (T-XX) 分の作業。統合ブランチから切り出す | `feat-19/windows-dist-verify/t-05` |
+| Branch             | Role                                                                    | Example                            |
+| ------------------ | ----------------------------------------------------------------------- | ---------------------------------- |
+| Integration branch | The branch for the whole feature. Not merged into `main` until complete | `feat-19/windows-dist-verify/impl` |
+| Task branch        | Work for one task (T-XX). Cut from the integration branch               | `feat-19/windows-dist-verify/t-05` |
 
-- Issue は統合ブランチ (機能) につき 1 つ作る。タスクブランチごとには作らない
-- タスクブランチは `tasks` の 1 タスク (T-XX) につき 1 本とする。完了したら統合ブランチへマージして削除する
-- タスクブランチ名は統合ブランチ名と同じ `<type>-<issue-number>/<scope>/` を接頭辞にし、末尾にタスク ID を付ける。
-  Issue 番号は統合ブランチのものを引き継ぐ
-- ブランチの作成・マージ・削除は呼び出し側 (deckrd のフローまたは IDD) が行う。bdd-coder は git 操作をしない
-- タスク完了を示す docs コミット (`tasks` の完了マーク等) は、そのタスクブランチに含める
-- 統合ブランチから `main` へは、全タスクの完了後に **squash merge** する。
-  squash 後のコミットは 1 つとし、メッセージに対象のタスク ID の範囲を書く
-- 統合ブランチ上で履歴を書き換える (`rebase` / `--force-with-lease`) ときは、事前にユーザーの承認を得る
+- Create one Issue per integration branch (feature). Do not create one per task branch
+- Use one task branch per `tasks` task (T-XX). When done, merge it into the integration branch and delete it
+- A task branch name uses the same `<type>-<issue-number>/<scope>/` prefix as the integration branch name, with the task
+  ID at the end.
+  Carry over the Issue number of the integration branch
+- The caller (the deckrd flow or IDD) creates, merges, and deletes branches. bdd-coder does not perform git operations
+- Include docs commits that show task completion (such as completion marks in `tasks`) in that task branch
+- From the integration branch to `main`, **squash merge** after all tasks are complete.
+  There is one commit after the squash, and its message states the range of the target task IDs
+- When rewriting history on an integration branch (`rebase` / `--force-with-lease`), get the user's approval in advance
 
-統合ブランチが 10 コミット前後に達したら、タスクブランチへの分割を検討する。
+When an integration branch reaches around 10 commits, consider splitting into task branches.
 
-## コミット
+## Commits
 
-### 粒度
+### Granularity
 
-**実装ドキュメント 1 本 = コミット 1 個。**
+**One implementation document = one commit.**
 
-### メッセージ書式
+### Message Format
 
-Conventional Commits に準拠する: `type(scope): description`
+Follow Conventional Commits: `type(scope): description`
 
-使用可能な type: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`
+Available types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`
 
-### 設計 ID の参照
+### Design ID References
 
-Deckrd ドキュメントに対応するコミットは、本文で設計 ID を参照する。
+A commit that corresponds to a Deckrd document references the design IDs in the body.
 
 ```text
 feat(cli): add configuration parser
@@ -104,50 +105,50 @@ Req: REQ-001
 Test: TEST-001
 ```
 
-ID の書式は [ドキュメントモデル](deckrd-rule-document-model.md) に従う。
+For the ID format, follow the [Document Model](deckrd-rule-document-model.md).
 
-## Git 操作ルール
+## Git Operation Rules
 
-- `git add` / `git commit` / `git push` はユーザーが行う
-- Claude はコードの編集・テスト・フォーマット確認までを担当する
-- コミットが必要な状態になったら、その旨をユーザーに伝えて止まる
+- The user runs `git add` / `git commit` / `git push`
+- The AI assistant is responsible up to editing code, testing, and checking the format
+- When a commit is needed, tell the user so and stop
 
-### コミットの多重実行禁止
+### No Duplicate Commit Runs
 
-`prepare-commit-msg` フックは AI でメッセージを生成するため、`git commit` は完了まで
-数十秒から数分かかる。応答がないあいだも処理は進行している。
+The `prepare-commit-msg` hook generates the message with AI, so `git commit` takes from tens of seconds
+to a few minutes to finish. Processing continues even while there is no response.
 
-- `git commit` が終わらないように見えても、同じコミットを再実行してはならない。完了を待つ
-- タイムアウトでコマンドがバックグラウンドへ移った場合も同じとする。再実行を禁止する
-- 状態を確認するときは `git log --oneline -1` と `git status --short --branch` を読む
+- Even if `git commit` seems never to finish, do not run the same commit again. Wait for it to finish
+- The same applies when a command moves to the background because of a timeout. Running it again is forbidden
+- To check the state, read `git log --oneline -1` and `git status --short --branch`
 
-再実行すると 2 つの commit が同じ `HEAD` を更新しようとし、後発が次のエラーで失敗する。
+If you run it again, two commits try to update the same `HEAD`, and the later one fails with the following error.
 
 ```text
 fatal: cannot lock ref 'HEAD': is at <new> but expected <old>
 ```
 
-このエラーが出た場合、先発のコミットは成功している。復旧の手順は次のとおりとする。
+If this error appears, the earlier commit succeeded. The recovery steps are as follows.
 
-1. `git status --short --branch` で作業ツリーがクリーンかを確認する
-2. `git log --oneline -1` で意図した変更がコミット済みかを確認する
-3. コミット済みであれば対応は不要とする。`git reset` や再コミットをしてはならない
+1. Check with `git status --short --branch` whether the working tree is clean
+2. Check with `git log --oneline -1` whether the intended change is committed
+3. If it is committed, no action is needed. Do not run `git reset` or commit again
 
-## タスク完了時チェックリスト
+## Task Completion Checklist
 
-1. BDD RGR サイクルを完了している（[BDD 開発サイクル](deckrd-rule-bdd-cycle.md)）
-2. フォーマットを確認した（[Runners](deckrd-rule-runners.md) の経路で実行する）
-3. ユニットテストが全てパスする（同上）
-4. ユーザーに完了を伝え、コミットはユーザーに委ねる
+1. The BDD RGR cycle is complete ([BDD Development Cycle](deckrd-rule-bdd-cycle.md))
+2. The format has been checked (run through the [Runners](deckrd-rule-runners.md) path)
+3. All unit tests pass (same as above)
+4. Tell the user it is complete, and leave the commit to the user
 
 ## Common Rationalizations
 
-| 言い訳                                  | 反論                                                                                   |
-| --------------------------------------- | -------------------------------------------------------------------------------------- |
-| この変更は単純なので spec は要らない    | 単純な変更にも受け入れ基準は要る。spec は短くできるが、省略はできない                  |
-| spec は実装した後に書く                 | それはドキュメントであって spec ではない。spec の価値はコード前に明確化を強制すること  |
-| どうせ要件は変わるので今書く意味がない  | だから req / spec は生きたドキュメントにする。古いドキュメントでも無いよりはましである |
-| 機能が完成してからまとめてコミットする  | 巨大な単一コミットはレビュー・デバッグ・切り戻しが不可能に近くなる                     |
-| コミットメッセージの中身はどうでもいい  | メッセージは将来の自分・他のエージェントへのドキュメントになる                         |
-| commit が固まったので叩き直す           | フックが AI でメッセージを生成しているだけである。二重実行は ref 競合を招く            |
-| 未完成なので 1 本のブランチに積み続ける | 履歴が長くなりタスク単位で追えない。タスクブランチに分け、`main` へは squash で入れる  |
+| Excuse                                                       | Rebuttal                                                                                             |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| This change is simple, so no spec is needed                  | Even simple changes need acceptance criteria. A spec can be short, but cannot be omitted             |
+| I will write the spec after implementing                     | That is documentation, not a spec. The value of a spec is that it forces clarification before code   |
+| Requirements will change anyway, so writing now is pointless | That is why req / spec are living documents. Even an old document is better than none                |
+| I will commit everything together once the feature is done   | A huge single commit makes review, debugging, and rollback nearly impossible                         |
+| The content of the commit message does not matter            | The message becomes documentation for your future self and other agents                              |
+| The commit froze, so I will run it again                     | The hook is just generating the message with AI. A double run causes a ref conflict                  |
+| It is unfinished, so I will keep stacking on one branch      | History grows long and cannot be followed per task. Split into task branches, and squash into `main` |

@@ -1,64 +1,63 @@
 ---
-title: "Deckrd Rule: codex によるセカンドオピニオン"
-description: "codex への独立レビュー依頼のタイミングと、指摘の扱い"
-version: 1.0.1
+title: "Deckrd Rule: Second Opinion from codex"
+description: "When to request an independent review from codex, and how to handle its findings"
+version: 1.0.2
 ---
 
 <!-- textlint-disable
   ja-technical-writing/sentence-length,
-  ja-technical-writing/max-comma,
   -->
 
-## Deckrd Rule: codex によるセカンドオピニオン
+## Deckrd Rule: Second Opinion from codex
 
-Claude 自身の分析が不十分・偏っている可能性がある場面では、`/deckrd:deckrd-review` で
-codex から独立した批判的レビューを取る。
+When your own analysis may be insufficient or biased, get an independent critical review
+from codex with `/deckrd:deckrd-review`.
 
-## 必須で呼ぶ場面
+## Cases Where the Call Is Required
 
-以下の状況では自動的に呼び出す。
+Call it automatically in the following situations.
 
-| 状況                                                       | 推奨フォーカス     |
-| ---------------------------------------------------------- | ------------------ |
-| `/deckrd review req` または `/deckrd review spec` の後     | `risk`             |
-| 次フェーズへ移行する前（例: spec → impl）                  | （指定なし・総合） |
-| 設計判断に決め手がないとき                                 | `consistency`      |
-| `/deckrd impl` や `/deckrd tasks` の結果が薄いと感じたとき | `completeness`     |
+| Situation                                                       | Recommended focus         |
+| --------------------------------------------------------------- | ------------------------- |
+| After `/deckrd review req` or `/deckrd review spec`             | `risk`                    |
+| Before moving to the next phase (example: spec → impl)          | (none specified, overall) |
+| When there is no deciding factor for a design decision          | `consistency`             |
+| When the result of `/deckrd impl` or `/deckrd tasks` feels thin | `completeness`            |
 
-## 推奨する場面
+## Cases Where the Call Is Recommended
 
-以下の状況では呼び出しを検討する。
+Consider calling it in the following situations.
 
-| 状況                                   | 推奨フォーカス |
-| -------------------------------------- | -------------- |
-| 実装方針が 2 回失敗している            | `feasibility`  |
-| `/deckrd req` の後で要件が曖昧に感じる | `completeness` |
-| 仕様が外部システムに強く依存している   | `risk`         |
+| Situation                                               | Recommended focus |
+| ------------------------------------------------------- | ----------------- |
+| The implementation approach has failed twice            | `feasibility`     |
+| Requirements feel vague after `/deckrd req`             | `completeness`    |
+| The specification depends heavily on an external system | `risk`            |
 
-## Claude レビューとの役割の違い
+## Difference in Roles from the Assistant's Own Review
 
-| 観点   | Claude レビュー (`/deckrd review`) | codex セカンドオピニオン |
-| ------ | ---------------------------------- | ------------------------ |
-| 立場   | 一次分析者・建設的                 | 独立した批判者・敵対的   |
-| 目的   | ドキュメントを成熟させる           | 前提そのものを疑う       |
-| 出力   | 指摘 + DR エントリ                 | リスク・欠落・盲点       |
-| トーン | 協調的                             | 悪魔の代弁者             |
+| Viewpoint | Assistant review (`/deckrd review`) | codex second opinion             |
+| --------- | ----------------------------------- | -------------------------------- |
+| Position  | Primary analyst, constructive       | Independent critic, adversarial  |
+| Purpose   | Mature the document                 | Question the premises themselves |
+| Output    | Findings + DR entries               | Risks, omissions, blind spots    |
+| Tone      | Cooperative                         | Devil's advocate                 |
 
-## 指摘の扱い
+## Handling Findings
 
-| 対応       | 手順                                               |
-| ---------- | -------------------------------------------------- |
-| 受け入れる | 次のコマンドの前に、どの指摘に対処するかを記録する |
-| 却下する   | 必ず理由を示す。黙って無視することは許されない     |
-| 深掘りする | 同じセッション内で `q` を使い codex に追加質問する |
+| Response   | Procedure                                                        |
+| ---------- | ---------------------------------------------------------------- |
+| Accept     | Before the next command, record which findings you will address  |
+| Reject     | Always give a reason. Silently ignoring a finding is not allowed |
+| Dig deeper | Use `q` in the same session to ask codex follow-up questions     |
 
-外部インターフェースやデータ永続化に関わる機能では、`req` と `spec` のセカンドオピニオンを
-スキップして次フェーズへ進んではならない。
+For features involving external interfaces or data persistence, do not skip the second opinion for
+`req` and `spec` and move on to the next phase.
 
 ## Common Rationalizations
 
-| 言い訳                                     | 反論                                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------ |
-| 自信があるのでセカンドオピニオンは要らない | 自信と正しさの相関は低い。確信しているときこそ盲点が隠れている                       |
-| codex を呼ぶのはコストが高い               | 誤った判断が下流（spec / impl / commit）でデバッグになるほうが高くつく               |
-| セカンドオピニオンはノイズにしかならない   | ノイズはスコープを絞らないプロンプトから出る。必須の場面まで省略する理由にはならない |
+| Excuse                                         | Rebuttal                                                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| I am confident, so no second opinion is needed | Confidence and correctness correlate weakly. Blind spots hide exactly when you are sure                |
+| Calling codex is costly                        | It costs more when a wrong decision becomes debugging downstream (spec / impl / commit)                |
+| A second opinion only produces noise           | Noise comes from prompts that do not narrow the scope. It is no reason to skip even the required cases |

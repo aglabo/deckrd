@@ -1,128 +1,131 @@
 ---
-title: "Deckrd Rule: BDD 開発サイクル（RGR サイクル）"
-description: "BDD RGR サイクルの適用トリガー・免除条件・フェーズゲートと bdd-coder への委譲ルール"
-version: 1.1.0
+title: "Deckrd Rule: BDD Development Cycle (RGR Cycle)"
+description: "Triggers, exemptions, and phase gates of the BDD RGR cycle, and rules for delegating to bdd-coder"
+version: 1.1.1
 ---
 
 <!-- textlint-disable
   ja-technical-writing/sentence-length,
   -->
 
-## Deckrd Rule: BDD 開発サイクル（RGR サイクル）
+## Deckrd Rule: BDD Development Cycle (RGR Cycle)
 
-## 適用トリガー
+## Triggers
 
-以下のいずれかの作業をする場合、必ず BDD RGR サイクルを実施する。
+When you do any of the following work, you must run the BDD RGR cycle.
 
-| 作業種別         | 例                                       |
-| ---------------- | ---------------------------------------- |
-| 新機能追加       | 新しい関数・クラス・モジュールの実装     |
-| バグ修正         | 既存ロジックの誤りを正す変更             |
-| リファクタリング | 外部仕様を変えずに内部構造を整理する変更 |
+| Work type   | Example                                                                             |
+| ----------- | ----------------------------------------------------------------------------------- |
+| New feature | Implementing a new function, class, or module                                       |
+| Bug fix     | A change that corrects an error in existing logic                                   |
+| Refactoring | A change that reorganizes internal structure without changing the external behavior |
 
-## 免除条件
+## Exemptions
 
-以下の変更は RGR サイクルの対象外とする。
+The following changes are outside the RGR cycle.
 
-- `.md` ファイル・docstring・コメントのみの変更（ドキュメント変更）
-- 設定ファイルのみの変更
-- フォーマッタによる純粋なフォーマット整形
-- 自動生成ファイルの更新
+- Changes only to `.md` files, docstrings, or comments (documentation changes)
+- Changes only to configuration files
+- Pure formatting by a formatter
+- Updates of auto-generated files
 
-### ファイル移動の特例
+### Special Case: File Moves
 
-内容変更を伴わない純粋なファイル移動は、フル RGR ではなく次の手順でよい。
+For a pure file move with no content change, you may use the following steps instead of the full RGR.
 
-1. ファイルを移動し、import パスを修正する
-2. 全ユニットテストを実行してデグレがないことを確認する
+1. Move the file and fix the import paths
+2. Run all unit tests and confirm there is no regression
 
-**移動に伴いロジックを変更した場合は、その変更箇所に通常の RGR サイクルを適用する。**
+**If you changed logic along with the move, apply the normal RGR cycle to the changed part.**
 
-## RGR サイクルの手順
+## RGR Cycle Steps
 
-各フェーズの終わりに必ずテストを実行し、次のフェーズへ進む条件を満たしたことを
-確認する。テストを実行せずに複数フェーズをまたいで進めてはならない。
+At the end of each phase, always run the tests and confirm that the condition for moving to
+the next phase is met. Do not proceed across multiple phases without running the tests.
 
-| フェーズ | 実施内容         | 次フェーズへ進む条件                     |
-| -------- | ---------------- | ---------------------------------------- |
-| Red      | テストを書く     | テストが FAIL することを確認した         |
-| Green    | 最小実装をする   | テストが PASS することを確認した         |
-| Refactor | コードを整理する | テストが引き続き PASS することを確認した |
+| Phase    | What to do                      | Condition for the next phase        |
+| -------- | ------------------------------- | ----------------------------------- |
+| Red      | Write the test                  | You confirmed the test FAILs        |
+| Green    | Make the minimal implementation | You confirmed the test PASSes       |
+| Refactor | Clean up the code               | You confirmed the test still PASSes |
 
-### Phase 1: Red（テスト先行）
+### Phase 1: Red (Test First)
 
-1. テスト対象の関数・クラスのインターフェース（シグネチャ）を確定する
-2. プロジェクトのテスト規約に従いテストファイルを作成する
-   （構造は [Testing Guidelines](deckrd-rule-testing-guidelines.md) に従う）
-3. テストが失敗することを確認する（実装が存在しないか、期待値と異なること）
+1. Fix the interface (signature) of the function or class under test
+2. Create the test file following the project's test rules
+   (follow [Testing Guidelines](deckrd-rule-testing-guidelines.md) for the structure)
+3. Confirm that the test fails (the implementation does not exist, or it differs from the expected value)
 
-### Phase 2: Green（最小実装）
+### Phase 2: Green (Minimal Implementation)
 
-1. テストをパスさせる最小限のコードを実装する
-   - この段階では「正しい設計」より「テストを通す」ことを優先する
-   - 一時的なハードコード等は次のフェーズで解消する
-2. すべてのテストがパスすることを確認する
+1. Implement the minimum code that makes the test pass
+   - At this stage, put "passing the test" before "correct design"
+   - Remove temporary hardcoding and the like in the next phase
+2. Confirm that all tests pass
 
-### Phase 3: Refactor（整理）
+### Phase 3: Refactor (Clean Up)
 
-1. テストを壊さずにコードを整理する
-   - [Coding Guidelines](deckrd-rule-coding-guidelines.md) の規約に準拠させる
-   - ハードコーディングされている値を型・定数に置き換える
-   - 重複ロジックを抽出する
-2. フォーマットを確認・修正する
-3. 全テストが引き続きパスすることを確認する
+1. Clean up the code without breaking the tests
+   - Make it comply with the [Coding Guidelines](deckrd-rule-coding-guidelines.md)
+   - Replace hardcoded values with types and constants
+   - Extract duplicated logic
+2. Check and fix the formatting
+3. Confirm that all tests still pass
 
-テスト・フォーマットの実行経路は [Runners](deckrd-rule-runners.md) に従う。
+Follow [Runners](deckrd-rule-runners.md) for how to run tests and formatting.
 
-## BDD 実装エージェント
+## BDD Implementation Agent
 
-**BDD RGR サイクルが必要な作業は、必ず `bdd-coder` エージェントに委譲する。**
+**Always delegate work that needs the BDD RGR cycle to the `bdd-coder` agent.**
 
-- Claude Code のメインスレッドで直接コードを書かない
-- ファイル移動・import パス変更（ファイル移動の特例）も同様に `bdd-coder` を使う
+- Do not write code directly in the main thread of your AI coding assistant
+- Also use `bdd-coder` for file moves and import path changes (Special Case: File Moves)
 
-### エージェント呼び出しのタイミング
+### When to Call the Agent
 
-| 状況                                              | 対応                               |
-| ------------------------------------------------- | ---------------------------------- |
-| 新機能・バグ修正・リファクタリングの実装開始時    | `bdd-coder` エージェントを起動する |
-| ファイル移動に伴う import パス修正が必要な時      | `bdd-coder` エージェントを起動する |
-| テストが RED のまま次フェーズに進もうとしている時 | 作業を止めてユーザーに確認する     |
+| Situation                                                         | Action                      |
+| ----------------------------------------------------------------- | --------------------------- |
+| Starting implementation of a new feature, bug fix, or refactoring | Start the `bdd-coder` agent |
+| Import path fixes are needed because of a file move               | Start the `bdd-coder` agent |
+| About to move to the next phase while a test is still RED         | Stop work and ask the user  |
 
-### エージェントへの引き継ぎ情報
+### Handoff Information for the Agent
 
-`bdd-coder` 起動時は以下を必ずプロンプトに含める。
+When you start `bdd-coder`, always include the following in the prompt.
 
-- 作業種別（新機能／バグ修正／リファクタリング／ファイル移動）
-- テスト対象ファイルと関数・クラス名
-- 期待する振る舞い（正常系／異常系／エッジケース）
-- 既存テストファイルのパス（存在する場合）
-- 使用するテストコマンド
+- Work type (new feature / bug fix / refactoring / file move)
+- File under test, and function or class names
+- Expected behavior (normal cases / error cases / edge cases)
+- Path of the existing test file (if it exists)
+- Test command to use
 
-### 1 委譲 = 1 タスク
+### 1 Delegation = 1 Task
 
-**タスクが複数ある場合、まとめて委譲しない。1 つずつ委譲し、都度検証してから次へ進む。**
+**When there are multiple tasks, do not delegate them together. Delegate one at a time, verify each time, then go to the
+next.**
 
-- **他タスクを含む資料を渡さない。** チェックリストファイルを渡す場合は、当該タスク分のみを
-  記載したファイルにする。1 ファイルに複数タスクが併記されていると、プロンプトで
-  「1 件のみ」と指示しても併記された他タスクまで実装される
-- **委譲の直後に実際の変更範囲を検証する。** エージェントの自己申告ではなく差分で確認する
+- **Do not pass material that contains other tasks.** When you pass a checklist file, make it a file that
+  lists only the task in question. If one file lists multiple tasks, the other listed tasks get implemented
+  too, even if the prompt says "only one"
+- **Right after delegating, verify the actual range of changes.** Check by the diff, not by the agent's self-report
 
   ```bash
   git status --short
   git diff --stat HEAD -- <対象ディレクトリ>
   ```
 
-- 想定外のファイルが変更されていたら、次のタスクを委譲せず、まずユーザーに報告する
+  (`<対象ディレクトリ>` = the target directory)
 
-**根拠**: エージェントの自己申告と実際の差分は食い違うことがある。渡した資料に他タスクが
-併記されていれば、プロンプトで範囲を限定してもその範囲を越えて実装され、報告では
-「触っていない」と申告されうる。自己申告を信用せず差分で確認することを前提に運用する。
+- If unexpected files were changed, do not delegate the next task. Report to the user first
+
+**Reason**: The agent's self-report and the actual diff can disagree. If the material you passed lists other
+tasks, the implementation can go beyond that range even when the prompt limits the range, and the report can
+still claim "not touched". Operate on the premise that you check by the diff and do not trust the self-report.
 
 ## Common Rationalizations
 
-| 言い訳                           | 反論                                                                         |
-| -------------------------------- | ---------------------------------------------------------------------------- |
-| テストは動作確認後にまとめて書く | 後から書いたテストは実装のなぞりであり、期待される振る舞いの証明にならない   |
-| シンプルすぎてテスト不要         | シンプルなコードほど後から複雑化する。テストは期待される振る舞いの記録になる |
-| 手動で動作確認したから十分       | 手動確認は残らない。次の変更で壊れても気づけない                             |
+| Excuse                                                       | Rebuttal                                                                                       |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| I will write the tests together after checking that it works | Tests written afterward only trace the implementation. They do not prove the expected behavior |
+| It is too simple to need tests                               | Simple code becomes complex later. A test is a record of the expected behavior                 |
+| I checked it manually, so that is enough                     | A manual check leaves nothing behind. You will not notice when the next change breaks it       |

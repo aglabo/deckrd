@@ -1,23 +1,33 @@
 ---
-title: "Deckrd Rule: テスト・リントの実行経路"
-description: "テスト・リント・フォーマットはプロジェクトが定義したスクリプト経由で実行する"
-version: 2.0.0
+title: "Deckrd Rule: How to Run Tests and Lint"
+description: "Run tests, lint, and format through the scripts the project defines"
+version: 2.0.1
 ---
 
-## Deckrd Rule: テスト・リントの実行経路
+<!-- textlint-disable
+  ja-technical-writing/ja-no-mixed-period,
+  ja-technical-writing/max-comma,
+  ja-technical-writing/sentence-length,
+  -->
 
-**テスト・リント・フォーマットは、プロジェクトが定義したスクリプト経由で実行する。
-下位のツールを直接起動してはならない。**
+## Deckrd Rule: How to Run Tests and Lint
 
-理由: 設定ファイルのパス・引数・環境変数・対象ディレクトリはスクリプト側に埋め込まれている。
-ツールを直接叩くと、それらが抜けた状態で走り、CI と結果が食い違う。
-「ローカルでは通ったのに CI で落ちる」の典型的な原因になる。
+**Run tests, lint, and format through the scripts the project defines.
+Do not start the underlying tools directly.**
 
-## プロジェクトの実行コマンド
+Reason: Config file paths, arguments, environment variables, and target directories are built into the scripts.
+If you run a tool directly, it runs without them, and the results differ from CI.
+This is a typical cause of "it passed locally but fails in CI".
 
-`init` の直後に、このプロジェクトの実行経路を記入する。
-記入するまで、テスト・リントの実行前に必ずプロジェクトのタスク定義
-（`package.json` の scripts、`Makefile`、`justfile`、`Taskfile` 等）を確認すること。
+## Project Run Commands
+
+Right after `init`, fill in how this project runs these commands.
+Until it is filled in, always check the project's task definitions
+(scripts in `package.json`, `Makefile`, `justfile`, `Taskfile`, and so on) before running tests or lint.
+
+Columns: 用途 = purpose, 実行するコマンド = command to run, 直接叩いてはならないもの = what must not be run directly.
+Rows: ユニットテスト = unit test, リント（コード） = lint (code), リント（文書） = lint (documents), フォーマット確認 = format check, フォーマット修正 =
+format fix.
 
 | 用途             | 実行するコマンド | 直接叩いてはならないもの |
 | ---------------- | ---------------- | ------------------------ |
@@ -27,7 +37,7 @@ version: 2.0.0
 | フォーマット確認 |                  |                          |
 | フォーマット修正 |                  |                          |
 
-記入例:
+Example entries:
 
 | 用途             | 実行するコマンド         | 直接叩いてはならないもの                |
 | ---------------- | ------------------------ | --------------------------------------- |
@@ -37,8 +47,8 @@ version: 2.0.0
 
 ## Common Rationalizations
 
-| 言い訳                                   | 反論                                                                           |
-| ---------------------------------------- | ------------------------------------------------------------------------------ |
-| 1 ファイルだけなのでツールを直接叩く     | 設定と対象範囲が抜けた実行になる。1 ファイルの絞り込みはスクリプトの引数で行う |
-| スクリプトは遅いので中身を直接実行する   | 遅さは最適化の対象であって、迂回の理由にはならない                             |
-| スクリプトが何をしているか読んだから同じ | 読んだ時点の内容でしかない。スクリプトは更新される                             |
+| Excuse                                                  | Rebuttal                                                                                          |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| It is only one file, so I will run the tool directly    | The run misses the settings and target range. Narrow down to one file with the script's arguments |
+| The script is slow, so I will run its contents directly | Slowness is something to optimize, not a reason to bypass                                         |
+| I read what the script does, so it is the same          | That is only the content at the time you read it. Scripts get updated                             |

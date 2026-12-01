@@ -1,62 +1,65 @@
 ---
-title: "Deckrd Rule: コーディング規約（共通）"
-description: "ライブラリ優先・簡潔さ・関数型優先・fail-first を定めた言語非依存の共通コーディング規約"
-version: 1.1.0
+title: "Deckrd Rule: Coding Guidelines (Common)"
+description: "Language-independent common coding rules: libraries first, conciseness, functional style first, and fail-first"
+version: 1.1.1
 ---
 
 <!-- textlint-disable
-  ja-technical-writing/ja-no-weak-phrase,
+  ja-technical-writing/max-comma,
+  ja-technical-writing/sentence-length,
   -->
 
-## Deckrd Rule: コーディング規約（共通）
+## Deckrd Rule: Coding Guidelines (Common)
 
-言語は問わない。以下のコード例は擬似コードであり、各言語の同等構文に読み替えること。
+These rules apply to any language. The code examples below are pseudocode. Read them as the equivalent syntax of each
+language.
 
-## 基本方針
+## Basic Policy
 
-- 正しさ > 速さ：動くコードより正しいコードを優先する
-- 最小変更：依頼された範囲のみ変更し、不要なリファクタや改善を加えない
-- 推測せず確認：既存コードを読んでから提案・変更する
+- Correctness > speed: prefer correct code over code that merely runs
+- Minimal change: change only the requested range, and do not add unneeded refactoring or improvements
+- Check, do not guess: read the existing code before you propose or change
 
-## ライブラリ優先原則
+## Libraries First Principle
 
-コードを書く前に以下の順序で既存の実装を調べ、使えるものを必ず使う。
+Before writing code, search existing implementations in the following order, and always use what can be used.
 
-1. **共通ライブラリ**（プロジェクト内の shared / utils / libs 相当）
-2. **モジュール専用ライブラリ**（対象モジュール内の既存実装）
-3. **外部モジュール**（言語標準ライブラリ・登録済み依存）
+1. **Common libraries** (the equivalent of shared / utils / libs in the project)
+2. **Module-specific libraries** (existing implementations inside the target module)
+3. **External modules** (the language standard library and registered dependencies)
 
-調査なしに独自実装を始めてはならない。既存関数・定数で対応できる場合はそれを使う。
+Do not start your own implementation without searching. If existing functions or constants can do the job, use them.
 
-### インラインロジック禁止
+### No Inline Logic
 
-既存関数で表現できる処理を、呼び出し元でインラインロジックとして直書きしてはならない。
+Do not write, as inline logic at the call site, processing that an existing function can express.
 
 ```text
-Bad — getFilename() が存在するのにインラインで書く
+Bad — writes it inline although getFilename() exists
   filename = last_segment(split(normalize_path(file_path), "/"))
 
-Good — 既存の getFilename() を使う
+Good — uses the existing getFilename()
   filename = get_filename(file_path)
 ```
 
-この原則は文字列操作・配列操作・パス操作など、汎用ユーティリティとして切り出せる
-すべての処理に適用する。
+This principle applies to all processing that can be extracted as a general-purpose utility, such as
+string operations, array operations, and path operations.
 
-## 簡潔なコード
+## Concise Code
 
-- 同じことをより少ないコードで書けるなら、そちらを選ぶ
-- 3 行以上になる処理が既存関数で 1 行に書けるなら、既存関数を使う
-- 冗長な中間変数・不要な型キャスト・自明な条件分岐は書かない
-- 条件が単純な場合は早期 return を使い、ネストを浅く保つ
+- If the same thing can be written with less code, choose that
+- If processing of 3 or more lines can be written in 1 line with an existing function, use the existing function
+- Do not write redundant intermediate variables, unneeded type casts, or obvious conditional branches
+- When the condition is simple, use an early return and keep nesting shallow
 
-## 関数型プログラミング優先
+## Functional Programming First
 
-- ループを使わない：配列・コレクションの操作は `map` / `filter` / `reduce` / `flat_map` 等の
-  高階関数（言語の同等機能）を使う
-- データ変換パイプラインは関数の合成（チェーン）で表現する
-- 副作用を持つ処理（I/O・状態変更）はループの外に切り出し、純粋な変換と分離する
-- ループが必要になる場合は、まず高階関数で代替できないかを検討してから書く
+- Do not use loops: for array and collection operations, use higher-order functions such as `map` / `filter` / `reduce`
+  / `flat_map`
+  (or the language's equivalents)
+- Express data transformation pipelines as function composition (chaining)
+- Move processing with side effects (I/O, state changes) out of loops, and separate it from pure transformation
+- When a loop seems necessary, first consider whether a higher-order function can replace it, then write
 
 ```text
 Bad
@@ -69,77 +72,81 @@ Good
   results = items.filter(is_active).map(transform)
 ```
 
-非同期処理でも同様に、逐次待ちのループより並列実行を優先する。
+Likewise, in asynchronous processing, prefer parallel execution over loops that wait one by one.
 
 ```text
-Bad — 1 件ずつ待つ
+Bad — waits one at a time
   for file in files:
     await process(file)
 
-Good — 並列実行可能な場合
+Good — when parallel execution is possible
   await all(files.map(process))
 ```
 
-言語に高階関数の相当機能がない場合（素の Bash など）は、この節は適用しない。
-その場合もループ本体を小さく保ち、副作用と変換を分離する原則は維持する。
+This section does not apply to languages with no equivalent of higher-order functions (such as plain Bash).
+Even then, keep the principles of keeping loop bodies small and separating side effects from transformation.
 
-## 共通の型・定数の配置
+## Placement of Shared Types and Constants
 
-複数のモジュールが参照する型・定数を、実装ファイルに直書きしてはならない。
-共有ライブラリの下に、型・定数・ユーティリティ関数・クラスを種別ごとのディレクトリに
-分けて集約し、実装ファイルはそこから取り込む。
+Do not write types and constants that multiple modules reference directly in implementation files.
+Gather types, constants, utility functions, and classes under a shared library, in directories
+separated by kind, and import them into implementation files from there.
 
 ```text
-Bad — 同じ型・定数が実装ファイルごとに定義される
-  module-a/exporter        ExportConfig 型と DEFAULT_TIMEOUT を定義
-  module-b/importer        同じ形の型と同じ値の定数を再定義
+Bad — the same types and constants are defined in each implementation file
+  module-a/exporter        defines the ExportConfig type and DEFAULT_TIMEOUT
+  module-b/importer        redefines a type of the same shape and a constant of the same value
 
-Good — 共有ライブラリに 1 箇所だけ置く
+Good — placed in only one place, in the shared library
   shared/types             ExportConfig
   shared/constants         DEFAULT_TIMEOUT
-  module-a/exporter        shared から取り込む
-  module-b/importer        shared から取り込む
+  module-a/exporter        imports from shared
+  module-b/importer        imports from shared
 ```
 
-これは「ライブラリ優先原則」の探索順（共有ライブラリ → モジュール専用 → 外部）を
-定義側から支える。共有ライブラリに置かれていない定義は探索で見つからず、
-再実装を誘発する。
+This supports, from the definition side, the search order of the "Libraries First Principle"
+(shared library → module-specific → external). A definition that is not in the shared library is not found
+by the search, and invites reimplementation.
 
-既存の取り込み元を壊さずに移動する場合は、移動元から再公開して互換性を保ってよい。
+When you move a definition without breaking existing import sources, you may re-export it from the old location to keep
+compatibility.
 
 ## 内部シンボルの命名
 
-**そのスコープの外から参照されないシンボルは、外部公開シンボルと区別できる名前にする。**
+(Naming internal symbols)
 
-区別の付け方は言語の慣習に従う（先頭アンダースコア、`private` 修飾子、非 export 等）。
+**Give a symbol that is not referenced from outside its scope a name that can be told apart from externally public
+symbols.**
 
-| 区別を付ける対象                                     | 区別を付けない対象                      |
-| ---------------------------------------------------- | --------------------------------------- |
-| モジュール内部の関数・クラス・定数（外部公開しない） | 関数パラメータ                          |
-| 関数内で主要な役割を持つ変数                         | イテレーション変数・コールバック引数    |
-| 外部プロセスの入出力を保持する変数                   | setup / teardown スコープで共有する変数 |
-| ドメイン概念を表す変数                               | —                                       |
+Follow the language's convention for the distinction (leading underscore, `private` modifier, non-export, and so on).
 
-依存注入する関数型・インターフェースには `Provider` 相当のサフィックスを付け、
-注入点であることを名前から分かるようにする。
+| Distinguish                                                    | Do not distinguish                               |
+| -------------------------------------------------------------- | ------------------------------------------------ |
+| Module-internal functions, classes, and constants (not public) | Function parameters                              |
+| Variables that play a main role inside a function              | Iteration variables and callback arguments       |
+| Variables that hold input or output of external processes      | Variables shared within a setup / teardown scope |
+| Variables that represent domain concepts                       | —                                                |
 
-テストファイル内の内部ヘルパーにも同じ規約を適用する
-（[Testing Guidelines](deckrd-rule-testing-guidelines.md) 参照）。
+Give function types and interfaces used for dependency injection a suffix equivalent to `Provider`,
+so that the name shows it is an injection point.
 
-## エラーハンドリング
+Apply the same rules to internal helpers in test files
+(see [Testing Guidelines](deckrd-rule-testing-guidelines.md)).
 
-- fail-first 原則：エラーは握りつぶさず、早期に throw / return error する
-- 回復不可能な異常（ファイル不在・読み取り失敗・不正入力）はエラーを送出する
-- フォールバック値（デフォルト値）を返して処理を続行しない
-- 例外は「呼び出し元が期待する正常系」と明確に区別できる場合のみ許容する
-  - 許容例：空設定ファイル（定義なしとして扱う）、オプショナルな設定の省略
+## Error Handling
+
+- fail-first principle: do not swallow errors; throw / return error early
+- Raise an error for unrecoverable failures (missing file, read failure, invalid input)
+- Do not return a fallback value (default value) and continue processing
+- Allow an exception only when it can be clearly distinguished from "the normal case the caller expects"
+  - Allowed examples: an empty config file (treated as no definitions), omission of an optional setting
 
 ## Common Rationalizations
 
-| 言い訳                               | 反論                                                                                     |
-| ------------------------------------ | ---------------------------------------------------------------------------------------- |
-| 動いているから触らない               | 読みにくいコードは、壊れたときの修正コストが跳ね上がる                                   |
-| この抽象化は将来役立つかもしれない   | 使われていない抽象化は価値のない複雑さ。必要になってから足す                             |
-| ついでにこの無関係なコードも直す     | 差分が汚れ、レビュー・切り戻しが困難になる。範囲を守る                                   |
-| この型はこのモジュールでしか使わない | 「今は」でしかない。2 箇所目が現れたとき、片方だけ更新されて静かに乖離する               |
-| 内部かどうかは読めば分かる           | 読まなければ分からない名前は、外部から呼んでよいかの判断を毎回コードリーディングに変える |
+| Excuse                                          | Rebuttal                                                                                                                |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| It works, so I will not touch it                | Hard-to-read code makes the cost of fixing it jump when it breaks                                                       |
+| This abstraction may be useful in the future    | An unused abstraction is complexity with no value. Add it when it becomes needed                                        |
+| I will fix this unrelated code while I am at it | The diff gets messy, and review and rollback become hard. Keep to the scope                                             |
+| Only this module uses this type                 | That is only "for now". When a second place appears, only one side gets updated and they silently diverge               |
+| Whether it is internal is clear from reading it | A name you cannot judge without reading turns every decision on whether it may be called from outside into code reading |
