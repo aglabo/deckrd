@@ -63,7 +63,7 @@ Progress is tracked in the `## Progress` section of the checklist file passed by
 When processing task `T-XX-YY-ZZ` or `N-XX-YY-ZZ` (see [Task IDs](../checklist-paths.md#task-ids)):
 
 1. Extract Given, When, Then from the source of the ID:
-   - `T-` ID: tasks.md
+   - `T-` ID: the `tasks.md` named by the `tasks_md` frontmatter key of the checklist
    - `N-` ID: the checklist the caller passes, which also gives the expected values
 2. Find or create `describe('Given: <Given>')`
 3. Find or create `describe('When: <When>')` under Given
@@ -93,7 +93,8 @@ An `N-` Case whose Given, When, and Then this table gives is not ambiguous: do n
 1. Verify inputs: task ID + Given/When/Then content + checklist path from the caller
 2. Auto-detect: test framework, language, build tools
 3. Extract Given/When/Then for the target task:
-   - `T-` ID: locate tasks.md and extract them from it
+   - `T-` ID: take them from the file named by the `tasks_md` frontmatter key of the checklist.
+     When the key is `-` or missing, take them from the checklist; never search for another tasks.md
    - `N-` ID: take Given/When/Then and the expected values from the checklist; do not look for tasks.md
 4. Scan existing test file to map current Given/When structure
 
@@ -161,6 +162,13 @@ text may exist. For such a Case:
 - When the new test passes at once, prove that it can fail: break the code temporarily, see the test fail,
   and restore the code. Then continue from 3.4, and write `PASS (already satisfied; verified)` in the RED cell.
 
+An entry that does not end in `changed` may belong to a `T-` Case that was completed after the checklist was
+built: its Case line is `- [x]` or `- [X]` in `tasks.md` (the `tasks_md` frontmatter key of the checklist; read it only).
+Do not require a failing RED for such a Case. Confirm that its test exists and passes, check its `-R` / `-G` / `-F`
+items, set `state: done`, and write `FAIL (earlier run)` in the RED cell.
+When the test is missing, write it. If it passes at once, prove that it can fail as for a `changed` entry above,
+and write `PASS (already satisfied; verified)`. When the test fails, continue the normal cycle from 3.4.
+
 ```text
 3.1 Read the first entry from `## Progress` that is not `done`. Bind `<TaskID>` to that entry's Case ID.
     Continue from the step its state calls for: `todo` → 3.2, `red` → 3.4, `green` → 3.5.
@@ -207,8 +215,10 @@ After each Case reaches `state: done`, append one row to the `### Case Log` tabl
 
 - One row per Case. Each cell is one short phrase: the result, plus the reason only when it is not obvious.
 - RED must read `FAIL`; a row whose RED is not `FAIL` means the cycle was skipped, so redo the Case.
-  The only exception is `PASS (already satisfied; verified)` for a `changed` entry (Phase 3).
+  The only exception is `PASS (already satisfied; verified)` for a `changed` entry, or for a Case already checked
+  in `tasks.md` whose test was missing (Phase 3).
   For a Case resumed after RED, its checked `-R` item is the evidence: write `FAIL (earlier run)`.
+  A Case already checked in `tasks.md` (Phase 3) writes the same.
 - Keep the log in `### Case Log` only. Do not paste test output into it.
 - Work from the `## Progress` entries and the checklist items, not from the full log of earlier Cases: re-read only the current Case row and the files it touches.
 
@@ -400,7 +410,7 @@ root, and include newly created files even though they are still untracked.
 ### Task Complete
 
 - [ ] All `## Progress` entries of the covered Cases `state: done` and `- [x]`
-- [ ] `### Case Log` has one row per Case, every RED cell is `FAIL` (or the `changed` exception of Phase 3)
+- [ ] `### Case Log` has one row per Case, every RED cell is `FAIL` (or an exception of Phase 3)
 - [ ] `### Changed Files`, when present, lists every changed file
 - [ ] Target regression run passed
 - [ ] All quality gates pass
@@ -418,13 +428,13 @@ For host safety, idempotency, and mock discipline principles, see:
 
 ## Error Policies
 
-| Scenario                  | Condition                      | Action                                |
-| ------------------------- | ------------------------------ | ------------------------------------- |
-| Framework detection fails | Framework unclear              | Ask caller or mimic existing tests    |
-| Task not found            | `T-`: tasks.md missing/invalid | Ask caller                            |
-| Task not found            | `N-`: ID not in the checklist  | Ask caller; do not look for tasks.md  |
-| Ambiguous task            | Given/When/Then unclear        | STOP — ask caller                     |
-| Test won't run            | Syntax error                   | Fix before proceeding                 |
-| RED not confirmed         | Test doesn't fail              | Verify test logic; `changed`: Phase 3 |
-| GREEN not confirmed       | Test doesn't pass              | Fix implementation                    |
-| Regression                | Previously-passing test fails  | Revert, fix, re-test                  |
+| Scenario                  | Condition                      | Action                                 |
+| ------------------------- | ------------------------------ | -------------------------------------- |
+| Framework detection fails | Framework unclear              | Ask caller or mimic existing tests     |
+| Task not found            | `T-`: tasks.md missing/invalid | Ask caller                             |
+| Task not found            | `N-`: ID not in the checklist  | Ask caller; do not look for tasks.md   |
+| Ambiguous task            | Given/When/Then unclear        | STOP — ask caller                      |
+| Test won't run            | Syntax error                   | Fix before proceeding                  |
+| RED not confirmed         | Test doesn't fail              | Verify test logic; exceptions: Phase 3 |
+| GREEN not confirmed       | Test doesn't pass              | Fix implementation                     |
+| Regression                | Previously-passing test fails  | Revert, fix, re-test                   |

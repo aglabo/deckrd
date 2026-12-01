@@ -39,7 +39,7 @@ Then take over the progress of the old file by the first row that matches each C
 
 | Case in the current `tasks_md`                       | Progress in the new checklist                                          |
 | ---------------------------------------------------- | ---------------------------------------------------------------------- |
-| `[x]` in `tasks_md`                                  | [Checked Cases](#checked-cases), even when it is changed               |
+| `[x]` in `tasks_md`, and not changed or added        | [Checked Cases](#checked-cases)                                        |
 | [Same](../../checklist-paths.md#stale-checklist)     | Keep its check items, Progress rows, and Case Log row                  |
 | Changed                                              | Items unchecked, rows ending in `state: todo changed`, no Case Log row |
 | Added                                                | Items unchecked, rows `state: todo`, no Case Log row                   |
@@ -54,7 +54,9 @@ Then take over the progress of the old file by the first row that matches each C
 
 ## Checked Cases
 
-A Case of a `T-` task whose line in `tasks_md` is `- [x]` is already complete. Write it as complete:
+In a rebuild, a changed or added Case follows its own row of the table above, even when it is checked.
+
+A Case of a `T-` task whose line in `tasks_md` is `- [x]` or `- [X]` is already complete. Write it as complete:
 
 - Check its `-R`, `-G`, and `-F` items.
 - Write each of its Progress rows as `- [x] ... state: done`.

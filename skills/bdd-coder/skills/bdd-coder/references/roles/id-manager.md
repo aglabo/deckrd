@@ -80,6 +80,7 @@ TASK: <ID> | <status> | <title>
 
 The Case lines of a task are the `- [ ] **T-XX-YY-ZZ**:` or `- [x] **T-XX-YY-ZZ**:` lines of its Scenario in `tasks_md`.
 A Case ID task has only its own line.
+An upper-case `[X]` counts as `[x]`, here and wherever bdd-coder reads a Case line of `tasks_md`.
 
 Judge the status from the current `tasks_md` on every run: a `needs-split` task becomes `pending` once its Case is split.
 Apply the rows in order, and take the first one that matches.
@@ -406,6 +407,10 @@ Every `XX`, `YY`, and `ZZ` of a `T-` or `N-` ID is at most `99`, and `99` itself
 
 When any number that an operation would give is over `99`, as with a second Target after `N-98` or 100 Scenarios under one Target,
 the whole operation fails by [Failure Handling](#failure-handling): return no ID, even for the numbers within the limit.
+
+When the `N-` numbers run out, say in `DETAIL` that only the user can reset them: with no `N-` work in progress,
+the user removes the `N-` checklists, the task lists that hold `N-` IDs, and `id-manager/reserved/`
+under `<temp_dir>` (all three are counted). An agent never removes them.
 
 ## Failure Handling
 

@@ -215,7 +215,7 @@ and return its summary with `STATUS: reused` ([Step 5](#step-5-return-the-summar
    - Title: the `<title>` of its line.
    - Target: the parent Target ID `N-XX` (for example `N-03`).
    - Handoff: the `Handoff` of its Scenario in `tasks`, written as a block quote ([Step 4](#step-4-write-the-task-list)).
-   - Depends-on: the `Depends-on` in `tasks` is a comma-separated list of Scenario titles. Replace each title with the `L-XX` of that Scenario's item, and separate them with a comma and a space.
+   - Depends-on: the `Depends-on` in `tasks` is a comma-separated list of Scenario titles (so a title contains no comma, is unique, and is not `-`). Replace each title with the `L-XX` of that Scenario's item, and separate them with a comma and a space.
      For example, when the `Depends-on` of `N-03-02` is the title of `N-03-01`, the `Depends-on` of `L-02` is `L-01`.
      The titles `A, B` of the items `L-01` and `L-02` give `L-01, L-02`.
      Use `-` when there are none. A `Depends-on` of `-` in `tasks` means none: it is not a title, so never match it, and leave it out of the self-dependency and cycle checks.

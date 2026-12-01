@@ -3,7 +3,7 @@ name: tasklist-builder
 title: tasklist-builder
 description: >
   Turns tasks with IDs (T- or N-) into a task list (one checklist per item).
-  Spawned by the bdd-coder skill (Phase 1a). Do NOT invoke directly.
+  Spawned by the bdd-coder skill (Phase 1a) and by /deckrd tasks. Do NOT invoke directly.
 tools: Bash, Read, Write, Glob, Grep
 model: inherit
 ---
@@ -18,7 +18,7 @@ Each item in the task list is one task and makes exactly one checklist.
 Writes the task list under `<temp_dir>/tasklist/`, or reconciles an existing list.
 That list belongs to a Task ID input, or is a `source: tasks` list given by `--tasklist`.
 It returns the next item's Handoff.
-Spawned by the bdd-coder skill at Phase 1a, before checklist-builder.
+Spawned by the bdd-coder skill at Phase 1a, before checklist-builder, and by /deckrd tasks.
 Do NOT invoke directly.
 
 Read `<skill_dir>/references/roles/tasklist-builder.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.

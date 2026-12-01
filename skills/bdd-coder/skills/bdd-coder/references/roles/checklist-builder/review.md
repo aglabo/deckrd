@@ -21,12 +21,17 @@ After building the checklist draft, cross-check it against the specification to 
 Skip this review for an `N-` task.
 
 1. Locate the specification:
-   Look for a spec document relevant to the implementation target:
+   Look for the spec files relevant to the implementation target in `docs/.deckrd/<module>/specifications/`.
+   `<module>` is the `module:` in the frontmatter of `tasks_md` (such as `deckrd/libs`).
+   Take the first of these that applies, and read every file it names:
 
-   - `docs/.deckrd/<module>/specifications/specifications.md`
-   - `<module>` is the `module:` in the frontmatter of `tasks_md` (such as `deckrd/libs`).
-   - If `tasks_md` has no `module:` or no spec exists, skip this review.
-     Note: [id-manager `resolve`](../id-manager.md#invalid-input) normally rejects a `tasks_md` without `module:` as `invalid-input` first.
+   - The files in a non-empty `documents.specifications_files` of `<module>` in `<local_dir>/session.json`
+   - The file in `documents.specifications` there; when it is an index, the files that it lists
+   - `specifications.md`; when it does not exist, the files that `specifications-index.md` lists
+
+   Never read a `*.rev.md` draft.
+   If `tasks_md` has no `module:` or no spec exists, skip this review.
+   Note: [id-manager `resolve`](../id-manager.md#invalid-input) normally rejects a `tasks_md` without `module:` as `invalid-input` first.
 
 2. Extract spec-defined edge cases:
    Read the spec and collect only the cases about the behavior of the item (the task of `task_id`):
