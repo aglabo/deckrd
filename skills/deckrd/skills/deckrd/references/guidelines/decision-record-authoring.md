@@ -1,194 +1,215 @@
 ---
-title: "DR 作成ガイドライン"
-description: "Decision Record（DR）に何を残し何を残さないかの基準。dr-writer・dr-refiner とレビュアーが共通で参照する正本"
-version: 1.5.1
+title: "DR Authoring Guideline"
+description: "Criteria for what to keep and what to leave out of a Decision Record (DR). The canonical source shared by dr-writer, dr-refiner, and reviewers"
+version: 1.6.0
 ---
 
 <!-- textlint-disable
   ja-technical-writing/sentence-length,
   ja-technical-writing/max-comma,
   ja-technical-writing/no-doubled-joshi,
+  ja-technical-writing/ja-no-mixed-period,
   -->
 <!-- markdownlint-disable line-length -->
 
-## DR 作成ガイドライン
+## DR Authoring Guideline
 
-このファイルを Decision Record（DR）の書き方の正本とする。
-DR を書く dr-writer（[Role](../roles/dr-writer.md)）も、既存 DR を書き直す dr-refiner（[Role](../roles/dr-refiner.md)）も、DR をレビューする側も、このファイルだけを基準にする。
-プロンプトやコマンド定義に規約の本文を複製してはならない。複製は食い違いを生む。
+This file is the canonical source for how to write a Decision Record (DR).
+dr-writer ([Role](../roles/dr-writer.md)) writes DRs. dr-refiner ([Role](../roles/dr-refiner.md)) rewrites existing DRs.
+Reviewers review DRs. All of them use only this file as the standard.
+Do not copy the text of these rules into prompts or command definitions. Copies cause conflicts.
 
-## 1. DR とは何か
+This guideline is in English. That does not change the language of a DR or of your messages. Write the DR body in the
+specified language (F-1), and ask the user questions in the user's language.
+The Japanese text in the examples shows how Japanese DR text looks.
 
-DR は「なぜそう決めたか」を長く残すための非規範文書とする。
-モジュールごとに `<modulePath>/decision-records.md` 1 本へ追記していく。
+## 1. What a DR Is
 
-DR は何年も後に読み返される。だから、短い期間で変わる情報を置かない。
-読み手は「この決定は今も有効か」「なぜ別案ではないのか」「変えたくなったら何を見直すか」を知りたい。
+A DR is a non-normative document that keeps "why it was decided that way" for a long time.
+Append to one `<modulePath>/decision-records.md` per module.
 
-### 他の文書との境界
+A DR is read again years later. So do not put information in it that changes in a short time.
+The reader wants to know "Is this decision still valid?", "Why not another option?", and "What must be reviewed if we
+want to change it?".
 
-| 文書                 | 書くもの                         | DR との関係                                        |
-| -------------------- | -------------------------------- | -------------------------------------------------- |
-| requirements         | システムが持つべき能力（何を）   | DR は要件を言い直さない。要件 ID で指す            |
-| specifications       | 振る舞いと制約（どう振る舞うか） | 実現方式の詳細は spec に書く。DR はその選択理由    |
-| implementation       | 判断基準・実装単位               | 関数名・変数名・型構造は DR に書かない             |
-| tasks / Issue / PR   | 作業・進捗・担当                 | DR に移行計画・進捗・チェックボックスを書かない    |
-| `workspaces/` のメモ | 調査結果・下書き                 | 根拠として参照してよい。メモの内容を DR に貼らない |
+### Boundaries with Other Documents
 
-## 2. DR にするかの判定
+| Document               | What it contains                           | Relation to DRs                                                                   |
+| ---------------------- | ------------------------------------------ | --------------------------------------------------------------------------------- |
+| requirements           | Capabilities the system must have (what)   | A DR does not restate requirements. It points to them by requirement ID           |
+| specifications         | Behavior and constraints (how it behaves)  | Details of the realization go in the spec. The DR holds the reason for the choice |
+| implementation         | Decision criteria and implementation units | Do not write function names, variable names, or type structures in a DR           |
+| tasks / Issue / PR     | Work, progress, assignees                  | Do not write migration plans, progress, or checkboxes in a DR                     |
+| Notes in `workspaces/` | Investigation results and drafts           | You may refer to them as evidence. Do not paste note content into a DR            |
 
-次のすべてを満たすときだけ DR にする。
+## 2. Deciding Whether to Write a DR
 
-1. システムの振る舞い・構造・制約・運用に影響する
-2. 複数の選択肢があり、どれかを選んだ（または「対処しない」を選んだ）
-3. 理由を残さないと、後で同じ議論が繰り返される、または誤って覆される
+Write a DR only when all of the following are true.
 
-次のものは DR にしない。
+1. It affects the behavior, structure, constraints, or operation of the system
+2. There were several options, and one was chosen (or "do nothing about it" was chosen)
+3. Without a record of the reason, the same discussion will repeat later, or the decision will be overturned by mistake
 
-- 誤字・言い回しの明確化、文書の整理
-- 自明なドメイン制約（選択の余地がないもの）
-- まだ決まっていない検討途中のもの（`workspaces/` のメモに置く。決めたら DR にする）
+Do not write a DR for the following.
 
-### 粒度
+- Typo fixes, wording clarifications, document cleanup
+- Obvious domain constraints (where there is no room for choice)
+- Matters still under study and not yet decided (put them in notes in `workspaces/`. Write a DR when decided)
 
-- 関連する決定は 1 本にまとめる（例: 「入力検証の要件をすべて MUST に上げる」で 1 本）
-- 1 本に無関係なテーマを同居させない（D-5）
-- レビュー 1 回あたりの DR は 1〜5 本が目安。それを大きく超えるなら統合できないか見直す
-- 「対処しないと決めた」ことも DR にしてよい。同じ修正案が繰り返し出るのを防げる
+### Granularity
 
-## 3. DR の構成
+- Put related decisions in one DR (example: one DR for "raise all input validation requirements to MUST")
+- Do not put unrelated themes together in one DR (D-5)
+- About 1 to 5 DRs per review is a guide. If you greatly exceed it, check whether they can be merged
+- "We decided not to address it" may also be a DR. It prevents the same fix proposal from coming up again and again
 
-構造は [テンプレート](../../assets/templates/decision-record.template.md) に従う。各セクションの役割は次のとおり。
+## 3. DR Structure
 
-| セクション                    | 必須 | 役割                                                                                           |
-| ----------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
-| 見出し `## DR-NN: <題>`       | ○    | 決定を一文で表す題。「〜とする」「〜を採用する」など、決定内容が分かる形にする                 |
-| `**Phase**`                   | ○    | 決定したフェーズ（req / spec / impl / tasks / review-harden）                                  |
-| `**Status**`                  | ○    | Proposed / Accepted / Deprecated / Partially superseded by DR-NN（範囲） / Superseded by DR-NN |
-| `**Supersedes**`              | 任意 | 置き換える DR と範囲（E-1）                                                                    |
-| `### Context`                 | ○    | このプロジェクトで実際に起きている問題、制約、なぜ今決めるのか                                 |
-| `### Decision`                | ○    | 決めたこと。言い切る。複数あれば「決定 1」「決定 2」と番号を付ける                             |
-| `### Scope`                   | ○    | 適用範囲と、本 DR で決定しないこと（委譲先つき）                                               |
-| `### Alternatives Considered` | ○    | 検討した他の案と、それぞれの不採用理由                                                         |
-| `### Rationale`               | ○    | 採用案を選んだ理由。根拠（測定値・資料）を示す                                                 |
-| `### Consequences`            | ○    | Positive / Negative / Revisit Trigger                                                          |
-| `### Open Questions`          | 任意 | 未確定事項。これがある DR は Proposed のままにする（G-1）                                      |
-| `### Related`                 | ○    | 関連する REQ / SPEC / DR の ID                                                                 |
+Follow the [template](../../assets/templates/decision-record.template.md) for the structure. The role of each section is
+as follows.
 
-## 4. 規約
+| Section                       | Required | Role                                                                                                                                 |
+| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Heading `## DR-NN: <題>`      | ○        | A title (`<題>`) that states the decision in one sentence. Make the content clear, in forms such as 「〜とする」 or 「〜を採用する」 |
+| `**Phase**`                   | ○        | The phase in which it was decided (req / spec / impl / tasks / review-harden)                                                        |
+| `**Status**`                  | ○        | Proposed / Accepted / Deprecated / Partially superseded by DR-NN（範囲） / Superseded by DR-NN. 範囲 means scope                     |
+| `**Supersedes**`              | Optional | The DR being replaced and the replaced scope (E-1)                                                                                   |
+| `### Context`                 | ○        | The problem actually occurring in this project, the constraints, and why decide now                                                  |
+| `### Decision`                | ○        | What was decided. State it definitively. If there are several, number them 「決定 1」「決定 2」 (決定 = Decision)                    |
+| `### Scope`                   | ○        | The scope of application, and what this DR does not decide (with where it is delegated)                                              |
+| `### Alternatives Considered` | ○        | The other options considered, and the reason each was rejected                                                                       |
+| `### Rationale`               | ○        | The reason for choosing the adopted option. Show evidence (measurements, materials)                                                  |
+| `### Consequences`            | ○        | Positive / Negative / Revisit Trigger                                                                                                |
+| `### Open Questions`          | Optional | Unresolved matters. A DR that has this stays Proposed (G-1)                                                                          |
+| `### Related`                 | ○        | IDs of related REQ / SPEC / DR                                                                                                       |
 
-各規約に ID と強度を付ける。
+○ means required.
 
-- MUST: 満たさなければならない
-- SHOULD: 原則として満たす。外すときは理由を説明できること
+## 4. Rules
 
-レビューで指摘するときは、規約 ID を添える（例: 「D-4: 照合方式の詳細は spec へ」）。
+Each rule has an ID and a strength.
 
-### A. 参照と配置
+- MUST: It has to be satisfied
+- SHOULD: Satisfy it as a general rule. If you deviate, you must be able to explain why
 
-#### A-1 MUST: Issue・PR・チケット番号に説明を任せない
+When you raise a finding in a review, add the rule ID (example: 「D-4: 照合方式の詳細は spec へ」, which means "D-4: move the
+matching method details to the spec").
 
-番号は管理システムに依存し、移行や整理で辿れなくなる。番号の先を開かなくても DR 単体で読めるよう、内容そのものを書く。
+### A. References and Placement
 
-内容を書いたうえでなら、要件や範囲の出どころを示す識別子として番号を添えてよい。
-番号を消すと「何がそれを求めたのか」が曖昧になる場合は、残すほうが意味がはっきりする。
-決定のきっかけや出どころになった Issue・PR は、本文で触れたかどうかにかかわらず `### Related` に書く（E-3）。
-版の変更の出典は、Change History の Description に書く（例: `Add DR-05: ... (from review #123)`）。
+#### A-1 MUST: Do Not Leave the Explanation to an Issue, PR, or Ticket Number
 
-- NG: `#448 の議論により、キャッシュキーはベース名のままとする。`（理由が番号の先にしかない）
+Numbers depend on a management system. They may become untraceable after a migration or cleanup. Write the content
+itself, so that the DR can be read on its own without opening what the number points to.
+
+After you write the content, you may add a number as an identifier that shows where a requirement or scope came from.
+If removing the number would make it unclear "what asked for this", keeping it makes the meaning clearer.
+Write the Issues and PRs that triggered or originated the decision in `### Related`, whether or not the body mentions
+them (E-3).
+Write the source of a version change in the Change History Description (example: `Add DR-05: ... (from review #123)`).
+
+- NG: `#448 の議論により、キャッシュキーはベース名のままとする。` (the reason exists only beyond the number)
 - OK: `衝突の前提となる「同名ファイルが別ディレクトリにある」状況は、出力名が sessionId 由来のため発生しない。よって、キャッシュキーはベース名のままとする。`
-- OK: `Issue #134 は、本 Action の入力を commit-count 1 つにすることを求めている。`（求めた内容が文中にあり、番号は出どころを示す）
+- OK: `Issue #134 は、本 Action の入力を commit-count 1 つにすることを求めている。` (what was asked for is in the sentence, and the number
+  shows the source)
 
-#### A-2 MUST: 1 モジュール 1 ファイル、DR セクションは追記のみ
+#### A-2 MUST: One File per Module; DR Sections Are Append-Only
 
-DR は `<modulePath>/decision-records.md` の最後の DR の後に追記する。
-直後に置くのは `## Deleted Decision Records`（あれば）、なければ `## Change History` とする。
-既存 DR の本文は書き換えない。例外は E-1 の Status 行の更新だけとする。
+Append a DR to `<modulePath>/decision-records.md` after the last DR.
+What comes right after it is `## Deleted Decision Records` (if present), otherwise `## Change History`.
+Do not rewrite the body of an existing DR. The only exception is the update of the Status line in E-1.
 
-#### A-3 MUST: 各 DR セクションは `---` で終える
+#### A-3 MUST: End Every DR Section with `---`
 
-最後の DR も含め、すべての DR セクションの末尾に区切り線 `---` を置く。
-最後の DR と `## Deleted Decision Records`・`## Change History` の間も同じとする。
+Put the separator line `---` at the end of every DR section, including the last DR.
+The same applies between the last DR and `## Deleted Decision Records` or `## Change History`.
 
-### B. 参照の指し方
+### B. How to Point to References
 
-#### B-1 MUST: 行番号で指さない
+#### B-1 MUST: Do Not Point by Line Number
 
-行番号は編集のたびにずれる。
+Line numbers shift with every edit.
 
-#### B-2 MUST: 参照先が一意に定まる形で指す
+#### B-2 MUST: Point in a Form That Identifies the Target Uniquely
 
-| 参照先            | 書き方                                   |
-| ----------------- | ---------------------------------------- |
-| 要件              | `REQ-F-003`                              |
-| 他の DR           | `DR-07`、部分なら `DR-07 決定 2`         |
-| 他モジュールの DR | `<namespace>/<module> DR-03`             |
-| 仕様の節          | `specifications.md §<章題>`              |
-| コード            | ファイルパスとシンボル名（行番号は不可） |
+| Target                | Notation                                           |
+| --------------------- | -------------------------------------------------- |
+| Requirement           | `REQ-F-003`                                        |
+| Another DR            | `DR-07`; for a part, `DR-07 決定 2`                |
+| DR of another module  | `<namespace>/<module> DR-03`                       |
+| Specification section | `specifications.md §<章題>` (章題 = section title) |
+| Code                  | File path and symbol name (no line numbers)        |
 
-決定を指すときは、その決定を書いた DR を指す。仕様の節を指すのは、振る舞いの詳細を示すときに限る。
-こう指すと、DR から DR へのつながりを追える。
+When you point to a decision, point to the DR that wrote that decision. Point to a specification section only to show
+details of behavior.
+Pointing this way lets readers follow the links from DR to DR.
 
-- NG: `食い違いの検査方法は specifications-action.md §4 で定める`（検査方法を決めたのは DR-12）
+- NG: `食い違いの検査方法は specifications-action.md §4 で定める` (DR-12 is what decided the check method)
 - OK: `食い違いは静的検査で検出する (DR-12)`
 
-### C. 事実と根拠
+### C. Facts and Evidence
 
-#### C-1 MUST: Context はこのプロジェクトの事実を書く
+#### C-1 MUST: Write Facts of This Project in Context
 
-一般論や仮定（「〜すると〜になりうる」）ではなく、実際に起きている問題・制約を書く。
-コードや一次資料で確かめた事実だけを書き、推測は推測と明記する。
+Do not write generalities or assumptions (「〜すると〜になりうる」, "doing X may cause Y"). Write problems and constraints that
+actually exist.
+Write only facts verified in the code or primary sources. Mark guesses as guesses.
 
 - NG: `一般に、同じ保管境界に置くと権限の分離が難しくなる。`
 - OK: `現在、設定ファイルと認証トークンは同じディレクトリに置かれ、読み取り権限が同じになっている。`
 
-#### C-2 SHOULD: Rationale は根拠で裏付ける
+#### C-2 SHOULD: Support the Rationale with Evidence
 
-測定値、ベンチマーク、仕様書、他 DR を根拠に示す。根拠が `workspaces/` のメモにあれば、そのパスを示す。
-「会議でそう決まった」は根拠ではない。決まった理由を書く。
-上限・件数などの数値を決めたときは、数値ごとに根拠を書く。根拠が他の DR にあれば、その DR を指す。
+Show measurements, benchmarks, specifications, or other DRs as evidence. If the evidence is in a note in `workspaces/`,
+show its path.
+「会議でそう決まった」 ("it was decided in a meeting") is not evidence. Write the reason it was decided.
+When you decide a number such as a limit or a count, write the evidence for each number. If the evidence is in another
+DR, point to that DR.
 
-- NG: `上限は 3000 件と 120000 バイトとする。3000 件は GitHub の PR の差分の最大ファイル数に合わせる。`（120000 バイトの根拠が無い）
-- OK: 上の文に `120000 バイトは、環境変数 1 つ分の上限（約 131072 バイト）に収めるためである (DR-13)。` を加える
+- NG: `上限は 3000 件と 120000 バイトとする。3000 件は GitHub の PR の差分の最大ファイル数に合わせる。` (there is no evidence for 120000 bytes)
+- OK: Add `120000 バイトは、環境変数 1 つ分の上限（約 131072 バイト）に収めるためである (DR-13)。` to the sentence above
 
-#### C-3 MUST: DR 単体で読めるようにする
+#### C-3 MUST: Make the DR Readable on Its Own
 
-他の文書を開かなくても、何が問題で、何を決め、なぜそうしたかが分かること。
-参照は補足に使い、理解の前提にしない。
+The reader must understand what the problem is, what was decided, and why, without opening other documents.
+Use references as supplements. Do not make them a precondition for understanding.
 
-#### C-4 MUST: 列挙は全件か一部かを明示し、主張の範囲を列挙に合わせる
+#### C-4 MUST: State Whether a Listing Is Complete or Partial, and Match the Scope of Claims to the Listing
 
-仕様などから項目を写して並べるときは、それが全件か一部かを書く。
-「〜と同じものを使う」のような主張は、当てはまる項目だけに範囲を限って書く。
+When you copy items from a specification or elsewhere and list them, write whether it is all of them or a part.
+For a claim such as 「〜と同じものを使う」 ("uses the same ones as X"), limit its scope to the items it applies to.
 
-- NG: `エラーの文言は _ca-filter-files と同じものを使う。対象の文言は次の 4 つとする。`（仕様には 5 つ目の文言があり、それは _ca-filter-files に無い）
+- NG: `エラーの文言は _ca-filter-files と同じものを使う。対象の文言は次の 4 つとする。` (the specification has a fifth message, and _ca-filter-files
+  does not have it)
 - OK: `次の 4 つの文言は _ca-filter-files と同じものを使う。本 Action だけの文言は specifications-diff.md §4 の表に定める。`
 
-#### C-5 MUST: DR の中の記述を揃える
+#### C-5 MUST: Keep Statements Inside a DR Consistent
 
-同じ対象を挙げる箇所（Decision と Consequences など）で、項目が揃っていなければならない。
-食い違ったときは Decision を正とする。
+Places that list the same target (such as Decision and Consequences) must have the same items.
+When they conflict, the Decision is correct.
 
-- NG: Decision は `"`・`\`・制御文字を挙げ、Negative は `"` と `\` だけを挙げる
+- NG: Decision lists `"`, `\`, and control characters, but Negative lists only `"` and `\`
 
-### D. 書く内容と線引き
+### D. What to Write and Where to Draw the Line
 
-#### D-1 MUST: 移行計画・進捗・タスク表を書かない
+#### D-1 MUST: Do Not Write Migration Plans, Progress, or Task Tables
 
-工程表、担当、チケットごとの状態、チェックボックスは DR に置かない。tasks や Issue に置く。
-移行について決めたことがあれば、作業手順ではなく制約として書く。
+Do not put schedules, assignees, per-ticket status, or checkboxes in a DR. Put them in tasks or Issues.
+If something was decided about migration, write it as a constraint, not as work steps.
 
 - NG: `- [x] 試験環境へ導入した` / `- [ ] 本番へ導入する`
 - OK: `移行期間中は旧形式と新形式の両方を読み取れなければならない。`
 
-#### D-2 MUST: 実装コードを書かない
+#### D-2 MUST: Do Not Write Implementation Code
 
-コード片、関数の実装、設定ファイルの中身を貼らない。必要なら spec / implementation で扱う。
+Do not paste code fragments, function implementations, or config file contents. If needed, handle them in spec /
+implementation.
 
-#### D-3 MUST: 適用範囲と「決定しないこと」を書く
+#### D-3 MUST: Write the Scope and "What Is Not Decided"
 
-`### Scope` に、この決定がどこまで及ぶかと、本 DR では決めないことを書く。
-決めないことには委譲先（後続の DR・spec・impl など）を書く。委譲先がまだ無ければ「未定（spec で決める）」のように行き先を示す。
+In `### Scope`, write how far this decision reaches, and what this DR does not decide.
+For what is not decided, write where it is delegated (a later DR, spec, impl, and so on). If the destination does not
+exist yet, show where it will go, such as 「未定（spec で決める）」 ("undecided (decide in spec)").
 
 ```markdown
 ### Scope
@@ -199,53 +220,62 @@ DR は `<modulePath>/decision-records.md` の最後の DR の後に追記する�
   - Windows の UNC パスへの対応 → 未定（必要になった時点で DR を追加する）
 ```
 
-#### D-4 MUST: 実現方式を差し替えても書き換えずに済む粒度で書く
+#### D-4 MUST: Write at a Granularity That Needs No Rewrite When the Realization Is Replaced
 
-判定の問い: **「決定は保ったまま実装の詳細を変えたとき、DR 本文を書き換える必要があるか」**
+The test question: **"If you change implementation details while keeping the decision, do you need to rewrite the DR
+body?"**
 
-書き換えが必要な記述（判定位置、環境変数名、照合方法、型構造など）は、DR ではなく spec / implementation に属する。
-DR は選んだ方式と、その理由、方式が満たすべき条件に留める。
-決定そのもの（下の例なら「許可リストで制限する」こと）を変えるときは、本文を直さず、新しい DR で Supersede する（E-1）。
+Statements that would need rewriting (where the check is made, environment variable names, matching method, type
+structure, and so on) belong in spec / implementation, not in the DR.
+Keep the DR to the chosen method, its reason, and the conditions the method must satisfy.
+When you change the decision itself (in the example below, "restrict with an allow list"), do not fix the body.
+Supersede it with a new DR (E-1).
 
 - NG: `決定 4: 許可リストは環境変数 ALLOW_HOSTS をカンマ区切りで読み、小文字に正規化してから前方一致で照合する。`
 - OK: `決定 4: 接続先は許可リストで制限する。許可リストは利用者が実行時に変更できなければならない。`
 
-#### D-5 SHOULD: 1 DR は 1 テーマにする
+#### D-5 SHOULD: One Theme per DR
 
-関係の薄い決定を 1 本に詰め込まない。同じテーマで複数の決定があるときは「決定 1」「決定 2」と番号を付け、後の DR が部分的に置き換えられるようにする。
+Do not pack loosely related decisions into one DR. When there are several decisions on the same theme, number them 「決定
+1」「決定 2」, so that a later DR can replace them partially.
 
-#### D-6 MUST: Decision は言い切る
+#### D-6 MUST: State the Decision Definitively
 
-「〜とする」「〜を採用する」「〜しない」と書く。「〜が望ましい」「〜を検討する」は決定ではない。
-言い切れないなら、まだ決まっていない（G-1）。
+Write 「〜とする」 ("we make it X"), 「〜を採用する」 ("we adopt X"), or 「〜しない」 ("we do not X"). 「〜が望ましい」 ("X is desirable") and
+「〜を検討する」 ("we will consider X") are not decisions.
+If you cannot state it definitively, it is not yet decided (G-1).
 
-#### D-7 MUST: 代替案ごとに不採用理由を書く
+#### D-7 MUST: Write the Rejection Reason for Each Alternative
 
-代替案を並べるだけでは、後で「なぜこれではないのか」が分からない。各案の末尾に不採用の理由を書く。
-案が 1 つしかなかったときは、「何もしない」を代替案として理由を書く。
+If you only list alternatives, nobody can tell later "why not this one". Write the rejection reason at the end of each
+option.
+If there was only one option, treat "do nothing" as an alternative and write the reason.
 
 - NG: `- エラーで終了する`
 - OK: `- エラーで終了する。呼び出し元のワークフローが失敗し、初回コミットのリポジトリで使えなくなるため不採用。`
 
-### E. DR 同士・他文書との整合
+### E. Consistency Between DRs and with Other Documents
 
-#### E-1 MUST: Supersede は双方に記録し、部分置換なら範囲を書く
+#### E-1 MUST: Record a Supersede on Both Sides, and Write the Scope for a Partial Replacement
 
-- 新しい DR: `**Supersedes**: DR-07（決定 2: 入力ディレクトリを拒否する部分）`
-- 古い DR（全体を置き換える場合）: Status 行を `Superseded by DR-12` に変える
-- 古い DR（一部を置き換える場合）: Status 行を `Partially superseded by DR-12（決定 2）` に変える。
-  2 回目以降の部分置換は、既存の記載を残して追記する（例: `Partially superseded by DR-12（決定 2）, DR-15（決定 3）`）。
-  最後に残った決定まで置き換えたら `Superseded by DR-12（決定 2）, DR-15（決定 1, 3）` とする
+- New DR: `**Supersedes**: DR-07（決定 2: 入力ディレクトリを拒否する部分）`
+- Old DR (replacing the whole): change the Status line to `Superseded by DR-12`
+- Old DR (replacing a part): change the Status line to `Partially superseded by DR-12（決定 2）`.
+  For the second and later partial replacements, keep the existing entry and append to it.
+  Example: `Partially superseded by DR-12（決定 2）, DR-15（決定 3）`.
+  When the last remaining decision is also replaced, use `Superseded by DR-12（決定 2）, DR-15（決定 1, 3）`
 
-古い DR の Status 行の更新は、追記のみの規則（A-2）の唯一の例外とする。本文は変えない。
-旧 DR を失効させてよいのは、新しい DR が `Accepted` のときだけとする。`Proposed` の DR は旧 DR の Status を変えない。
-採用済みの方針を破棄するので、版は MAJOR を上げる（[版のルール](../../assets/inits/docs/rules/deckrd-rule-document-versioning.md)）。
+Updating the Status line of the old DR is the only exception to the append-only rule (A-2). Do not change the body.
+You may invalidate the old DR only when the new DR is `Accepted`. A `Proposed` DR does not change the Status of the old
+DR.
+Because an adopted policy is discarded, raise the MAJOR version
+([versioning rule](../../assets/inits/docs/rules/deckrd-rule-document-versioning.md)).
 
-#### E-2 MUST: DR-ID を再利用しない
+#### E-2 MUST: Do Not Reuse a DR-ID
 
-ID は `DR-01` から始まる 2 桁以上の連番とする。削除した DR があっても、その番号は使わない。
+An ID is a sequence number of 2 or more digits, starting at `DR-01`. Even if a DR was deleted, do not use its number.
 
-DR を削除したときは、Change History の直前に次の表を置き、削除した ID を記録する（削除は MAJOR）。
+When you delete a DR, put the following table right before Change History and record the deleted ID (deletion is MAJOR).
 
 ```markdown
 ## Deleted Decision Records
@@ -255,17 +285,22 @@ DR を削除したときは、Change History の直前に次の表を置き、�
 | DR-04 | <旧題> | <理由> |
 ```
 
-新しい ID は、`## DR-NN` 見出しと `## Deleted Decision Records` 表の ID 列の中で最大の番号 + 1 とする。
-それ以外の記述（Change History の文面など）は採番に使わない。
+(`<旧題>` = old title, `<理由>` = reason)
 
-#### E-3 MUST: 関連する ID を、定義しているファイルとともに Related に書く
+The new ID is the largest number among the `## DR-NN` headings and the ID column of the `## Deleted Decision Records`
+table, plus 1.
+Do not use any other text (such as Change History wording) for numbering.
 
-`### Related` に、この決定が影響する・根拠とする REQ / SPEC / DR の ID を 1 行に 1 つ書く。
-要件の追加・変更を伴う決定なら、その要件 ID も書く。
+#### E-3 MUST: Write Related IDs in Related, Together with the File That Defines Them
 
-- 各行は、ID の前に、その ID を定義しているファイルを書く。読み手が ID からファイルを探さずに済む
-- ファイルはモジュールディレクトリからの相対パスで書く。他モジュールのファイルは `<namespace>/<module>` を前に付ける
-- 決定のきっかけや出どころになった GitHub Issue・PR も書く（A-1）。同じリポジトリなら `#<番号>`、別のリポジトリなら `<owner>/<repo>#<番号>` とする
+In `### Related`, write the IDs of the REQ / SPEC / DR that this decision affects or relies on, one per line.
+If the decision involves adding or changing a requirement, write that requirement ID too.
+
+- On each line, write the file that defines the ID before the ID. The reader does not have to search for the file from
+  the ID
+- Write the file as a path relative to the module directory. For a file of another module, prefix `<namespace>/<module>`
+- Also write the GitHub Issues and PRs that triggered or originated the decision (A-1). Use `#<番号>` (番号 = number) for
+  the same repository, and `<owner>/<repo>#<番号>` for another repository
 
 ```markdown
 ### Related
@@ -278,229 +313,261 @@ DR を削除したときは、Change History の直前に次の表を置き、�
 - GitHub PR: <owner>/<repo>#140
 ```
 
-#### E-4 MUST: version と Change History を同期する
+#### E-4 MUST: Keep version and Change History in Sync
 
-DR を追加したら、frontmatter の `version` と Change History の行を必ず一緒に更新する。
+When you add a DR, always update the frontmatter `version` and the Change History row together.
 
-| 変更                                   | 版    |
-| -------------------------------------- | ----- |
-| DR の追加                              | MINOR |
-| 既存 DR の Supersede・撤回・削除       | MAJOR |
-| 既存 DR の言い回しの明確化・根拠の補足 | PATCH |
+| Change                                                         | Version |
+| -------------------------------------------------------------- | ------- |
+| Adding a DR                                                    | MINOR   |
+| Superseding, withdrawing, or deleting an existing DR           | MAJOR   |
+| Clarifying wording or supplementing evidence in an existing DR | PATCH   |
 
-新規作成したファイルは `1.0.0` のまま上げない。
+A newly created file stays at `1.0.0` and is not raised.
 
-版は 1 コミットにつき 1 つだけ上げる。コミットしていない版上げがすでにあるときは、新しい行を足さない。
-コミット済みの版から 1 回だけ上げ直し、まだコミットしていない行を 1 行にまとめる（[版のルール](../../assets/inits/docs/rules/deckrd-rule-document-versioning.md)）。
+Raise only one version per commit. If there is already an uncommitted version bump, do not add a new row.
+Raise it once from the committed version, and merge the uncommitted rows into one row
+([versioning rule](../../assets/inits/docs/rules/deckrd-rule-document-versioning.md)).
 
-- 例: コミット済みは `2.2.0`。refine を 2 回実行しても、版は `2.2.1`、行は `2.2.1` の 1 行とする
+- Example: the committed version is `2.2.0`. Even if you run refine twice, the version is `2.2.1` and there is one row,
+  `2.2.1`
 
-PATCH は既存 DR の本文に触れるため、A-2 の例外にあたる。`/deckrd dr --add` は PATCH を行わない。
-明確化は、決定・Status・Phase を変えないことを条件に、`/deckrd dr --refine` でのみ行う（[7. refine の規則](#7-refine-の規則)）。
+PATCH touches the body of an existing DR, so it is an exception to A-2. `/deckrd dr --add` does not do PATCH.
+Clarification is done only with `/deckrd dr --refine`, on the condition that the decision, Status, and Phase do not
+change ([7. Refine Rules](#7-refine-rules)).
 
-#### E-5 MUST: 参照先の要件・仕様と矛盾しない
+#### E-5 MUST: Do Not Contradict the Referenced Requirements and Specifications
 
-DR の記述は、参照している要件・仕様の最新の内容と矛盾してはならない。
-DR を書くとき・レビューするときは、参照先の該当箇所を読み、対象・範囲・数値が一致することを確かめる。
+DR statements must not contradict the latest content of the referenced requirements and specifications.
+When you write or review a DR, read the relevant parts of the references and confirm that the targets, scopes, and
+numbers match.
 
-- NG: DR は `INPUT_BEFORE_SHA` を「名前だけを比べる」対象に含める。仕様 R-ACT-040 は、この env を静的検査の対象から外している
+- NG: The DR includes `INPUT_BEFORE_SHA` in the targets for "compare names only". Specification R-ACT-040 excludes this
+  env from the static check
 
-矛盾を見つけたら、どちらが正しいかをユーザーに確かめる。DR の書き誤りなら言い回しを直す。決定が仕様と違うなら、新しい DR で置き換えるか、仕様を直す。
+If you find a contradiction, ask the user which side is correct. If the DR was written wrongly, fix the wording. If the
+decision differs from the specification, replace it with a new DR or fix the specification.
 
-#### E-6 SHOULD: `based-on` を上流の最新版に合わせる
+#### E-6 SHOULD: Match `based-on` to the Latest Upstream Version
 
-frontmatter に `based-on: requirements.md vX.Y.Z` があるときは、上流の最新版と一致させる。
-上流の版が上がったら、DR の内容が新しい版と合っているかを確かめてから `based-on` を更新する。確かめずに版だけを書き換えない。
+When the frontmatter has `based-on: requirements.md vX.Y.Z`, make it match the latest upstream version.
+When the upstream version goes up, confirm that the DR content agrees with the new version, then update `based-on`. Do
+not rewrite only the version without checking.
 
-### F. 表記と語彙
+### F. Notation and Vocabulary
 
-#### F-1 MUST: 言語の規則に従う
+#### F-1 MUST: Follow the Language Rule
 
-見出し（`### Context` など）とフィールド名（`**Status**` など）は英語で固定する。本文は指定の言語（LANG）で書く。
-`ja` の場合、本文は日本語、技術用語は英語のままでよい。1 つのファイルの中で文体（敬体／常体）を揃える。
+Headings (such as `### Context`) and field names (such as `**Status**`) are fixed in English. Write the body in the
+specified language (LANG).
+For `ja`, the body is in Japanese, and technical terms may stay in English. Keep one writing style (敬体／常体: polite or
+plain form) within one file.
 
-#### F-2 SHOULD: 陳腐化する情報を書かない
+#### F-2 SHOULD: Do Not Write Information That Becomes Stale
 
-「最終更新日」「現在の担当」「今週中に」のように、時間とともに古くなる情報を書かない。
-日付が意味を持つ事実（「2026-07 時点の測定で」）は、事実の一部として書いてよい。
+Do not write information that ages over time, such as "last updated date", "current assignee", or "within this week".
+A fact where the date has meaning (「2026-07 時点の測定で」, "in the measurement as of 2026-07") may be written as part of the
+fact.
 
-「現行」「現在の」「新」「旧」のように、時点によって指すものが変わる語で状態を呼ばない。
-実装が終わると、「現行」は改訂後の状態とも読めてしまう。「改訂前」「改訂後」や版番号で書く。
+Do not name a state with words whose target changes with time, such as 「現行」, 「現在の」, 「新」, or 「旧」 ("current", "present",
+"new", "old").
+After implementation, 「現行」 can also be read as the state after the revision. Write 「改訂前」, 「改訂後」 ("before revision",
+"after revision"), or version numbers.
 
 - NG: `現行の入力 before-sha / after-sha を削除する。`
 - OK: `改訂前の入力 before-sha / after-sha を削除する。`
 
-#### F-3 SHOULD: 用語を揃える
+#### F-3 SHOULD: Use Consistent Terms
 
-requirements / specifications と同じ用語を使う。同じものを別の言葉で呼ばない。
+Use the same terms as requirements / specifications. Do not call the same thing by different words.
 
-#### F-4 MUST: プロジェクトの文書リントでエラーを出さない
+#### F-4 MUST: Cause No Errors in the Project's Document Lint
 
-DR は、プロジェクトのフォーマッタと文書リント（markdownlint・textlint など）でエラーが出ない形で書く。
+Write a DR so that the project's formatter and document lint (markdownlint, textlint, and so on) report no errors.
 
-- 文の長さ・行の長さ・文体の上限は、プロジェクトのリント設定に従う
-- 定義や参照先を書き足して文が長くなったら、文を分けるか箇条書きにする（H-2・H-3）
-- リントを止めるための無効化コメント（`textlint-disable` など）を DR に足してはならない
-- dr-writer と dr-refiner は、書き込みの後にプロジェクトのスクリプトでフォーマットとリントを実行し、自分が書いた範囲のエラーを直す。直し方は言い回しの変更に限り、決定の意味を変えない
-- リントを直すときは、各文の役割（事実・参照・決定）を変えない。承認された文に無かった決定の言い回し（「〜とする」「〜しなければならない」「MUST」）を新しく作ってはならない
-  - NG: `本 Action だけの文言は、仕様の表に定める。` を `本 Action だけの文言は failed to list changed files とする。` に直す（参照が決定に変わる）
-  - OK: `本 Action だけの文言 (failed to list changed files) もある。` と `その文言は、仕様の表に定める。` の 2 文に分ける
-- 自分が書いた範囲は、`--add` では新しい DR と Change History の新しい行、`--refine` では対象の DR と新しい行とする。それ以外の範囲のエラーは報告だけにする
+- Follow the project's lint settings for the limits on sentence length, line length, and style
+- If a sentence gets long because you added a definition or a reference, split the sentence or use a bullet list (H-2,
+  H-3)
+- Do not add lint disable comments (such as `textlint-disable`) to a DR
+- dr-writer and dr-refiner run format and lint with the project's scripts after writing, and fix errors in the range
+  they wrote themselves. Fix only by changing wording, and do not change the meaning of the decision
+- When fixing lint, do not change the role of each sentence (fact, reference, decision). Do not newly create decision
+  wording that was not in the approved text (「〜とする」, 「〜しなければならない」, 「MUST」)
+  - NG: changing `本 Action だけの文言は、仕様の表に定める。` into `本 Action だけの文言は failed to list changed files とする。` (a reference turns
+    into a decision)
+  - OK: splitting into 2 sentences, `本 Action だけの文言 (failed to list changed files) もある。` and `その文言は、仕様の表に定める。`
+- The range you wrote is: for `--add`, the new DR and the new Change History row; for `--refine`, the target DRs and the
+  new row. Only report errors outside that range
 
-### G. Accepted にする前の点検
+### G. Checks Before Accepted
 
-#### G-1 MUST: 未確定事項を残したまま Accepted にしない
+#### G-1 MUST: Do Not Set Accepted While Unresolved Matters Remain
 
-`### Open Questions` に項目がある DR は `Proposed` にする。
+A DR that has items in `### Open Questions` is `Proposed`.
 
-Proposed の DR を確定するときは、本文を直さない。解決した内容で新しい DR を `Accepted` として追加し、
-`**Supersedes**:` で元の Proposed DR を置き換える（E-1）。追記のみの規則を保ったまま、確定までの経緯が残る。
+When you finalize a Proposed DR, do not edit its body. Add a new DR with the resolved content as `Accepted`,
+and replace the original Proposed DR with `**Supersedes**:` (E-1). The history up to finalization remains while the
+append-only rule is kept.
 
-#### G-2 SHOULD: 再検討トリガーを書く
+#### G-2 SHOULD: Write a Revisit Trigger
 
-Consequences の `Revisit Trigger` に、どんな事実が現れたらこの DR を見直すかを書く。
+In `Revisit Trigger` under Consequences, write what facts, if they appear, mean this DR must be reviewed.
 
-- 例: `sessionId を持たないチャットログが現れたら、本 DR を見直す。`
+- Example: `sessionId を持たないチャットログが現れたら、本 DR を見直す。`
 
-### H. 読みやすさ
+### H. Readability
 
-DR の読み手は、決定に立ち会っていない人とみなす。何年も後に初めて読む人が、上から一度読めば分かるように書く。
+Treat the DR reader as a person who was not present at the decision. Write so that someone reading it for the first time
+years later understands it by reading once from the top.
 
-#### H-1 SHOULD: 各セクションの冒頭に結論を書く
+#### H-1 SHOULD: Put the Conclusion at the Start of Each Section
 
-Context は問題を、Decision は決定を、Rationale は最大の理由を、最初の 1 文で書く。経緯や前提はその後に置く。
+In the first sentence, Context states the problem, Decision states the decision, and Rationale states the biggest
+reason. Put history and preconditions after that.
 
 - NG: `当初は設定ファイルで切り替える案もあったが、運用中に変更したいという声があり、検討の結果、環境ごとに許可リストを分ける。`
 - OK: `許可リストは環境ごとに分ける。目的は、運用中に接続先を変えられるようにすること。`
 
-#### H-2 SHOULD: 一文一義にする
+#### H-2 SHOULD: One Idea per Sentence
 
-1 つの文には 1 つの事実か 1 つの判断だけを書く。読点で 3 つ以上の内容をつなぐ文は分ける。
+Write only one fact or one judgment in one sentence. Split a sentence that joins 3 or more points with commas.
 
-#### H-3 SHOULD: 列挙は箇条書き、比較は表にする
+#### H-3 SHOULD: Use Bullet Lists for Listings and Tables for Comparisons
 
-3 つ以上の並列する項目は文の中に並べず、箇条書きにする。複数の案を同じ観点で比べるときは表にする。
+Do not line up 3 or more parallel items inside a sentence. Use a bullet list. When you compare several options from the
+same viewpoints, use a table.
 
-#### H-4 SHOULD: 略語と指示語に頼らない
+#### H-4 SHOULD: Do Not Rely on Abbreviations or Demonstratives
 
-- 略語は、その DR の中の初出で正式名を書く
-- 「前述の」「上記」「これ」で別のセクションを指さない。指す対象を名前で書く（C-3）
+- Write the full name of an abbreviation at its first appearance in that DR
+- Do not point to another section with 「前述の」, 「上記」, or 「これ」 ("the aforementioned", "the above", "this"). Name what you
+  point to (C-3)
 
-## 5. AI が書くときに起きやすいことと対策
+## 5. What Often Happens When an AI Writes, and Countermeasures
 
-| 起きやすいこと                                         | 対策                                                     |
-| ------------------------------------------------------ | -------------------------------------------------------- |
-| 手元の情報（タスク、議論の経緯、実装案）を全部詰め込む | D-1・D-4 で判定し、DR に属さないものは落とす             |
-| Context を一般論で書く                                 | C-1。コードや文書で確かめた事実だけを書く                |
-| 根拠や代替案を作り話で補う                             | 情報が足りないときは書かずに、足りない点を質問として返す |
-| 会話の履歴を勝手に要約して DR にする                   | ユーザーが明示した決定だけを DR にする                   |
-| 「〜が望ましい」と曖昧に書く                           | D-6。言い切れないなら Proposed と Open Questions にする  |
+| What often happens                                                                   | Countermeasure                                                                     |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Packing in all information at hand (tasks, discussion history, implementation ideas) | Judge with D-1 and D-4, and drop what does not belong in a DR                      |
+| Writing Context as generalities                                                      | C-1. Write only facts verified in code or documents                                |
+| Filling in evidence or alternatives with invented stories                            | When information is missing, do not write it. Return what is missing as a question |
+| Summarizing the conversation history into a DR on your own                           | Write a DR only for decisions the user explicitly stated                           |
+| Writing vaguely, such as 「〜が望ましい」                                            | D-6. If you cannot state it definitively, use Proposed and Open Questions          |
 
-## 6. セルフチェックリスト
+## 6. Self-Check List
 
-DR を書いたら、出力する前に次をすべて確かめる。レビューでも同じ表を使う。
+After writing a DR, check all of the following before output. Use the same table in reviews.
 
-「時点」列は、dr-writer がどの段階で確かめるかを示す。draft は下書きの内容、apply はファイルへの反映を確かめる。
-draft の時点では apply の項目を「未実施」として扱い、不合格にしない。
+The "Timing" column shows at which stage dr-writer checks. draft checks the draft content, and apply checks the change
+made to the file. `両方` means both.
+At the draft stage, treat apply items as 「未実施」 (not yet run), and do not fail them.
 
-| ID  | 強度   | 時点  | 確認すること                                                                          |
-| --- | ------ | ----- | ------------------------------------------------------------------------------------- |
-| A-1 | MUST   | draft | Issue・PR・チケット番号に説明を任せていない（番号の先を開かずに内容が分かる）         |
-| A-2 | MUST   | apply | 追記位置が最後の DR の直後で、既存本文を変えていない                                  |
-| A-3 | MUST   | 両方  | 各 DR セクション（最後の DR を含む）が `---` で終わっている                           |
-| B-1 | MUST   | draft | 行番号で参照していない                                                                |
-| B-2 | MUST   | draft | 参照が ID・節題で一意に定まり、決定は仕様ではなくその決定を書いた DR で指している     |
-| C-1 | MUST   | draft | Context がこのプロジェクトの事実で、一般論ではない                                    |
-| C-2 | SHOULD | draft | Rationale に根拠があり、決めた数値ごとに根拠がある                                    |
-| C-3 | MUST   | draft | DR 単体で問題・決定・理由が分かる                                                     |
-| C-4 | MUST   | draft | 写した列挙が全件か一部かを明示し、主張の範囲が列挙と合っている                        |
-| C-5 | MUST   | draft | 同じ対象を挙げる箇所（Decision と Consequences など）で項目が揃っている               |
-| D-1 | MUST   | draft | 移行計画・進捗・タスク表・チェックボックスがない                                      |
-| D-2 | MUST   | draft | 実装コードがない                                                                      |
-| D-3 | MUST   | draft | Scope に適用範囲と「決定しないこと」（委譲先つき）がある                              |
-| D-4 | MUST   | draft | 決定を保ったまま実装を変えても書き換えずに済む記述だけになっている                    |
-| D-5 | SHOULD | draft | 1 テーマに収まり、複数の決定には番号がある                                            |
-| D-6 | MUST   | draft | Decision が言い切りになっている                                                       |
-| D-7 | MUST   | draft | すべての代替案に不採用理由がある                                                      |
-| E-1 | MUST   | 両方  | draft: Supersedes に範囲がある。apply: 旧 DR の Status を更新した（Accepted 時のみ）  |
-| E-2 | MUST   | 両方  | DR-ID が見出しと削除済み表の最大 + 1 で、再利用していない                             |
-| E-3 | MUST   | draft | Related に関連 ID と出どころの Issue・PR があり、各行で ID の前にファイルを書いている |
-| E-4 | MUST   | apply | version と Change History が一致し、コミットしていない版上げが 1 行にまとまっている   |
-| E-5 | MUST   | draft | 参照先の要件・仕様の該当箇所と、対象・範囲・数値が矛盾していない                      |
-| E-6 | SHOULD | draft | `based-on` が上流の最新版と一致している（ファイル単位で確かめる）                     |
-| F-1 | MUST   | draft | 見出し・フィールド名が英語、本文が指定の言語                                          |
-| F-2 | SHOULD | draft | 陳腐化する情報と、「現行」「新」「旧」など時点で意味が変わる語がない                  |
-| F-4 | MUST   | apply | フォーマットとリントの後、自分が書いた範囲にリントのエラーがない                      |
-| G-1 | MUST   | draft | Open Questions がある DR は Proposed になっている                                     |
-| G-2 | SHOULD | draft | Revisit Trigger がある                                                                |
-| H-1 | SHOULD | draft | 各セクションの冒頭に結論がある                                                        |
-| H-2 | SHOULD | draft | 一文一義になっている                                                                  |
-| H-3 | SHOULD | draft | 3 つ以上の並列は箇条書き、案の比較は表になっている                                    |
-| H-4 | SHOULD | draft | 略語は初出で定義され、指示語で別セクションを指していない                              |
+| ID  | Strength | Timing | What to check                                                                                                   |
+| --- | -------- | ------ | --------------------------------------------------------------------------------------------------------------- |
+| A-1 | MUST     | draft  | The explanation is not left to an Issue, PR, or ticket number (the content is clear without opening the number) |
+| A-2 | MUST     | apply  | The append position is right after the last DR, and existing bodies are unchanged                               |
+| A-3 | MUST     | 両方   | Every DR section (including the last DR) ends with `---`                                                        |
+| B-1 | MUST     | draft  | No reference by line number                                                                                     |
+| B-2 | MUST     | draft  | References are unique by ID or section title, and decisions point to the DR that wrote them, not to the spec    |
+| C-1 | MUST     | draft  | Context holds facts of this project, not generalities                                                           |
+| C-2 | SHOULD   | draft  | Rationale has evidence, and each decided number has evidence                                                    |
+| C-3 | MUST     | draft  | The problem, decision, and reason are clear from the DR alone                                                   |
+| C-4 | MUST     | draft  | Copied listings state whether they are complete or partial, and the scope of claims matches the listing         |
+| C-5 | MUST     | draft  | Places listing the same target (such as Decision and Consequences) have the same items                          |
+| D-1 | MUST     | draft  | No migration plan, progress, task table, or checkbox                                                            |
+| D-2 | MUST     | draft  | No implementation code                                                                                          |
+| D-3 | MUST     | draft  | Scope has the scope of application and "what is not decided" (with where it is delegated)                       |
+| D-4 | MUST     | draft  | Only statements that need no rewrite when the implementation changes while the decision is kept                 |
+| D-5 | SHOULD   | draft  | Fits in one theme, and several decisions are numbered                                                           |
+| D-6 | MUST     | draft  | Decision is stated definitively                                                                                 |
+| D-7 | MUST     | draft  | Every alternative has a rejection reason                                                                        |
+| E-1 | MUST     | 両方   | draft: Supersedes has a scope. apply: the old DR Status was updated (only when Accepted)                        |
+| E-2 | MUST     | 両方   | DR-ID is the max over headings and the deleted table, plus 1, and is not reused                                 |
+| E-3 | MUST     | draft  | Related has the related IDs and the origin Issues and PRs, and each line writes the file before the ID          |
+| E-4 | MUST     | apply  | version and Change History match, and uncommitted version bumps are merged into one row                         |
+| E-5 | MUST     | draft  | No contradiction in targets, scopes, or numbers with the relevant parts of referenced requirements and specs    |
+| E-6 | SHOULD   | draft  | `based-on` matches the latest upstream version (checked per file)                                               |
+| F-1 | MUST     | draft  | Headings and field names are in English, and the body is in the specified language                              |
+| F-2 | SHOULD   | draft  | No stale-prone information, and no words whose meaning changes with time such as 「現行」, 「新」, 「旧」       |
+| F-3 | SHOULD   | draft  | Terms are the same as in requirements and specifications                                                        |
+| F-4 | MUST     | apply  | After format and lint, there are no lint errors in the range you wrote                                          |
+| G-1 | MUST     | draft  | A DR with Open Questions is Proposed                                                                            |
+| G-2 | SHOULD   | draft  | There is a Revisit Trigger                                                                                      |
+| H-1 | SHOULD   | draft  | Each section starts with its conclusion                                                                         |
+| H-2 | SHOULD   | draft  | One idea per sentence                                                                                           |
+| H-3 | SHOULD   | draft  | 3 or more parallel items are bullet lists, and option comparisons are tables                                    |
+| H-4 | SHOULD   | draft  | Abbreviations are defined at first use, and demonstratives do not point to other sections                       |
 
-refine では、draft と `両方` の項目でレビューする（7.3 で分類する）。
-apply の項目のうち A-2 は 7.1 の不変条件に、E-4 は PATCH の版更新に読み替える。F-4 はそのまま確かめる。
-E-2 は新規採番の規則なので、refine では「DR-ID が元のまま変わらず、重複も再利用もない」ことの確認に読み替える。
+In refine, review with the draft and `両方` items (classify them by 7.3).
+Among the apply items, read A-2 as the invariants in 7.1, and E-4 as the PATCH version update. Check F-4 as it is.
+E-2 is a rule for assigning new numbers, so in refine read it as a check that "the DR-IDs stay the same as before, with
+no duplicates and no reuse".
 
-## 7. refine の規則
+## 7. Refine Rules
 
-`/deckrd dr --refine` は、既存 DR を本節の範囲でだけ書き直す。refine は A-2（追記のみ）の例外であり、版は PATCH とする（E-4）。
+`/deckrd dr --refine` rewrites existing DRs only within the range of this section. refine is an exception to A-2
+(append-only), and the version is PATCH (E-4).
 
-### 7.1 変えてはならないもの
+### 7.1 What Must Not Change
 
-refine の前後で、次の項目は同じでなければならない。1 つでも変わるなら、それは明確化ではなく決定の変更とみなす。
+The following items must be the same before and after refine. If even one changes, treat it as a change of decision, not
+a clarification.
 
-| ID  | 不変の項目                                           | 比べ方                                      |
-| --- | ---------------------------------------------------- | ------------------------------------------- |
-| R-1 | 見出しの `DR-NN`                                     | 文字列が一致する                            |
-| R-2 | `**Phase**` 行・`**Status**` 行・`**Supersedes**` 行 | 行全体が一致する（無い行は無いまま）        |
-| R-3 | 「決定 N」の番号と、各決定が定める内容               | 番号の集合が一致し、各決定の意味が同じ      |
-| R-4 | Alternatives Considered の案の集合                   | 案を増やさず、減らさない                    |
-| R-5 | Related の既存の ID                                  | 削除しない（追加は 7.2 に挙げたものに限る） |
-| R-6 | DR の数と順序、`## Deleted Decision Records` の表    | 一致する                                    |
-| R-7 | Open Questions の項目                                | 足さず、解決扱いで消さない（G-1）           |
+| ID  | Invariant item                                                           | How to compare                                                     |
+| --- | ------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| R-1 | The `DR-NN` in the heading                                               | The strings match                                                  |
+| R-2 | The `**Phase**`, `**Status**`, and `**Supersedes**` lines                | The whole lines match (an absent line stays absent)                |
+| R-3 | The 「決定 N」 numbers and what each decision sets                       | The set of numbers matches, and each decision has the same meaning |
+| R-4 | The set of options in Alternatives Considered                            | Do not add or remove options                                       |
+| R-5 | Existing IDs in Related                                                  | Do not delete them (additions are limited to those listed in 7.2)  |
+| R-6 | The number and order of DRs, and the `## Deleted Decision Records` table | They match                                                         |
+| R-7 | Items in Open Questions                                                  | Do not add items, and do not remove them as resolved (G-1)         |
 
-見出しの題（`DR-NN:` 以降）は、決定内容が変わらない言い換えに限って直してよい。
+You may fix the heading title (after `DR-NN:`) only by rephrasing that does not change the content of the decision.
 
-### 7.2 変えてよいもの
+### 7.2 What May Change
 
-- 言い回し、文の分割、セクション内の構成（H の各規約）
-- Issue・PR 番号に説明を任せている箇所の書き直し（A-1）。内容を書いたうえで出どころとして添えた番号は消さない
-- 行番号参照の置き換え（B-1・B-2）
-- 移行計画・進捗・チェックボックスの除去（D-1）。決定に関わる制約は残す
-- 用語の統一（F-3）、陳腐化する情報の除去（F-2）
-- テンプレートに沿った見出し・フィールド名の英語化と並び替え（F-1）
-- Related の各行への、ID を定義しているファイルの付記（E-3）
-- その DR の本文か、その DR を名指しする Change History の行にある Issue・PR 番号の、Related への追記（E-3）
-- リントのエラーを解消するための言い回しの変更（F-4）
-- 区切り線 `---` の補完（A-3）
-- 決定を仕様の節で指している箇所の、その決定を書いた DR への置き換え（B-2）
-- 同じファイルの他の DR に書かれた根拠への参照の付記（C-2）
-- DR の中の食い違いを、Decision に合わせて揃えること（C-5）。Decision 側は変えない
-- ユーザーの回答に基づく補足: Scope の「決定しないこと」、代替案の不採用理由、Rationale の根拠、Revisit Trigger
+- Wording, sentence splitting, and structure within a section (the H rules)
+- Rewriting places that leave the explanation to an Issue or PR number (A-1). Do not remove a number that was added as a
+  source after the content was written
+- Replacing line number references (B-1, B-2)
+- Removing migration plans, progress, and checkboxes (D-1). Keep constraints related to the decision
+- Unifying terms (F-3) and removing stale-prone information (F-2)
+- Changing headings and field names to English and reordering them to follow the template (F-1)
+- Adding, to each Related line, the file that defines the ID (E-3)
+- Appending to Related the Issue and PR numbers found in that DR's body or in a Change History row that names that DR
+  (E-3)
+- Wording changes to fix lint errors (F-4)
+- Adding missing `---` separator lines (A-3)
+- Where a decision is pointed to by a specification section, replacing it with the DR that wrote the decision (B-2)
+- Adding a reference to evidence written in another DR of the same file (C-2)
+- Aligning conflicts inside a DR to the Decision (C-5). Do not change the Decision side
+- Supplements based on the user's answers: "what is not decided" in Scope, rejection reasons of alternatives, evidence
+  in Rationale, and Revisit Trigger
 
-ユーザーの回答なしに、根拠・理由・範囲を作って補ってはならない（5. の「根拠や代替案を作り話で補う」）。
+Without the user's answer, do not invent and fill in evidence, reasons, or scope ("Filling in evidence or alternatives
+with invented stories" in section 5).
 
-### 7.3 指摘の分類
+### 7.3 Classifying Findings
 
-refine のレビューで出た指摘は、次の 3 つに分ける。
+Split the findings of a refine review into the following 3 classes.
 
-| 分類        | 意味                                                                                                                                                   | 扱い                                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `rewrite`   | 7.2 の範囲で直せる                                                                                                                                     | 書き直す                                                                                                      |
-| `ask`       | 直すには DR に無い情報が要る（D-3・D-7・C-2・G-2 の欠落など）。または、DR が参照先と矛盾していて、どちらが正しいか DR だけでは決められない（E-5・C-4） | ユーザーに質問する。DR の書き誤りという回答なら 7.2 の範囲で直す。決定が違うという回答なら `supersede` に移す |
-| `supersede` | 直すと 7.1 の項目が変わる（D-4 の実装詳細が決定に含まれるなど）                                                                                        | 書き換えない。`/deckrd dr --add` で新しい DR を追加し、Supersede するよう報告する                             |
+| Class       | Meaning                                                                                                                                                                                        | Handling                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rewrite`   | Fixable within the range of 7.2                                                                                                                                                                | Rewrite                                                                                                                                               |
+| `ask`       | Fixing needs information that is not in the DR (such as a gap in D-3, D-7, C-2, or G-2). Or the DR contradicts a reference, and the DR alone cannot determine which side is correct (E-5, C-4) | Ask the user. If the answer is that the DR was written wrongly, fix it within 7.2. If the answer is that the decision differs, move it to `supersede` |
+| `supersede` | Fixing would change an item in 7.1 (for example, D-4 implementation details are part of the decision)                                                                                          | Do not rewrite. Report that a new DR should be added with `/deckrd dr --add` to supersede it                                                          |
 
-迷ったら `supersede` とする。意味を変えてしまう書き直しより、書き直さないほうを選ぶ。
+When in doubt, use `supersede`. Choose not rewriting over a rewrite that changes the meaning.
 
-E-5・C-4 の `ask` には、DR 側と参照先側の両方の該当箇所を引用して添える。
+For an `ask` of E-5 or C-4, attach quotes of the relevant parts from both the DR side and the reference side.
 
-### 7.4 ファイル単位の点検
+### 7.4 File-Level Checks
 
-DR ごとの点検とは別に、ファイル全体について次を確かめる。
+Apart from the per-DR checks, confirm the following for the whole file.
 
-- E-6: `based-on` が上流の最新版と一致しているか。一致しなければ報告する。refine は `based-on` を書き換えない（内容の確認が要るため）
-- E-4: コミットしていない版上げがあるか。あれば、反映のときに 1 行にまとめる
+- E-6: Whether `based-on` matches the latest upstream version. Report it if it does not. refine does not rewrite
+  `based-on` (because the content needs to be checked)
+- E-4: Whether there is an uncommitted version bump. If there is, merge it into one row when applying
 
 ## Change History
 
