@@ -100,6 +100,10 @@ Apply these to the [MECE Review](review.md#mece-review).
 - Duplicate detection: do not merge or renumber Cases taken from `tasks_md`.
 - Missing-case detection: count over the whole original Target in `tasks_md`.
   Also count a Case in another Target when it is recorded as supplementing the original Target.
+  That record is the `Source:` line that [id-manager `add-gaps`](../id-manager.md#add-gaps) writes under a Case.
+  A Target whose Cases have `Source:` lines is a gap Target: do not check its categories on their own.
+  Its original Target is the one that the source ID belongs to. When that is also a gap Target, follow its
+  `Source:` lines until you reach a Target without them.
   Do not add a Case, even when a required category has 0 Cases. Report it as a gap as [Gaps of a `T-` Task](#gaps-of-a-t--task) says.
 - Input table row check: a Case with 2 or more rows follows [Multiple Inputs](#multiple-inputs).
 

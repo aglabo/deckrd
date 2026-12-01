@@ -158,7 +158,12 @@ Skip the loop, run Phases 4–7 on it, and apply any fix guidance that the calle
 An entry that ends in `changed` belongs to a Case that changed in `tasks.md`, so code and tests for the old
 text may exist. For such a Case:
 
-- Replace the old test of the same Case ID. Append-first never keeps an assertion that contradicts the new text.
+- Replace the old test of the same Case ID only when it tests the same behavior as the new text: the same target,
+  and the same action under the same kind of condition. Append-first never keeps an assertion that contradicts
+  the new text.
+- A matching Case ID alone does not show the same behavior: a regenerated `tasks.md` can give the ID to another one.
+  When the old test covers a different behavior, or you are unsure, do not edit or delete it.
+  STOP and ask the caller how to handle it.
 - When the new test passes at once, prove that it can fail: break the code temporarily, see the test fail,
   and restore the code. Then continue from 3.4, and write `PASS (already satisfied; verified)` in the RED cell.
 

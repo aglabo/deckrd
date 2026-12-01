@@ -21,7 +21,8 @@ After building the checklist draft, cross-check it against the specification to 
 Skip this review for an `N-` task.
 
 1. Locate the specification:
-   Look for the spec files relevant to the implementation target in `docs/.deckrd/<module>/specifications/`.
+   Look for the spec files relevant to the implementation target in `specifications/` of the module directory,
+   the parent of the directory that holds `tasks_md` (so `tasks_md/../../specifications/`).
    `<module>` is the `module:` in the frontmatter of `tasks_md` (such as `deckrd/libs`).
    Take the first of these that applies, and read every file it names:
 
