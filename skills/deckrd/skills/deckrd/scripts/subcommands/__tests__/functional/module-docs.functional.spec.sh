@@ -242,6 +242,32 @@ _setup_empty_files_list() {
   _write_doc requirements/req-main.md 'BODY-REQ'
 }
 
+# _setup_split_index_without_files - _files を持たず分割インデックスだけを指す specifications を用意する
+#
+# @return 0 on success
+_setup_split_index_without_files() {
+  _write_session_with_documents '{ "specifications": "specifications-index.md" }'
+  _write_doc specifications/specifications-index.md 'BODY-INDEX'
+}
+
+# _setup_split_index_with_empty_files - 空の _files と分割インデックスを指す specifications を用意する
+#
+# @return 0 on success
+_setup_split_index_with_empty_files() {
+  _write_session_with_documents '{ "specifications_files": [], "specifications": "specifications-index.md" }'
+  _write_doc specifications/specifications-index.md 'BODY-INDEX'
+}
+
+# _setup_split_index_with_files - 分割インデックスと非空の _files を併せ持つ specifications を用意する
+#
+# @return 0 on success
+_setup_split_index_with_files() {
+  local _documents='{ "specifications": "specifications-index.md", "specifications_files": ["specifications-1.md"] }'
+  _write_session_with_documents "$_documents"
+  _write_doc specifications/specifications-index.md 'BODY-INDEX'
+  _write_doc specifications/specifications-1.md 'BODY-1'
+}
+
 # _setup_paths_with_space - 空白入りの docs 基点 (_SPACE_DOCS) とファイル名を用意する
 #
 # @return 0 on success
@@ -396,6 +422,36 @@ BODY-UD"
       End
     End
 
+    Describe "When: 分割インデックスだけを持ち _files が無い specifications を指定する"
+      BeforeEach '_setup_split_index_without_files'
+
+      Describe "Then: 何も出力せずエラーになる"
+        It "[Error] T-SUB-MDOCF-22: インデックス名と specifications_files の指定を報告する"
+          When call _run_module_docs specifications
+          The status should eq 1
+          The output should eq ""
+          The error should start with "Error:"
+          The error should include "specifications-index.md"
+          The error should include "documents.specifications_files"
+        End
+      End
+    End
+
+    Describe "When: 分割インデックスと空の _files を持つ specifications を指定する"
+      BeforeEach '_setup_split_index_with_empty_files'
+
+      Describe "Then: 何も出力せずエラーになる"
+        It "[Error] T-SUB-MDOCF-23: 空配列でもインデックスを出力せず報告する"
+          When call _run_module_docs specifications
+          The status should eq 1
+          The output should eq ""
+          The error should start with "Error:"
+          The error should include "specifications-index.md"
+          The error should include "documents.specifications_files"
+        End
+      End
+    End
+
     Describe "When: アクティブモジュールが無い状態で requirements を指定する"
       BeforeEach '_write_session "{ \"active\": null, \"modules\": {} }"'
 
@@ -473,6 +529,20 @@ BODY-UD"
           The status should be success
           The output should eq "FILE: implementation/implementation-1.md
 BODY-1"
+        End
+      End
+    End
+
+    Describe "When: 分割インデックスと非空の _files を持つ specifications を指定する"
+      BeforeEach '_setup_split_index_with_files'
+
+      Describe "Then: 一覧のファイルだけを出力する"
+        It "[Edge] T-SUB-MDOCF-24: 単一キーが分割インデックスでも一覧を優先する"
+          When call _run_module_docs specifications
+          The status should be success
+          The output should eq "FILE: specifications/specifications-1.md
+BODY-1"
+          The error should eq ""
         End
       End
     End

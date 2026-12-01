@@ -25,7 +25,9 @@
 #     requirements | specifications | implementation
 #       Files under <base>/<doc>/ named by a non-empty documents.<doc>_files,
 #       else documents.<doc>, else <doc>.md. No globs are used, so *.rev.md and
-#       the split index are never picked up. Every selected file is required.
+#       the split index are never picked up. A documents.<doc> split index
+#       (*-index.md) without a non-empty documents.<doc>_files is an error.
+#       Every selected file is required.
 #     decision-records | universal-dictionary
 #       The single optional file <base>/<doc>.md. Nothing is printed if absent.
 #
@@ -35,7 +37,7 @@
 #
 # @exitcode 0 Success
 # @exitcode 1 Unknown, missing, or extra argument, unreadable session, no active
-#             module, or missing or unreadable file
+#             module, split index without a file list, or missing or unreadable file
 #
 # @author atsushifx
 # @version 0.1.0
@@ -78,15 +80,24 @@ SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
 # @description List the files of a split document of the active module
 #   A non-empty documents.<doc>_files list wins over the single documents.<doc> name,
 #   which wins over the default <doc>.md. Files live under <doc>/.
+#   A single name ending in "-index.md" is a split index, which holds no document
+#   body; without a non-empty list it is an error, not a selected file.
 # @arg $1 string Document type
 # @stdout Paths relative to the module directory, one per line, in session order
-# @return 0 on success, non-zero when the session cannot be read
+# @stderr Error message naming the split index and the documents.<doc>_files key to set
+# @return 0 on success, non-zero when the session cannot be read or a split index has no file list
 list_doc_files() {
   # shellcheck disable=SC2016 # $doc is a jq variable
   jq_read -r --arg doc "$1" \
     '.modules[.active].documents
     | (.[$doc + "_files"] // []) as $files
-    | (if ($files | length) > 0 then $files[] else .[$doc] // ($doc + ".md") end)
+    | if ($files | length) > 0 then $files[]
+      else .[$doc] // ($doc + ".md")
+        | if endswith("-index.md") then
+            "Error: \(.) is a split index; list the split files under documents.\($doc)_files\n"
+            | halt_error(1)
+          else . end
+      end
     | $doc + "/" + .' "$SESSION_FILE"
 }
 
