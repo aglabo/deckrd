@@ -184,5 +184,5 @@ Never fix findings automatically, and never run `git add` or `git commit`.
 
 ## Reference
 
-呼び出し例・使いどころ・関連ドキュメントは [usage.md](references/usage.md) にあります。
-どの引数形式で呼ぶか迷ったときに読んでください。
+See [usage.md](references/usage.md) for invocation examples, when to use each form, and related documents.
+Read it when you are not sure which argument form to use.
