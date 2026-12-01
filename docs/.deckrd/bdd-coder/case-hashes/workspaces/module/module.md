@@ -16,3 +16,4 @@ bdd-coder の tasks.md の Case ブロックをハッシュするスクリプト
 | ------ | --------------------------------- |
 | `CSHS` | `case_hashes` (case-hashes.sh)    |
 | `CSMN` | `main` (case-hashes.sh)           |
+| `CSBK` | `case_block` (case-hashes.sh)     |
