@@ -1,6 +1,6 @@
 ---
-title: "コードコメント ガイドライン"
-description: "コードコメントに何を書き何を書かないかの基準。comment-refiner とレビュアーが共通で参照する正本"
+title: "Code Comment Guideline"
+description: "Criteria for what to write and what not to write in code comments. The canonical source shared by comment-refiner and reviewers"
 version: 1.0.0
 ---
 
@@ -11,102 +11,104 @@ version: 1.0.0
 <!-- markdownlint-disable line-length -->
 <!-- cspell:words noqa -->
 
-## コードコメント ガイドライン
+## Code Comment Guideline
 
-このファイルをコードコメントの書き方の正本とする。
-既存コメントを書き直す comment-refiner（[Role](../roles/comment-refiner.md)）も、コードをレビューする側も、このファイルだけを基準にする。
-プロンプトやコマンド定義に規約の本文を複製してはならない。
+Treat this file as the canonical source for how to write code comments.
+comment-refiner ([Role](../roles/comment-refiner.md)), which rewrites existing comments, and code reviewers both use only this file as their criteria.
+Do not copy the text of these rules into prompts or command definitions.
 
-出典: [AIにありがちな「イマイチなコードコメント」9パターン](https://qiita.com/jnchito/items/636c519c0b1d347c79b7)（@jnchito）。
-本ファイルの C-1〜C-9 は記事の 9 パターンに、C-10 は記事の補足（仕様はテストに書く）に対応する。
+Source: [AIにありがちな「イマイチなコードコメント」9パターン](https://qiita.com/jnchito/items/636c519c0b1d347c79b7) (@jnchito; a Japanese article on 9 patterns of poor code comments common in AI output).
+C-1 to C-9 in this file correspond to the 9 patterns of the article. C-10 corresponds to its supplementary note (write specifications in tests).
 
-## 1. 基本の立場
+## 1. Basic Position
 
-- 多くの場合、コメントは無いほうがよい。不要なコメントはノイズであり、コードを読みにくくする。
-- コメントに書くのは、コードを読んでも分からない「なぜ」だけとする。
-- AI の書いたコメントは、それらしく見えても不要か誤りであることが多い。疑って読む。
-- 迷ったら削除を選ぶ。ただし「なぜ」が失われて読み手が困る場合は、削除せず書き直す。
+- In many cases, no comment is better. An unneeded comment is noise and makes the code harder to read.
+- Write in a comment only the "why" that a reader cannot learn from the code.
+- A comment written by AI is often unneeded or wrong, even when it looks plausible. Read it with doubt.
+- When in doubt, choose to delete. But if the "why" would be lost and the reader would have trouble, rewrite it instead of deleting it.
 
-## 2. ルール
+## 2. Rules
 
-各ルールには ID を付ける。指摘はこの ID で記録する。
+Each rule has an ID. Record findings with this ID.
 
-### C-1: コードを読めば分かることを書かない
+### C-1: Do not write what the code already shows
 
-何をしているかの説明は削除する。読み手の「なぜこうするのか」に答える内容だけを残す。
+Delete explanations of what the code does. Keep only content that answers the reader's question "why is it done this way?".
 
 ```ruby
-# NG: コードの言い換え
+# NG: restates the code
 def total_price
-  # 単価 x 数量の総和を合計金額として返す
+  # Returns the sum of unit price x quantity as the total amount
   items.sum { |item| item.unit_price * item.quantity }
 end
 
-# OK: コードだけでは分からない理由を書く
+# OK: gives a reason that the code alone does not show
 def total_price
-  # unit_price には小数が含まれることがあるため、to_d を呼んで
-  # BigDecimal に変換し、丸め誤差を避ける
+  # unit_price may contain decimals, so call to_d to convert it
+  # to BigDecimal and avoid rounding errors
   items.sum { |item| item.unit_price.to_d * item.quantity }
 end
 ```
 
-### C-2: コメントは説明するコードの直前に置く
+### C-2: Place a comment right before the code it explains
 
-関数の概要は定義の直前に、個々の処理の説明はその処理の直前に書く。
-処理の説明を定義の直前に置くと、関数全体の説明に読めてしまう。
-移動した結果 C-1 に当たるなら、移動ではなく削除する。
+Write the summary of a function right before its definition. Write the explanation of a single step right before that step.
+If the explanation of a step is placed right before the definition, it reads as the description of the whole function.
+If the comment falls under C-1 after the move, delete it instead of moving it.
 
 ```ruby
-# NG: 処理の説明が関数の概要に見える
-# 疲れていたら何もしない
+# NG: the explanation of a step looks like the summary of the function
+# Do nothing if tired
 def play_guitar
   return if tired?
   guitar.play
 end
 ```
 
-### C-3: 変更の経緯を書かない
+### C-3: Do not write the history of changes
 
-「〜になった」「以前は〜だった」はコミットメッセージや PR に書く。
-読み手には現在の仕様だけを伝える。
-例外: 過去の仕様が現在の実装に強く結びついていて、それを知らないと誤って変更してしまう場合は、現在形で理由として書く。
+Write "it now does X" (`〜になった`) or "it used to be Y" (`以前は〜だった`) in the commit message or the PR.
+Tell the reader only the current specification.
+Exception: when a past specification is strongly tied to the current implementation, and a reader who does not know it would change the code by mistake, write it as a reason in the present tense.
 
 ```ruby
 # NG
-# 自転車に乗るときはヘルメットをかぶることが必須になった
+# Wearing a helmet when riding a bicycle became mandatory
 raise NoHelmetError unless rider.with_helmet?
 ```
 
-### C-4: 呼び出し元のことを呼ばれる側に書かない
+### C-4: Do not write about callers in the called code
 
-関数のコメントには、その関数が何をするか（契約）だけを書く。
-「どこから・いつ呼ばれるか」は呼び出し元が増えるたびに古くなる。
-呼び出し側の事情は、呼び出し側のコードのコメントへ移す。
+In a function comment, write only what the function does (its contract).
+"Where and when it is called" goes out of date each time a caller is added.
+Move the circumstances of a caller to a comment in the calling code.
 
 ```ruby
 # NG
-# FooController と BarController では…するときに…するので、…する前に課金をキャンセルしておく
+# FooController and BarController do ... when ..., so cancel the payment before ...
 def cancel_payment
 ```
 
-### C-5: コードの名前と同じ用語を使う
+### C-5: Use the same terms as the names in the code
 
-コードに出てこない用語を説明なしに使わない。コメントの用語は識別子や値に合わせる。
+Do not use a term that does not appear in the code without explaining it. Match the terms in comments to identifiers and values.
 
 ```ruby
-# NG: コードは single_coil を見ているのに、コメントは別の話をしている
-# ハムバッカーならノイズが少ないので問題は起きない
+# NG: the code checks single_coil, but the comment talks about something else
+# A humbucker has little noise, so no problem occurs
 use(:noise_suppressor) if guitar.pickup == :single_coil
 
 # OK
-# シングルコイルはノイズが多いのでノイズサプレッサーでノイズを抑える
+# A single coil is noisy, so suppress the noise with a noise suppressor
 use(:noise_suppressor) if guitar.pickup == :single_coil
 ```
 
-### C-6: 一通りにしか読めない自然な文にする
+### C-6: Write natural sentences that can be read in only one way
 
-読み返して、意味が一通りに決まるかを確かめる。曖昧な係り受けや不自然な言い回しは書き直す。
-書き直すと事実の主張が変わる場合は、書き直す前に正しい事実を確認する（推測で書かない）。
+Read the comment again and check that it has only one meaning. Rewrite ambiguous modifiers and unnatural phrases.
+If a rewrite would change a factual claim, confirm the correct fact before you rewrite (do not write a guess).
+
+The following Japanese example is ambiguous. The reader cannot tell "confirm the draft order and stop auto-renewal" from "stop both the confirmation and the auto-renewal".
 
 ```ruby
 # NG: 「確定して自動継続を止める」のか「確定も自動継続も止める」のか読み分けられない
@@ -114,93 +116,93 @@ use(:noise_suppressor) if guitar.pickup == :single_coil
 return if draft?
 ```
 
-### C-7: 一歩踏み込んで、読み手の次の疑問に答える
+### C-7: Go one step further and answer the reader's next question
 
-コメントを読んだ人に「では、なぜ残っているのか」「消してよいのか」という疑問が残るなら、その答えまで書く。
+If a reader of the comment would still ask "then why is it still here?" or "may I delete it?", write the answer too.
 
 ```ruby
-# NG: 「では、なぜ残しているのか」が分からない
-# このクラスは画面から使われていない
+# NG: does not tell "then why is it kept?"
+# This class is not used from the UI
 class Attachment < ApplicationRecord
 
 # OK
-# 画面上では使われなくなったが、過去に登録されたデータを保持するために
-# モデルとテーブルを残している
+# No longer used in the UI, but the model and table are kept
+# to retain data registered in the past
 class Attachment < ApplicationRecord
 ```
 
-### C-8: 同じ内容を呼び出し側と呼ばれる側の両方に書かない
+### C-8: Do not write the same content in both the caller and the called code
 
-どちらか一方に絞る。通常は、事情を知っている呼び出し側に残す。
+Keep it in only one of them. Usually, keep it in the caller, which knows the circumstances.
 
 ```ruby
 class Account < ApplicationRecord
-  # アカウントを削除したら課金も取り消す
+  # When an account is deleted, also cancel the payment
   after_destroy :cancel_payment
 
-  # NG: 上と同じ説明の重複
-  # アカウントを削除したら課金も取り消す
+  # NG: duplicates the explanation above
+  # When an account is deleted, also cancel the payment
   def cancel_payment
 ```
 
-### C-9: そのコードの責務の外の話を書かない
+### C-9: Do not write about matters outside the responsibility of the code
 
-下位の層（モデル、ライブラリ関数）に、上位の層（画面、コントローラ、特定のコマンド）の事情を書かない。
-書くと、層の間に依存があるように見える。特別な理由があるときだけ例外とする。
+Do not write the circumstances of an upper layer (screen, controller, specific command) in a lower layer (model, library function).
+Doing so makes it look as if there is a dependency between the layers. Make an exception only for a special reason.
 
 ```ruby
 class Guitar < ApplicationRecord
-  # NG: モデルに画面の話
-  # 編集画面の…では…に応じて表示を切り替えている
+  # NG: talks about the screen in a model
+  # The ... of the edit screen switches the display according to ...
   BODY_TYPES = %w(solid flat_top archtop)
 end
 ```
 
-### C-10: 仕様はコメントではなくテストに書く
+### C-10: Write specifications in tests, not in comments
 
-「〜したら〜になる」という振る舞いの説明は、テストのケース名で表す。
-対応するテストがあればコメントは削除する。テストがなければコメントは残し、テスト追加を提案として報告する（コードやテストは書かない）。
+Express an explanation of behavior such as "when X is done, Y happens" as a test case name.
+If a matching test exists, delete the comment. If no test exists, keep the comment and report adding a test as a suggestion (do not write code or tests).
 
-## 3. ドキュメントコメント（shdoc / JSDoc / docstring）
+## 3. Doc Comments (shdoc / JSDoc / docstring)
 
-関数の契約を書くタグは、型やシグネチャで表せない言語では情報を持つ。次の基準で扱う。
+In languages where types or signatures cannot express the contract of a function, the tags that state it carry information. Handle them by the following criteria.
 
-| 対象                                                        | 扱い                                                          |
-| ----------------------------------------------------------- | ------------------------------------------------------------- |
-| 引数・戻り値・標準出力・終了コード・例外の契約              | 残す。コードと食い違えば、コードに合わせて直す（C-5）         |
-| 関数名をそのまま言い換えた概要（例: `get_user - Get user`） | 削除する（C-1）。契約タグだけを残してよい                     |
-| 呼び出し元の列挙（`@see caller`、"Called by ..."）          | 削除する（C-4）                                               |
-| 他の関数と同じ説明の重複                                    | 片方を削除する（C-8）                                         |
-| `@example`                                                  | 使い方に落とし穴があるときだけ残す。自明な例は削除する（C-1） |
-| `@version`・変更履歴・作成日                                | ファイルヘッダの規約で決まっている場合を除き削除する（C-3）   |
+| Subject                                                                    | Handling                                                              |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Contract of arguments, return value, stdout, exit code, exceptions         | Keep. If it disagrees with the code, fix it to match the code (C-5)   |
+| Summary that only rephrases the function name (e.g. `get_user - Get user`) | Delete (C-1). You may keep only the contract tags                     |
+| List of callers (`@see caller`, "Called by ...")                           | Delete (C-4)                                                          |
+| Duplicate of the same explanation on another function                      | Delete one of them (C-8)                                              |
+| `@example`                                                                 | Keep only when the usage has a pitfall. Delete obvious examples (C-1) |
+| `@version`, change history, creation date                                  | Delete unless the file header convention requires it (C-3)            |
 
-## 4. 触れてはならないコメント
+## 4. Comments You Must Not Touch
 
-次のコメントはルールの対象外とし、変更や削除をしない。
+The following comments are outside the scope of the rules. Do not change or delete them.
 
-- shebang（`#!`）、エンコーディング宣言
-- ライセンス・著作権表記と、プロジェクトのファイルヘッダ規約で決まった行（例: `# src:`、`# @(#)`）
-- ツールへの指示: `shellcheck`、`eslint-disable`、`markdownlint`、`textlint`、`cspell`、`prettier-ignore`、`# type: ignore`、`# noqa`、`//go:`、`#[allow]` など
-- 生成コードの目印（`Code generated ... DO NOT EDIT` など）
-- Issue 番号や URL を伴う `TODO` / `FIXME`（未解決の作業を指すため）。番号のない `TODO` は `ask` とする
+- shebang (`#!`), encoding declarations
+- License and copyright notices, and lines fixed by the file header convention of the project (e.g. `# src:`, `# @(#)`)
+- Tool directives: `shellcheck`, `eslint-disable`, `markdownlint`, `textlint`, `cspell`, `prettier-ignore`, `# type: ignore`, `# noqa`, `//go:`, `#[allow]`, and so on
+- Markers of generated code (`Code generated ... DO NOT EDIT` and so on)
+- `TODO` / `FIXME` with an issue number or URL (because they point to unfinished work). Treat a `TODO` without a number as `ask`
 
-## 5. 判定の早見表
+## 5. Quick Reference
 
-| 見つけたもの                 | 対応                 | ルール |
-| ---------------------------- | -------------------- | ------ |
-| コードの言い換え             | 削除                 | C-1    |
-| 処理の説明が定義の直前にある | 移動（または削除）   | C-2    |
-| 「〜になった」「以前は」     | 削除（経緯は PR へ） | C-3    |
-| 呼び出し元の事情             | 呼び出し側へ移動     | C-4    |
-| コードにない用語             | 用語を直す           | C-5    |
-| 二通りに読める・不自然な文   | 書き直す             | C-6    |
-| 次の疑問が残る               | 理由を補う（要確認） | C-7    |
-| 同じ説明が 2 か所            | 片方を削除           | C-8    |
-| 上位層の話が下位層にある     | 削除                 | C-9    |
-| 振る舞いの説明でテストがある | 削除                 | C-10   |
+| What you found                                              | Action                          | Rule |
+| ----------------------------------------------------------- | ------------------------------- | ---- |
+| Restates the code                                           | Delete                          | C-1  |
+| Explanation of a step is right before a definition          | Move (or delete)                | C-2  |
+| "It now does X" (「〜になった」), "previously" (「以前は」) | Delete (history goes to the PR) | C-3  |
+| Circumstances of a caller                                   | Move to the caller              | C-4  |
+| Term not in the code                                        | Fix the term                    | C-5  |
+| Sentence readable in two ways, or unnatural                 | Rewrite                         | C-6  |
+| A next question remains                                     | Add the reason (needs checking) | C-7  |
+| Same explanation in 2 places                                | Delete one                      | C-8  |
+| Upper-layer matter in a lower layer                         | Delete                          | C-9  |
+| Explanation of behavior, and a test exists                  | Delete                          | C-10 |
 
 ## 6. Change History
 
-| Date       | Version | Description |
-| ---------- | ------- | ----------- |
-| 2026-11-09 | 1.0.0   | 初版        |
+| Date       | Version | Description     |
+| ---------- | ------- | --------------- |
+| 2026-11-09 | 1.0.0   | Initial version |

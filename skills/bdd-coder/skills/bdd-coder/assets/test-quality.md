@@ -4,7 +4,7 @@
 <!-- textlint-disable ja-technical-writing/sentence-length -->
 
 Cross-cutting test quality rules for all languages and frameworks.
-Referenced from language assets and bdd-coder.md.
+Referenced from language assets and implementer.md.
 
 ---
 

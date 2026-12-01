@@ -113,7 +113,7 @@ yourself, step by step.
 
 - One task per delegation. The tasks of a range or `T01-*` run one after another, one delegation each.
 - The dispatch unit is one checklist (one task-list item); each Case keeps its own RED → GREEN → REFACTOR cycle.
-- Delegations run one after another, never in parallel ([Phase 2](references/workflow.md#phase-2-依存関係分析)).
+- Delegations run one after another, never in parallel ([Phase 2](references/workflow.md#phase-2-dependency-analysis)).
 - All tests MUST pass at Phase 4. No exceptions.
 - Never commit or push. The user commits manually.
 - Branches are prepared by the caller: one task branch per Target (`T-XX`), cut from the integration branch.

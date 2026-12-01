@@ -205,4 +205,4 @@ Clock injection (`vi.setSystemTime(fixedDate)`), tempdir helpers, and HTTP stubs
 *deterministic test doubles* — they isolate the test from a non-deterministic environment,
 not from the code under test. These are required for idempotent tests, not forbidden.
 
-See: [../../test-quality.md](../assets/test-quality.md) for the full distinction.
+See: [test-quality.md](test-quality.md) for the full distinction.
