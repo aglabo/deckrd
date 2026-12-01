@@ -148,7 +148,7 @@ describe('Given: authenticated user', () => {               // TestTarget  T-01
 
 ### Category Prefixes
 
-Use category prefixes in describe blocks:
+Start each `it()` title with its category prefix:
 
 | Category     | Prefix         | Description         |
 | ------------ | -------------- | ------------------- |
@@ -168,7 +168,9 @@ Use category prefixes in describe blocks:
    - In split mode, read every file in `implementation_files`; if a name appears
      in multiple files, the latest file in the ordered list wins
 
-2. Read SPECIFICATIONS and enumerate ALL coverage items:
+2. Read SPECIFICATIONS and enumerate ALL coverage items.
+   When no SPECIFICATIONS document is given, take the coverage items and test targets from the
+   IMPLEMENTATION document(s), trace each task to them, and set `source:` to the implementation file:
    - Test targets (functions, classes, methods)
    - Input/output constraints
    - Section 4 (Decision Rules): each rule row → candidate task

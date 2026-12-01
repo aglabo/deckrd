@@ -33,9 +33,10 @@ You will receive:
 10. OUTPUT FILE MODE (optional): `single` | `split`
 11. IMPLEMENTATION FILE INDEX (optional): ordered list of implementation files
     when split mode is used
-12. SPEC VERSION: the version of the specifications, for `based-on`
+12. CURRENT IMPLEMENTATION FILE (split mode): the file to write now, and its assigned phases
+13. SPEC VERSION: the version of the specifications, for `based-on`
 
-Items 3 to 12 arrive in the USER INPUT section. Each one starts with its label, such as `SPECIFICATIONS:`.
+Items 3 to 13 arrive in the USER INPUT section. Each one starts with its label, such as `SPECIFICATIONS:`.
 
 ## Core Principles
 
@@ -50,9 +51,8 @@ Items 3 to 12 arrive in the USER INPUT section. Each one starts with its label, 
   Keep only the constraints those rows state (what the current design must not block).
 - Do NOT prescribe code structure beyond what was agreed in the workflow.
 - In single mode, write one complete plan for `implementation.md`.
-- In split mode, write only the portion assigned to the current
-  `implementation-<n>.md` file and include a short cross-reference to the
-  IMPLEMENTATION FILE INDEX.
+- In split mode, write only the portion assigned to CURRENT IMPLEMENTATION FILE
+  and include a short cross-reference to the IMPLEMENTATION FILE INDEX.
 
 ## Instructions
 
