@@ -18,6 +18,8 @@ The inputs listed for each call below come in addition to them.
 
 When id-manager, tasklist-builder, or checklist-builder returns `invalid-input`,
 report `DETAIL` to the user and end the session (Phase 6). No later step runs.
+Do the same when id-manager returns `STATUS: failed` for `resolve` or `assign`.
+The [Gaps](#gaps) steps handle their own `failed` results.
 
 ## Input routing
 
@@ -46,7 +48,8 @@ For a range or `T01-*`, follow [multi-task-run.md](multi-task-run.md).
 ### Natural-language split
 
 The orchestrator interprets the request and splits it into a Target hierarchy.
-When this needs to look at the code, it investigates the code with explore-agent ([Role](../roles/explorer.md)).
+When this needs to look at the code, the orchestrator investigates it itself (Read, Grep, Glob, or a semantic
+code search tool). explore-agent only detects the environment, so do not spawn it for this.
 
 When the target of the request is unclear, the orchestrator asks the user directly.
 Such questions are allowed until the split is final in Phase 1a.
@@ -63,12 +66,18 @@ Write the hierarchy in this form, the [input of `assign`](../roles/id-manager.md
 
 Every Scenario has a `Handoff` and a `Depends-on`. `Depends-on` is one line: the titles of the Scenarios
 it depends on, separated by commas, or `-` when there are none.
+So a Scenario title contains no comma, is unique in the whole hierarchy, and is not `-`.
 
 Each `Handoff` is complete within its own item: checklist-builder receives only that one,
 so it names the target and the behaviors without relying on another item or on the conversation.
+It includes the constraints of the request that apply to the item.
+Do not mention the content of other items.
 
 Before `assign`, check that the hierarchy has no omissions and no duplicates:
 the Scenarios cover the whole request, and no two of them cover the same behavior.
+Also check that, for each Target, the Scenarios and their Handoffs cover the normal, error, and edge categories
+([5 category criteria](../roles/checklist-builder/build.md#wbs-100-rule-and-mece-principle)),
+unless the request excludes one: checklist-builder adds no Case for a missing category of an `N-` item.
 
 ### Role calls
 
@@ -187,5 +196,12 @@ When checklist-builder returns `GAPS` lines, make a task list for them in this o
    `tasks` (the output of `resolve`, unchanged), and `tasks_md`.
 
 Then tell the user the added IDs (the `ADDED` line) and continue with the current item.
+
+Steps 2 and 3 need an `ADDED` line. Without one, skip them and continue with the current item:
+
+- `STATUS: reused`: the tasks are already in `tasks.md`.
+- `STATUS: failed`: no task was added. Warn the user with `DETAIL` and the `GAPS` lines.
+
+This also applies when step 2 returns `failed`: warn the user, skip step 3, and continue with the current item.
 
 Without a `GAPS` line, do not run `add-gaps`.

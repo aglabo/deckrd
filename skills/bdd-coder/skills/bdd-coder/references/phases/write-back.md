@@ -26,11 +26,23 @@ Checklist items (`[T-XX-YY-ZZ-R]` or `[N-XX-YY-ZZ-R]`, `-G`, `-F`) may corrobora
 [condition for tasks.md](#condition-for-tasksmd), compare it with `tasks.md` as in
 [Stale checklist](../checklist-paths.md#stale-checklist).
 
-- A changed, added, or removed Case is not completed, whatever the report says. An added Case was not implemented.
-- Then the invocation is not complete: Steps 4b, 4c, and 4d treat it so. Name those Cases in the Step 5 report,
-  and tell the user to run the Task ID again (not `--resume`), which rebuilds the checklist.
+- A changed or added Case is not completed, whatever the report says. An added Case was not implemented.
+  The invocation is then not [complete](#complete-invocation). Name those Cases in the Step 5 report.
+  Tell the user to change each changed or added `- [x]` line in `tasks.md` to `- [ ]`, then to run the Task ID again
+  (not `--resume`), which rebuilds the checklist. A Task ID whose Case lines are all checked cannot be selected.
+- A removed Case is no longer a Case of this invocation, and it does not block completion.
+  Name it in the Step 5 report, and say that its tests stay in the code.
 - A checklist without a `## Source` table cannot be compared. checklist-builder rebuilds an interrupted one,
   so this happens with `--checklist`. Warn the user, and write back as the report says.
+
+## Complete invocation
+
+The invocation is complete when all of these hold. Steps 4b, 4c, and 4d depend on it.
+
+- Every Case of the invocation is completed (Step 1). A removed [stale Case](#stale-cases) does not count.
+- At least one Case remains after the removed ones are left out.
+- No Case is changed or added.
+- A `T-` ID does not lack the `tasks_md` path ([condition for tasks.md](#condition-for-tasksmd)).
 
 ## Condition for tasks.md
 
@@ -43,6 +55,11 @@ Otherwise, skip all three and never read or write `tasks.md`. This applies to:
 
 Step 4 (checklist file) and Step 4b (task list) still run in these cases, each as its heading defines.
 
+For such a `T-` ID, `tasks.md` stays out of date, so the invocation is not [complete](#complete-invocation).
+Warn the user in the Step 5 report: add `tasks_md: <path of tasks.md>` to the frontmatter of the checklist,
+then run `/bdd-coder:bdd-coder --resume`. Only when there is no session entry, run
+`/bdd-coder:bdd-coder <Task ID> --checklist <checklist path>` instead: it clears a recorded queue.
+
 ## Step 2: Case checkboxes in tasks.md
 
 In the file at the `tasks_md` path:
@@ -51,7 +68,7 @@ In the file at the `tasks_md` path:
    An invocation-form ID (`T01-02`) names a Scenario: it covers the Cases of `T-01-02` that the checklist holds,
    never a Case line that the checklist does not have.
 2. Replace only the marker `- [ ]` with `- [x]`. Leave the description and the
-   `Target` / `Scenario` / `Expected` lines untouched. A line already checked stays as is.
+   `Target` / `Scenario` / `Expected` lines untouched. A line already checked (`[x]` or `[X]`) stays as is.
 3. Report in Step 5 any completed Case that has no matching line.
 
 ## Step 3: Task Summary
@@ -80,7 +97,7 @@ Change nothing else in `tasks.md`.
 
 ## Step 4b: Task list (`T-` and `N-` IDs, only when TASKLIST PATH was used)
 
-1. If every Case of this invocation is completed, set the selected item to `- [x]` and `Status: done`.
+1. If the invocation is [complete](#complete-invocation), set the selected item to `- [x]` and `Status: done`.
    Do not touch other items.
 2. Add `NEXT` to the report as [tasklist-builder](../roles/tasklist-builder.md#step-5-return-the-summary) defines it:
    the first `pending` item, in list order, whose `Depends-on` items are all `done`.
@@ -92,7 +109,7 @@ Change nothing else in `tasks.md`.
 
 ## Step 4c: Session entry
 
-If every Case of this invocation is completed, set `status: done` in the
+If the invocation is [complete](#complete-invocation), set `status: done` in the
 [session entry](../session-resume.md#session-entry). Otherwise leave `in-progress` and add
 `/bdd-coder:bdd-coder --resume` to the report.
 
@@ -101,7 +118,7 @@ in `queue`, advance `index` and `item` and set `checklist: null` instead; set `s
 
 ## Step 4d: Write-back mark
 
-If every Case of this invocation is completed, and Steps 2 to 4c that apply are written, set `write_back: done`
+If the invocation is [complete](#complete-invocation), and Steps 2 to 4c that apply are written, set `write_back: done`
 in the frontmatter of the checklist, adding the key when it is missing. Otherwise leave it.
 Do this for every input, in single-task and multi-task runs, even when there is no `session.json`.
 Without the mark, the next run treats the checklist as

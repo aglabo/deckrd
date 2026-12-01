@@ -65,8 +65,8 @@ A stop in steps 1 to 4 ends the session (Phase 6), and nothing runs.
 - Quality gate, code review, and write-backs belong to the item. After its Phase 3, run
   [Phase 4](quality-gate.md) for that item. Only when Phase 4 passes and the
   [unexpected-file check](#unexpected-files) finds nothing, run [Phase 5](write-back.md) for it.
-- An item is complete when every Case is `DONE` / `DONE_WITH_CONCERNS`, Phase 4 passed,
-  the unexpected-file check found nothing, and Phase 5 found no [stale Case](write-back.md#stale-cases).
+- An item is complete when Phase 4 passed, the unexpected-file check found nothing, and Phase 5 found
+  the [invocation complete](write-back.md#complete-invocation).
   While a next item remains, in [Step 4c](write-back.md#step-4c-session-entry) advance `index` and `item`
   and set `checklist: null`. Finish Phase 5, including its Step 5 report, then go on to that item.
   After the last item, set `status: done` in Step 4c, finish the Step 5 report, and end the session (Phase 6).
@@ -94,7 +94,9 @@ not `--resume`: only that run reads `tasks.md` again for a recorded checklist an
 ### Unexpected files
 
 Just before the first Phase 3 delegation of an item, record each path of
-`git status --porcelain=v1 --untracked-files=all`, with the `git hash-object` value of each file that exists.
+`git -C "<repository root>" status --porcelain=v1 -z --untracked-files=all`, read as
+[Phase 0](../workflow.md#phase-0-environment-detection) does, with the value of
+`git -C "<repository root>" hash-object -- "<path>"` for each file that exists.
 Take this first record after Phase 1b, including its [Gaps](tasklist-checklist.md#gaps) steps,
 and also when a resumed item skips Phase 1b. After Phase 4 passes and before Phase 5, record them again.
 A path that is new, gone, or has another hash changed after the first record.
@@ -105,9 +107,10 @@ The Phase 5 write-backs come after this check.
 ## Stop on failure
 
 - **Fail-fast.** Stop at the first item that does not complete: a `BLOCKED` report, a failed quality gate,
-  or an unfinished Case. A [stale Case](write-back.md#stale-cases) and an [unexpected file](#unexpected-files)
-  stop the run too.
-  For a stale Case, the remedy is to run the range or `T01-*` again, not `--resume`.
+  or an unfinished Case. A changed or added [stale Case](write-back.md#stale-cases), a missing
+  [`tasks_md` path](write-back.md#condition-for-tasksmd), and an [unexpected file](#unexpected-files) stop the run too.
+  For a stale Case, the remedy is to uncheck each changed or added `- [x]` line in `tasks.md`,
+  then run the range or `T01-*` again, not `--resume`.
   Do not run the remaining items, and do not offer "skip": later Scenarios may depend on the failed one.
 - On a stop, keep `status: in-progress`, `queue`, and `index`. Report the stopped item and its cause,
   the completed items, and the items not run. Tell the user to fix the cause and run

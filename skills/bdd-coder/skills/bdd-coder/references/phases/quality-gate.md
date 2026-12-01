@@ -44,6 +44,7 @@ The scope is the union of these two, deduplicated. Keep deleted paths.
    Only if those lists are unavailable, use instead every working-tree change minus the SESSION BASELINE of Phase 0.
    "Every working-tree change" is `git diff --name-only`, `git diff --name-only --cached`, and
    `git ls-files --others --exclude-standard`, merged and deduplicated (the third lists new files).
+   Run them with `git -C "<repository root>"` and `-z`, so that the paths match the baseline.
 
 When you fix a gate failure, add each path that the fix changes to `### Changed Files`.
 
