@@ -71,6 +71,8 @@ It takes the first of these:
 3. `<type>.md`
 
 It does not search the directory.
+It does not expand a split index either.
+It fails when `<type>` is a `*-index.md` file and `<type>_files` is empty or absent.
 A file that is not recorded, such as a `*.rev.md` draft, is not input.
 
 A command may record a type as a single file.
