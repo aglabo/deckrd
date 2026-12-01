@@ -53,6 +53,32 @@ description: Session file location, schema, and state transition rules
 | `modules.*.test_scope`   | string | Test scope set by `module` (2-4 `A-Z0-9`)      |
 | `bdd_coder`              | object | bdd-coder work in progress (optional)          |
 
+### Module Documents
+
+`modules.*.documents` records file names relative to the directory of each document type.
+
+| Key                    | Type   | Description                                                              |
+| ---------------------- | ------ | ------------------------------------------------------------------------ |
+| `<type>`               | string | The file of the type: the index of split specifications, the latest impl |
+| `<type>_files`         | array  | `specifications_files` (split only, no index), `implementation_files`    |
+| `universal_dictionary` | string | `universal-dictionary.md` at the module root, when the module has one    |
+
+`scripts/subcommands/module-docs.sh <type>` selects the input files of the active module.
+It takes the first of these:
+
+1. A non-empty `<type>_files`
+2. `<type>`
+3. `<type>.md`
+
+It does not search the directory.
+A file that is not recorded, such as a `*.rev.md` draft, is not input.
+
+A command may record a type as a single file.
+It then removes a leftover `<type>_files` list, or lists exactly that file in it.
+
+Split files may exist without a record, such as after `module --force`.
+Then add their names to `<type>_files` in `session.json`.
+
 ### `prog` and `lang`
 
 `prog` holds the programming language that `init` received with `--prog` (alias `--language`).

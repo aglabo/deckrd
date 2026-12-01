@@ -580,3 +580,4 @@ Apart from the per-DR checks, confirm the following for the whole file.
 | 2026-11-09 | 1.4.0   | Add A-3, C-4, C-5, E-5, E-6 and file-level checks (7.4); one version bump per commit (E-4); refine B-2, C-2, F-2 |
 | 2026-11-09 | 1.5.0   | F-4: a lint fix keeps the role of each sentence and never introduces decision wording                            |
 | 2026-11-09 | 1.5.1   | Clarify that refine reads E-2 as "DR-IDs unchanged and unique"                                                   |
+| 2026-12-01 | 1.6.0   | Translate to English; state that its language does not set the DR language; add the F-3 self-check row           |
