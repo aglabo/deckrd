@@ -69,7 +69,7 @@ or decide whether the user approves the result. The caller ([dr command](../comm
 4. Classify each finding as `rewrite`, `ask`, or `supersede` (guideline 7.3). When unsure, choose `supersede`.
    - A finding listed in `answers` with a usable answer becomes `rewrite` (a supplement under guideline 7.2).
    - A DR excluded by `feedback` is left untouched and reported as `excluded`.
-5. Rewrite. For each target DR with at least one `rewrite` finding, build the refined section by applying only those findings. Keep the language and the style (敬体／常体) of the file (F-1). If `feedback` is given, apply it to the previous draft.
+5. Rewrite. For each target DR with at least one `rewrite` finding, build the refined section by applying only those findings. Keep the language and the writing style of the file (for Japanese, 敬体 (polite) or 常体 (plain)) (F-1). If `feedback` is given, apply it to the previous draft.
    - Stay within the lint limits read in step 2 (F-4). When a definition or a reference makes a sentence too long, split the sentence or move the item into a list. Never add lint disable comments.
 6. Check invariants. For each refined section, extract the items R-1 to R-7 of guideline 7.1 from the original and the refined text and compare them.
    - R-1, R-2, R-6: compare as exact strings.
