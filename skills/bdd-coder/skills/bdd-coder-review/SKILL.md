@@ -128,6 +128,10 @@ Argument → `<ID>` from the file name `<ID>.checklist.md` of `bdd_coder.checkli
 → `N/A`, in that order. `<ID>` is a `T-XX-YY[-ZZ]` or `N-XX-YY[-ZZ]` ID (`-ZZ` is optional).
 Use `N/A` if `session.json` or its `bdd_coder` key is missing, `checklist` is `null`,
 or the file name does not have this form.
+The entry stays after its task is done, so the checklist ID applies only when every file under review
+(`changed_files` and `test_files`) is listed in the `### Changed Files` section of that checklist,
+compared as paths relative to the repository root. Leave `tasks.md` files out of this comparison:
+bdd-coder edits them but never lists them. If the checklist or the section is missing, use `N/A`.
 For the ID forms and checklist paths, see [checklist-paths.md](../bdd-coder/references/checklist-paths.md).
 
 `N/A` is normal, not an error: an aggregate review spanning several tasks has no single task ID.
