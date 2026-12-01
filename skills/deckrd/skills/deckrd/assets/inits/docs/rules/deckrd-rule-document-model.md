@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: Document Model"
 description: "A unified model that defines the design chain, ID numbering, document naming, and directory layout"
-version: 1.9.1
+version: 1.9.2
 ---
 
 <!-- textlint-disable
@@ -206,6 +206,7 @@ artifacts here. Put them in `.local/deckrd/temp/` (see [Three Layers of Working 
 
 The content of `workspaces/` is not part of the design chain. Do not number IDs there, and do not
 reference it from downstream documents.
+A backup that `/deckrd tasks` writes there keeps its IDs: it is a copy, not a new numbering.
 
 ### Files Allowed in a Module Directory
 

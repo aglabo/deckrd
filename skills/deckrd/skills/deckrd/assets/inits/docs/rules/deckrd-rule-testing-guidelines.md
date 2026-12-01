@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: Test Code Guidelines (General)"
 description: "Rules for test hierarchy, table-driven tests, test data, test IDs, and file structure"
-version: 4.0.0
+version: 4.0.1
 ---
 
 <!-- textlint-disable
@@ -349,11 +349,11 @@ If the purpose of a helper is unclear, existing helpers get reimplemented.
 
 Also add documentation comments to test groups.
 
-| Level    | Length         | What to write                                                                |
-| -------- | -------------- | ---------------------------------------------------------------------------- |
-| Target   | Multiple lines | The responsibility of the target                                             |
-| Function | Multiple lines | The responsibility of the function and an overview of the verified scenarios |
-| Category | 1 line         | What the category means (may be omitted)                                     |
+| Level | Length         | What to write                                                      |
+| ----- | -------------- | ------------------------------------------------------------------ |
+| Given | Multiple lines | The responsibility and state of the target (also for the ID group) |
+| When  | Multiple lines | The action and an overview of the verified scenarios               |
+| Then  | 1 line         | The expected result (may be omitted)                               |
 
 **Do not write the range of assigned test IDs in comments.** The group name declares the group ID,
 and sequence numbers are derived from the actual code ([5.2](#52-modules-declare-the-scope)).
