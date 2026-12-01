@@ -65,6 +65,10 @@ readonly _OUTPUT_RELATIVE_PATH='requirements/requirements.md'
 # _OUTPUT_FILE_NAME - 出力の有無を数えるときに探すファイル名
 readonly _OUTPUT_FILE_NAME='requirements.md'
 
+# _REV_SHELL_SYMBOL_LINE - 二重引用符・$(...)・バッククォートを含む行 (展開されずに届くことを T-SUB-MAINF-25 で見る)
+# shellcheck disable=SC2016 # 展開させないことが検証対象
+readonly _REV_SHELL_SYMBOL_LINE='NOTE: "quoted" $(echo injected) `echo backticked`'
+
 # 関数
 
 # _install_ai_cli_stubs - tmpdir に AI CLI の stub を作り、その置き場所を返す
@@ -266,6 +270,47 @@ _rev_exit_status_and_stderr() {
   printf '%s|%s' "$_status" "$_err"
 }
 
+# _rev_stdin_two_targets - 先頭が TARGET: spec で、原文中にも TARGET: req 行を持つ stdin コンテキスト
+#
+# @return 0 always
+# @stdout コンテキスト本文
+_rev_stdin_two_targets() {
+  printf '%s\n' \
+    'TARGET: spec' \
+    'EXTRACTION CONTEXT: x' \
+    'SOURCE DOCUMENT:' \
+    'TARGET: req'
+}
+
+# _rev_stdin_shell_symbols - シェル記号を含む stdin コンテキスト
+#
+# @return 0 always
+# @stdout コンテキスト本文
+_rev_stdin_shell_symbols() {
+  printf '%s\n' 'TARGET: spec' "$_REV_SHELL_SYMBOL_LINE"
+}
+
+# _captured_rev_stdin_input - コンテキストを stdin で与えて @rev を起動し、AI 入力の全文を返す
+#
+# コンテキスト引数は渡さない。この関数の stdin がそのまま generate-doc.sh の stdin になる。
+#
+# @stdin @rev に渡すコンテキスト
+# @return generate-doc.sh の終了ステータス
+# @stdout 捕捉した AI 入力 (run_ai に到達しなければ空)
+_captured_rev_stdin_input() {
+  local _session _status=0
+  _session="$(_write_session 'rev-stdin-session.json' "$_VALID_SESSION_JSON")"
+
+  # shellcheck disable=SC2016 # $1 / $CAPTURE はサブプロセス側で展開させる
+  SESSION_FILE="$_session" \
+    DECKRD_DOCS="${DECKRD_DOCS_DIR}" \
+    CAPTURE="$(_capture_file_path)" \
+    bash -c '. "$1"; shift; run_ai() { cat >"$CAPTURE"; printf "%s\n" "STUB AI RESPONSE"; }; main "$@"' \
+    _ "${SUBCOMMANDS_DIR}/generate-doc.sh" @rev >/dev/null 2>&1 || _status=$?
+  cat "$(_capture_file_path)" 2>/dev/null || true
+  return "$_status"
+}
+
 # _captured_lang_lines - AI 入力を捕捉し、その中の LANG: 行だけを返す
 #
 # 行全体が "LANG: <値>" のものだけを拾う。部分一致にすると LANG: en が
@@ -412,6 +457,25 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         When call _rev_exit_status_and_stderr $'EXTRACTION CONTEXT: x\nTARGET: bogus'
         The output should start with '1|'
         The output should include 'Error: unknown rev target: bogus'
+      End
+    End
+  End
+
+  Describe "Given: @rev のコンテキストを stdin で渡したサブプロセス実行"
+    Describe "When: エッジケース"
+      It "Then: [Edge] T-SUB-MAINF-24: 先頭 TARGET: spec、原文中に TARGET: req → 先頭行で specifications テンプレートを載せる"
+        Data _rev_stdin_two_targets
+        When call _captured_rev_stdin_input
+        The status should equal 0
+        The output should include '## 3. Behavioral Specification'
+        The output should not include '## 4. Functional Requirements'
+      End
+
+      It "Then: [Edge] T-SUB-MAINF-25: 二重引用符・\$(...)・バッククォートを含む行 → 展開せずそのまま AI 入力に載せる"
+        Data _rev_stdin_shell_symbols
+        When call _captured_rev_stdin_input
+        The status should equal 0
+        The output should include "$_REV_SHELL_SYMBOL_LINE"
       End
     End
   End
