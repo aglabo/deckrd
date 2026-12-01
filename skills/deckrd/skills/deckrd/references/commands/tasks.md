@@ -283,7 +283,12 @@ DRS="$(bash "$DOCS" decision-records)" || exit 1
 A module that `rev --to impl` created has no specifications yet.
 This applies only when `spec` is not in `completed`.
 `documents` must also have no `specifications` and no `specifications_files`.
-Then replace the `SPECS=` line with `SPECS=""`, and skip `specifications` in Phase 0.
+Then use the following line as the `SPECS=` line, and skip `specifications` in Phase 0.
+
+```bash
+SPECS=""
+```
+
 In every other case, a missing specification file stops the run.
 For a module without specifications, set `source:` of `tasks.md` to the implementation file.
 
