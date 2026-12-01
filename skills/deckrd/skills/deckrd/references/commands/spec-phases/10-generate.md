@@ -19,28 +19,14 @@ description: Generate each specification file from the accumulated phase context
 
 ## Preconditions
 
-| 必要な入力       | 生成元    | 欠けているとき                                          |
-| ---------------- | --------- | ------------------------------------------------------- |
-| 下表の全ブロック | Phase 1-9 | Context Ledger から読む。無ければ該当フェーズを実行する |
+| Required input                | Produced by | If missing                                                               |
+| ----------------------------- | ----------- | ------------------------------------------------------------------------ |
+| All blocks listed under Steps | Phase 1-9   | Read from the Context Ledger. If missing, run the phase that produces it |
 
 ## Steps
 
-Build the combined prompt context from all prior phases:
-
-```text
-REQ SUMMARY:          <Phase 1>
-REQ VERSION:          <Phase 1>
-CODEBASE CONTEXT:     <Phase 1>
-PRIOR ART:            <Phase 2>
-CONFIRMED DESIGN:     <Phase 4>
-EXTERNAL DESIGN NOTES:<Phase 5>
-API DECISIONS:        <Phase 6>
-FUNCTION DECISIONS:   <Phase 7>
-SPLIT PLAN:           <Phase 8>
-DICTIONARY TERMS:     <Phase 9>
-UNIVERSAL DICTIONARY: @universal-dictionary.md
-REQUIREMENTS:         @requirements/requirements.md
-```
+Build the combined prompt context from all prior phases and the module documents.
+The script takes only one context argument, so pass the context on stdin (see the command below).
 
 Omit `UNIVERSAL DICTIONARY` only when `universal-dictionary.md` does not exist
 (Phase 9 was skipped and no dictionary was created before). When it exists, the
@@ -54,14 +40,49 @@ replace the `{{REQ_VERSION}}` placeholder. Never leave it literal.
 For **each file** in SPLIT PLAN, execute:
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications \
-  @requirements/requirements.md \
-  --lang <DOC_LANG> \
-  --output "specifications/<filename>"
+MODULE_DIR="docs/.deckrd/<namespace>/<module>"
+{
+  cat <<'DECKRD_CONTEXT'
+REQ SUMMARY:
+<Phase 1>
+REQ VERSION:
+<Phase 1>
+CODEBASE CONTEXT:
+<Phase 1>
+PRIOR ART:
+<Phase 2>
+CONFIRMED DESIGN:
+<Phase 4>
+EXTERNAL DESIGN NOTES:
+<Phase 5>
+API DECISIONS:
+<Phase 6>
+FUNCTION DECISIONS:
+<Phase 7>
+SPLIT PLAN:
+<Phase 8>
+FR SCOPE:
+<FRs of this file, only when split>
+DICTIONARY TERMS:
+<Phase 9>
+DECKRD_CONTEXT
+  if [[ -f "$MODULE_DIR/universal-dictionary.md" ]]; then
+    echo "UNIVERSAL DICTIONARY:"
+    cat "$MODULE_DIR/universal-dictionary.md"
+  fi
+  if [[ -f "$MODULE_DIR/decision-records.md" ]]; then
+    echo "DECISION RECORDS:"
+    cat "$MODULE_DIR/decision-records.md"
+  fi
+  echo "REQUIREMENTS:"
+  cat "$MODULE_DIR/requirements/requirements.md"
+} |
+  bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications \
+    --lang <DOC_LANG> \
+    --output "specifications/<filename>"
 ```
 
-Pass all accumulated context so the AI can produce a well-grounded specification.
-This ensures the output reflects the actual codebase and confirmed design decisions.
+This gives the AI the actual codebase and the confirmed design decisions.
 
 ## Output
 

@@ -13,17 +13,17 @@ description: Derive technically verifiable behavioral specifications from requir
 
 Derive technically verifiable behavioral goals and constraints from requirements.
 
-このファイルは目次であり、フェーズの手順は含まない。手順は `spec-phases/` 配下にある。
+This file is an index. It does not contain the steps of the phases. The steps are under `spec-phases/`.
 
 ## Usage
 
 ```bash
-/deckrd spec                          # 全フェーズを Phase 1 から順に実行
-/deckrd spec --phase design-draft     # 単一フェーズだけ再実行
+/deckrd spec                          # Run all phases in order, starting at Phase 1
+/deckrd spec --phase design-draft     # Re-run a single phase only
 ```
 
-`--phase` には下表の slug を渡す。単一フェーズの再実行は `spec` 完了後にも行うため、
-順序ゲートの対象外とする。
+Pass a slug from the table below to `--phase`. A single phase is also re-run after `spec` is completed.
+Therefore it is exempt from the order gate.
 
 ## Preconditions
 
@@ -33,54 +33,54 @@ Derive technically verifiable behavioral goals and constraints from requirements
 
 ## Execution Flow
 
-**下表の「読むタイミング」欄を見て、該当フェーズの開始前に `spec-phases/<ファイル名>` を Read すること。**
-記憶や推測でフェーズを実行してはならない。
+**Check the "When to read" column in the table below. Read `spec-phases/<ファイル名>` before you start that phase.**
+(`<ファイル名>` means the file name.) You MUST NOT run a phase from memory or guesswork.
 
-| Phase | slug                 | ファイル                                                         | 内容                          | 読むタイミング                               |
-| ----- | -------------------- | ---------------------------------------------------------------- | ----------------------------- | -------------------------------------------- |
-| 1     | `read-requirements`  | [01-read-requirements.md](spec-phases/01-read-requirements.md)   | 要件読解・コードベース調査    | spec 開始時。常に最初                        |
-| 2     | `prior-art`          | [02-prior-art.md](spec-phases/02-prior-art.md)                   | PoC / 参考 PR の調査          | Phase 1 の Step 1-2 と並行して開始           |
-| 3     | `design-draft`       | [03-design-draft.md](spec-phases/03-design-draft.md)             | 設計方針の起草                | Phase 1 と Phase 2 の agent が両方完了した後 |
-| 4     | `user-review`        | [04-user-review.md](spec-phases/04-user-review.md)               | ユーザーレビュー (対話)       | DESIGN DRAFT ができた直後                    |
-| 5     | `design-dialogue`    | [05-design-dialogue.md](spec-phases/05-design-dialogue.md)       | 外部設計対話 (AI 内部推論)    | CONFIRMED DESIGN が確定した後                |
-| 6     | `api-decisions`      | [06-api-decisions.md](spec-phases/06-api-decisions.md)           | 外部 API の決定 (対話)        | Phase 5 完了後。ドキュメント生成の前         |
-| 7     | `function-decisions` | [07-function-decisions.md](spec-phases/07-function-decisions.md) | 公開関数の決定 (対話)         | Phase 6 完了後。ドキュメント生成の前         |
-| 8     | `split-assessment`   | [08-split-assessment.md](spec-phases/08-split-assessment.md)     | 分割判定・版の baseline 取得  | Phase 7 完了後。FR 数によらず必ず通る        |
-| 9     | `dictionary`         | [09-dictionary.md](spec-phases/09-dictionary.md)                 | 用語辞書の作成・更新 (対話)   | SPLIT PLAN が確定した後。仕様書生成の前      |
-| 10    | `generate`           | [10-generate.md](spec-phases/10-generate.md)                     | ドキュメント生成              | Phase 9 完了後 (スキップ含む)                |
-| 11    | `spec-review`        | [11-spec-review.md](spec-phases/11-spec-review.md)               | 外部仕様レビューと除去 (対話) | 生成直後。版上げの前                         |
-| 12    | `version-bump`       | [12-version-bump.md](spec-phases/12-version-bump.md)             | 版上げ                        | Phase 11 をユーザーが承認した後              |
-| 13    | `second-opinion`     | [13-second-opinion.md](spec-phases/13-second-opinion.md)         | codex による second opinion   | Phase 12 完了後。`impl` へ移る前             |
+| Phase | slug                 | File                                                             | Content                                           | When to read                                                |
+| ----- | -------------------- | ---------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------- |
+| 1     | `read-requirements`  | [01-read-requirements.md](spec-phases/01-read-requirements.md)   | Requirements reading, codebase survey             | At spec start. Always first                                 |
+| 2     | `prior-art`          | [02-prior-art.md](spec-phases/02-prior-art.md)                   | PoC / reference PR survey                         | Start in parallel with Step 1-2 of Phase 1                  |
+| 3     | `design-draft`       | [03-design-draft.md](spec-phases/03-design-draft.md)             | Drafting the design direction                     | After the agents of Phase 1 and Phase 2 have both completed |
+| 4     | `user-review`        | [04-user-review.md](spec-phases/04-user-review.md)               | User review (interactive)                         | Right after the DESIGN DRAFT is ready                       |
+| 5     | `design-dialogue`    | [05-design-dialogue.md](spec-phases/05-design-dialogue.md)       | External design dialogue (AI internal reasoning)  | After CONFIRMED DESIGN is fixed                             |
+| 6     | `api-decisions`      | [06-api-decisions.md](spec-phases/06-api-decisions.md)           | External API decisions (interactive)              | After Phase 5. Before document generation                   |
+| 7     | `function-decisions` | [07-function-decisions.md](spec-phases/07-function-decisions.md) | Public function decisions (interactive)           | After Phase 6. Before document generation                   |
+| 8     | `split-assessment`   | [08-split-assessment.md](spec-phases/08-split-assessment.md)     | Split decision, version baseline capture          | After Phase 7. Always required, whatever the FR count       |
+| 9     | `dictionary`         | [09-dictionary.md](spec-phases/09-dictionary.md)                 | Create / update the term dictionary (interactive) | After SPLIT PLAN is fixed. Before spec generation           |
+| 10    | `generate`           | [10-generate.md](spec-phases/10-generate.md)                     | Document generation                               | After Phase 9 (including when skipped)                      |
+| 11    | `spec-review`        | [11-spec-review.md](spec-phases/11-spec-review.md)               | External spec review and removal (interactive)    | Right after generation. Before the version bump             |
+| 12    | `version-bump`       | [12-version-bump.md](spec-phases/12-version-bump.md)             | Version bump                                      | After the user approves Phase 11                            |
+| 13    | `second-opinion`     | [13-second-opinion.md](spec-phases/13-second-opinion.md)         | Second opinion from codex                         | After Phase 12. Before moving to `impl`                     |
 
 ## Context Ledger
 
-フェーズ間で受け渡す名前付きブロックは、次のファイルに記録する。
+Record the named blocks that pass between phases in the following file.
 
 ```bash
 <temp_dir>/deckrd-work/<namespace>/<module>/spec-context.md
 ```
 
-各フェーズは自分の Output ブロックを、同名の `##` 見出しの下に追記または上書きする。
+Each phase appends or overwrites its own Output block under the `##` heading of the same name.
 
-| ブロック                | 書くフェーズ |
-| ----------------------- | ------------ |
-| `REQ SUMMARY`           | Phase 1      |
-| `REQ VERSION`           | Phase 1      |
-| `CODEBASE CONTEXT`      | Phase 1      |
-| `PRIOR ART`             | Phase 2      |
-| `DESIGN DRAFT`          | Phase 3      |
-| `CONFIRMED DESIGN`      | Phase 4      |
-| `EXTERNAL DESIGN NOTES` | Phase 5      |
-| `API DECISIONS`         | Phase 6      |
-| `FUNCTION DECISIONS`    | Phase 7      |
-| `SPLIT PLAN`            | Phase 8      |
-| `BASELINE VERSION`      | Phase 8      |
-| `BASELINE HISTORY`      | Phase 8      |
-| `DICTIONARY TERMS`      | Phase 9      |
-| `DICTIONARY BASELINE`   | Phase 9      |
+| Block                   | Written by |
+| ----------------------- | ---------- |
+| `REQ SUMMARY`           | Phase 1    |
+| `REQ VERSION`           | Phase 1    |
+| `CODEBASE CONTEXT`      | Phase 1    |
+| `PRIOR ART`             | Phase 2    |
+| `DESIGN DRAFT`          | Phase 3    |
+| `CONFIRMED DESIGN`      | Phase 4    |
+| `EXTERNAL DESIGN NOTES` | Phase 5    |
+| `API DECISIONS`         | Phase 6    |
+| `FUNCTION DECISIONS`    | Phase 7    |
+| `SPLIT PLAN`            | Phase 8    |
+| `BASELINE VERSION`      | Phase 8    |
+| `BASELINE HISTORY`      | Phase 8    |
+| `DICTIONARY TERMS`      | Phase 9    |
+| `DICTIONARY BASELINE`   | Phase 9    |
 
-`--phase` で単一フェーズを実行するときは、そのフェーズの Preconditions 表に従い、
-このファイルから前提ブロックを読む。ledger に無いものは、生成元フェーズを先に実行する。
+When you run a single phase with `--phase`, follow the Preconditions table of that phase.
+Read the required blocks from this file. If a block is not in the ledger, first run the phase that produces it.
 
 ## Input
 
@@ -142,14 +142,10 @@ deckrd/assets/
 
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
-```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications @requirements/requirements.md --lang <DOC_LANG> --output "specifications/specifications.md"
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @universal-dictionary @requirements/requirements.md --lang <DOC_LANG> --output "universal-dictionary.md"
-```
+Pass the context on stdin, as shown in each phase:
 
-> **Note**:
-> The `@` prefix resolves to the active module's document path:
-> `docs/.deckrd/<namespace>/<module>/requirements/requirements.md`
+- Specifications: [Phase 10: Document Generation](spec-phases/10-generate.md)
+- Universal dictionary: [Phase 9: Universal Dictionary](spec-phases/09-dictionary.md)
 
 ## Session Update
 
@@ -191,9 +187,9 @@ Run `impl` to derive implementation plan from specifications.
 
 ## Common Rationalizations
 
-| 言い訳                                   | 反論                                                                         |
-| ---------------------------------------- | ---------------------------------------------------------------------------- |
-| 表の「内容」欄を見れば手順は分かる       | 表は目次であり手順ではない。終了条件・質問数の上限・除去基準は本体にしかない |
-| 毎回フェーズファイルを開くのは無駄       | 701 行を常時読むのをやめた分を、必要な 1 本を正確に読むことに使う            |
-| 前に同じフェーズを実行したから覚えている | 手順は更新される。参照した内容が現行版である保証はない                       |
-| 短いフェーズは読まなくても書ける         | Phase 12 は 30 行だが、baseline の復元順序を間違えると版が壊れる             |
+| Excuse                                               | Rebuttal                                                                                                          |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| The "Content" column of the table shows me the steps | The table is an index, not the steps. End conditions, question limits, and removal criteria are only in the files |
+| Opening a phase file every time is wasteful          | The phases are no longer all loaded at all times. Use that room to read the one file you need accurately          |
+| I remember it because I ran the same phase before    | The steps get updated. Nothing guarantees that what you read is the current version                               |
+| I can write a short phase without reading it         | Phase 12 is short, but a wrong baseline restore order breaks the version                                          |

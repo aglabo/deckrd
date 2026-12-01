@@ -19,9 +19,9 @@ description: Strip implementation detail and requirements restatement from each 
 
 ## Preconditions
 
-| 必要な入力                 | 生成元   | 欠けているとき          |
-| -------------------------- | -------- | ----------------------- |
-| `specifications/` の生成物 | Phase 10 | Phase 10 を先に実行する |
+| Required input                       | Produced by | If missing         |
+| ------------------------------------ | ----------- | ------------------ |
+| Generated files in `specifications/` | Phase 10    | Run Phase 10 first |
 
 ## Steps
 
@@ -54,24 +54,25 @@ Classes follow "Item Classification" in `assets/prompts/specifications.prompt.md
 
 ### Step 11-1b: Dictionary Consistency
 
-`universal-dictionary.md` が存在する場合、ルール (`deckrd-rule-document-model.md`) の
-「整合性の検証」に従って次を確かめる。
+If `universal-dictionary.md` exists, confirm the following according to the section
+「整合性の検証」 of the rule (`deckrd-rule-document-model.md`). `<章コード>` means the chapter code.
 
-| 検証       | 確かめること                                                                    | 方法     |
-| ---------- | ------------------------------------------------------------------------------- | -------- |
-| 参照整合性 | 仕様書中の `UD-<章コード>-NNN` がすべて辞書の見出しに存在し、意図した概念を指す | 機械検査 |
-| 定義整合性 | 仕様書が辞書の用語を別の意味で使っていない・定義し直していない                  | レビュー |
-| 責務整合性 | 辞書が仕様書の義務・保証・具体値を重複して定義していない                        | レビュー |
+| Check                    | What to confirm                                                                                                        | Method        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Reference integrity      | Every `UD-<章コード>-NNN` in the specifications exists as a dictionary heading and points to the intended concept      | Machine check |
+| Definition integrity     | The specifications do not use a dictionary term with another meaning and do not redefine it                            | Review        |
+| Responsibility integrity | The dictionary does not duplicate definitions of the obligations, guarantees, or concrete values of the specifications | Review        |
 
-次のコマンドで参照切れを検出する。出力は空でなければならない。
+Detect broken references with the following command. The output MUST be empty.
 
 ```bash
 dict=docs/.deckrd/<namespace>/<module>/universal-dictionary.md
 comm -23   <(grep -rhoE "UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3}" docs/.deckrd/<namespace>/<module>/specifications/ | sort -u)   <(grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " "$dict" | awk '{print $2}' | sort -u)
 ```
 
-指摘は Step 11-2 の提示に含める。辞書に無い新しい概念が見つかった場合は、仕様書で定義せず、
-Phase 9 に戻って辞書へ追加するか、Section 7 (Open Questions) に辞書への追加候補として記録する。
+Include the findings in the presentation of Step 11-2. If you find a new concept that is not in the dictionary,
+do not define it in the specification. Either return to Phase 9 and add it to the dictionary,
+or record it in Section 7 (Open Questions) as a candidate to add to the dictionary.
 
 ### Step 11-2: Present Findings to User
 

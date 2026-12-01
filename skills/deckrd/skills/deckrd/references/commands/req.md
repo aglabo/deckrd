@@ -35,7 +35,7 @@ Before Phase 0, YOU MUST output:
 
 ## Execution Flow
 
-### Phase 0: Codebase Investigation (explore-agent 委譲)
+### Phase 0: Codebase Investigation (delegated to explore-agent)
 
 Before collecting user input, delegate codebase investigation to explore-agent:
 
@@ -135,25 +135,28 @@ Conduct an interactive Q&A loop to fill information gaps.
 
 ### Phase 3: Document Generation
 
-Build the combined prompt context:
-
-```text
-CODEBASE CONTEXT: <Phase 0 findings>
-HEARING NOTES:    <Phase 2 accumulated answers>
-USER INPUT:       <Phase 1 initial text>
-```
-
-Then execute:
+The script takes only one context argument, so pass the combined context on stdin:
 
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @requirements \
-  "<USER_INPUT>" \
   --lang <DOC_LANG> \
-  --output "requirements/requirements.md"
+  --output "requirements/requirements.md" <<'DECKRD_CONTEXT'
+CODEBASE CONTEXT:
+<Phase 0 findings>
+
+HEARING NOTES:
+<Phase 2 accumulated answers>
+
+CONTEXT DIAGRAM:
+<Phase 1-D diagram>
+
+USER INPUT:
+<Phase 1 initial text>
+DECKRD_CONTEXT
 ```
 
-Pass `CODEBASE CONTEXT` and `HEARING NOTES` as additional context so the AI.
-generates richer output including User Stories, Acceptance Criteria, and Open Questions.
+The AI then generates richer output.
+The output includes User Stories, Acceptance Criteria, and Open Questions.
 
 ### Phase 4: Review Loop (max 3 rounds)
 
@@ -290,7 +293,7 @@ Create: `docs/.deckrd/<namespace>/<module>/requirements/requirements.md`
 
 ## Prompt & Documents
 
-use prompt,template for write requirements.md
+Use the prompt and template to write requirements.md.
 
 > Note:
 > Requirements documents define **normative intent and constraints**.
@@ -306,9 +309,7 @@ deckrd/assets/
 
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
-```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @requirements <user_input> --lang <DOC_LANG> --output "requirements/requirements.md"
-```
+Run it as shown in [Phase 3](#phase-3-document-generation), with the combined context on stdin.
 
 ## Session Update
 

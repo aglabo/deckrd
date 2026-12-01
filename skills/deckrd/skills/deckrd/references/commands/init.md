@@ -166,7 +166,7 @@ first, then re-run `/deckrd init`:
 - `.claude/rules/deckrd-rules/deckrd-rules-index.md`
 
 The index must go too. It is the only one of these injected into the session.
-An old copy keeps pointing Claude at the five deleted bodies. It never mentions
+An old copy keeps pointing the assistant at the five deleted bodies. It never mentions
 `deckrd-rule-document-model.md`, even after the new body was copied in.
 
 ### Phase 1: Create base directory structure

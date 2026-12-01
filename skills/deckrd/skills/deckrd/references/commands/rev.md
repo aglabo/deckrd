@@ -122,7 +122,7 @@ Before Phase 0, YOU MUST output:
 ## Execution Flow
 
 ```text
-Phase 0: Source Collection (impl: explore-agent 委譲 / spec, req: read the source document)
+Phase 0: Source Collection (impl: delegated to explore-agent / spec, req: read the source document)
 Phase 1: Source Review & Gap Detection
 Phase 2: Document Generation
 Phase 3: Review Loop
@@ -132,7 +132,7 @@ Phase 3: Review Loop
 
 ### Phase 0: Source Collection
 
-#### `--to impl`: Codebase Extraction (explore-agent 委譲)
+#### `--to impl`: Codebase Extraction (delegated to explore-agent)
 
 Delegate deep codebase extraction to explore-agent:
 

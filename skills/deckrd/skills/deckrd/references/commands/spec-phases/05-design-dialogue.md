@@ -19,9 +19,9 @@ description: Formalize the external specification through a structured internal 
 
 ## Preconditions
 
-| 必要な入力       | 生成元  | 欠けているとき                                       |
-| ---------------- | ------- | ---------------------------------------------------- |
-| CONFIRMED DESIGN | Phase 4 | Context Ledger から読む。無ければ Phase 4 を実行する |
+| Required input   | Produced by | If missing                                            |
+| ---------------- | ----------- | ----------------------------------------------------- |
+| CONFIRMED DESIGN | Phase 4     | Read from the Context Ledger. If missing, run Phase 4 |
 
 ## Steps
 

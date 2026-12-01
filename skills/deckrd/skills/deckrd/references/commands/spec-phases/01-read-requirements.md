@@ -19,9 +19,9 @@ description: Read the requirements document and survey the codebase before draft
 
 ## Preconditions
 
-| 必要な入力                     | 生成元 | 欠けているとき       |
-| ------------------------------ | ------ | -------------------- |
-| `requirements/requirements.md` | `req`  | `req` を先に実行する |
+| Required input                 | Produced by | If missing      |
+| ------------------------------ | ----------- | --------------- |
+| `requirements/requirements.md` | `req`       | Run `req` first |
 
 ## Steps
 
@@ -38,7 +38,7 @@ Read `requirements/requirements.md` in full and extract:
 
 Store extracted summary as **REQ SUMMARY** and the version as **REQ VERSION**.
 
-### Step 1-2: Investigate Codebase (explore-agent 委譲)
+### Step 1-2: Investigate Codebase (delegated to explore-agent)
 
 Spawn **explore-agent** (non-blocking) with:
 

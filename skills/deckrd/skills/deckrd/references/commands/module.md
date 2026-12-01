@@ -62,7 +62,7 @@ When the module already exists, switch the active module to it and keep its prog
 ## AI Pre-resolution (when `<module>` only is given)
 
 When the user provides only `<module>` (no `/` separator), YOU (the AI) MUST infer the namespace.
-**before** calling the script. Do NOT let the script fall back to its default namespace silently.
+Do this **before** calling the script. Do NOT let the script fall back to its default namespace silently.
 
 ### Inference procedure
 

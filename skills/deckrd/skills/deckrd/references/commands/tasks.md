@@ -17,8 +17,8 @@ Each task corresponds to a single unit test case (`it()` block) in a BDD-style t
 ## Preconditions
 
 - Session must exist with active module
-- `spec` must be completed for active module
-- `specifications.md` must exist
+- `impl` must be completed for active module
+- `specifications.md` and `implementation.md` (or their split files) must exist
 
 ---
 
@@ -47,7 +47,7 @@ The new document does not keep them. When `tasks.md` already exists:
 
 Do not merge the old tasks into the new file.
 
-#### Phase 0: Codebase Investigation (explore-agent 委譲)
+#### Phase 0: Codebase Investigation (delegated to explore-agent)
 
 Before generating tasks, delegate document reading to explore-agent:
 
@@ -59,7 +59,7 @@ Before generating tasks, delegate document reading to explore-agent:
    - `focus`: `specifications,implementation`
    - Role: [`roles/explorer.md`](../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
 2. The agent reads `specifications/specifications.md` and `implementation/implementation.md`.
-   Then writes a summary to `<temp_dir>/deckrd-work/codebase-context.md`
+   Then it writes a summary to `<temp_dir>/deckrd-work/codebase-context.md`
 3. Read the **Summary** returned by the agent
 4. Proceed to task generation using the summary as context
 
@@ -140,13 +140,15 @@ T-02-01-01  → isSingleValue, Single value, returns true
 Tasks map to the following test structure:
 
 ```typescript
-// T-XX: Test Target (describe level 1)
-describe('<TestTarget>', () => {
-  // T-XX-YY: Given/When Scenario (describe level 2)
-  describe('[正常] <Scenario>', () => {
-    // T-XX-YY-ZZ: Test Case (it level)
-    it('Given X, When Y, Then Z', () => {
-      // test implementation
+// T-XX: Test Target
+describe('Given: <TestTarget and precondition>', () => {
+  // T-XX-YY: Given/When Scenario
+  describe('When: <action>', () => {
+    describe('Then: Task TXX-YY - <title>', () => {
+      // T-XX-YY-ZZ: Test Case (it level)
+      it('[正常] <assertion>', () => {
+        // test implementation
+      });
     });
   });
 });
@@ -223,12 +225,16 @@ source: specifications.md
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
 Run it from the project root.
-The script takes only one context argument, so pass the [input documents](#input) on stdin.
+The script takes only one context argument.
+So pass the module name and the [input documents](#input) on stdin.
 Add `"$MODULE_DIR/decision-records.md"` to the `cat` files when it exists.
 
 ```bash
 MODULE_DIR="docs/.deckrd/<namespace>/<module>"
-cat "$MODULE_DIR"/specifications/specifications*.md "$MODULE_DIR"/implementation/implementation*.md |
+{
+  echo "MODULE: <namespace>/<module>"
+  cat "$MODULE_DIR"/specifications/specifications*.md "$MODULE_DIR"/implementation/implementation*.md
+} |
   bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @tasks --lang <DOC_LANG> --output "tasks/tasks.md"
 ```
 

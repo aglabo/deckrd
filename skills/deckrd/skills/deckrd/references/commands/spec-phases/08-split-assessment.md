@@ -19,9 +19,9 @@ description: Estimate specification volume, decide the output file plan, and cap
 
 ## Preconditions
 
-| 必要な入力                     | 生成元 | 欠けているとき       |
-| ------------------------------ | ------ | -------------------- |
-| `requirements/requirements.md` | `req`  | `req` を先に実行する |
+| Required input                 | Produced by | If missing      |
+| ------------------------------ | ----------- | --------------- |
+| `requirements/requirements.md` | `req`       | Run `req` first |
 
 ## Steps
 

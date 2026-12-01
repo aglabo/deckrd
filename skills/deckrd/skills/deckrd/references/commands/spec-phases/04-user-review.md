@@ -19,9 +19,9 @@ description: Present the design draft to the user and iterate until it is confir
 
 ## Preconditions
 
-| 必要な入力   | 生成元  | 欠けているとき                                       |
-| ------------ | ------- | ---------------------------------------------------- |
-| DESIGN DRAFT | Phase 3 | Context Ledger から読む。無ければ Phase 3 を実行する |
+| Required input | Produced by | If missing                                            |
+| -------------- | ----------- | ----------------------------------------------------- |
+| DESIGN DRAFT   | Phase 3     | Read from the Context Ledger. If missing, run Phase 3 |
 
 ## Steps
 

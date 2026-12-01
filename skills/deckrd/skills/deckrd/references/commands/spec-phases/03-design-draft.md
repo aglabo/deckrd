@@ -19,14 +19,14 @@ description: Draft a design direction from requirements, codebase context, and p
 
 ## Preconditions
 
-| 必要な入力       | 生成元  | 欠けているとき                                       |
-| ---------------- | ------- | ---------------------------------------------------- |
-| REQ SUMMARY      | Phase 1 | Context Ledger から読む。無ければ Phase 1 を実行する |
-| CODEBASE CONTEXT | Phase 1 | Context Ledger から読む。無ければ Phase 1 を実行する |
-| PRIOR ART        | Phase 2 | Context Ledger から読む。無ければ Phase 2 を実行する |
+| Required input   | Produced by | If missing                                            |
+| ---------------- | ----------- | ----------------------------------------------------- |
+| REQ SUMMARY      | Phase 1     | Read from the Context Ledger. If missing, run Phase 1 |
+| CODEBASE CONTEXT | Phase 1     | Read from the Context Ledger. If missing, run Phase 1 |
+| PRIOR ART        | Phase 2     | Read from the Context Ledger. If missing, run Phase 2 |
 
-`<temp_dir>/deckrd-work/codebase-context.md` と `prior-art.md` は全モジュール共有のため読まない。
-アクティブモジュールを切り替えた後は、前モジュールの調査結果が残っている。
+Do not read `<temp_dir>/deckrd-work/codebase-context.md` or `prior-art.md`, because all modules share them.
+After the active module is switched, the survey results of the previous module remain in them.
 
 ## Steps
 

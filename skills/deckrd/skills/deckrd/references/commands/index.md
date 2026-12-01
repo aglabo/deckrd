@@ -23,7 +23,7 @@ description: Reference table of all deckrd commands
 | `dr`                            | Manage Decision Records (`--add`: req–tasks, `--refine`: any step)             |
 | `dr --add`                      | Append a new Decision Record                                                   |
 | `dr --refine [DR-ID ...]`       | Rewrite existing DRs for readability without changing the decisions            |
-| `spec [--phase <phase>]`        | Derive specifications from requirements; フェーズ一覧は `commands/spec.md`     |
+| `spec [--phase <phase>]`        | Derive specifications from requirements; phase list: `commands/spec.md`        |
 | `impl`                          | Derive implementation plan from specifications                                 |
 | `tasks`                         | Derive executable tasks from implementation                                    |
 

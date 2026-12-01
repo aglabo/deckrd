@@ -19,14 +19,14 @@ description: Confirm the public functions this module exposes as its external AP
 
 ## Preconditions
 
-| 必要な入力            | 生成元  | 欠けているとき                                       |
-| --------------------- | ------- | ---------------------------------------------------- |
-| CONFIRMED DESIGN      | Phase 4 | Context Ledger から読む。無ければ Phase 4 を実行する |
-| EXTERNAL DESIGN NOTES | Phase 5 | Context Ledger から読む。無ければ Phase 5 を実行する |
+| Required input        | Produced by | If missing                                            |
+| --------------------- | ----------- | ----------------------------------------------------- |
+| CONFIRMED DESIGN      | Phase 4     | Read from the Context Ledger. If missing, run Phase 4 |
+| EXTERNAL DESIGN NOTES | Phase 5     | Read from the Context Ledger. If missing, run Phase 5 |
 
 ## Steps
 
-Before generating specifications, identify and confirm the public functions.
+Before generating specifications, identify and confirm the public functions
 this module exposes as its external API.
 
 ### Step 7-1: Extract Public Function Candidates

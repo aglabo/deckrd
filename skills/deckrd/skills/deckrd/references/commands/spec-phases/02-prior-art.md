@@ -9,7 +9,7 @@ description: Survey prior art — proof-of-concept code, related branches, and e
     ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
-## Phase 2: PoC / Reference PR Check (explore-agent 委譲)
+## Phase 2: PoC / Reference PR Check (delegated to explore-agent)
 
 ## Standalone Invocation
 
@@ -19,9 +19,9 @@ description: Survey prior art — proof-of-concept code, related branches, and e
 
 ## Preconditions
 
-| 必要な入力  | 生成元  | 欠けているとき                                       |
-| ----------- | ------- | ---------------------------------------------------- |
-| REQ SUMMARY | Phase 1 | Context Ledger から読む。無ければ Phase 1 を実行する |
+| Required input | Produced by | If missing                                            |
+| -------------- | ----------- | ----------------------------------------------------- |
+| REQ SUMMARY    | Phase 1     | Read from the Context Ledger. If missing, run Phase 1 |
 
 ## Steps
 

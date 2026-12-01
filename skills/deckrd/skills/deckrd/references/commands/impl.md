@@ -1,6 +1,6 @@
 ---
 title: impl Command
-description: Derive an implementation plan from specifications via wall-hitting workflow
+description: Derive an implementation plan from specifications via an interactive discussion workflow
 ---
 
 ## impl Command
@@ -11,7 +11,7 @@ description: Derive an implementation plan from specifications via wall-hitting 
 <!-- markdownlint-disable line-length -->
 
 Derive an implementation plan (phase decomposition and commit decomposition)
-from specifications through an interactive wall-hitting workflow.
+from specifications through an interactive discussion workflow.
 
 ## Usage
 
@@ -34,9 +34,9 @@ from specifications through an interactive wall-hitting workflow.
 Phase A: Spec Reading & Codebase Investigation
 Phase B: PoC / Reference PR Check
 Phase C: Implementation Direction Drafting
-Phase D: User Review & Feedback Loop        ← interactive（無制限ループ）
-Phase E: Phase Decomposition Loop           ← interactive（フェーズ分解壁打ち）
-Phase F: Commit Decomposition Loop          ← interactive（commit分解壁打ち）
+Phase D: User Review & Feedback Loop        ← interactive (unlimited loop)
+Phase E: Phase Decomposition Loop           ← interactive (phase decomposition discussion)
+Phase F: Commit Decomposition Loop          ← interactive (commit decomposition discussion)
 Phase G: Document Generation
 ```
 
@@ -57,7 +57,7 @@ and extract:
 
 Store extracted summary as **SPEC SUMMARY** and the version as **SPEC VERSION**.
 
-#### Step A-2: Investigate Codebase (explore-agent 委譲)
+#### Step A-2: Investigate Codebase (delegated to explore-agent)
 
 Spawn **explore-agent** (non-blocking) with:
 
@@ -84,7 +84,7 @@ CODEBASE CONTEXT:
 
 ---
 
-### Phase B: PoC / Reference PR Check (explore-agent 委譲)
+### Phase B: PoC / Reference PR Check (delegated to explore-agent)
 
 Spawn **explore-agent** (non-blocking, parallel with A-2) with:
 
@@ -181,7 +181,7 @@ If the user provides feedback:
    YOU MUST ask: "No new changes detected for 2 rounds. Do you approve the current draft? (Y/feedback)"
    This forced confirmation prevents infinite loops.
 
-Unlike spec Phase D (max 3 rounds), this loop continues **without limit**
+Unlike spec Phase 4 (max 3 rounds), this loop continues **without limit**
 until the user explicitly approves or stagnation is detected.
 
 Store final user-confirmed state as **CONFIRMED IMPLEMENTATION**.
@@ -296,34 +296,41 @@ Files absent from disk are first generations and have no baseline.
 
 #### Step G-2: Generate Document
 
-Build the combined prompt context from all prior phases:
+The script takes only one context argument.
+So pass the context of all prior phases and the specifications on stdin:
 
-```text
-SPEC SUMMARY:              <Phase A>
-SPEC VERSION:              <Phase A>
-CODEBASE CONTEXT:          <Phase A>
-PRIOR ART:                 <Phase B>
-CONFIRMED IMPLEMENTATION:  <Phase D>
-PHASE PLAN:                <Phase E>
-COMMIT PLAN:               <Phase F>
-SPECIFICATIONS:            @specifications/specifications.md
+```bash
+MODULE_DIR="docs/.deckrd/<namespace>/<module>"
+{
+  cat <<'DECKRD_CONTEXT'
+SPEC SUMMARY:
+<Phase A>
+SPEC VERSION:
+<Phase A>
+CODEBASE CONTEXT:
+<Phase A>
+PRIOR ART:
+<Phase B>
+CONFIRMED IMPLEMENTATION:
+<Phase D>
+PHASE PLAN:
+<Phase E>
+COMMIT PLAN:
+<Phase F>
+SPECIFICATIONS:
+DECKRD_CONTEXT
+  cat "$MODULE_DIR"/specifications/specifications*.md
+} |
+  bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation \
+    --lang <DOC_LANG> \
+    --output "implementation/implementation.md"
 ```
+
+When split, run it once per file with `implementation-1.md`, `implementation-2.md`, and so on.
+Add the `OUTPUT FILE MODE:` and `IMPLEMENTATION FILE INDEX:` items to the context.
 
 In the generated file, `based-on` MUST read `specifications.md v<SPEC VERSION>` —
 replace the `{{SPEC_VERSION}}` placeholder. Never leave it literal.
-
-Execute:
-
-```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation \
-  @specifications/specifications.md \
-  --lang <DOC_LANG> \
-  --output "implementation/implementation.md"
-# When split: use implementation-1.md, implementation-2.md, ...
-```
-
-Pass all accumulated context so the AI can produce an implementation plan
-grounded in the actual codebase and confirmed decisions.
 
 ---
 
@@ -403,12 +410,7 @@ deckrd/assets/
 
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
-```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation @specifications/specifications.md --lang <DOC_LANG> --output "implementation/implementation.md"
-```
-
-> **Note**: The `@` prefix resolves to the active module's document path:
-> `docs/.deckrd/<namespace>/<module>/specifications/specifications.md`
+Run it as shown in [Step G-2](#step-g-2-generate-document), with the combined context on stdin.
 
 ## Session Update
 

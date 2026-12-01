@@ -19,12 +19,12 @@ description: Restore each file's baseline history and bump its version after use
 
 ## Preconditions
 
-| 必要な入力                             | 生成元   | 欠けているとき                                       |
-| -------------------------------------- | -------- | ---------------------------------------------------- |
-| Phase 11 のユーザー承認                | Phase 11 | Phase 11 を先に実行する                              |
-| BASELINE VERSION / BASELINE HISTORY    | Phase 8  | Context Ledger から読む。無ければ Phase 8 を実行する |
-| REQ VERSION                            | Phase 1  | Context Ledger から読む。無ければ Phase 1 を実行する |
-| DICTIONARY TERMS / DICTIONARY BASELINE | Phase 9  | Context Ledger から読む。無ければ Phase 9 を実行する |
+| Required input                         | Produced by | If missing                                            |
+| -------------------------------------- | ----------- | ----------------------------------------------------- |
+| User approval of Phase 11              | Phase 11    | Run Phase 11 first                                    |
+| BASELINE VERSION / BASELINE HISTORY    | Phase 8     | Read from the Context Ledger. If missing, run Phase 8 |
+| REQ VERSION                            | Phase 1     | Read from the Context Ledger. If missing, run Phase 1 |
+| DICTIONARY TERMS / DICTIONARY BASELINE | Phase 9     | Read from the Context Ledger. If missing, run Phase 9 |
 
 ## Steps
 
@@ -96,4 +96,4 @@ Every `dictionary` reference cites the dictionary's final version.
 
 [Phase 13: Second Opinion via Codex](13-second-opinion.md)
 
-Phase 13 を省略するときは、ここで `spec.md` の Session Update に戻る。
+If you skip Phase 13, return from here to Session Update in `spec.md`.

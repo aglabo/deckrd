@@ -19,10 +19,10 @@ description: Identify and confirm every external interface before generating spe
 
 ## Preconditions
 
-| 必要な入力                     | 生成元  | 欠けているとき                                       |
-| ------------------------------ | ------- | ---------------------------------------------------- |
-| `requirements/requirements.md` | `req`   | `req` を先に実行する                                 |
-| EXTERNAL DESIGN NOTES          | Phase 5 | Context Ledger から読む。無ければ Phase 5 を実行する |
+| Required input                 | Produced by | If missing                                            |
+| ------------------------------ | ----------- | ----------------------------------------------------- |
+| `requirements/requirements.md` | `req`       | Run `req` first                                       |
+| EXTERNAL DESIGN NOTES          | Phase 5     | Read from the Context Ledger. If missing, run Phase 5 |
 
 ## Steps
 

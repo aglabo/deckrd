@@ -19,9 +19,9 @@ description: Get an independent review of the specifications before transitionin
 
 ## Preconditions
 
-| 必要な入力                  | 生成元   | 欠けているとき          |
-| --------------------------- | -------- | ----------------------- |
-| 版上げ済みの specifications | Phase 12 | Phase 12 を先に実行する |
+| Required input                | Produced by | If missing         |
+| ----------------------------- | ----------- | ------------------ |
+| Version-bumped specifications | Phase 12    | Run Phase 12 first |
 
 ## Steps
 
@@ -57,6 +57,6 @@ Accepted findings recorded, and the decision to proceed to `impl`.
 
 ## Next Phase
 
-最終フェーズ。`spec.md` の Session Update に戻る。
+This is the final phase. Return to Session Update in `spec.md`.
 
 [spec Command](../spec.md)

@@ -186,54 +186,28 @@ Options:
 
 ## DR Integration (harden Phase Only)
 
-When review phase is `harden`:
+When review phase is `harden`, do these steps after the report is generated.
+`generate-doc.sh` only writes the report; it does not touch `decision-records.md`.
 
-1. AI generates DR entries in standard format
-2. Script extracts DR sections from output
-3. DR entries are appended to `decision-records.md`, after the last DR section
-   and above `## Change History`
-4. DR-ID is auto-assigned (max existing + 1)
-5. `decision-records.md` frontmatter `version` is bumped MINOR and one Change
-   History row is added per appended DR
-   (see docs/.deckrd/rules/deckrd-rule-document-versioning.md)
+1. Read each `## DR-XX:` section in the report.
+2. Check it against the [DR authoring guideline](../guidelines/decision-record-authoring.md)
+   (the `draft` and `両方` items of section 6). Ask the user for information that is missing.
+3. Replace `DR-XX` with the next number (the largest existing number + 1, guideline E-2),
+   and fill in the timestamp.
+4. Append the section to `decision-records.md`, after the last DR section, above `## Deleted Decision Records`
+   if present, otherwise above `## Change History`.
+5. Raise the version as in [dr command: Version Bump](dr.md#version-bump)
+   (adding a DR is MINOR, with one bump per commit).
+6. Format and lint as in [dr command: Format and Lint](dr.md#format-and-lint).
 
 The `explore` and `fix` phases bump nothing: review output is a separate report
 document and the reviewed file is never edited in place. A PATCH bump on the
 reviewed document is the user's action when they apply findings via
 `/deckrd req`, `/deckrd spec`, or `/deckrd impl`.
 
-**DR format in review output:**
-
-```markdown
-## Decision Records
-
-### DR-XX: Decision Title
-
-**Phase**: review-harden
-**Status**: Accepted
-
-### Context
-
-Why this decision was needed during review
-
-### Decision
-
-What was decided (requirement promoted, gap filled, etc.)
-
-### Alternatives Considered
-
-- Option A: ...
-- Option B: ...
-
-### Rationale
-
-Why this option was chosen
-
-### Consequences
-
-- Positive: ...
-- Negative: ...
-```
+**DR format in review output:** the same as `decision-records.md`
+([decision-record.template.md](../../assets/templates/decision-record.template.md)),
+with `DR-XX` in place of the number.
 
 ## Preconditions (STRICT)
 
@@ -287,11 +261,11 @@ Why this option was chosen
 
 ### Prompt
 
-Review derives findings using the shared prompt file:
+Each review phase uses its own prompt file:
 
 ```text
 deckrd/assets/
-       └── prompts/review.prompt.md
+       └── prompts/review-<phase>.prompt.md
 ```
 
 ### Templates (Phase-Specific)
