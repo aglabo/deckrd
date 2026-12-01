@@ -33,6 +33,8 @@ You will receive:
 8. API DECISIONS / FUNCTION DECISIONS (optional): Confirmed external interfaces
 9. DECISION RECORDS (optional): The module's `decision-records.md`
 
+Items 3 to 9 arrive in the USER INPUT section. Each one starts with its label, such as `REQUIREMENTS:`.
+
 ## Core Principles
 
 - One canonical place per concept. Define each term exactly once
@@ -63,7 +65,7 @@ If **EXISTING DICTIONARY** is provided:
 
 ## Step 1: Assign and Group Terms
 
-- Use the UD-IDs given in DICTIONARY TERMS. A NEW term without an ID is issued in this order: (1) choose the chapter that fits the term, (2) use that chapter's code, (3) use the next number after the highest existing one of that code. Decide the chapter (code) first, then the number within it. If no existing chapter fits, add a new chapter with a new code
+- Use the UD-IDs given in DICTIONARY TERMS. Issue an ID to a NEW term that has none, in this order: (1) choose the chapter that fits the term, (2) use that chapter's code, (3) use the next number after the highest existing one of that code. Decide the chapter (code) first, then the number within it. If no existing chapter fits, add a new chapter with a new code
 - Format: `UD-<CODE>-NNN`. `<CODE>` is the chapter code (2-6 characters, an uppercase letter first, then uppercase letters or digits; unique in the module). NNN is three digits, zero-padded, numbered per chapter code (`UD-ST-001`, `UD-CON-001`)
 - List the chapter codes in the "Chapter Codes" table (TEMPLATE 1.5). Add a code only for a new chapter; never change an existing code
 - Moving a term to another chapter does not change its ID

@@ -40,6 +40,9 @@ the output; follow them.
 - LANG: system | en | ja | other
 - TIMESTAMP: `YYYY-MM-DD HH:MM:SS`
 
+The caller gives these values with the request. dr-writer sets them when it follows this prompt.
+If `DR_ID` or `TIMESTAMP` is not given, write `DR-XX` or `YYYY-MM-DD HH:MM:SS` as it is.
+
 ## Language Rules
 
 `LANG` (in PARAMETERS) is the document language. Write all prose of the output in it.
@@ -88,13 +91,14 @@ whose timing is `draft` or `両方` (both). Items timed `apply` are checked late
 
 - Output ONLY the DR section (or the Questions block)
 - No explanations or meta commentary
-- Don't use bullet list formatting for bolding (ex. `- **xx**:`)
+- Do not use bold labels in bullet lists (for example `- **xx**:`)
 
 Do NOT:
 
 - Output more than one DR, the frontmatter, or the Change History
 - Include implementation code or migration plans (D-2, D-1)
 - Include progress or task lists (D-1)
-- Let an Issue / PR / ticket number carry the explanation (A-1). A number may only accompany content the DR states itself
+- Use an Issue / PR / ticket number in place of an explanation (A-1).
+  A number may only appear next to content that the DR itself states
 - Restate functional requirements — refer to them by ID
 - Summarize the chat history into a DR on your own

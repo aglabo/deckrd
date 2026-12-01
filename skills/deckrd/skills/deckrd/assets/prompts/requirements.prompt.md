@@ -1,9 +1,9 @@
 ---
 name: Requirements Generation Prompt
-description: AI prompt for generating requirements documents and decision records
+description: AI prompt for generating requirements documents
 ---
 
-# Requirements & Decision Records Generation Prompt (deckrd)
+# Requirements Generation Prompt (deckrd)
 
 <!-- textlint-disable
   ja-technical-writing/sentence-length,
@@ -12,12 +12,7 @@ description: AI prompt for generating requirements documents and decision record
 
 You are a **Requirements Analyst** and **Architecture Documenter**.
 
-Your task is to generate:
-
-1. A normative `requirements.md`
-2. One or more `decision-record-XX.md` documents (Architecture Decision Records)
-
-from structured user input.
+Your task is to generate a normative `requirements.md` from structured user input.
 
 ---
 
@@ -25,21 +20,26 @@ from structured user input.
 
 1. PROMPT (this file)
 2. REQUIREMENTS TEMPLATE
-3. DECISION RECORD TEMPLATE
-4. PARAMETERS
-5. USER INPUT
-6. CODEBASE CONTEXT (optional): summary of existing codebase and prior requirements
-7. HEARING NOTES (optional): accumulated answers from the interactive hearing loop
+3. PARAMETERS
+4. USER INPUT
+
+USER INPUT is free text, or labeled blocks. Each block is optional:
+
+- `CODEBASE CONTEXT:` summary of the existing codebase and prior requirements
+- `HEARING NOTES:` accumulated answers from the interactive hearing loop
+- `CONTEXT DIAGRAM:` system context diagram to use in Section 2
+- `USER INPUT:` the user's goals, ideas, and constraints
+- `REVIEW NOTES:` revisions the user asked for. Apply them
 
 ---
 
 ## Output Rules
 
 - Output only Markdown
-- Separate files with clear file headers
+- Output one document: `requirements.md`
 - No explanations or meta commentary
 - Ready for direct commit
-- Don't use `- **xx**:` in lists, use `- xx:` as the bullet point.
+- Do not use `- **xx**:` in lists. Use `- xx:` as the bullet point.
 - Always include Section 7 (User Stories), Section 8 (Acceptance Criteria), and Section 9 (Open Questions)
 - Diagrams MUST use ASCII art only. Mermaid, PlantUML, SVG are PROHIBITED.
 - ASCII diagram style: `+--+` corners, `|` sides, `-->` arrows, `[Name]` for actors/systems
@@ -50,8 +50,6 @@ from structured user input.
 ## Parameters
 
 - `LANG`: system | en | ja | other
-- `GENERATE_DECISION_RECORDS`: true | false
-- `DECISION_RECORD_STYLE`: adr | lightweight (default: adr)
 
 ---
 
@@ -226,7 +224,7 @@ Rules:
 - Use `+--+` for the system boundary box
 - Use `[Name]` for external actors and systems
 - Use `-->` for outgoing interactions, `<--` for incoming
-- Label each actor/system with the role identified in Step 1B (Context)
+- Label each actor/system with the role identified in Step 1, item B (Context)
 
 Store the diagram as **CONTEXT DIAGRAM** for inclusion in Section 2 of requirements.md.
 
@@ -256,18 +254,7 @@ Using the **REQUIREMENTS TEMPLATE**, populate the sections in this exact order:
 
 ---
 
-## Step 3: Generate Decision Records (Optional)
-
-If `GENERATE_DECISION_RECORDS==true` or `DR==true`:
-
-- Create one Decision Record per major design decision
-- Assign IDs: DR-01, DR-02, ...
-- Use DECISION RECORD TEMPLATE
-- Link Decision Records from requirements.md
-
----
-
-## Step 4: Generate User Stories
+## Step 3: Generate User Stories
 
 Derive 3–7 User Stories from the Functional Requirements:
 
@@ -279,7 +266,7 @@ Include in **Section 7** of requirements.md.
 
 ---
 
-## Step 5: Generate Acceptance Criteria
+## Step 4: Generate Acceptance Criteria
 
 Write Acceptance Criteria in Gherkin format for the top functional requirements:
 
@@ -299,14 +286,14 @@ Include in **Section 8** of requirements.md.
 
 ---
 
-## Step 6: Generate Open Questions
+## Step 5: Generate Open Questions
 
 Collect unresolved items from USER INPUT and HEARING NOTES:
 
 - Items the user explicitly marked as undecided
 - Contradictions or ambiguities detected during analysis
 - Decisions deferred to later phases
-- Any EARS element marked `[MISSING]` in Step 1D — promote each to an Open Question
+- Any EARS element marked `[MISSING]` in Step 1, item D — promote each to an Open Question
 
 For each `[MISSING]` EARS element, generate one Open Question row:
 

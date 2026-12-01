@@ -33,11 +33,14 @@ Select the appropriate output format and focus based on that target (the "mode")
 
 ## Input Context
 
+The USER INPUT section holds these items. Each one starts with its label.
+
 ```text
-EXTRACTION CONTEXT: {{EXTRACTION_CONTEXT}}   (impl)
-SOURCE DOCUMENT:    {{SOURCE_DOCUMENT}}      (spec, req)
-GAP NOTES:          {{GAP_NOTES}}
-TARGET:             {{TARGET}}
+EXTRACTION CONTEXT: <findings from the code>   (impl)
+SOURCE DOCUMENT:    <full document text>       (spec, req)
+GAP NOTES:          <answers from the user>
+TARGET:             <impl | spec | req>
+REVIEW NOTES:       <revisions, on a re-run>   (optional)
 ```
 
 ---
@@ -101,17 +104,17 @@ Do not use a separate rev layout, and do not invent IDs such as `FR-01`, `NFR-01
 
 ### Mode: spec (implementation → specification)
 
-- Focus: Lift the behavior that the implementation document describes into behavioral contracts —
+- Focus: Turn the behavior that the implementation document describes into behavioral contracts —
   inputs, outputs, invariants, error conditions.
-- Drop the how: phases, commit units, file names, and function names stay in the implementation document.
+- Leave out how it is done: phases, commit units, file names, and function names stay in the implementation document.
   Keep a name only when it is part of the public API.
 - Behavioral rules must be declarative, not procedural.
 - Do not add behavior that the implementation document does not describe. List what it leaves open in Open Questions.
 
 ### Mode: req (specification → requirements)
 
-- Focus: Lift the behavioral contracts into what the system is required to do, from the user's perspective.
-- Drop the how: no decision rules, data layouts, or error code details. Keep the outcome the user can observe.
+- Focus: Turn the behavioral contracts into statements of what the system is required to do, from the user's perspective.
+- Leave out how it is done: no decision rules, data layouts, or error code details. Keep the outcome the user can observe.
 - Label inferred stakeholders, scope boundaries, and non-functional requirements with `[INFERRED]`.
 - Each requirement links to the specification items it comes from, in Traceability.
 

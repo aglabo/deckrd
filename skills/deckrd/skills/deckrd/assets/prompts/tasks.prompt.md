@@ -39,8 +39,9 @@ You will receive:
 ## Parameters
 
 - LANG: system | en | ja | other
-- MODULE: The module identifier (namespace/module)
-- TEST_TARGET: Primary function/class under test
+
+The input also has a `MODULE:` line with the module identifier (namespace/module).
+Take the test targets (functions or classes under test) from the specifications.
 
 ---
 
@@ -110,9 +111,11 @@ T-02-01-01  → TestTarget 02, Scenario 01, Case 01
 Tasks must map to the following BDD test structure:
 
 ```typescript
-describe('<TestTarget>', () => {                    // T-XX
-  describe('<Given/When Scenario>', () => {         // T-XX-YY
-    it('<Then Assertion>', () => { ... });          // T-XX-YY-ZZ
+describe('Given: <TestTarget and precondition>', () => {  // T-XX
+  describe('When: <action>', () => {                       // T-XX-YY
+    describe('Then: Task TXX-YY - <title>', () => {        // T-XX-YY
+      it('<assertion>', () => { ... });                    // T-XX-YY-ZZ
+    });
   });
 });
 ```
@@ -123,9 +126,9 @@ Requirements written in EARS syntax map to BDD structure as follows:
 
 | EARS element             | BDD element                     | Notes                                             |
 | ------------------------ | ------------------------------- | ------------------------------------------------- |
-| `GIVEN <condition>`      | outer `describe` scenario label | The precondition that sets up the context         |
-| `WHEN <event>` / `WHILE` | inner `describe` or `it` label  | The triggering event or state                     |
-| `THEN <response>`        | `it` assertion label            | The observable result to verify                   |
+| `GIVEN <condition>`      | `describe('Given: ...')` label  | The precondition that sets up the context         |
+| `WHEN <event>` / `WHILE` | `describe('When: ...')` label   | The triggering event or state                     |
+| `THEN <response>`        | `describe('Then: ...')` / `it`  | The observable result to verify                   |
 | `NOT DO <behavior>`      | `it('[異常]...')` negative case | Assert that the forbidden behavior does not occur |
 | `WHERE <feature/config>` | `describe` wrapping the group   | Feature-flag or config-gated test group           |
 
@@ -134,9 +137,11 @@ Requirements written in EARS syntax map to BDD structure as follows:
 ```text
 EARS: GIVEN authenticated user WHEN POST /items THEN return 201 with item id
   ↓
-describe('POST /items', () => {                         // TestTarget  T-01
-  describe('[正常] Given: authenticated user', () => {  // Scenario    T-01-01
-    it('Then: returns 201 with item id', () => { ... }); // Case       T-01-01-01
+describe('Given: authenticated user', () => {               // TestTarget  T-01
+  describe('When: POST /items', () => {                     // Scenario    T-01-01
+    describe('Then: Task T01-01 - create an item', () => {
+      it('[正常] returns 201 with item id', () => { ... }); // Case        T-01-01-01
+    });
   });
 });
 ```

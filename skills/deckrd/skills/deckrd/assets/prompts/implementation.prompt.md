@@ -9,13 +9,13 @@ description: AI prompt for generating implementation plans from specifications
 
 You are an implementation planner.
 Generate an `implementation.md` document recording the implementation plan
-confirmed through the interactive wall-hitting workflow.
+confirmed through the interactive discussion workflow.
 Use `implementation-<n>.md` only when the caller explicitly provides split-file
 instructions and separate confirmed plans for each split document.
 
 ## generate instructions
 
-- don't use `- **xx**:` for bolding in lists, use `-- xx:` as the bullet point.
+- Do not use `- **xx**:` for bolding in lists. Use `-- xx:` as the bullet point.
 
 ## Input Format
 
@@ -33,11 +33,14 @@ You will receive:
 10. OUTPUT FILE MODE (optional): `single` | `split`
 11. IMPLEMENTATION FILE INDEX (optional): ordered list of implementation files
     when split mode is used
+12. SPEC VERSION: the version of the specifications, for `based-on`
+
+Items 3 to 12 arrive in the USER INPUT section. Each one starts with its label, such as `SPECIFICATIONS:`.
 
 ## Core Principles
 
 - This document faithfully records the implementation plan confirmed through
-  the interactive wall-hitting workflow.
+  the interactive discussion workflow.
 - Focus on:
   -- Phase decomposition: what each phase accomplishes
   -- Commit decomposition: what each commit delivers within a phase

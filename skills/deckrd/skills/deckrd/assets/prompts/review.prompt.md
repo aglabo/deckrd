@@ -182,7 +182,7 @@ You are a **Spec Auditor**.
 
 **Semantic Change Boundaries:**
 
-What constitutes "changing meaning" (PROHIBITED):
+These changes count as "changing meaning" (PROHIBITED):
 
 - Adding/removing requirements or constraints
 - Changing scope (broader or narrower)
@@ -196,7 +196,7 @@ What is NOT semantic change (ALLOWED):
 - Ambiguity resolution: "appropriate" → "as specified in Section 3.2" (reference addition)
 - Passive to active: "errors are logged" → "the system logs errors"
 
-Rule of thumb: If the change could affect test cases, it's semantic → defer to harden phase
+Simple test: If the change could affect test cases, it is semantic → defer to harden phase
 
 **Decision Records:**
 
@@ -248,7 +248,7 @@ Read the target document and identify:
 
 ## Step 2: Apply Phase-Specific Review
 
-Based on `PHASE`, apply the appropriate review lens:
+Review the document from the viewpoint that matches `PHASE`:
 
 ### For explore
 
@@ -291,15 +291,14 @@ Each phase template defines the exact sections and format to use.
 
 ## Decision Record Format (harden phase only)
 
-When generating DR entries, follow the
-[DR authoring guideline](../../references/guidelines/decision-record-authoring.md)
-(no Issue/PR numbers, no tasks or implementation detail, a rejection reason for every alternative).
-Use this format:
+Write each DR entry in the same format as `decision-records.md`.
+Give a rejection reason for every alternative. Do not write Issue/PR numbers in place of an explanation,
+tasks, or implementation detail.
+Keep `DR-XX` and `YYYY-MM-DD HH:MM:SS` as they are: the caller fills them in.
+Put the entries under the Decision Records heading of the template, in this format:
 
 ```markdown
-## Decision Records
-
-### DR-XX: Decision Title
+## DR-XX: Decision Title - YYYY-MM-DD HH:MM:SS
 
 **Phase**: review-harden
 **Status**: Accepted
@@ -312,10 +311,16 @@ Why this decision was needed during review.
 
 What was decided (requirement promoted, gap filled, etc.)
 
+### Scope
+
+- Applies to: ...
+- Not decided here:
+  - Open item → where it is decided
+
 ### Alternatives Considered
 
-- Option A: Description
-- Option B: Description
+- Option A. Why it was rejected.
+- Option B. Why it was rejected.
 
 ### Rationale
 
@@ -327,8 +332,14 @@ Why this option was chosen.
   - Benefit 1
 - Negative:
   - Trade-off 1
+- Revisit Trigger:
+  - Fact that requires a review of this decision
+
+### Related
+
+- requirements/requirements.md: REQ-F-001
 
 ---
 ```
 
-Note: DR-XX numbering will be resolved by the calling script based on existing DRs.
+Note: the caller assigns the DR numbers from the existing DRs.

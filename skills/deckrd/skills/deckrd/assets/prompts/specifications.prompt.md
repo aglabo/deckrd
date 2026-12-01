@@ -27,6 +27,9 @@ You will receive:
 8. CONFIRMED DESIGN (optional): User-reviewed and approved design direction including feature decomposition and architecture fit
 9. EXTERNAL DESIGN NOTES (optional): Unit contracts, interaction map, and edge cases produced by the external design dialogue
 10. UNIVERSAL DICTIONARY (optional): The module's `universal-dictionary.md` — the canonical definitions of terms and concepts (UD-<CODE>-NNN)
+11. DECISION RECORDS (optional): The module's `decision-records.md`
+
+Items 3 to 11 arrive in the USER INPUT section. Each one starts with its label, such as `REQUIREMENTS:`.
 
 ## Core Principles
 
@@ -117,7 +120,7 @@ If **FUNCTION DECISIONS** is provided:
   - Return type and success/failure semantics
   - Whether it is synchronous or asynchronous (if applicable)
 - Carry these into Section 3 (Behavioral Specification) as `<!-- impl-note: ... -->`
-  to pass the function names to the `impl` phase without polluting the behavioral spec
+  to pass the function names to the `impl` phase while keeping them out of the behavioral spec
 - Do NOT expose function names outside of impl-note comments
 
 ---
@@ -360,7 +363,7 @@ The document must be implementation-agnostic.
 
 ### External Spec Compliance
 
-The generated document will be reviewed in Phase 3 for external-spec compliance.
+The generated document will be reviewed in spec Phase 11 for external-spec compliance.
 To minimize cleanup, follow these rules during generation:
 
 | Allowed                                                               | Not Allowed                                          |
