@@ -37,10 +37,18 @@ Without a dictionary, delete the `dictionary` line and section 1.3.
 In the generated file, `based-on` MUST read `requirements.md v<REQ VERSION>` —
 replace the `{{REQ_VERSION}}` placeholder. Never leave it literal.
 
+`<namespace>/<module>` must be the active module of the session.
+Both the input and the output resolve from it.
+Read every document before the pipeline starts.
+A missing file then stops the run before any overwrite.
+
 For **each file** in SPLIT PLAN, execute:
 
 ```bash
-MODULE_DIR="docs/.deckrd/<namespace>/<module>"
+DOCS="<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh"
+DICT="$(bash "$DOCS" universal-dictionary)" || exit 1
+DRS="$(bash "$DOCS" decision-records)" || exit 1
+REQ_DOC="$(bash "$DOCS" requirements)" || exit 1
 {
   cat <<'DECKRD_CONTEXT'
 REQ SUMMARY:
@@ -66,16 +74,9 @@ FR SCOPE:
 DICTIONARY TERMS:
 <Phase 9>
 DECKRD_CONTEXT
-  if [[ -f "$MODULE_DIR/universal-dictionary.md" ]]; then
-    echo "UNIVERSAL DICTIONARY:"
-    cat "$MODULE_DIR/universal-dictionary.md"
-  fi
-  if [[ -f "$MODULE_DIR/decision-records.md" ]]; then
-    echo "DECISION RECORDS:"
-    cat "$MODULE_DIR/decision-records.md"
-  fi
-  echo "REQUIREMENTS:"
-  cat "$MODULE_DIR/requirements/requirements.md"
+  if [[ -n $DICT ]]; then printf 'UNIVERSAL DICTIONARY:\n%s\n' "$DICT"; fi
+  if [[ -n $DRS ]]; then printf 'DECISION RECORDS:\n%s\n' "$DRS"; fi
+  printf 'REQUIREMENTS:\n%s\n' "$REQ_DOC"
 } |
   bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications \
     --lang <DOC_LANG> \

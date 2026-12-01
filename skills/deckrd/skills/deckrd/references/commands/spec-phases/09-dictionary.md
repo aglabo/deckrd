@@ -75,7 +75,8 @@ For a candidate with a changed meaning, list the references and note the affecte
 (`<章コード>` is the chapter code.)
 
 ```bash
-grep -rn "UD-<章コード>-<NNN>" --include=*.md docs/.deckrd/<namespace>/<module>/
+MODULE_DOCS_DIR="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" --dir)" || exit 1
+grep -rn "UD-<章コード>-<NNN>" --include=*.md "$MODULE_DOCS_DIR/"
 ```
 
 ### Step 9-3: Confirm with the User
@@ -108,10 +109,17 @@ the affected DRs and requirements in the same change unit, or to stop the dictio
 
 ### Step 9-4: Generate the Dictionary
 
-The script takes only one context argument, so pass the context on stdin:
+The script takes only one context argument, so pass the context on stdin.
+`<namespace>/<module>` must be the active module of the session.
+Both the input and the output resolve from it.
+Read every document before the pipeline starts.
+A missing file then stops the run before any overwrite:
 
 ```bash
-MODULE_DIR="docs/.deckrd/<namespace>/<module>"
+DOCS="<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh"
+DICT="$(bash "$DOCS" universal-dictionary)" || exit 1
+DRS="$(bash "$DOCS" decision-records)" || exit 1
+REQ_DOC="$(bash "$DOCS" requirements)" || exit 1
 {
   cat <<'DECKRD_CONTEXT'
 DICTIONARY TERMS:
@@ -125,23 +133,16 @@ API DECISIONS:
 FUNCTION DECISIONS:
 <Phase 7>
 DECKRD_CONTEXT
-  if [[ -f "$MODULE_DIR/universal-dictionary.md" ]]; then
-    echo "EXISTING DICTIONARY:"
-    cat "$MODULE_DIR/universal-dictionary.md"
-  fi
-  if [[ -f "$MODULE_DIR/decision-records.md" ]]; then
-    echo "DECISION RECORDS:"
-    cat "$MODULE_DIR/decision-records.md"
-  fi
-  echo "REQUIREMENTS:"
-  cat "$MODULE_DIR/requirements/requirements.md"
+  if [[ -n $DICT ]]; then printf 'EXISTING DICTIONARY:\n%s\n' "$DICT"; fi
+  if [[ -n $DRS ]]; then printf 'DECISION RECORDS:\n%s\n' "$DRS"; fi
+  printf 'REQUIREMENTS:\n%s\n' "$REQ_DOC"
 } |
   bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @universal-dictionary \
     --lang <DOC_LANG> \
     --output "universal-dictionary.md"
 ```
 
-The shell reads the existing dictionary before the script overwrites it.
+The existing dictionary is read before the script overwrites it.
 
 `generate-doc.sh` overwrites the output file. Have the AI carry over the existing UD headings, definitions,
 and deprecation records from the existing dictionary that you passed as context.
@@ -151,7 +152,9 @@ and deprecation records from the existing dictionary that you passed as context.
 Detect duplicate UD-IDs. The output MUST be empty.
 
 ```bash
-grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " docs/.deckrd/<namespace>/<module>/universal-dictionary.md \
+MODULE_DOCS_DIR="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" --dir)" || exit 1
+[[ -f "$MODULE_DOCS_DIR/universal-dictionary.md" ]] || exit 1
+grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " "$MODULE_DOCS_DIR/universal-dictionary.md" \
   | awk '{print $2}' | sort | uniq -d
 ```
 

@@ -313,7 +313,11 @@ Run it as shown in [Phase 3](#phase-3-document-generation), with the combined co
 
 ## Session Update
 
-After Phase 5 (or Phase 4 if Phase 5 is skipped), update `<local_dir>/session.json`:
+After Phase 5 (or Phase 4 if Phase 5 is skipped), update `<local_dir>/session.json`.
+Update these entries only.
+Keep every other key in `documents`, such as `*_files` and `universal_dictionary`.
+Add `req` to `completed` and keep the steps already there. Never add other steps.
+The example shows the standard flow:
 
 ```json
 {

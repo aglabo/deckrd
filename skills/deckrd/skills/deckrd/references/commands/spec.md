@@ -149,7 +149,11 @@ Pass the context on stdin, as shown in each phase:
 
 ## Session Update
 
-After Phase 13 (or Phase 12 if Phase 13 is skipped), update `.local/deckrd/session.json`:
+After Phase 13 (or Phase 12 if Phase 13 is skipped), update `.local/deckrd/session.json`.
+Update these entries only.
+Keep every other key in `documents`, such as `*_files` and `universal_dictionary`.
+Add `spec` to `completed` and keep the steps already there. Never add other steps.
+The example shows the standard flow:
 
 ```json
 {
@@ -164,6 +168,7 @@ After Phase 13 (or Phase 12 if Phase 13 is skipped), update `.local/deckrd/sessi
 ```
 
 Omit `universal_dictionary` when Phase 9 was skipped and no dictionary exists.
+For a single file, remove a `specifications_files` list left from an earlier split.
 
 When split, record the index file as the `specifications` entry.
 List each split file under `specifications_files`:

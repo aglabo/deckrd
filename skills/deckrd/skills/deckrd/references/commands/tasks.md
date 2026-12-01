@@ -18,7 +18,8 @@ Each task corresponds to a single unit test case (`it()` block) in a BDD-style t
 
 - Session must exist with active module
 - `impl` must be completed for active module
-- `specifications.md` and `implementation.md` (or their split files) must exist
+- The implementation files recorded in `session.json` must exist
+- The specification files too, except in a module without specifications (see [Script](#script))
 
 ---
 
@@ -29,20 +30,40 @@ Each task corresponds to a single unit test case (`it()` block) in a BDD-style t
 #### Before Phase 0: Overwrite Check
 
 The command overwrites `tasks.md` without reading it.
-bdd-coder may have added gap tasks to that file.
-The new document does not keep them. When `tasks.md` already exists:
+The file may hold `[x]` marks of finished Cases, and gap tasks that bdd-coder added.
+The new document keeps neither.
 
-1. Search it for the `Source:` lines of those tasks, with the pattern
-   `^[[:space:]]+- Source: T-[0-9]{2}(-[0-9]{2})? \[`. The `source:` key of the frontmatter does not match.
-2. When no line matches, go on to Phase 0.
-3. Otherwise list the Case ID and the Case line above each match.
-   Tell the user that regeneration discards these tasks and every `[x]` mark in the file.
+1. Locate the file as `tasks/tasks.md` under the directory that this command prints. If the command fails, stop.
+
+   ```bash
+   bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" --dir
+   ```
+
+   When `tasks.md` does not exist, go on to Phase 0.
+2. Search it for finished Cases and for the `Source:` lines of gap tasks.
+   The `source:` key of the frontmatter does not match.
+
+   ```bash
+   grep -nE -e '^[[:space:]]*- \[[xX]\] \*\*T-[0-9]{2}-[0-9]{2}-[0-9]{2}\*\*' \
+     -e '^[[:space:]]+- Source: T-[0-9]{2}(-[0-9]{2})? \[' "<tasks.md>"
+   ```
+
+   Exit status 1 means no match: go on to Phase 0. On 2 or higher, report the error and stop.
+3. Otherwise list the finished Case lines, and the Case ID and Case line above each `Source:` match.
+   Tell the user that regeneration discards these gap tasks and every `[x]` mark in the file.
    Finished work is then listed as unfinished again.
    Ask whether to overwrite.
-4. When the user confirms, copy `tasks.md` to `<temp_dir>/deckrd-work/tasks-<YYYYMMDD-HHMMSS>.md`.
-   Report that path. Then go on to Phase 0 below. If the copy fails, stop.
+4. When the user confirms, back the file up and report the backup path. Then go on to Phase 0 below.
+   `<module dir>` is the directory that step 1 printed.
+   If either command fails, stop.
+
+   ```bash
+   bak="<module dir>/workspaces/tasks-backup-$(date +%Y%m%d-%H%M%S)-$$.md"
+   mkdir -p "<module dir>/workspaces" && cp "<tasks.md>" "$bak" && echo "$bak"
+   ```
+
 5. Stop when the user does not confirm or cannot be asked.
-   Run no script, and skip both Phase 2 and Session Update.
+   Do not run `generate-doc.sh`, and skip both Phase 2 and Session Update.
    Say that `tasks.md` is unchanged and can be edited by hand.
 
 Do not merge the old tasks into the new file.
@@ -56,9 +77,20 @@ Before generating tasks, delegate document reading to explore-agent:
    - `scope`: `codebase-survey`
    - `directory`: project root
    - `module`: active module (`active` in `<local_dir>/session.json`)
-   - `focus`: `specifications,implementation`
+   - `focus`: `specifications,implementation`, and the paths of the input documents (see below)
    - Role: [`roles/explorer.md`](../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
-2. The agent reads `specifications/specifications.md` and `implementation/implementation.md`.
+
+   To get the paths, run [module-docs.sh](../../scripts/subcommands/module-docs.sh).
+   Run it for `specifications` and for `implementation`, and keep only the `FILE:` lines:
+
+   ```bash
+   set -o pipefail
+   bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" <type> | grep '^FILE: '
+   ```
+
+   Each path is under the directory that the script prints for `--dir`.
+
+2. The agent reads the files named in `focus`.
    Then it writes a summary to `<temp_dir>/deckrd-work/codebase-context.md`
 3. Read the **Summary** returned by the agent
 4. Proceed to task generation using the summary as context
@@ -80,11 +112,14 @@ Then create the lists as described in [Detailed Task Lists](#detailed-task-lists
 
 ## Input
 
-Read these documents under `docs/.deckrd/<namespace>/<module>/`:
+Read the documents of the active module that [module-docs.sh](../../scripts/subcommands/module-docs.sh) prints:
 
-- `specifications/specifications*.md`
-- `implementation/implementation*.md`
-- `decision-records.md`, when it exists
+- `specifications`: the files recorded in `session.json`
+- `implementation`: the files recorded in `session.json`
+- `decision-records`: `decision-records.md`, when it exists
+
+The script selects the files by the rule in [session.md](../session.md#module-documents).
+It never picks up `*.rev.md` drafts on its own.
 
 ## Output
 
@@ -156,7 +191,7 @@ describe('Given: <TestTarget and precondition>', () => {
 
 ## Category Prefixes
 
-Use category prefixes in scenarios:
+Group the Scenarios of `tasks.md` under these headings. The prefix also starts each `it()` title:
 
 | Category  | Prefix         | Description         |
 | --------- | -------------- | ------------------- |
@@ -227,16 +262,30 @@ Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 Run it from the project root.
 The script takes only one context argument.
 So pass the module name and the [input documents](#input) on stdin.
-Add `"$MODULE_DIR/decision-records.md"` to the `cat` files when it exists.
+`<namespace>/<module>` must be the active module of the session.
+Both the input and the output resolve from it.
+Read every input before the pipeline starts.
+A missing file then stops the run before `tasks.md` is overwritten.
 
 ```bash
-MODULE_DIR="docs/.deckrd/<namespace>/<module>"
+DOCS="<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh"
+SPECS="$(bash "$DOCS" specifications)" || exit 1
+IMPL_DOC="$(bash "$DOCS" implementation)" || exit 1
+DRS="$(bash "$DOCS" decision-records)" || exit 1
 {
   echo "MODULE: <namespace>/<module>"
-  cat "$MODULE_DIR"/specifications/specifications*.md "$MODULE_DIR"/implementation/implementation*.md
+  printf '%s\n' "$SPECS" "$IMPL_DOC"
+  if [[ -n $DRS ]]; then printf '%s\n' "$DRS"; fi
 } |
   bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @tasks --lang <DOC_LANG> --output "tasks/tasks.md"
 ```
+
+A module that `rev --to impl` created has no specifications yet.
+This applies only when `spec` is not in `completed`.
+`documents` must also have no `specifications` and no `specifications_files`.
+Then replace the `SPECS=` line with `SPECS=""`, and skip `specifications` in Phase 0.
+In every other case, a missing specification file stops the run.
+For a module without specifications, set `source:` of `tasks.md` to the implementation file.
 
 ---
 
@@ -255,6 +304,8 @@ YOU MUST verify `tasks.md` by reading it directly — not from memory.
 | Scenarios per Test Target              | Count T-XX-YY IDs per T-XX      | <=40 each                |
 | Tasks trace to specifications          | Cross-ref spec sections         | Each task maps to a spec |
 
+In a module without specifications, trace the tasks to the implementation plan instead.
+
 If any check fails: YOU MUST regenerate the failing section. No partial approval.
 ONLY after all checks pass: proceed to Session Update.
 
@@ -262,16 +313,17 @@ ONLY after all checks pass: proceed to Session Update.
 
 ## Session Update
 
-After completion, update `<local_dir>/session.json`:
+After completion, update `<local_dir>/session.json`.
+Update these entries only.
+Keep every other key in `documents`, such as `*_files` and `universal_dictionary`.
+Add `tasks` to `completed` and keep the steps already there. Never add other steps.
+The example shows the standard flow:
 
 ```json
 {
   "current_step": "tasks",
   "completed": ["module", "req", "spec", "impl", "tasks"],
   "documents": {
-    "requirements": "requirements.md",
-    "specifications": "specifications.md",
-    "implementation": "implementation.md",
     "tasks": "tasks.md"
   }
 }

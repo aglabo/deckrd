@@ -125,6 +125,8 @@ Options:
 | impl      | implementation/implementation.md |
 | tasks     | tasks/tasks.md                   |
 
+For split specifications or implementation, see [AI Interaction Engine](#ai-interaction-engine).
+
 ## Review Phases
 
 ### explore Phase
@@ -194,10 +196,13 @@ When review phase is `harden`, do these steps after the report is generated.
    (the `draft` and `両方` items of section 6). Ask the user for information that is missing.
 3. Replace `DR-XX` with the next number (the largest existing number + 1, guideline E-2),
    and fill in the timestamp.
+   When the DR replaces an existing one, wholly or in part, add its `**Supersedes**:` line (guideline E-1).
 4. Append the section to `decision-records.md`, after the last DR section, above `## Deleted Decision Records`
    if present, otherwise above `## Change History`.
+   When the new DR is `Accepted` and supersedes another, change only the `**Status**:` line of the old DR,
+   as guideline E-1 defines.
 5. Raise the version as in [dr command: Version Bump](dr.md#version-bump)
-   (adding a DR is MINOR, with one bump per commit).
+   (adding a DR is MINOR, or MAJOR when an `Accepted` DR supersedes another, with one bump per commit).
 6. Format and lint as in [dr command: Format and Lint](dr.md#format-and-lint).
 
 The `explore` and `fix` phases bump nothing: review output is a separate report
@@ -289,4 +294,12 @@ For review mode:
 
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @review-<phase> @<document> --lang <DOC_LANG> [--output <file>]
+```
+
+For split specifications or implementation, pass all files on stdin in one run instead of `@<document>`:
+
+```bash
+DOC="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" <specifications|implementation>)" || exit 1
+printf '%s\n' "$DOC" |
+  bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @review-<phase> --lang <DOC_LANG> [--output <file>]
 ```

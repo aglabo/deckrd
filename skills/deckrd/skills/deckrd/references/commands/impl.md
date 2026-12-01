@@ -19,14 +19,14 @@ from specifications through an interactive discussion workflow.
 /deckrd impl [<spec-path>]
 ```
 
-`<spec-path>` is optional. When omitted, defaults to
-`@specifications/specifications.md`.
+`<spec-path>` is optional. When omitted, the specification files recorded in `session.json` are used.
+It is relative to the module directory. Drop a leading `@` before you use it as a path.
 
 ## Preconditions
 
 - Session must exist with active module
 - `spec` must be completed for active module
-- At least one `specifications/specifications*.md` must exist
+- The specification files recorded in `session.json` must exist
 
 ## Execution Flow
 
@@ -46,8 +46,7 @@ Phase G: Document Generation
 
 #### Step A-1: Read Specifications
 
-Read the full specifications document (or all split files if multiple exist)
-and extract:
+Read the specifications as [Input](#input) selects them (or the `<spec-path>` file) and extract:
 
 - Feature overview and goals
 - All Functional Requirements and their behavioral constraints
@@ -297,10 +296,15 @@ Files absent from disk are first generations and have no baseline.
 #### Step G-2: Generate Document
 
 The script takes only one context argument.
-So pass the context of all prior phases and the specifications on stdin:
+So pass the context of all prior phases and the specifications on stdin.
+`<namespace>/<module>` must be the active module of the session.
+Both the input and the output resolve from it.
+Read the specifications before the pipeline starts.
+A missing file then stops the run before any overwrite:
 
 ```bash
-MODULE_DIR="docs/.deckrd/<namespace>/<module>"
+DOCS="<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh"
+SPECS="$(bash "$DOCS" specifications)" || exit 1
 {
   cat <<'DECKRD_CONTEXT'
 SPEC SUMMARY:
@@ -319,15 +323,24 @@ COMMIT PLAN:
 <Phase F>
 SPECIFICATIONS:
 DECKRD_CONTEXT
-  cat "$MODULE_DIR"/specifications/specifications*.md
+  printf '%s\n' "$SPECS"
 } |
   bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation \
     --lang <DOC_LANG> \
     --output "implementation/implementation.md"
 ```
 
+When the user gave `<spec-path>`, pass that file instead of the recorded ones:
+replace the `SPECS=` line with the two lines below.
+
+```bash
+MODULE_DOCS_DIR="$(bash "$DOCS" --dir)" || exit 1
+SPECS="$(cat "$MODULE_DOCS_DIR/<spec-path>")" || exit 1
+```
+
 When split, run it once per file with `implementation-1.md`, `implementation-2.md`, and so on.
-Add the `OUTPUT FILE MODE:` and `IMPLEMENTATION FILE INDEX:` items to the context.
+Add the `OUTPUT FILE MODE:`, `IMPLEMENTATION FILE INDEX:`, and `CURRENT IMPLEMENTATION FILE:` items to the context.
+The last item names the file of this run and its assigned phases. Use the same file name in `--output`.
 
 In the generated file, `based-on` MUST read `specifications.md v<SPEC VERSION>` —
 replace the `{{SPEC_VERSION}}` placeholder. Never leave it literal.
@@ -367,10 +380,11 @@ See docs/.deckrd/rules/deckrd-rule-document-versioning.md.
 
 ## Input
 
-Read specifications document from session's active module:
+Read the specification files recorded in `session.json` for the active module,
+selected by the rule in [session.md](../session.md#module-documents):
 
 ```bash
-docs/.deckrd/<namespace>/<module>/specifications/specifications.md
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" specifications
 ```
 
 The `@` prefix indicates file reference:
@@ -379,7 +393,7 @@ The `@` prefix indicates file reference:
 /deckrd impl @specifications/specifications.md
 ```
 
-When split specifications exist, read all split files:
+To use only one file of split specifications, name it:
 
 ```bash
 /deckrd impl @specifications/specifications-<area>.md
@@ -414,15 +428,17 @@ Run it as shown in [Step G-2](#step-g-2-generate-document), with the combined co
 
 ## Session Update
 
-After completion, update `<local_dir>/session.json`:
+After completion, update `<local_dir>/session.json`.
+Update these entries only.
+Keep every other key in `documents`, such as `*_files` and `universal_dictionary`.
+Add `impl` to `completed` and keep the steps already there. Never add other steps.
+The example shows the standard flow:
 
 ```json
 {
   "current_step": "impl",
   "completed": ["module", "req", "spec", "impl"],
   "documents": {
-    "requirements": "requirements.md",
-    "specifications": "specifications.md",
     "implementation": "implementation.md",
     "implementation_files": ["implementation.md"]
   }
@@ -430,7 +446,7 @@ After completion, update `<local_dir>/session.json`:
 ```
 
 When the implementation is split into multiple files, list all files
-in `implementation_files` and set `implementation` to the latest:
+in `implementation_files` and set `implementation` to the last entry of that list:
 
 ```json
 {

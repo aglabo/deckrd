@@ -31,11 +31,11 @@ The chain runs in the opposite direction of the standard flow: code → impl →
 
 The source of each target is fixed by the chain:
 
-| `--to` | Source                            | Needs before running           |
-| ------ | --------------------------------- | ------------------------------ |
-| `impl` | existing code (and tests, docs)   | nothing                        |
-| `spec` | `implementation.md` of the module | `implementation.md` must exist |
-| `req`  | `specifications.md` of the module | `specifications.md` must exist |
+| `--to` | Source                                   | Needs before running                     |
+| ------ | ---------------------------------------- | ---------------------------------------- |
+| `impl` | existing code (and tests, docs)          | nothing                                  |
+| `spec` | implementation document(s) of the module | `module-docs.sh implementation` succeeds |
+| `req`  | specification document(s) of the module  | `module-docs.sh specifications` succeeds |
 
 There is no `tasks` target and no `--from`. The target decides the source.
 
@@ -96,13 +96,18 @@ At the end of Phase 1, after the user approves the module and the summary, make 
 | State of the module                             | Action                                                                                                  |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Directory and `session.json` entry both missing | Run `module.sh <namespace>/<module>` (same as `/deckrd module`)                                         |
-| Directory exists, no `session.json` entry       | Run `module.sh <namespace>/<module> --force`. Existing files are kept                                   |
+| Directory exists, no `session.json` entry       | Run `module.sh <namespace>/<module> --force`. Existing files are kept. Then record split files (below)  |
 | Directory and `session.json` entry both exist   | Only set `active` in `session.json`. Do not run `module.sh`: it would reset `completed` and `documents` |
+
+`--force` empties `documents`. When split files exist, add their names to the `<type>_files` lists
+([session.md](../session.md#module-documents)) before Phase 2, so that they count as existing documents.
 
 All later steps use this module: the output path and the session update. If the user gave another module in Phase 1, use that one (Phase 0 only read code, so nothing needs to be redone).
 
 ## Existing Target Document
 
+The target document already exists when its file exists, or when
+`module-docs.sh <implementation|specifications|requirements>` succeeds for the target (such as split documents).
 If the target document already exists, `rev` MUST NOT overwrite it.
 Write the result next to it as `<name>.rev.md` (for example `requirements/requirements.rev.md`) so the two can be compared.
 In this case, do not update `session.json`. The existing document stays the current one, and the user merges the result by hand.
@@ -152,10 +157,15 @@ Delegate deep codebase extraction to explore-agent:
 
 1. Use the active module from `<local_dir>/session.json`
 2. Read the source document directly (no explore-agent):
-   `docs/.deckrd/<namespace>/<module>/implementation/implementation.md` for `spec`,
-   `docs/.deckrd/<namespace>/<module>/specifications/specifications.md` for `req`.
-   When the document is split, read the index file recorded in `session.json` and every file it lists.
-3. Store the full text as **SOURCE DOCUMENT**
+   `implementation` for `spec`, `specifications` for `req`. This command prints the files recorded in `session.json`
+   (every file when the document is split):
+
+   ```bash
+   bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" <implementation|specifications>
+   ```
+
+   If it fails, stop.
+3. Use the printed text as **SOURCE DOCUMENT**
 
 ---
 
@@ -219,14 +229,17 @@ If the user provides additional context:
 
 ### Phase 2: Document Generation
 
-Build the combined prompt context:
+Build the combined prompt context, in this order:
 
 ```text
+TARGET:             <--to value>
+GAP NOTES:          <Phase 1 accumulated answers>
 EXTRACTION CONTEXT: <Phase 0 findings>      # --to impl
 SOURCE DOCUMENT:    <Phase 0 document text> # --to spec, --to req
-GAP NOTES:          <Phase 1 accumulated answers>
-TARGET:             <--to value>
 ```
+
+`TARGET:` MUST be the first line: `generate-doc.sh` uses the first line that starts with `TARGET:`,
+and a source document may contain such a line.
 
 `generate-doc.sh` reads the `TARGET:` line and adds the standard template for it
 (`implementation` / `specifications` / `requirements`) to the AI input.
@@ -236,34 +249,62 @@ An unknown `TARGET` (including `tasks`) stops with `Error: unknown rev target`.
 If the target document already exists, use `<name>.rev.md` as the output file
 (see "Existing Target Document"). The examples below use the normal name.
 
+Pass the context on stdin, never as a command argument: the shell would expand backticks and `$()`
+in the text. Keep the heredoc delimiter quoted (`<<'DECKRD_CONTEXT'`).
+
 Execute based on `--to` value:
 
 **`--to impl`**:
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev "<context>" \
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev \
   --lang <DOC_LANG> \
-  --output "implementation/implementation.md"
+  --output "implementation/implementation.md" <<'DECKRD_CONTEXT'
+TARGET: impl
+GAP NOTES:
+<Phase 1>
+EXTRACTION CONTEXT:
+<Phase 0>
+DECKRD_CONTEXT
 ```
 
 **`--to spec`**:
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev "<context>" \
-  --lang <DOC_LANG> \
-  --output "specifications/specifications.md"
+SRC="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" implementation)" || exit 1
+{
+  cat <<'DECKRD_CONTEXT'
+TARGET: spec
+GAP NOTES:
+<Phase 1>
+SOURCE DOCUMENT:
+DECKRD_CONTEXT
+  printf '%s\n' "$SRC"
+} |
+  bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev \
+    --lang <DOC_LANG> \
+    --output "specifications/specifications.md"
 ```
 
 **`--to req`**:
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev "<context>" \
-  --lang <DOC_LANG> \
-  --output "requirements/requirements.md"
+SRC="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" specifications)" || exit 1
+{
+  cat <<'DECKRD_CONTEXT'
+TARGET: req
+GAP NOTES:
+<Phase 1>
+SOURCE DOCUMENT:
+DECKRD_CONTEXT
+  printf '%s\n' "$SRC"
+} |
+  bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev \
+    --lang <DOC_LANG> \
+    --output "requirements/requirements.md"
 ```
 
-`<context>` is the combined prompt context built above. The target is passed through its
-`TARGET` line — `generate-doc.sh` has no `--mode` option.
+The target is passed through the `TARGET` line — `generate-doc.sh` has no `--mode` option.
 
 ---
 
@@ -306,7 +347,7 @@ Approve [TARGET] document? (Y / revise)
 If the user requests revisions:
 
 1. Collect revision instructions as **REVIEW NOTES**
-2. Re-execute Phase 2 with `REVIEW NOTES` appended to context
+2. Re-execute Phase 2 with `REVIEW NOTES` added to the heredoc, before `EXTRACTION CONTEXT` or `SOURCE DOCUMENT`
 3. Return to Step 3-1
 
 **Termination conditions**:
@@ -368,6 +409,9 @@ The chain does not follow the standard order, so mark only the step that `rev` c
 Add it to `completed` (keep the steps already there), record the document, and set `current_step` to it.
 Do not update the session when the result was written as `<name>.rev.md`.
 Use the entry of the module from "Module Resolution" (`modules.<namespace>/<module>` and `active`).
+Record only the generated target in `documents`, and keep every other key, the source entries included.
+Remove a leftover `_files` list of the target when it is recorded as a single file
+(see [session.md](../session.md#module-documents)).
 
 **`--to impl`**:
 
@@ -382,30 +426,25 @@ Use the entry of the module from "Module Resolution" (`modules.<namespace>/<modu
 }
 ```
 
-**`--to spec`** (`implementation.md` already exists):
+**`--to spec`** (the implementation already exists):
 
 ```json
 {
   "current_step": "spec",
   "completed": ["module", "impl", "spec"],
   "documents": {
-    "implementation": "implementation.md",
-    "implementation_files": ["implementation.md"],
     "specifications": "specifications.md"
   }
 }
 ```
 
-**`--to req`** (`specifications.md` already exists):
+**`--to req`** (the specifications already exist):
 
 ```json
 {
   "current_step": "req",
   "completed": ["module", "impl", "spec", "req"],
   "documents": {
-    "implementation": "implementation.md",
-    "implementation_files": ["implementation.md"],
-    "specifications": "specifications.md",
     "requirements": "requirements.md"
   }
 }

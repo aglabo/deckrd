@@ -66,8 +66,10 @@ If `universal-dictionary.md` exists, confirm the following according to the sect
 Detect broken references with the following command. The output MUST be empty.
 
 ```bash
-dict=docs/.deckrd/<namespace>/<module>/universal-dictionary.md
-comm -23   <(grep -rhoE "UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3}" docs/.deckrd/<namespace>/<module>/specifications/ | sort -u)   <(grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " "$dict" | awk '{print $2}' | sort -u)
+MODULE_DOCS_DIR="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" --dir)" || exit 1
+dict="$MODULE_DOCS_DIR/universal-dictionary.md"
+[[ -f "$dict" ]] || exit 1
+comm -23   <(grep -rhoE "UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3}" "$MODULE_DOCS_DIR/specifications/" | sort -u)   <(grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " "$dict" | awk '{print $2}' | sort -u)
 ```
 
 Include the findings in the presentation of Step 11-2. If you find a new concept that is not in the dictionary,
