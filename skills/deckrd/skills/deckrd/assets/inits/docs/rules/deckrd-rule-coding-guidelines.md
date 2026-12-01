@@ -106,7 +106,7 @@ Good — placed in only one place, in the shared library
 
 This supports, from the definition side, the search order of the "Libraries First Principle"
 (shared library → module-specific → external). A definition that is not in the shared library is not found
-by the search, and invites reimplementation.
+by the search, and someone is likely to write it again.
 
 When you move a definition without breaking existing import sources, you may re-export it from the old location to keep
 compatibility.
