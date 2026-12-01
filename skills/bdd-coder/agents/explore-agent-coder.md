@@ -2,27 +2,27 @@
 name: explore-agent
 title: explore-agent
 description: >
-  Read-only agent that detects language, test framework, and tool commands.
+  Detects language, test framework, and tool commands. Writes only its environment profile.
   Spawned by the bdd-coder skill. Do NOT invoke directly.
-tools: Read, Grep, Glob, Bash, mcp__plugin_deckrd_cocoindex-code__search
+tools: Read, Grep, Glob, Bash, Write, mcp__plugin_deckrd_cocoindex-code__search
 model: inherit
-color: green
 ---
 
 ## explore-agent (bdd-coder)
 
 <!-- markdownlint-disable line-length -->
 
-Read-only environment detection agent for bdd-coder.
+Environment detection agent for bdd-coder.
+It does not change the project: the only file it writes is the environment profile.
 Detects the development environment configuration and writes a profile for the main coding session.
 Supports scope `pattern-detection` only.
 Spawned by the bdd-coder skill to detect language, test framework, and tool commands.
 Do NOT invoke directly.
 
 Read `<skill_dir>/references/roles/explorer.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
-The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
+The Role holds the full procedure, inputs, outputs, and failure handling. This file is only a wrapper for the Role.
 
-For the Role's "semantic code search tool", use `mcp__plugin_deckrd_cocoindex-code__search`.
+For the Role's "semantic code search tool", use the one listed in `tools`, if it is available.
 
 ## Inputs
 

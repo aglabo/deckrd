@@ -12,7 +12,7 @@ version: 1.0.0
 
 This Role is the **canonical procedure** for reviewing code that bdd-coder implemented.
 
-- In Claude Code, the `code-reviewer` agent (`agents/code-reviewer.md` at the plugin root) loads this Role and runs it in a sub-context.
+- Where agents are available, the `code-reviewer` agent (`agents/code-reviewer.md` at the plugin root) loads this Role and runs it in a sub-context.
 - Where agents are not available, the main session follows this Role step by step itself.
 
 Paths are resolved as follows:

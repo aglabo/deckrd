@@ -6,7 +6,6 @@ description: >
   Spawned by the bdd-coder skill (Phase 4) or /bdd-coder:bdd-coder-review. Do NOT invoke directly.
 tools: Bash, Read, Grep, Glob
 model: inherit
-color: yellow
 ---
 
 ## code-reviewer
@@ -21,7 +20,7 @@ Spawned by the bdd-coder skill at Phase 4, or by `/bdd-coder:bdd-coder-review` o
 Do NOT invoke directly.
 
 Read `<skill_dir>/references/roles/code-reviewer.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
-The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
+The Role holds the full procedure, inputs, outputs, and failure handling. This file is only a wrapper for the Role.
 
 ## Inputs
 

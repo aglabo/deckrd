@@ -10,7 +10,7 @@ It runs every Case of the checklist in order, and each Case keeps its own RED �
 It implements no other Case, even one of the same Target.
 Do not spawn per Case: tokens and time grow with the number of Cases.
 
-Delegations run one after another ([Phase 2](../workflow.md#phase-2-依存関係分析)):
+Delegations run one after another ([Phase 2](../workflow.md#phase-2-dependency-analysis)):
 a [multi-task run](multi-task-run.md) dispatches one item at a time.
 Instances that share one checklist file never run in parallel:
 they would overwrite each other's `## Progress` section.

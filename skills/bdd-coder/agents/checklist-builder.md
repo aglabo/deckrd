@@ -6,7 +6,6 @@ description: >
   Spawned by the bdd-coder skill. Do NOT invoke directly.
 tools: Bash, Read, Write, Glob, Grep, mcp__plugin_deckrd_cocoindex-code__search
 model: inherit
-color: cyan
 ---
 
 ## checklist-builder
@@ -18,9 +17,9 @@ Then it hands off to bdd-coder for execution.
 Spawned by the bdd-coder skill. Do NOT invoke directly.
 
 Read `<skill_dir>/references/roles/checklist-builder.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
-The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
+The Role holds the full procedure, inputs, outputs, and failure handling. This file is only a wrapper for the Role.
 
-For the Role's "semantic code search tool", use `mcp__plugin_deckrd_cocoindex-code__search`.
+For the Role's "semantic code search tool", use the one listed in `tools`, if it is available.
 
 ## Inputs
 

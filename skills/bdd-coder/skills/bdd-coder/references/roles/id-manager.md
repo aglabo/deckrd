@@ -13,7 +13,7 @@ version: 1.0.0
 
 This Role is the **canonical procedure** for managing task IDs and `tasks.md`.
 
-- In Claude Code, the `id-manager` agent (`agents/id-manager.md` at the plugin root) loads this Role and runs it in a sub-context.
+- Where agents are available, the `id-manager` agent (`agents/id-manager.md` at the plugin root) loads this Role and runs it in a sub-context.
 - Where agents are not available, the main session follows this Role step by step itself.
 
 Paths are resolved as follows:

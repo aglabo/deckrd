@@ -6,7 +6,6 @@ description: >
   Spawned by the bdd-coder skill. Do NOT invoke directly.
 tools: Bash, Read, Write, Edit, Grep, Glob, TodoWrite
 model: inherit
-color: blue
 ---
 
 ## bdd-coder
@@ -19,9 +18,9 @@ Spawned by the bdd-coder skill for each checklist task. Language-agnostic.
 Do NOT invoke directly: use the `/bdd-coder:bdd-coder` skill.
 
 Read `<skill_dir>/references/roles/implementer.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
-The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
+The Role holds the full procedure, inputs, outputs, and failure handling. This file is only a wrapper for the Role.
 
-Track progress in the `## Progress` section of the checklist file passed as `checklist_path`. `TodoWrite` may mirror that section but never replaces it.
+Track progress in the `## Progress` section of the checklist file passed as `checklist_path`. A todo-list tool, if you have one, may mirror that section but never replaces it.
 
 ## Inputs
 

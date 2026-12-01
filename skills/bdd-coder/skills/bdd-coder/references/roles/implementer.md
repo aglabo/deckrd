@@ -18,7 +18,7 @@ Implement only the Cases of that checklist, even when their Target has more of t
 Every Case still runs its own RED → GREEN → REFACTOR cycle. Cases are never merged into one cycle.
 A caller may hand over part of a checklist only when it splits the checklist at a Case boundary (see [Checklist Splitting](#checklist-splitting)).
 
-- In Claude Code, the `bdd-coder` agent (`agents/bdd-coder.md` at the plugin root) loads this Role and runs it in a sub-context.
+- Where agents are available, the `bdd-coder` agent (`agents/bdd-coder.md` at the plugin root) loads this Role and runs it in a sub-context.
 - Where agents are not available, the main session follows this Role step by step itself.
 
 Paths are resolved as follows:

@@ -13,7 +13,7 @@ version: 2.0.0
 
 This Role is the **canonical procedure** for building a task list before checklist-builder runs.
 
-- In Claude Code, the `tasklist-builder` agent (`agents/tasklist-builder.md` at the plugin root) loads this Role and runs it in a sub-context.
+- Where agents are available, the `tasklist-builder` agent (`agents/tasklist-builder.md` at the plugin root) loads this Role and runs it in a sub-context.
 - Where agents are not available, the main session follows this Role step by step itself.
 
 Paths are resolved as follows:

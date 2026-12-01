@@ -7,7 +7,6 @@ description: >
   Spawned by /bdd-coder:comment-review. Do NOT invoke directly.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: inherit
-color: cyan
 ---
 
 ## comment-refiner
@@ -28,7 +27,7 @@ Then it applies the approved diff (mode: apply).
 Spawned by `/bdd-coder:comment-review`. Do NOT invoke directly.
 
 Read `<skill_dir>/references/roles/comment-refiner.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
-The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
+The Role holds the full procedure, inputs, outputs, and failure handling. This file is only a wrapper for the Role.
 
 ## Inputs
 

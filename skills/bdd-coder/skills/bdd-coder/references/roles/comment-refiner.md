@@ -13,7 +13,7 @@ version: 1.0.0
 
 This Role is the **canonical procedure** for refining existing code comments.
 
-- In Claude Code, the `comment-refiner` agent (`agents/comment-refiner.md` at the plugin root) loads this Role and runs it in a sub-context.
+- Where agents are available, the `comment-refiner` agent (`agents/comment-refiner.md` at the plugin root) loads this Role and runs it in a sub-context.
 - Where agents are not available, the main session follows this Role step by step itself.
 
 Paths are resolved as follows:

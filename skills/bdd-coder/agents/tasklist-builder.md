@@ -6,7 +6,6 @@ description: >
   Spawned by the bdd-coder skill (Phase 1a). Do NOT invoke directly.
 tools: Bash, Read, Write, Glob, Grep
 model: inherit
-color: cyan
 ---
 
 ## tasklist-builder
@@ -23,7 +22,7 @@ Spawned by the bdd-coder skill at Phase 1a, before checklist-builder.
 Do NOT invoke directly.
 
 Read `<skill_dir>/references/roles/tasklist-builder.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
-The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
+The Role holds the full procedure, inputs, outputs, and failure handling. This file is only a wrapper for the Role.
 
 ## Inputs
 

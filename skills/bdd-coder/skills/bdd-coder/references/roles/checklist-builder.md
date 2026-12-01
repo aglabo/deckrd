@@ -12,7 +12,7 @@ version: 2.0.0
 
 This Role is the **canonical procedure** for building one implementation checklist.
 
-- In Claude Code, the `checklist-builder` agent (`agents/checklist-builder.md` at the plugin root) loads this Role and runs it in a sub-context.
+- Where agents are available, the `checklist-builder` agent (`agents/checklist-builder.md` at the plugin root) loads this Role and runs it in a sub-context.
 - Where agents are not available, the main session follows this Role step by step itself.
 
 Paths are resolved as follows:
