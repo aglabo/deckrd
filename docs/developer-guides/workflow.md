@@ -407,6 +407,10 @@ including the task list and checklist in use. `--resume` continues from it.
 When the Cases of a task change in `tasks.md`, an unfinished checklist is rebuilt:
 unchanged Cases keep their progress, and changed or added Cases are implemented again.
 
+When a finished task gets work again, such as an added Case, its checklist is replaced.
+bdd-coder unchecks every Case of the task in `tasks.md`, sets a `done` Target back to `in progress`,
+and implements the Cases again.
+
 Old-format working files are not supported.
 
 ## Quality Assurance

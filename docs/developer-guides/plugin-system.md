@@ -345,6 +345,8 @@ Steps live in the Role file `references/roles/tasklist-builder.md`. Never invoke
 Writes the checklist to the path that it receives.
 It rebuilds an unfinished checklist whose Cases changed in `tasks.md`.
 Unchanged Cases keep their progress.
+It replaces a finished checklist with all Cases unchecked.
+The skill then unchecks those Cases in `tasks.md`.
 Steps live in the Role file `references/roles/checklist-builder.md`.
 
 #### bdd-coder
