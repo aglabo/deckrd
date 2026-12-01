@@ -150,5 +150,5 @@ approval step between draft and apply.
 
 ## Reference
 
-呼び出し例と使いどころは [usage.md](references/usage.md) にあります。
-どの引数形式で呼ぶか迷ったときに読んでください。
+See [usage.md](references/usage.md) for invocation examples and when to use each form.
+Read it when you are not sure which argument form to use.
