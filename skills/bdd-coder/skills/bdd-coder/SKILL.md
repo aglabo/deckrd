@@ -68,7 +68,7 @@ tasklist-builder, and checklist-builder to the bdd-coder agent, in this order
 ([checklist-paths.md](references/checklist-paths.md#input-flow-and-responsibilities)).
 
 - orchestrator (this skill): interprets a natural-language request, asks the user, investigates the code
-  with explore-agent, and splits the request into Targets and Scenarios
+  itself, and splits the request into Targets and Scenarios
   ([natural-language split](references/phases/tasklist-checklist.md#natural-language-split)).
   It selects the task-list item, passes only that item on, and saves the session entry.
 - id-manager: manages the Task IDs and `tasks.md`.

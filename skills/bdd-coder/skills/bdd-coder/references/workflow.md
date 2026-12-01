@@ -61,8 +61,10 @@ Common stops:
 ## Phase 0: Environment Detection
 
 1. Record the **SESSION BASELINE** before you write code (the Phase 4 fallback uses it).
-   Run `git status --porcelain=v1 --untracked-files=all`. Take the path (from the 3rd character on) from each line.
-   For a rename line, include both the old path and the new path. The baseline may be empty.
+   Run `git -C "<repository root>" status --porcelain=v1 -z --untracked-files=all | tr '\0' '\n'`.
+   `-z` leaves the paths unquoted, and `tr` puts one record on each line.
+   Take the path (from the 4th character on) of each record.
+   A rename or copy record is followed by one more field, the old path: include both. The baseline may be empty.
 2. Spawn **explore-agent** ([Role](roles/explorer.md)).
    Paths to pass: `skill_dir`, `local_dir`, `temp_dir`.
    Other values to pass: `scope: pattern-detection`,

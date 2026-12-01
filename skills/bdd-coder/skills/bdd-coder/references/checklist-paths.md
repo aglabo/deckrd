@@ -81,6 +81,8 @@ Apply the rows in order, and take the first one that matches:
 | -------------------------------------------------------------------- | -------------------------------------------- |
 | The `## Progress` section is missing, or a Case has no rows          | Interrupted                                  |
 | A row is `red` or `green`, or `done` rows and `todo` rows are mixed  | Interrupted                                  |
+| All rows are `todo`, and a row ends in `changed`                     | Interrupted                                  |
+| All rows are `todo`, and `### Changed Files` has an entry            | Interrupted                                  |
 | Every Case has rows, and all rows are `todo`                         | Not started: replace it with a new checklist |
 | Every Case has rows, all rows are `done`, and `write_back` is `done` | Finished: replace it with a new checklist    |
 | Every Case has rows, all rows are `done`, and no `write_back: done`  | Interrupted                                  |

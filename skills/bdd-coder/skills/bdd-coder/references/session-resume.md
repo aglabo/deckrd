@@ -24,20 +24,22 @@ Stored task list and checklist paths start with `<temp_dir>`.
 }
 ```
 
-| Field        | Value                                                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `tasklist`   | TASKLIST PATH, or `null` when Phase 1 used no task list                                                               |
-| `item`       | Item selected in Phase 1a (in a multi-task run, the item being run), or `null` without a task list                    |
-| `checklist`  | CHECKLIST PATH (returned by checklist-builder, or given by `--checklist`), or `null` until it is known                |
-| `queue`      | Multi-task run only: the item IDs to run, in order (`["L-01","L-02","L-03"]`). `null` otherwise                       |
-| `index`      | Multi-task run only: the 0-based position in `queue` of the item being run. `null` otherwise                          |
-| `status`     | `in-progress` from Phase 1 on; `done` when Phase 5 completes every case (in a multi-task run, of the last queue item) |
-| `updated_at` | UTC timestamp of the last write                                                                                       |
+| Field        | Value                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `tasklist`   | TASKLIST PATH, or `null` when Phase 1 used no task list                                                                        |
+| `item`       | Item selected in Phase 1a (in a multi-task run, the item being run), or `null` without a task list                             |
+| `checklist`  | CHECKLIST PATH (returned by checklist-builder, or given by `--checklist`), or `null` until it is known                         |
+| `queue`      | Multi-task run only: the item IDs to run, in order (`["L-01","L-02","L-03"]`). `null` otherwise                                |
+| `index`      | Multi-task run only: the 0-based position in `queue` of the item being run. `null` otherwise                                   |
+| `status`     | `in-progress` from Phase 1 on; `done` when Phase 5 finds the invocation complete (in a multi-task run, of the last queue item) |
+| `updated_at` | UTC timestamp of the last write                                                                                                |
 
 Rules:
 
 - Only the orchestrator reads or writes `bdd_coder`.
   It passes the entry to no Role: not to id-manager, tasklist-builder, checklist-builder, or the bdd-coder agent.
+  The one other reader is [bdd-coder-review](../../bdd-coder-review/SKILL.md): it reads `bdd_coder.checklist`
+  to find a task ID, and never writes.
 - If `<local_dir>/session.json` does not exist, do not create it. Warn that the session cannot be
   saved (`/deckrd init` has not run) and continue without it.
 - Replace the `bdd_coder` value as a whole, leave every other key untouched, and write through a temporary file:
@@ -59,17 +61,18 @@ Rules:
   an empty value inside `{...}` makes jq output nothing, and the `mv` then empties `session.json`.
   `jaq` accepts the same filter.
 
-| When                                                                 | Write                                                                                                                                              |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 1a: an item is selected                                        | `tasklist`, `item`, `checklist: null`, `status: in-progress`; `queue`, `index`: `null`, or kept on a resumed multi-task run                        |
-| [Multi-task run](phases/multi-task-run.md): a new queue is built     | `tasklist`, `queue`, `index: 0`, `item: queue[0]`, `checklist: null`, `status: in-progress`                                                        |
-| Phase 1b: checklist-builder returns the path                         | Keep `tasklist`, `item`, `queue`, `index` (each may be `null`), set `checklist`, `status: in-progress`                                             |
-| `--checklist <path>` is given                                        | `checklist: <path>`, `tasklist`, `item`, `queue`, `index`: `null`, `status: in-progress`                                                           |
-| Phase 5 Step 4c: every case is complete, and `queue` has a next item | Keep `tasklist`, `queue`; `index` + 1, `item: queue[index]`, `checklist: null`, `status: in-progress` ([multi-task run](phases/multi-task-run.md)) |
-| Phase 5 Step 4c: every case is complete, and no item is next         | `status: done` (a single-task run, or the last queue item); keep every other field                                                                 |
+| When                                                                     | Write                                                                                                                                              |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 1a: an item is selected                                            | `tasklist`, `item`, `checklist: null`, `status: in-progress`; `queue`, `index`: `null`, or kept on a resumed multi-task run                        |
+| [Multi-task run](phases/multi-task-run.md): a new queue is built         | `tasklist`, `queue`, `index: 0`, `item: queue[0]`, `checklist: null`, `status: in-progress`                                                        |
+| Phase 1b: checklist-builder returns the path                             | Keep `tasklist`, `item`, `queue`, `index` (each may be `null`), set `checklist`, `status: in-progress`                                             |
+| `--checklist <path>` is given                                            | `checklist: <path>`, `tasklist`, `item`, `queue`, `index`: `null`, `status: in-progress`                                                           |
+| Phase 5 Step 4c: the invocation is complete, and `queue` has a next item | Keep `tasklist`, `queue`; `index` + 1, `item: queue[index]`, `checklist: null`, `status: in-progress` ([multi-task run](phases/multi-task-run.md)) |
+| Phase 5 Step 4c: the invocation is complete, and no item is next         | `status: done` (a single-task run, or the last queue item); keep every other field                                                                 |
 
 A multi-task run that [skips a `done` item](phases/multi-task-run.md#check-each-item) writes the same
 as the two Step 4c rows.
+[Complete invocation](phases/write-back.md#complete-invocation) defines when an invocation is complete.
 
 A session that ends early (`BLOCKED`, abort) keeps `status: in-progress`, so it can be resumed.
 
@@ -87,7 +90,8 @@ they apply only to `status: in-progress`.
 | `checklist` and `tasklist` are both `null`                 | Report "nothing to resume" and end the session (Phase 6)                         |
 
 Before you continue with a recorded checklist, check whether it is
-[stale](checklist-paths.md#stale-checklist). For a stale one:
+[stale](checklist-paths.md#stale-checklist). For a stale one, first tell the user to change each changed or added
+`- [x]` line in `tasks.md` to `- [ ]`, and wait: a task whose lines are all checked cannot be selected. Then:
 
 - With a recorded `tasklist` whose file exists, follow the `checklist` is `null` row: the builders run,
   and checklist-builder rebuilds the file. Tell the user.
@@ -111,6 +115,8 @@ With or without `--resume`, an interrupted checklist is not created again, unles
   Without id-manager, no `T-` or `N-` ID is renumbered.
 - Do not run Phase 1b. Continue from the first row of the `## Progress` section of the checklist
   that is not `state: done`, in order. A `red` or `green` row resumes from that state.
+  For a Case that is already `- [x]` in `tasks.md`, the bdd-coder agent follows
+  [Phase 3 of the implementer](roles/implementer.md), which does not require a failing RED.
 - When every row is `done` and `status` is still `in-progress` (for example, Phase 4 failed),
   still run Phase 3: the bdd-coder agent confirms the rows and reports, and Phases 4 and 5 use that report.
   Pass it the findings that are still open, when you know them.
