@@ -27,9 +27,15 @@ For an interrupted one, also check whether it is [stale](../../checklist-paths.m
 
 ## Replace a Finished Checklist
 
-Build a new checklist and replace the file. Code for the old Cases already exists. So for each Case that the
-old file holds and that is not `[x]` in `tasks_md`, end its Progress rows with `state: todo changed`.
-[Checked Cases](#checked-cases) apply as in any build.
+Build a new checklist and replace the file. The task changed after it was done, so every Case is implemented again.
+Do not compare hashes.
+
+- Write every Case as unchecked, even when its line in `tasks_md` is `- [x]`.
+  [Checked Cases](#checked-cases) do not apply.
+- Code for the old Cases already exists. So for each Case that the old file holds, end its Progress rows with
+  `state: todo changed`. Rows of other Cases end in `state: todo`.
+- For a `T-` task, add the `REPLACED` line to the [Output Summary](io.md#output-summary).
+  Do not edit `tasks_md`: the caller [unchecks its lines](../../phases/tasklist-checklist.md#reopened-tasks).
 
 ## Rebuild a Stale Checklist
 
@@ -55,6 +61,7 @@ Then take over the progress of the old file by the first row that matches each C
 ## Checked Cases
 
 In a rebuild, a changed or added Case follows its own row of the table above, even when it is checked.
+This section does not apply when you [replace a finished checklist](#replace-a-finished-checklist).
 
 A Case of a `T-` task whose line in `tasks_md` is `- [x]` or `- [X]` is already complete. Write it as complete:
 

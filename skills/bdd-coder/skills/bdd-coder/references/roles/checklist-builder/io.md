@@ -64,8 +64,16 @@ After a [rebuild](build.md#rebuild-a-stale-checklist), report the same lines and
 REBUILT: kept=<N>, changed=<Case IDs>, added=<Case IDs>, removed=<Case IDs>
 ```
 
-`kept` counts the same Cases. Write `-` for an empty ID list. For an old checklist without a `## Source` table,
+In the `REBUILT` line, `kept` counts the same Cases. Write `-` for an empty ID list. For an old checklist without a `## Source` table,
 list every Case under `changed`. The tests of removed Cases stay in the code, so the caller tells the user.
+
+A `T-` task can have a [replaced finished checklist](build.md#replace-a-finished-checklist).
+Then report the same lines as after writing a checklist.
+Add this line, with every Case ID of the new checklist:
+
+```bash
+REPLACED: <Case IDs>
+```
 
 If stopped because the checklist of the task was interrupted and is not stale, report instead:
 
