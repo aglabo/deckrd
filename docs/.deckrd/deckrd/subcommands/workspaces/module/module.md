@@ -7,7 +7,8 @@ owns:
 
 ## subcommands
 
-deckrd プラグインのサブコマンドスクリプト。ドキュメントを生成する `generate-doc.sh` を持つ。
+deckrd プラグインのサブコマンドスクリプト。ドキュメントを生成する `generate-doc.sh` と、
+アクティブモジュールの文書を出力する `module-docs.sh` を持つ。
 
 ## テスト対象の略語
 
@@ -19,6 +20,7 @@ deckrd プラグインのサブコマンドスクリプト。ドキュメント�
 | `LD`    | generate-doc.sh 経由の ai-runner 読み込み               |
 | `MAINF` | `main` (generate-doc.sh, functional)                    |
 | `MAINS` | `main` (generate-doc.sh, system)                        |
+| `MDOCF` | `main` (module-docs.sh, functional)                     |
 | `PO`    | `parse_options` の verbose フラグ (generate-doc.sh)     |
 | `RDB`   | `resolve_deckrd_base` (generate-doc.sh)                 |
 | `RDP`   | `resolve_doc_paths` (generate-doc.sh)                   |
