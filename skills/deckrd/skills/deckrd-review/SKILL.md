@@ -78,7 +78,10 @@ The final judgment always stays with the user (accept / reject / follow-up).
 
 **If `<target>` starts with `@`**: use the path directly (strip `@` prefix).
 
-**If the file does not exist, or the command of step 5 fails**: report error and stop.
+**For `spec` and `impl`**: report error and stop only when the command of step 5 fails.
+The file of the table need not exist.
+
+**For any other target, if the file does not exist**: report error and stop.
 
 ### Step 2: Read the document
 
