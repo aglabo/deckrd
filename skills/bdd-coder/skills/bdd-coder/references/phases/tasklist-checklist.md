@@ -84,8 +84,10 @@ unless the request excludes one: checklist-builder adds no Case for a missing ca
 When tasklist-builder returns, [select the item](#item-selection) and go on to checklist-builder in Phase 1b.
 A range or `T01-*` builds a queue instead ([multi-task run](multi-task-run.md#resolve-the-selection-before-any-code-is-written)).
 
-For a Task ID input, pass `tasks_md` relative to the project root, as
-`docs/.deckrd/<namespace>/<module>/tasks/tasks.md`. Do not make it absolute.
+For a Task ID input, pass `tasks_md` as `<docs_dir>/<namespace>/<module>/tasks/tasks.md`.
+`<docs_dir>` is the environment variable `DECKRD_DOCS`, else `DECKRD_DOCS_DIR`, else `docs/.deckrd`.
+A variable that is unset or empty does not count. Check the variables first.
+Pass the path relative to the project root. Make it absolute only when the file is outside the project root.
 `/deckrd tasks` records this form in its task lists, and tasklist-builder rejects a rerun
 whose `tasks_md` differs from the list. For `--tasklist`, pass the frontmatter value unchanged.
 
