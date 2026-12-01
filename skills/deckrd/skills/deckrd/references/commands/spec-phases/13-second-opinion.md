@@ -37,6 +37,11 @@ In all other cases, this step is **RECOMMENDED** before every `spec → impl` tr
 
 **Execution:**
 
+The review reads the files that `session.json` records. So before you invoke it, record this run's files
+in `documents` of the active module, as [Session Update](../spec.md#session-update) says:
+`specifications`, and `specifications_files` when split (for a single file, remove a leftover list).
+Change only these two keys here. Session Update writes `current_step` and `completed` after this phase.
+
 ```bash
 /deckrd:deckrd-review spec
 ```

@@ -362,7 +362,8 @@ To run `resolve`, launch the agent `bdd-coder:id-manager` with these arguments:
 
 - `operation`: `resolve`
 - `instruction`: the Target ID, such as `T-01`
-- `tasks_md`: `docs/.deckrd/<namespace>/<module>/tasks/tasks.md`
+- `tasks_md`: `tasks/tasks.md` under the directory that `module-docs.sh --dir` prints.
+  An example is `docs/.deckrd/<namespace>/<module>/tasks/tasks.md`
 - `skill_dir`, `local_dir`, `temp_dir`
 
 Then launch the agent `bdd-coder:tasklist-builder` with these arguments:
@@ -372,8 +373,8 @@ Then launch the agent `bdd-coder:tasklist-builder` with these arguments:
 - `tasks_md`: the same path as for `resolve`
 - `skill_dir`, `local_dir`, `temp_dir`
 
-Pass `tasks_md` to both agents in the form shown above, relative to the project root.
-Do not make it absolute.
+Pass `tasks_md` to both agents relative to the project root.
+Make it absolute only when the file is outside the project root.
 `bdd-coder:tasklist-builder` rejects a rerun whose `tasks_md` differs from the list.
 
 `skill_dir`, `local_dir`, and `temp_dir` are absolute paths:
