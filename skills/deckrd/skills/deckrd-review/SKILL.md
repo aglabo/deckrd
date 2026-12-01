@@ -69,10 +69,16 @@ The final judgment always stays with the user (accept / reject / follow-up).
    | tasks | tasks/tasks.md                   |
 
 4. Full path: `docs/.deckrd/<active>/<file>`
+5. For `spec` and `impl`, the document may be split. Use the output of this command as the document content
+   instead of the file (`<this skill dir>` is the directory of this `SKILL.md`):
+
+   ```bash
+   bash "<this skill dir>/../deckrd/scripts/subcommands/module-docs.sh" <specifications|implementation>
+   ```
 
 **If `<target>` starts with `@`**: use the path directly (strip `@` prefix).
 
-**If the file does not exist**: report error and stop.
+**If the file does not exist, or the command of step 5 fails**: report error and stop.
 
 ### Step 2: Read the document
 
