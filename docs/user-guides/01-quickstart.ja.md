@@ -248,7 +248,7 @@ bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder 
 | ------- | -------------------------------------------------------------------------------------------- |
 | Phase 0 | 開発環境検出（言語・テストフレームワーク・lint 設定）                                        |
 | Phase 1 | id-manager → tasklist-builder → checklist-builder の順でタスクを解決し、チェックリストを生成 |
-| Phase 2 | タスク間の依存関係分析（直列 / 並列グループ分類）                                            |
+| Phase 2 | タスク間の依存関係分析（分割と実行順の決定。委譲は常に直列）                                 |
 | Phase 3 | bdd-coder に委譲して BDD 実装（Red → Green → Refactor）                                      |
 | Phase 4 | 全体品質ゲート（lint + 型チェック + テスト）とコードレビュー                                 |
 | Phase 5 | 完了確認（チェックリスト全項目）                                                             |
