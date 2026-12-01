@@ -1,7 +1,7 @@
 ---
-title: "Claude Rule: コマンド実行"
-description: "slash command の引数はスキルにそのまま渡し、明示フラグを推測で変えない"
-version: 1.0.0
+title: "Claude Rule: Command Execution"
+description: "Pass slash command arguments to the skill unchanged, and do not change explicit flags by guesswork"
+version: 1.0.1
 ---
 
 <!-- textlint-disable
@@ -9,32 +9,36 @@ version: 1.0.0
   ja-technical-writing/max-comma,
   -->
 
-## Claude Rule: コマンド実行
+## Claude Rule: Command Execution
 
-## 原則: `/<command>` + 引数はスキルにそのまま渡す
+## Principle: Pass `/<command>` + Arguments to the Skill Unchanged
 
-ユーザーが `/<command> <arguments>` 形式 (slash command) を入力した場合、
-**引数を解釈・改変せず、対応するスキルにそのまま渡して実行する。**
+When the user enters the `/<command> <arguments>` form (slash command),
+**do not interpret or modify the arguments. Pass them unchanged to the matching skill and run it.**
 
-- `/<command>` は該当スキルを Skill ツールで起動し、引数はスキル本文の手順に従って処理させる
-- **引数解析・対象決定・実行コマンドの組み立てを自己流で代行しない**
-- **スキル本文に解析ルール・実行手順が定義されている場合、その手順に逐語的に従う**
+- For `/<command>`, start the matching skill with the `Skill` tool, and let the arguments be processed by the steps in
+  the skill body
+- **Do not do argument parsing, target selection, or command construction in your own way instead of the skill**
+- **When the skill body defines parsing rules or execution steps, follow those steps to the letter**
 
-## 禁止事項
+## Prohibitions
 
-- **コマンドに含まれるフラグ (`--dry-run` 等) を、後続の会話や推測で勝手に外す・変える**
-- **スキルが「1 回実行」を指示する引数パターンを、独自判断でループ実行に分解する**
-- スキル本文を精読せず、過去の類似パターンや第一印象で実行コマンドを組み立てる
+- **Do not remove or change, on your own, flags in the command (such as `--dry-run`) because of later conversation or
+  guesses**
+- **Do not, on your own judgment, break an argument pattern for which the skill instructs "run once" into a loop of
+  runs**
+- Do not construct the command from similar past patterns or first impressions without reading the skill body carefully
 
-## フラグと自然言語が矛盾したとき
+## When a Flag and Natural Language Conflict
 
-元コマンドの明示フラグ (例: `--dry-run`) と、後続のユーザー発話 (例: 「本番実行」) が
-食い違う場合、**勝手にどちらかを優先して実行しない。** どちらを採用するかユーザーに確認する。
+When an explicit flag of the original command (example: `--dry-run`) and a later user statement
+(example: 「本番実行」, "run for real") disagree, **do not pick one on your own and execute.**
+Ask the user, in the user's language, which one to adopt.
 
 ## Common Rationalizations
 
-| 言い訳                                      | 反論                                                             |
-| ------------------------------------------- | ---------------------------------------------------------------- |
-| 引数を自分で解析した方が速い                | スキル本文が唯一の正。自己流の解析は指示無視であり、誤実行を生む |
-| 過去に似たパターンをこう実行した            | 引数パターンごとに正しい実行方法は異なる。本文を毎回確認する     |
-| 「本番実行」と言われたので --dry-run は不要 | 明示フラグを会話で上書きしない。矛盾はユーザーに確認する         |
+| Excuse                                               | Rebuttal                                                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Parsing the arguments myself is faster               | The skill body is the only authority. Parsing your own way ignores instructions and causes wrong execution |
+| I ran a similar pattern this way before              | The correct way to run differs per argument pattern. Check the body every time                             |
+| I was told 「本番実行」, so --dry-run is unnecessary | Do not override an explicit flag by conversation. Ask the user about the conflict                          |
