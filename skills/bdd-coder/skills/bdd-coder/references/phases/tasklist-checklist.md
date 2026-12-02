@@ -62,6 +62,9 @@ Before you spawn it, check the checklist that already exists at that path (a Tas
    and that `/bdd-coder:bdd-coder --resume` continues it instead. Do not ask; the rebuild is the rule.
 2. After the rebuild, uncheck the Cases of this Scenario in `tasks.md`, and recalculate the Status of the Target
    as in [write-back.md](write-back.md) Step 3. A `done` Target becomes `in progress`.
+3. If `<temp_dir>/tasklist/<ns>/<module>/T-XX.tasklist.md` exists and the item whose `Handoff` is this Scenario
+   (`TXX-YY`) is `done`, set it to `- [ ]` and `Status: pending`. Otherwise a later Target-ID run skips
+   the reopened Scenario. Do not touch other items.
 
 When the path is returned (or given by `--checklist`), keep it as **CHECKLIST PATH**
 and write the [session entry](../session-resume.md#session-entry).

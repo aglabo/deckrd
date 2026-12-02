@@ -35,7 +35,9 @@ Quote `T01-*` in a shell so that it is not expanded as a glob.
   The exception is `--resume`: see the stop rule below.
   Quality gate, code review, and write-backs belong to the item.
 - An item is complete when every Case is `DONE` / `DONE_WITH_CONCERNS` and Phase 4 passed.
-  Then advance `index` and `item`. After the last item, set `status: done` and end the session (Phase 6).
+  Then advance `index` and `item`, and set `checklist` to `null` in the same write:
+  the recorded checklist belongs to the completed item.
+  After the last item, set `status: done` and end the session (Phase 6).
 - **Fail-fast.** Stop at the first item that does not complete: a `BLOCKED` report, a failed quality gate,
   or an unfinished Case. Do not run the remaining items, and do not offer "skip":
   later Scenarios may depend on the failed one.

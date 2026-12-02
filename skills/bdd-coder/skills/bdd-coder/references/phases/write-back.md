@@ -66,7 +66,7 @@ If every Case of this invocation is completed, set `status: done` in the
 `/bdd-coder:bdd-coder --resume` to the report.
 
 In a [multi-task run](multi-task-run.md), "this invocation" means the current item. While later items remain
-in `queue`, advance `index` and `item` instead; set `status: done` only after the last one.
+in `queue`, advance `index` and `item` and set `checklist` to `null` instead; set `status: done` only after the last one.
 
 ## Step 5: Report
 

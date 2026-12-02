@@ -59,11 +59,11 @@ Rules:
 - If `<local_dir>/session.json` does not exist, do not create it. Warn that the session cannot be
   saved (`/deckrd init` has not run) and continue without it.
 
-| When                                    | Write                                                                                                             |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Phase 1a: an item is selected           | `tasklist`, `item`, `checklist: null`, `status: in-progress`                                                      |
-| Phase 1b: CHECKLIST PATH is returned    | Keep `tasklist` / `item` (or `null`), set `checklist`, `status: in-progress`                                      |
-| Phase 5 Step 4c: every case is complete | `status: done` (single-task run), or move to the next queue item (see [multi-task run](phases/multi-task-run.md)) |
+| When                                    | Write                                                                                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 1a: an item is selected           | `tasklist`, `item`, `checklist: null`, `status: in-progress`                                                                             |
+| Phase 1b: CHECKLIST PATH is returned    | Keep `tasklist` / `item` (or `null`), set `checklist`, `status: in-progress`                                                             |
+| Phase 5 Step 4c: every case is complete | `status: done` (single-task run), or move to the next queue item with `checklist: null` (see [multi-task run](phases/multi-task-run.md)) |
 
 A session that ends early (`BLOCKED`, abort) keeps `status: in-progress`, so it can be resumed.
 
