@@ -150,7 +150,7 @@ Describe "T-CLI-MUS: module.sh: update_session"
   Before "_load_script_with_mocks" "_setup_session" "init_vars"
   After "_teardown_session"
 
-  Describe "When: 正常系"
+  Describe "When: normal cases"
     It "[Normal] T-CLI-MUS-01: no session.json -> created with active/modules, created_at == updated_at (ISO), summary on stdout, no tmp left"
       When call update_session my-ns/my-mod MM
       The status should equal 0
@@ -178,7 +178,7 @@ Describe "T-CLI-MUS: module.sh: update_session"
     End
   End
 
-  Describe "When: 異常系 (write_json_file fails)"
+  Describe "When: error cases (write_json_file fails)"
     It "[Error] T-CLI-MUS-03: existing session.json + write_json_file fails -> Error on stderr, status 1, no summary, content unchanged, no tmp left"
       _write_session_fixture "$_SESSION_EXISTING"
       _mock_write_json_file_fail
@@ -201,7 +201,7 @@ Describe "T-CLI-MUS: module.sh: update_session"
     End
   End
 
-  Describe "When: エッジケース (real write failure / boundary input)"
+  Describe "When: edge cases (real write failure / boundary input)"
     It "[Edge] T-CLI-MUS-05: session.json is not valid JSON -> Error on stderr, status 1, no summary, content unchanged, no tmp left"
       _write_session_fixture "not json"
       When call update_session my-ns/my-mod MM
@@ -241,7 +241,7 @@ Describe "T-CLI-MUM: module.sh: main (update_session failure)"
   Before "_load_script_with_mocks" "_setup_session"
   After "_teardown_session"
 
-  Describe "When: 異常系 (update_session fails)"
+  Describe "When: error cases (update_session fails)"
     # update_session is the last step of main today, so this passes with or
     # without `|| exit 1`; it guards against steps added after update_session.
     It "[Error] T-CLI-MUM-01: update_session returns 1 -> main exits with status 1"
@@ -260,7 +260,7 @@ Describe "T-CLI-MSS: module.sh: switch_session"
   Before "_load_script_with_mocks" "_setup_session" "init_vars"
   After "_teardown_session"
 
-  Describe "When: 正常系"
+  Describe "When: normal cases"
     It "[Normal] T-CLI-MSS-01: switch ns/a -> ns/b -> active is ns/b, both module entries unchanged"
       _write_switch_fixture
       When call switch_session ns/b
@@ -289,7 +289,7 @@ Describe "T-CLI-MSS: module.sh: switch_session"
     End
   End
 
-  Describe "When: 異常系"
+  Describe "When: error cases"
     It "[Error] T-CLI-MSS-04: no session.json -> status 1, stderr names --force, no session.json created"
       When call switch_session ns/b
       The status should equal 1
@@ -320,7 +320,7 @@ Describe "T-CLI-MSS: module.sh: switch_session"
     End
   End
 
-  Describe "When: エッジケース"
+  Describe "When: edge cases"
     It "[Edge] T-CLI-MSS-06: switch to the already-active ns/a -> status 0, active stays ns/a, modules unchanged"
       _write_switch_fixture
       When call switch_session ns/a

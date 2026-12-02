@@ -10,16 +10,16 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2016
 
-# --- テスト対象 ---
+# --- Target under test ---
 _LIBRARY_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs"
 _LIBRARY="${_LIBRARY_DIR}/test-id.lib.sh"
 Include "${_LIBRARY_DIR}/report.lib.sh"
 Include "$_LIBRARY"
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 関数
-# タイトルを順に読み、最後の結果を ID|種類 の形で出力する。$@: タイトル
+# Functions
+# Read titles in order and print the last result as "ID|kind". $@: titles
 _parse_titles() {
   local title
   for title in "$@"; do
@@ -28,18 +28,18 @@ _parse_titles() {
   echo "${_ID}|${_ID_KIND}"
 }
 
-# タイトルを順に読み、最後の結果を ID|種類|yes の形で出力する。yes は書かれた ID が - で終わるときだけ。$@: タイトル
+# Read titles in order and print the last result as "ID|kind|yes". yes appears only when the written ID ends with -. $@: titles
 _parse_trailing_hyphen() {
   _parse_titles "$@" >/dev/null || return 1
   echo "${_ID}|${_ID_KIND}|${_ID_TRAILING_HYPHEN:+yes}"
 }
 
-# 1 手順を実行する。loop_block_reset は関数を呼び、それ以外は行として track_loop_block へ渡す。$1: 手順、$2: 行コメント記号 (省略可)
+# Run one step. loop_block_reset calls the function; anything else is passed to track_loop_block as a line. $1: step, $2: line-comment marker (optional)
 _feed_loop_step() {
   if [[ $1 == loop_block_reset ]]; then loop_block_reset; else track_loop_block "$@"; fi
 }
 
-# 手順を順に _feed_loop_step へ渡し、最後の状態を in (ループ内) か out で出力する。$1: 行コメント記号 (空なら引数を省く)、$2 以降: 手順。戻り値: 手順が失敗したら 1
+# Pass steps to _feed_loop_step in order and print the final state as in (inside a loop) or out. $1: line-comment marker (omit the argument if empty), $2 onward: steps. Returns 1 if a step fails
 _track_marked_lines() {
   local marker="$1" line
   shift
@@ -49,12 +49,12 @@ _track_marked_lines() {
   if [[ -n $_IN_LOOP ]]; then echo in; else echo out; fi
 }
 
-# 行コメント記号なしで _track_marked_lines を呼ぶ。$@: 手順
+# Call _track_marked_lines without a line-comment marker. $@: steps
 _track_lines() {
   _track_marked_lines '' "$@"
 }
 
-# set -u の新しい bash でライブラリを読み込み、手順を順に _feed_loop_step へ渡して、最後の状態を [<_IN_LOOP>] で出力する。読み込みの後に自動の reset はしない。$@: 手順
+# Load the library in a fresh bash with set -u, pass steps to _feed_loop_step in order, and print the final state as [<_IN_LOOP>]. No automatic reset after loading. $@: steps
 _track_lines_fresh() {
   bash -u -c "$(declare -f _feed_loop_step)"'
     . "$1" || exit 1
@@ -63,7 +63,7 @@ _track_lines_fresh() {
     echo "[$_IN_LOOP]"' _ "$_LIBRARY" "$@"
 }
 
-# 手順を順に実行する。$@: "group|case <id> [<at>]" の宣言、または関数名
+# Run steps in order. $@: "group|case <id> [<at>]" declarations or function names
 _run_steps() {
   local step kind id at
   for step in "$@"; do
@@ -75,12 +75,12 @@ _run_steps() {
   done
 }
 
-# --- テスト本体 ---
+# --- Tests ---
 
-# test-id.lib.sh の parse_title_id。タイトルの ID とグループ・ケースの判定
+# parse_title_id in test-id.lib.sh: gets the ID of a title and tells group from case
 Describe 'T-RUN-TIP: parse_title_id'
-  Describe 'When: 正常系'
-    # 枝番、説明、タイトル、期待する ID|種類
+  Describe 'When: normal cases'
+    # Branch number, description, title, expected ID|kind
     Parameters
       '01' 'a tab before the ID' $'Then:\tT-ABC-AA-01: x' 'T-ABC-AA-01|case'
       '02' 'a lowercase word that starts with T-' 'T-shirt-size T-ABC-AA-01: x' 'T-ABC-AA-01|case'
@@ -101,8 +101,8 @@ Describe 'T-RUN-TIP: parse_title_id'
     End
   End
 
-  Describe 'When: 異常系'
-    # 枝番、説明、期待する ID|種類、順に読むタイトル
+  Describe 'When: error cases'
+    # Branch number, description, expected ID|kind, titles read in order
     Parameters
       '01' 'a lowercase segment' 'T-ABC-aa|' 'T-ABC-aa: x'
       '02' 'a letter after the sequence number' 'T-ABC-AA-01a|' 'T-ABC-AA-01a: x'
@@ -118,8 +118,8 @@ Describe 'T-RUN-TIP: parse_title_id'
     End
   End
 
-  Describe 'When: 末尾の - の判定'
-    # 枝番、分類、説明、期待する ID|種類|yes、順に読むタイトル
+  Describe 'When: checking a trailing -'
+    # Branch number, category, description, expected ID|kind|yes, titles read in order
     Parameters
       '01' 'Normal' 'an ID followed by a variable' 'T-A-B-01|case|yes' 'T-A-B-01-$branch'
       '02' 'Normal' 'a branch number followed by a variable' 'T-A-B-01-02|case|yes' 'T-A-B-01-02-${x}'
@@ -141,12 +141,12 @@ Describe 'T-RUN-TIP: parse_title_id'
   End
 End
 
-# test-id.lib.sh の check_declared_id。ID の所属と重複の検査、記録
+# check_declared_id in test-id.lib.sh: checks ID membership and duplicates, and records IDs
 Describe 'T-RUN-CDI: check_declared_id'
   BeforeEach 'counts_init' 'declared_ids_init' 'group_id_reset'
 
-  Describe 'When: 正常系'
-    # 枝番、説明、順に実行する手順
+  Describe 'When: normal cases'
+    # Branch number, description, steps run in order
     Parameters
       '01' 'a case of the second group' 'group T-ABC-AA' 'group T-ABC-BB' 'case T-ABC-BB-01'
       '02' 'case IDs that differ only in the branch number' 'group T-ABC-AA' 'case T-ABC-AA-01-01' 'case T-ABC-AA-01-02'
@@ -159,8 +159,8 @@ Describe 'T-RUN-CDI: check_declared_id'
     End
   End
 
-  Describe 'When: 異常系'
-    # 枝番、説明、期待するエラー出力 (全行)、順に実行する手順
+  Describe 'When: error cases'
+    # Branch number, description, expected error output (all lines), steps run in order
     Parameters
       '01' 'a case of another group' 'Error: a.spec.sh:2: case ID outside the group: T-ABC-BB-01' 'group T-ABC-AA' 'case T-ABC-BB-01 a.spec.sh:2'
       '02' 'a case ID with three number suffixes' 'Error: a.spec.sh:2: case ID outside the group: T-ABC-AA-01-02-03' 'group T-ABC-AA' 'case T-ABC-AA-01-02-03 a.spec.sh:2'
@@ -177,7 +177,7 @@ Describe 'T-RUN-CDI: check_declared_id'
   End
 End
 
-# test-id.lib.sh の declared_ids_init。宣言済み ID の消去
+# declared_ids_init in test-id.lib.sh: clears declared IDs
 Describe 'T-RUN-DII: declared_ids_init'
   BeforeEach 'counts_init' 'declared_ids_init' 'group_id_reset'
 
@@ -188,7 +188,7 @@ Describe 'T-RUN-DII: declared_ids_init'
   End
 End
 
-# test-id.lib.sh の group_id_reset。グループ ID の消去
+# group_id_reset in test-id.lib.sh: clears the group ID
 Describe 'T-RUN-GRR: group_id_reset'
   BeforeEach 'counts_init' 'declared_ids_init' 'group_id_reset'
 
@@ -199,10 +199,10 @@ Describe 'T-RUN-GRR: group_id_reset'
   End
 End
 
-# test-id.lib.sh の track_loop_block。行を順に読み、for ブロックの内外を追跡する
+# track_loop_block in test-id.lib.sh: reads lines in order and tracks whether it is inside a for block
 Describe 'T-RUN-TLB: track_loop_block'
-  Describe 'When: 正常系'
-    # 枝番、説明、期待する状態、順に読む行
+  Describe 'When: normal cases'
+    # Branch number, description, expected state, lines read in order
     Parameters
       '01' 'a body line of a block' 'in' 'for (const x of xs) {' '  f(x);'
       '02' 'the closing brace of a block' 'out' 'for (const x of xs) {' '  f(x);' '}' 'g();'
@@ -222,8 +222,8 @@ Describe 'T-RUN-TLB: track_loop_block'
     End
   End
 
-  Describe 'When: 入れ子と連続するループ'
-    # 枝番、説明、期待する状態、順に読む行
+  Describe 'When: nested and consecutive loops'
+    # Branch number, description, expected state, lines read in order
     Parameters
       '01' 'the end of an inner block' 'in' 'for (const x of xs) {' '  for (const y of ys) {' '    f(y);' '  }' '  g(x);'
       '02' 'the ends of both nested blocks' 'out' 'for (const x of xs) {' '  for (const y of ys) {' '  }' '}'
@@ -238,8 +238,8 @@ Describe 'T-RUN-TLB: track_loop_block'
     End
   End
 
-  Describe 'When: 異常系'
-    # 枝番、説明、期待する状態、順に読む行
+  Describe 'When: error cases'
+    # Branch number, description, expected state, lines read in order
     Parameters
       '01' 'a for loop closed on one line' 'out' 'for (const x of xs) { f(x); }' 'g();'
       '02' 'a for loop without a brace' 'out' 'for (const x of xs) f(x);' 'g();'
@@ -257,8 +257,8 @@ Describe 'T-RUN-TLB: track_loop_block'
     End
   End
 
-  Describe 'When: エッジケース'
-    # 枝番、説明、期待する状態、順に読む行
+  Describe 'When: edge cases'
+    # Branch number, description, expected state, lines read in order
     Parameters
       '01' 'a closing brace indented deeper than the for line' 'in' 'for (const x of xs) {' '  if (x) {' '  }' '  f(x);'
       '02' 'a closing brace indented with other blanks of the same width' 'in' $'\tfor (const x of xs) {' ' }'
@@ -280,8 +280,8 @@ Describe 'T-RUN-TLB: track_loop_block'
     End
   End
 
-  Describe 'When: 行コメント記号を指定する'
-    # 枝番、説明、期待する状態、行コメント記号 (空は指定なし)、順に読む行
+  Describe 'When: a line-comment marker is given'
+    # Branch number, description, expected state, line-comment marker (empty means none), lines read in order
     Parameters
       '01' 'a comment that follows the opening brace' 'in' '//' 'for (const x of xs) { // each' '  f(x);'
       '02' 'a comment without a marker' 'out' '' 'for (const x of xs) { // each' '  f(x);'
@@ -309,8 +309,8 @@ Describe 'T-RUN-TLB: track_loop_block'
     End
   End
 
-  Describe 'When: set -u で読み込み直後'
-    # 枝番、説明、順に読む行
+  Describe 'When: right after loading with set -u'
+    # Branch number, description, lines read in order
     Parameters
       '01' 'no line'
       '02' 'a closing brace outside any block' '}'
@@ -325,8 +325,8 @@ Describe 'T-RUN-TLB: track_loop_block'
     End
   End
 
-  Describe 'When: for ヘッダの終わりの判定'
-    # 枝番、説明、期待する状態、順に読む行
+  Describe 'When: detecting the end of a for header'
+    # Branch number, description, expected state, lines read in order
     Parameters
       '01' 'the closing brace of a destructuring header block' 'out' 'for (const {' '  a,' '} of rows) {' '  f(a);' '}' 'g();'
       '02' 'a header with a callback' 'in' 'for (const x of items.map((i) => {' '  return i;' '})) {' '  f(x);'
@@ -344,10 +344,10 @@ Describe 'T-RUN-TLB: track_loop_block'
   End
 End
 
-# test-id.lib.sh の loop_block_reset。track_loop_block が持つループの状態を消去する
+# loop_block_reset in test-id.lib.sh: clears the loop state held by track_loop_block
 Describe 'T-RUN-LBR: loop_block_reset'
-  Describe 'When: 正常系'
-    # 枝番、説明、期待する状態、順に読む行と呼ぶ関数
+  Describe 'When: normal cases'
+    # Branch number, description, expected state, lines read and functions called in order
     Parameters
       '01' 'a reset inside a block' 'out' 'for (const x of xs) {' 'loop_block_reset'
     End
@@ -359,8 +359,8 @@ Describe 'T-RUN-LBR: loop_block_reset'
     End
   End
 
-  Describe 'When: reset の後に行を読む'
-    # 枝番、説明、期待する状態、順に読む行と呼ぶ関数
+  Describe 'When: reading lines after reset'
+    # Branch number, description, expected state, lines read and functions called in order
     Parameters
       '01' 'one block that follows a reset in nested loops' 'out' 'for (const x of xs) {' '  for (const y of ys) {' 'loop_block_reset' 'for (const x of xs) {' '}'
       '02' 'a reset in a pending multi-line header' 'out' 'for (final c in [' 'loop_block_reset' ']) {' '  f(c);'
@@ -374,8 +374,8 @@ Describe 'T-RUN-LBR: loop_block_reset'
     End
   End
 
-  Describe 'When: 対応するブロックのない終端'
-    # 枝番、説明、順に読む行と呼ぶ関数
+  Describe 'When: a block end with no matching block'
+    # Branch number, description, lines read and functions called in order
     Parameters
       '01' 'the closing brace of a block forgotten by a reset' 'for (const x of xs) {' 'loop_block_reset' '}'
     End
@@ -388,8 +388,8 @@ Describe 'T-RUN-LBR: loop_block_reset'
     End
   End
 
-  Describe 'When: set -u で読み込み直後'
-    # 枝番、説明、順に読む行と呼ぶ関数
+  Describe 'When: right after loading with set -u'
+    # Branch number, description, lines read and functions called in order
     Parameters
       '01' 'a reset before any line' 'loop_block_reset'
     End

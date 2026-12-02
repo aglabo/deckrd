@@ -63,7 +63,7 @@ _REAL_LOCAL_DATA_DIR="${SHELLSPEC_PROJECT_ROOT}/.local/deckrd"
 # _coder_tmpscript_dir - Print the directory where setup_coder_tmpscript placed the temp script
 #
 # The location is reachable only through the public contract _CODER_TMPSCRIPT. Teardown
-# unsets _CODER_TMPSCRIPT, so cases that call teardown must call this first.
+# clears _CODER_TMPSCRIPT, so cases that call teardown must call this first.
 # Fails immediately via `:?` when unset; taking dirname of an empty string is meaningless.
 #
 # @stdout Absolute path of the directory holding the temp script
@@ -95,7 +95,7 @@ _tmpscript_outside_fixed_dir() {
 # _teardown_leaves_no_dir - Report whether teardown_coder_tmpscript leaves
 #     none of the created directories behind
 #
-# Record the created paths before calling teardown. Teardown unsets _CODER_TMPSCRIPT,
+# Record the created paths before calling teardown. Teardown clears _CODER_TMPSCRIPT,
 # so afterwards there is no way to know what to check.
 #
 # Check all three levels. Setup creates the root from mktemp -d, `plugins` under it,
@@ -243,25 +243,25 @@ Describe "spec_helper.sh"
     Before "setup_coder_tmpscript"
     After "teardown_coder_tmpscript"
 
-    Describe "When: 正常系"
+    Describe "When: normal cases"
 
-      It '[Normal] T-LIB-SHCT-01: plugins/bdd-coder を 1 セグメントとして含むパスを作る'
+      It '[Normal] T-LIB-SHCT-01: creates a path containing plugins/bdd-coder as one segment'
         When call _tmpscript_keeps_coder_segment
         The status should be success
       End
 
-      It '[Normal] T-LIB-SHCT-02: 固定パス /tmp/plugins/bdd-coder 配下を使わない'
+      It '[Normal] T-LIB-SHCT-02: does not use the fixed path under /tmp/plugins/bdd-coder'
         When call _tmpscript_outside_fixed_dir
         The status should be success
       End
 
       # The second teardown in After is harmless thanks to the teardown guard
-      It '[Normal] T-LIB-SHCT-03: teardown 後に作成先ディレクトリを残さない'
+      It '[Normal] T-LIB-SHCT-03: leaves no created directory after teardown'
         When call _teardown_leaves_no_dir
         The status should be success
       End
 
-      It '[Normal] T-LIB-SHCT-05: libs モジュールの spec は固定の一時ディレクトリへ直接書き込まない'
+      It '[Normal] T-LIB-SHCT-05: specs of the libs module do not write directly to a fixed temp directory'
         When call _count_inline_tmp_writes
         The output should equal "0"
         # grep returns zero hits when it cannot read the target directory.
@@ -269,15 +269,15 @@ Describe "spec_helper.sh"
         The stderr should be blank
       End
 
-      It '[Normal] T-LIB-SHCT-06: 静的検査が libs モジュールの spec ファイルを 1 件以上走査する'
+      It '[Normal] T-LIB-SHCT-06: the static check scans at least one spec file of the libs module'
         When call _scans_at_least_one_spec_file
         The status should be success
       End
     End
 
-    Describe "When: エッジケース"
+    Describe "When: edge cases"
 
-      It '[Edge] T-LIB-SHCT-04: teardown を挟んだ 2 回目の setup は別のディレクトリを作る'
+      It '[Edge] T-LIB-SHCT-04: a second setup after teardown creates a different directory'
         When call _second_setup_uses_new_dir
         The status should be success
       End
@@ -293,33 +293,33 @@ Describe "spec_helper.sh"
     Before "setup_naming_cache"
     After "teardown_naming_cache"
 
-    Describe "When: 正常系"
+    Describe "When: normal cases"
 
-      It '[Normal] T-LIB-SHNC-01: DECKRD_LOCAL_TEMP を sandbox の temp ディレクトリへ向ける'
+      It '[Normal] T-LIB-SHNC-01: points DECKRD_LOCAL_TEMP to the sandbox temp directory'
         The variable DECKRD_LOCAL_TEMP should equal "${DECKRD_LOCAL_DATA}/temp"
       End
 
-      It '[Normal] T-LIB-SHNC-02: DECKRD_LOCAL_WORKSPACES を sandbox の workspaces ディレクトリへ向ける'
+      It '[Normal] T-LIB-SHNC-02: points DECKRD_LOCAL_WORKSPACES to the sandbox workspaces directory'
         The variable DECKRD_LOCAL_WORKSPACES should equal "${DECKRD_LOCAL_DATA}/workspaces"
       End
 
-      It '[Normal] T-LIB-SHNC-03: 2 変数を子プロセスへ export する'
+      It '[Normal] T-LIB-SHNC-03: exports the 2 variables to child processes'
         When call _naming_local_dirs_exported
         The status should be success
       End
 
-      It '[Normal] T-LIB-SHNC-04: DECKRD_LOCAL_TEMP をリポジトリツリーの外に保つ'
+      It '[Normal] T-LIB-SHNC-04: keeps DECKRD_LOCAL_TEMP outside the repository tree'
         When call path_outside_repo "${DECKRD_LOCAL_TEMP:-}"
         The status should be success
       End
 
-      It '[Normal] T-LIB-SHNC-05: DECKRD_LOCAL_WORKSPACES をリポジトリツリーの外に保つ'
+      It '[Normal] T-LIB-SHNC-05: keeps DECKRD_LOCAL_WORKSPACES outside the repository tree'
         When call path_outside_repo "${DECKRD_LOCAL_WORKSPACES:-}"
         The status should be success
       End
 
       # The second teardown in After is harmless thanks to the teardown guard
-      It '[Normal] T-LIB-SHNC-06: teardown で 3 変数すべてを undefined にする'
+      It '[Normal] T-LIB-SHNC-06: teardown makes all 3 variables undefined'
         When call teardown_naming_cache
         The variable DECKRD_LOCAL_DATA should be undefined
         The variable DECKRD_LOCAL_TEMP should be undefined
@@ -327,9 +327,9 @@ Describe "spec_helper.sh"
       End
     End
 
-    Describe "When: エッジケース"
+    Describe "When: edge cases"
 
-      It '[Edge] T-LIB-SHNC-07: 実リポジトリのパスが先に export されていても差し替える'
+      It '[Edge] T-LIB-SHNC-07: replaces the real repository path even if it was exported first'
         When call _naming_overrides_real_local_dirs
         The status should be success
       End

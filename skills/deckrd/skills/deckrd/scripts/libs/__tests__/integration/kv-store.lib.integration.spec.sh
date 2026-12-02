@@ -21,22 +21,22 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 Describe "kv-store.lib.sh - integration tests"
 
   Describe "T-LIB-KLOADI: kv_load"
-    Describe "Given: ファイルが存在しない"
+    Describe "Given: the file does not exist"
       Before "kv_init 'loadstore' $'key1|default1\nkey2|default2'"
 
-      Describe "When: kv_load を呼ぶ"
-        It "Then: [Normal] T-LIB-KLOADI-01: return 0 を返しデフォルト値で初期化される"
+      Describe "When: kv_load is called"
+        It "Then: [Normal] T-LIB-KLOADI-01: returns 0 and initializes with default values"
           When call kv_load "loadstore" "/tmp/nonexistent_kvtest_$$_no_ext"
           The status should equal 0
         End
 
-        It "Then: [Normal] T-LIB-KLOADI-02: key1 はデフォルト値 default1 になる"
+        It "Then: [Normal] T-LIB-KLOADI-02: key1 gets the default value default1"
           kv_load "loadstore" "/tmp/nonexistent_kvtest_$$_no_ext"
           When call kv_get "loadstore" "key1"
           The output should equal "default1"
         End
 
-        It "Then: [Normal] T-LIB-KLOADI-03: key2 はデフォルト値 default2 になる"
+        It "Then: [Normal] T-LIB-KLOADI-03: key2 gets the default value default2"
           kv_load "loadstore" "/tmp/nonexistent_kvtest_$$_no_ext"
           When call kv_get "loadstore" "key2"
           The output should equal "default2"
@@ -44,9 +44,9 @@ Describe "kv-store.lib.sh - integration tests"
       End
     End
 
-    Describe "Given: schema 未登録のストア"
-      Describe "When: kv_load を呼ぶ"
-        It "Then: [Error] T-LIB-KLOADI-04: return 1 を返し Error: を stderr に出力する"
+    Describe "Given: a store with no registered schema"
+      Describe "When: kv_load is called"
+        It "Then: [Error] T-LIB-KLOADI-04: returns 1 and prints Error: to stderr"
           When call kv_load "noschema_store" "/tmp/any"
           The status should equal 1
           The stderr should include "Error:"
@@ -54,12 +54,12 @@ Describe "kv-store.lib.sh - integration tests"
       End
     End
 
-    Describe "Given: 不正な JSON ファイルが存在する"
+    Describe "Given: an invalid JSON file exists"
       Before "setup_tmpdir; kv_init 'badjson_store' $'key1|def1\nkey2|def2'"
       After "teardown_tmpdir"
 
-      Describe "When: kv_load を呼ぶ"
-        It "Then: [Error] T-LIB-KLOADI-05: return 1 を返す (invalid JSON はエラー)"
+      Describe "When: kv_load is called"
+        It "Then: [Error] T-LIB-KLOADI-05: returns 1 (invalid JSON is an error)"
           printf 'not-json' > "${NAMING_TMPDIR}/bad.kv"
           When call kv_load "badjson_store" "${NAMING_TMPDIR}/bad"
           The status should equal 1
@@ -70,9 +70,9 @@ Describe "kv-store.lib.sh - integration tests"
   End
 
   Describe "T-LIB-KSAVEI: kv_save"
-    Describe "Given: schema 未登録のストア"
-      Describe "When: kv_save を呼ぶ"
-        It "Then: [Error] T-LIB-KSAVEI-01: return 1 を返し Error: を stderr に出力する"
+    Describe "Given: a store with no registered schema"
+      Describe "When: kv_save is called"
+        It "Then: [Error] T-LIB-KSAVEI-01: returns 1 and prints Error: to stderr"
           When call kv_save "noschema_save_store" "/tmp/any"
           The status should equal 1
           The stderr should include "Error:"

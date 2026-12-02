@@ -8,166 +8,166 @@
 
 # shellcheck disable=SC1090,SC1091
 
-# --- テスト基盤 ---
+# --- Test base ---
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
-# --- テスト対象 ---
+# --- Target under test ---
 Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/frontmatter.lib.sh"
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 一時ディレクトリを作り、各ケースが読む文書のパスを _DOC に設定する
+# Create a temp directory and set _DOC to the path of the document each case reads
 _setup_doc() {
   setup_tmpdir
   _DOC="${NAMING_TMPDIR}/module.md"
 }
 
-# 引数の行を frontmatter ブロックに包んで _DOC へ書く
-# @arg $@ frontmatter の行
+# Wrap the argument lines in a frontmatter block and write to _DOC
+# @arg $@ lines of the frontmatter
 _write_frontmatter() {
   printf '%s\n' '---' "$@" '---' > "$_DOC"
 }
 
-# test_scope だけを持つ frontmatter を書く
-# @arg $1 test_scope の値 (引用符を含めてそのまま書く)
+# Write a frontmatter that has only test_scope
+# @arg $1 value of test_scope (written as is, including quotes)
 _given_scope() {
   _write_frontmatter "test_scope: $1"
 }
 
-# owns に 2 項目を持つ frontmatter を書く
+# Write a frontmatter whose owns has 2 items
 _given_owns() {
   _write_frontmatter 'owns:' '  - src/alpha/**' '  - src/shared/*.sh'
 }
 
-# owns の後に tags を持つ frontmatter を書く
+# Write a frontmatter that has tags after owns
 _given_owns_and_tags() {
   _write_frontmatter 'owns:' '  - a/**' 'tags:' '  - t1'
 }
 
-# owns に短い glob 2 項目を持つ frontmatter を書く
+# Write a frontmatter whose owns has 2 short glob items
 _given_two_globs() {
   _write_frontmatter 'owns:' '  - a/**' '  - b/*.sh'
 }
 
-# owns を持たず、別のリストを持つ frontmatter を書く
+# Write a frontmatter that has no owns but another list
 _given_no_owns() {
   _write_frontmatter 'test_scope: ALP' 'tags:' '  - t1'
 }
 
-# 1 行目が見出しで frontmatter を持たない文書を書く
+# Write a document whose first line is a heading and that has no frontmatter
 _given_no_frontmatter() {
   printf '%s\n' '# heading' 'test_scope: ALP' > "$_DOC"
 }
 
-# 現シェルで 1 回読んでキャッシュに載せた後、文書を削除する
+# Read once in the current shell to fill the cache, then delete the document
 _given_cached_then_removed() {
   _given_scope 'ALP'
   fm_read_scalar "$_DOC" 'test_scope' > /dev/null
   rm -f "$_DOC"
 }
 
-# AWK を未設定にし、set -u の下で読む (`When run` のサブシェルで呼ぶ)
-# @arg $@ fm_read_scalar の引数
-# @stdout fm_read_scalar の出力
+# Unset AWK and read under set -u (called in the `When run` subshell)
+# @arg $@ arguments of fm_read_scalar
+# @stdout output of fm_read_scalar
 _read_scalar_without_awk() {
   unset AWK
   set -u
   fm_read_scalar "$@"
 }
 
-# 項目でない行の後にもう 1 つ項目の行が続く frontmatter を書く
+# Write a frontmatter where a non-item line is followed by another item line
 _given_interrupted_list() {
   _write_frontmatter 'owns:' '  - a/**' 'title: x' '  - z/**'
 }
 
-# 同じ文書の owns を先に読み込んでおく
+# Read owns of the same document beforehand
 _given_owns_loaded() {
   _given_owns_and_tags
   fm_load_list "$_DOC" 'owns'
 }
 
-# owns の無い frontmatter を書き、前回の出力が残った状態にする
+# Write a frontmatter without owns and leave the previous output in place
 _given_stale_list() {
   _given_no_owns
   _FM_LIST=(stale)
 }
 
-# test_scope を書いた文書を、awk が失敗する状態で現シェルで 1 回読み、awk を戻す
+# Read a document with test_scope once in the current shell with awk failing, then restore awk
 _given_scalar_read_failed() {
   _given_scope 'ALP'
   AWK='false' fm_read_scalar "$_DOC" 'test_scope' > /dev/null || true
 }
 
-# owns を書いた文書を、awk が失敗する状態で現シェルで 1 回読み、awk を戻す
+# Read a document with owns once in the current shell with awk failing, then restore awk
 _given_list_read_failed() {
   _given_two_globs
   AWK='false' fm_read_list "$_DOC" 'owns' > /dev/null || true
 }
 
-# --- テスト本体 ---
+# --- Tests ---
 
 #
-# frontmatter のスカラー値を読む
+# Read a scalar value of the frontmatter
 #
 Describe 'T-LIB-FMSC: fm_read_scalar()'
   BeforeEach '_setup_doc'
   AfterEach 'teardown_tmpdir'
 
-  Describe 'When: 正常系'
-    It 'Then: [Normal] T-LIB-FMSC-01: 宣言された値を返す'
+  Describe 'When: normal cases'
+    It 'Then: [Normal] T-LIB-FMSC-01: returns the declared value'
       _given_scope 'ALP'
       When call fm_read_scalar "$_DOC" 'test_scope'
       The status should be success
       The output should equal 'ALP'
     End
 
-    It 'Then: [Normal] T-LIB-FMSC-02: 対になったダブルクォートを剥がす'
+    It 'Then: [Normal] T-LIB-FMSC-02: strips a matching pair of double quotes'
       _given_scope '"DQT"'
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal 'DQT'
     End
 
-    It 'Then: [Normal] T-LIB-FMSC-03: 対になったシングルクォートを剥がす'
+    It 'Then: [Normal] T-LIB-FMSC-03: strips a matching pair of single quotes'
       _given_scope "'SQT'"
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal 'SQT'
     End
   End
 
-  Describe 'When: 異常系'
-    It 'Then: [Error] T-LIB-FMSC-04: 宣言されていないフィールドには空を返す'
+  Describe 'When: error cases'
+    It 'Then: [Error] T-LIB-FMSC-04: returns empty for an undeclared field'
       _given_scope 'ALP'
       When call fm_read_scalar "$_DOC" 'nonexistent'
       The status should be success
       The output should equal ''
     End
 
-    It 'Then: [Error] T-LIB-FMSC-05: 末尾だけの引用符は剥がさない'
+    It 'Then: [Error] T-LIB-FMSC-05: does not strip a quote only at the end'
       _given_scope 'TRL"'
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal 'TRL"'
     End
 
-    It 'Then: [Error] T-LIB-FMSC-06: 先頭だけの引用符は剥がさない'
+    It 'Then: [Error] T-LIB-FMSC-06: does not strip a quote only at the start'
       _given_scope '"LED'
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal '"LED'
     End
 
-    It 'Then: [Error] T-LIB-FMSC-07: 種類の違う引用符の組は剥がさない'
+    It 'Then: [Error] T-LIB-FMSC-07: does not strip a pair of different quote kinds'
       _given_scope "'MIX\""
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal "'MIX\""
     End
 
-    It 'Then: [Error] T-LIB-FMSC-08: 存在しないファイルには空を返す'
+    It 'Then: [Error] T-LIB-FMSC-08: returns empty for a nonexistent file'
       When call fm_read_scalar "${NAMING_TMPDIR}/absent.md" 'test_scope'
       The status should be success
       The output should equal ''
       The stderr should equal ''
     End
 
-    It 'Then: [Error] T-LIB-FMSC-16: awk が失敗すれば何も出力せず失敗する'
+    It 'Then: [Error] T-LIB-FMSC-16: fails with no output when awk fails'
       _given_scope 'ALP'
       AWK='false'
       When call fm_read_scalar "$_DOC" 'test_scope'
@@ -175,7 +175,7 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
       The output should equal ''
     End
 
-    It 'Then: [Error] T-LIB-FMSC-17: awk が見つからなければ失敗する'
+    It 'Then: [Error] T-LIB-FMSC-17: fails when awk is not found'
       _given_scope 'ALP'
       AWK="${NAMING_TMPDIR}/no-such-awk"
       When call fm_read_scalar "$_DOC" 'test_scope'
@@ -184,7 +184,7 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
       The stderr should include 'no-such-awk'
     End
 
-    It 'Then: [Error] T-LIB-FMSC-18: 失敗した読み取りはキャッシュせず、次の読み取りは値を返す'
+    It 'Then: [Error] T-LIB-FMSC-18: a failed read is not cached and the next read returns the value'
       _given_scalar_read_failed
       When call fm_read_scalar "$_DOC" 'test_scope'
       The status should be success
@@ -192,46 +192,46 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
     End
   End
 
-  Describe 'When: エッジケース'
-    It 'Then: [Edge] T-LIB-FMSC-09: 空のダブルクォートペアは剥がさずそのまま返す'
+  Describe 'When: edge cases'
+    It 'Then: [Edge] T-LIB-FMSC-09: returns an empty pair of double quotes as is without stripping'
       _given_scope '""'
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal '""'
     End
 
-    It 'Then: [Edge] T-LIB-FMSC-10: 引用符 1 文字はペアではないので剥がさない'
+    It 'Then: [Edge] T-LIB-FMSC-10: a single quote character is not a pair, so it is not stripped'
       _given_scope '"'
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal '"'
     End
 
-    It 'Then: [Edge] T-LIB-FMSC-11: 空のシングルクォートペアは剥がさずそのまま返す'
+    It 'Then: [Edge] T-LIB-FMSC-11: returns an empty pair of single quotes as is without stripping'
       _given_scope "''"
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal "''"
     End
 
-    It 'Then: [Edge] T-LIB-FMSC-12: 末尾の CR を空白として除去し module.sh のリーダーと同じ値を返す'
-      # T-CLI-CDS-15 と対になるケース。CR を行末に置くと Windows の gawk が落とすため、
-      # CR の後ろに半角スペースを 1 つ置いて行末を避ける。
+    It 'Then: [Edge] T-LIB-FMSC-12: removes a trailing CR as whitespace and returns the same value as the module.sh reader'
+      # Paired with T-CLI-CDS-15. A CR at the end of a line makes gawk on Windows crash,
+      # so one space is put after the CR to avoid the line end.
       _given_scope "$(printf '"ALP"\r ')"
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal 'ALP'
     End
 
-    It 'Then: [Edge] T-LIB-FMSC-13: 先頭行が区切り線でないファイルは読まない'
+    It 'Then: [Edge] T-LIB-FMSC-13: does not read a file whose first line is not a delimiter'
       _given_no_frontmatter
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal ''
     End
 
-    It 'Then: [Edge] T-LIB-FMSC-14: 2 回目はキャッシュから返す'
+    It 'Then: [Edge] T-LIB-FMSC-14: the second read returns from the cache'
       _given_cached_then_removed
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal 'ALP'
     End
 
-    It 'Then: [Edge] T-LIB-FMSC-15: AWK 未設定かつ set -u でも読める'
+    It 'Then: [Edge] T-LIB-FMSC-15: can read even with AWK unset and set -u'
       _given_scope 'ALP'
       When run _read_scalar_without_awk "$_DOC" 'test_scope'
       The status should be success
@@ -242,14 +242,14 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
 End
 
 #
-# frontmatter のブロック形式リストを読む
+# Read a block-style list of the frontmatter
 #
 Describe 'T-LIB-FMLS: fm_read_list()'
   BeforeEach '_setup_doc'
   AfterEach 'teardown_tmpdir'
 
-  Describe 'When: 正常系'
-    It 'Then: [Normal] T-LIB-FMLS-01: リストを宣言順に返す'
+  Describe 'When: normal cases'
+    It 'Then: [Normal] T-LIB-FMLS-01: returns the list in declaration order'
       _given_owns
       When call fm_read_list "$_DOC" 'owns'
       The lines of output should equal 2
@@ -257,22 +257,22 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       The line 2 of output should equal 'src/shared/*.sh'
     End
 
-    It 'Then: [Normal] T-LIB-FMLS-02: キー引数で指定したリストだけを返す'
+    It 'Then: [Normal] T-LIB-FMLS-02: returns only the list named by the key argument'
       _given_owns_and_tags
       When call fm_read_list "$_DOC" 'tags'
       The output should equal 't1'
     End
   End
 
-  Describe 'When: 異常系'
-    It 'Then: [Error] T-LIB-FMLS-03: 宣言されていないリストキーには空を返す'
+  Describe 'When: error cases'
+    It 'Then: [Error] T-LIB-FMLS-03: returns empty for an undeclared list key'
       _given_no_owns
       When call fm_read_list "$_DOC" 'owns'
       The status should be success
       The output should equal ''
     End
 
-    It 'Then: [Error] T-LIB-FMLS-06: awk が失敗すれば何も出力せず失敗する'
+    It 'Then: [Error] T-LIB-FMLS-06: fails with no output when awk fails'
       _given_two_globs
       AWK='false'
       When call fm_read_list "$_DOC" 'owns'
@@ -280,7 +280,7 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       The output should equal ''
     End
 
-    It 'Then: [Error] T-LIB-FMLS-07: 失敗した読み取りはキャッシュせず、次の読み取りは項目を返す'
+    It 'Then: [Error] T-LIB-FMLS-07: a failed read is not cached and the next read returns the items'
       _given_list_read_failed
       When call fm_read_list "$_DOC" 'owns'
       The status should be success
@@ -288,14 +288,14 @@ Describe 'T-LIB-FMLS: fm_read_list()'
     End
   End
 
-  Describe 'When: エッジケース'
-    It 'Then: [Edge] T-LIB-FMLS-04: リストは次の非項目行で終わる'
+  Describe 'When: edge cases'
+    It 'Then: [Edge] T-LIB-FMLS-04: the list ends at the next non-item line'
       _given_interrupted_list
       When call fm_read_list "$_DOC" 'owns'
       The output should equal 'a/**'
     End
 
-    It 'Then: [Edge] T-LIB-FMLS-05: 同じファイルの別キーはキャッシュが衝突しない'
+    It 'Then: [Edge] T-LIB-FMLS-05: different keys of the same file do not collide in the cache'
       _given_owns_loaded
       When call fm_read_list "$_DOC" 'tags'
       The output should equal 't1'
@@ -304,14 +304,14 @@ Describe 'T-LIB-FMLS: fm_read_list()'
 End
 
 #
-# リストを fork せず出力変数 _FM_LIST に積む
+# Push the list into the output variable _FM_LIST without forking
 #
 Describe 'T-LIB-FMLL: fm_load_list()'
   BeforeEach '_setup_doc'
   AfterEach 'teardown_tmpdir'
 
-  Describe 'When: 正常系'
-    It 'Then: [Normal] T-LIB-FMLL-01: リストを _FM_LIST に積み、stdout には出力しない'
+  Describe 'When: normal cases'
+    It 'Then: [Normal] T-LIB-FMLL-01: pushes the list into _FM_LIST and prints nothing to stdout'
       _given_two_globs
       When call fm_load_list "$_DOC" 'owns'
       The output should equal ''
@@ -321,8 +321,8 @@ Describe 'T-LIB-FMLL: fm_load_list()'
     End
   End
 
-  Describe 'When: 異常系'
-    It 'Then: [Error] T-LIB-FMLL-03: awk が失敗すれば _FM_LIST を空にして失敗する'
+  Describe 'When: error cases'
+    It 'Then: [Error] T-LIB-FMLL-03: empties _FM_LIST and fails when awk fails'
       _given_two_globs
       _FM_LIST=(stale)
       AWK='false'
@@ -332,15 +332,15 @@ Describe 'T-LIB-FMLL: fm_load_list()'
     End
   End
 
-  Describe 'When: エッジケース'
-    It 'Then: [Edge] T-LIB-FMLL-04: 存在しないファイルは awk を起動せず空のリストで成功する'
+  Describe 'When: edge cases'
+    It 'Then: [Edge] T-LIB-FMLL-04: a nonexistent file succeeds with an empty list without starting awk'
       AWK='false'
       When call fm_load_list "${NAMING_TMPDIR}/absent.md" 'owns'
       The status should be success
       The value "${#_FM_LIST[@]}" should equal 0
     End
 
-    It 'Then: [Edge] T-LIB-FMLL-02: 未宣言キーは前回の出力を空にする'
+    It 'Then: [Edge] T-LIB-FMLL-02: an undeclared key empties the previous output'
       _given_stale_list
       When call fm_load_list "$_DOC" 'owns'
       The status should be success

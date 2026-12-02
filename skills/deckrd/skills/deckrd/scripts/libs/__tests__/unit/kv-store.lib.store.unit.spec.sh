@@ -19,8 +19,8 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 Describe "kv-store.lib.sh (store)"
 
   Describe "T-LIB-KSNK: _kv_normalize_key"
-    Describe "Given: 有効なキー名"
-      Describe "When: _kv_normalize_key を呼ぶ"
+    Describe "Given: a valid key name"
+      Describe "When: _kv_normalize_key is called"
         Parameters
           "name"
           "_key"
@@ -29,7 +29,7 @@ Describe "kv-store.lib.sh (store)"
           "_123"
         End
 
-        It "Then: [Normal] T-LIB-KSNK-01: '$1' は return 0 かつ正規化済みキーを返す"
+        It "Then: [Normal] T-LIB-KSNK-01: '$1' returns 0 and the normalized key"
           When call _kv_normalize_key "$1"
           The status should equal 0
           The output should equal "$1"
@@ -37,21 +37,21 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 前後に空白を含むキー名"
-      Describe "When: _kv_normalize_key を呼ぶ"
-        It "Then: [Normal] T-LIB-KSNK-02: ' name ' は return 0 かつ 'name' を返す"
+    Describe "Given: a key name with surrounding whitespace"
+      Describe "When: _kv_normalize_key is called"
+        It "Then: [Normal] T-LIB-KSNK-02: ' name ' returns 0 and 'name'"
           When call _kv_normalize_key " name "
           The status should equal 0
           The output should equal "name"
         End
 
-        It "Then: [Normal] T-LIB-KSNK-03: '  _key  ' は return 0 かつ '_key' を返す"
+        It "Then: [Normal] T-LIB-KSNK-03: '  _key  ' returns 0 and '_key'"
           When call _kv_normalize_key "  _key  "
           The status should equal 0
           The output should equal "_key"
         End
 
-        It "Then: [Normal] T-LIB-KSNK-04: $'\\tkey1\\t' は return 0 かつ 'key1' を返す"
+        It "Then: [Normal] T-LIB-KSNK-04: $'\\tkey1\\t' returns 0 and 'key1'"
           When call _kv_normalize_key $'\tkey1\t'
           The status should equal 0
           The output should equal "key1"
@@ -59,9 +59,9 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 無効なキー名 (空文字)"
-      Describe "When: _kv_normalize_key を呼ぶ"
-        It "Then: [Error] T-LIB-KSNK-05: 空文字は return 1 かつ 'must not be empty' を出力する"
+    Describe "Given: an invalid key name (empty string)"
+      Describe "When: _kv_normalize_key is called"
+        It "Then: [Error] T-LIB-KSNK-05: an empty string returns 1 and prints 'must not be empty'"
           When call _kv_normalize_key ""
           The status should equal 1
           The stderr should include "Error: _kv_normalize_key: key must not be empty"
@@ -69,8 +69,8 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 無効なキー名 (不正文字)"
-      Describe "When: _kv_normalize_key を呼ぶ"
+    Describe "Given: an invalid key name (invalid character)"
+      Describe "When: _kv_normalize_key is called"
         Parameters
           "my key"
           "my.key"
@@ -80,7 +80,7 @@ Describe "kv-store.lib.sh (store)"
           "my-key"
         End
 
-        It "Then: [Error] T-LIB-KSNK-06: '$1' は return 1 かつ 'invalid key' を出力する"
+        It "Then: [Error] T-LIB-KSNK-06: '$1' returns 1 and prints 'invalid key'"
           When call _kv_normalize_key "$1"
           The status should equal 1
           The stderr should include "Error: _kv_normalize_key: invalid key: '$1'"
@@ -90,50 +90,50 @@ Describe "kv-store.lib.sh (store)"
   End
 
   Describe "T-LIB-KSIN: kv_init"
-    Describe "Given: 複数キーのスキーマ"
-      Describe "When: kv_init を呼ぶ"
-        It "Then: [Normal] T-LIB-KSIN-01: スキーマが登録される"
+    Describe "Given: a schema with multiple keys"
+      Describe "When: kv_init is called"
+        It "Then: [Normal] T-LIB-KSIN-01: the schema is registered"
           kv_init "mystore" $'key1|val1\nkey2|val2'
           When call test -n "${_KV_SCHEMA[mystore]}"
           The status should equal 0
         End
 
-        It "Then: [Normal] T-LIB-KSIN-02: key1 のデフォルト値 val1 が設定される"
+        It "Then: [Normal] T-LIB-KSIN-02: the key1 default value val1 is set"
           kv_init "mystore" $'key1|val1\nkey2|val2'
           When call kv_get "mystore" "key1"
           The status should equal 0
           The output should equal "val1"
         End
 
-        It "Then: [Normal] T-LIB-KSIN-03: key2 のデフォルト値 val2 が設定される"
+        It "Then: [Normal] T-LIB-KSIN-03: the key2 default value val2 is set"
           kv_init "mystore" $'key1|val1\nkey2|val2'
           When call kv_get "mystore" "key2"
           The status should equal 0
           The output should equal "val2"
         End
 
-        It "Then: [Edge] T-LIB-KSIN-04: デフォルト値が空のキーは空文字になる"
+        It "Then: [Edge] T-LIB-KSIN-04: a key with an empty default value becomes an empty string"
           kv_init "emptystore" $'key1|\nkey2|default2'
           When call kv_get "emptystore" "key1"
           The status should equal 0
           The output should equal ""
         End
 
-        It "Then: [Edge] T-LIB-KSIN-05: スペースを含むデフォルト値がそのまま設定される"
+        It "Then: [Edge] T-LIB-KSIN-05: a default value with spaces is set as is"
           kv_init "space_store" "key1|hello world"
           When call kv_get "space_store" "key1"
           The status should equal 0
           The output should equal "hello world"
         End
 
-        It "Then: [Edge] T-LIB-KSIN-06: = を含むデフォルト値がそのまま設定される"
+        It "Then: [Edge] T-LIB-KSIN-06: a default value containing = is set as is"
           kv_init "eq_store" "key1|a=b"
           When call kv_get "eq_store" "key1"
           The status should equal 0
           The output should equal "a=b"
         End
 
-        It "Then: [Edge] T-LIB-KSIN-07: 前後に空白を含むキー名は normalize されてデフォルト値が設定される"
+        It "Then: [Edge] T-LIB-KSIN-07: a key name with surrounding whitespace is normalized and the default value is set"
           kv_init "trim_store" " key1 |val1"
           When call kv_get "trim_store" "key1"
           The status should equal 0
@@ -142,16 +142,16 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 1キーのみのスキーマ"
-      Describe "When: kv_init を呼ぶ"
-        It "Then: [Normal] T-LIB-KSIN-08: key1 にデフォルト値が設定される"
+    Describe "Given: a schema with only one key"
+      Describe "When: kv_init is called"
+        It "Then: [Normal] T-LIB-KSIN-08: the default value is set on key1"
           kv_init "onekey_store" "key1|val1"
           When call kv_get "onekey_store" "key1"
           The status should equal 0
           The output should equal "val1"
         End
 
-        It "Then: [Error] T-LIB-KSIN-09: スキーマ外キーは return 1 かつ 'Error: kv_get:' を出力する"
+        It "Then: [Error] T-LIB-KSIN-09: a key outside the schema returns 1 and prints 'Error: kv_get:'"
           kv_init "onekey_store2" "key1|val1"
           When call kv_get "onekey_store2" "other_key"
           The status should equal 1
@@ -160,15 +160,15 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 空スキーマ"
-      Describe "When: kv_init を呼ぶ"
-        It "Then: [Error] T-LIB-KSIN-10: 空スキーマは return 1 かつ stderr に Error: を出力する"
+    Describe "Given: an empty schema"
+      Describe "When: kv_init is called"
+        It "Then: [Error] T-LIB-KSIN-10: an empty schema returns 1 and prints Error: to stderr"
           When call kv_init "emptyschema_store" ""
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KSIN-11: 空スキーマはストアが登録されない"
+        It "Then: [Error] T-LIB-KSIN-11: an empty schema does not register a store"
           kv_init "emptyschema_store2" "" 2>/dev/null || true
           When call test -z "${_KV_SCHEMA[emptyschema_store2]+set}"
           The status should equal 0
@@ -176,9 +176,9 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 既存ストアを再初期化する"
-      Describe "When: kv_set 後に kv_init を呼ぶ"
-        It "Then: [Normal] T-LIB-KSIN-12: デフォルト値にリセットされる"
+    Describe "Given: an existing store is reinitialized"
+      Describe "When: kv_init is called after kv_set"
+        It "Then: [Normal] T-LIB-KSIN-12: it is reset to the default value"
           kv_init "second_init_store" "key1|original"
           kv_set "second_init_store" "key1" "modified"
           kv_init "second_init_store" "key1|original"
@@ -187,7 +187,7 @@ Describe "kv-store.lib.sh (store)"
           The output should equal "original"
         End
 
-        It "Then: [Normal] T-LIB-KSIN-13: スキーマが新しい内容に更新される"
+        It "Then: [Normal] T-LIB-KSIN-13: the schema is updated to the new content"
           kv_init "second_init_store2" "key1|val1"
           kv_init "second_init_store2" $'key1|new1\nkey2|new2'
           When call kv_get "second_init_store2" "key2"
@@ -197,8 +197,8 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 不正なキーを含むスキーマ"
-      Describe "When: kv_init を呼ぶ"
+    Describe "Given: a schema containing an invalid key"
+      Describe "When: kv_init is called"
         Parameters
           "my key|val"
           "my.key|val"
@@ -209,21 +209,21 @@ Describe "kv-store.lib.sh (store)"
           "|val"
         End
 
-        It "Then: [Error] T-LIB-KSIN-14: '$1' は return 1 かつ stderr に Error: を出力する"
+        It "Then: [Error] T-LIB-KSIN-14: '$1' returns 1 and prints Error: to stderr"
           When call kv_init "badkey_store" "$1"
           The status should equal 1
           The stderr should include "Error:"
         End
       End
 
-      Describe "When: kv_init を呼ぶ (複数キー中に 1 つ不正)"
-        It "Then: [Error] T-LIB-KSIN-15: 複数キー中に 1 つ不正があれば return 1 かつ stderr に Error: を出力する"
+      Describe "When: kv_init is called (one invalid among multiple keys)"
+        It "Then: [Error] T-LIB-KSIN-15: one invalid key among multiple keys returns 1 and prints Error: to stderr"
           When call kv_init "badkey_store_multi" $'valid_key|val1\nmy-key|val2'
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Edge] T-LIB-KSIN-16: 不正キーがあってもストアのスキーマは登録されない"
+        It "Then: [Edge] T-LIB-KSIN-16: the store schema is not registered even with an invalid key"
           kv_init "no_init_store" "bad.key|val" 2>/dev/null || true
           When call test -z "${_KV_SCHEMA[no_init_store]+set}"
           The status should equal 0
@@ -233,50 +233,50 @@ Describe "kv-store.lib.sh (store)"
   End
 
   Describe "T-LIB-KSGT: kv_get"
-    Describe "Given: 初期化済みストア"
+    Describe "Given: an initialized store"
       Before "kv_init 'get_store' $'name|alice\nage|30'"
 
-      Describe "When: kv_get を呼ぶ"
-        It "Then: [Normal] T-LIB-KSGT-01: デフォルト値が返る"
+      Describe "When: kv_get is called"
+        It "Then: [Normal] T-LIB-KSGT-01: the default value is returned"
           When call kv_get "get_store" "name"
           The status should equal 0
           The output should equal "alice"
         End
 
-        It "Then: [Normal] T-LIB-KSGT-02: kv_set 後の値が返る"
+        It "Then: [Normal] T-LIB-KSGT-02: the value after kv_set is returned"
           kv_set "get_store" "name" "bob"
           When call kv_get "get_store" "name"
           The status should equal 0
           The output should equal "bob"
         End
 
-        It "Then: [Error] T-LIB-KSGT-03: スキーマ外キーは return 1 かつ 'Error: kv_get:' を出力する"
+        It "Then: [Error] T-LIB-KSGT-03: a key outside the schema returns 1 and prints 'Error: kv_get:'"
           When call kv_get "get_store" "no_such_key"
           The status should equal 1
           The stderr should include "Error: kv_get:"
         End
 
-        It "Then: [Edge] T-LIB-KSGT-04: スペースを含む値がそのまま返る"
+        It "Then: [Edge] T-LIB-KSGT-04: a value with spaces is returned as is"
           kv_set "get_store" "name" "hello world"
           When call kv_get "get_store" "name"
           The status should equal 0
           The output should equal "hello world"
         End
 
-        It "Then: [Edge] T-LIB-KSGT-05: タブを含む値がそのまま返る"
+        It "Then: [Edge] T-LIB-KSGT-05: a value with tabs is returned as is"
           kv_set "get_store" "name" $'hello\tworld'
           When call kv_get "get_store" "name"
           The status should equal 0
           The output should equal $'hello\tworld'
         End
 
-        It "Then: [Error] T-LIB-KSGT-06: スキーマ外キーを kv_set すると return 1 かつ 'Error: kv_set:' を出力する"
+        It "Then: [Error] T-LIB-KSGT-06: kv_set on a key outside the schema returns 1 and prints 'Error: kv_set:'"
           When call kv_set "get_store" "extra_key" "extra_val"
           The status should equal 1
           The stderr should include "Error: kv_set:"
         End
 
-        It "Then: [Error] T-LIB-KSGT-07: スキーマ外キーを kv_get すると return 1 かつ 'Error: kv_get:' を出力する"
+        It "Then: [Error] T-LIB-KSGT-07: kv_get on a key outside the schema returns 1 and prints 'Error: kv_get:'"
           When call kv_get "get_store" "undefined_extra"
           The status should equal 1
           The stderr should include "Error: kv_get:"
@@ -284,15 +284,15 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: ストア未初期化の状態"
-      Describe "When: kv_get を呼ぶ"
-        It "Then: [Edge] T-LIB-KSGT-08: 未初期化ストアへの kv_get は return 0 かつ空文字を返す"
+    Describe "Given: the store is not initialized"
+      Describe "When: kv_get is called"
+        It "Then: [Edge] T-LIB-KSGT-08: kv_get on an uninitialized store returns 0 and an empty string"
           When call kv_get "uninit_get_store" "key1"
           The status should equal 0
           The output should equal ""
         End
 
-        It "Then: [Edge] T-LIB-KSGT-09: キー引数なしで kv_get を呼ぶと return 1 かつ 'Error:' を出力する"
+        It "Then: [Edge] T-LIB-KSGT-09: kv_get without a key argument returns 1 and prints 'Error:'"
           When call kv_get "uninit_get_store" ""
           The status should equal 1
           The stderr should include "Error:"
@@ -300,10 +300,10 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 前後に空白を含むキーを kv_get する"
+    Describe "Given: kv_get is called on a key with surrounding whitespace"
       Before "kv_init 'norm_get_store' $'name|alice\nage|30'"
 
-      Describe "When: kv_get を呼ぶ"
+      Describe "When: kv_get is called"
         Parameters
           " name "    "alice"
           "  name  " "alice"
@@ -311,7 +311,7 @@ Describe "kv-store.lib.sh (store)"
           " age "     "30"
         End
 
-        It "Then: [Normal] T-LIB-KSGT-10: '$1' が normalize されて正しい値が返る"
+        It "Then: [Normal] T-LIB-KSGT-10: '$1' is normalized and the correct value is returned"
           When call kv_get "norm_get_store" "$1"
           The status should equal 0
           The output should equal "$2"
@@ -319,10 +319,10 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 不正なキー名を kv_get する"
+    Describe "Given: kv_get is called on an invalid key name"
       Before "kv_init 'invalid_get_store' 'name|alice'"
 
-      Describe "When: kv_get を呼ぶ"
+      Describe "When: kv_get is called"
         Parameters
           "my-key"
           "1key"
@@ -330,7 +330,7 @@ Describe "kv-store.lib.sh (store)"
           "a/b"
         End
 
-        It "Then: [Error] T-LIB-KSGT-11: '$1' は return 1 かつ 'Error:' を出力する"
+        It "Then: [Error] T-LIB-KSGT-11: '$1' returns 1 and prints 'Error:'"
           When call kv_get "invalid_get_store" "$1"
           The status should equal 1
           The stderr should include "Error:"
@@ -340,52 +340,52 @@ Describe "kv-store.lib.sh (store)"
   End
 
   Describe "T-LIB-KSST: kv_set"
-    Describe "Given: 初期化済みストア"
+    Describe "Given: an initialized store"
       Before "kv_init 'set_store' $'name|alice\nage|30'"
 
-      Describe "When: kv_set を呼ぶ"
-        It "Then: [Error] T-LIB-KSST-01: スキーマ外の新規キーをセットすると return 1 かつ 'Error: kv_set:' を出力する"
+      Describe "When: kv_set is called"
+        It "Then: [Error] T-LIB-KSST-01: setting a new key outside the schema returns 1 and prints 'Error: kv_set:'"
           When call kv_set "set_store" "newkey" "newval"
           The status should equal 1
           The stderr should include "Error: kv_set:"
         End
 
-        It "Then: [Normal] T-LIB-KSST-02: 既存キーを上書きできる"
+        It "Then: [Normal] T-LIB-KSST-02: an existing key can be overwritten"
           kv_set "set_store" "name" "bob"
           When call kv_get "set_store" "name"
           The status should equal 0
           The output should equal "bob"
         End
 
-        It "Then: [Edge] T-LIB-KSST-03: 空文字をセットできる"
+        It "Then: [Edge] T-LIB-KSST-03: an empty string can be set"
           kv_set "set_store" "name" ""
           When call kv_get "set_store" "name"
           The status should equal 0
           The output should equal ""
         End
 
-        It "Then: [Edge] T-LIB-KSST-04: 値引数なしで呼ぶと空文字がセットされる"
+        It "Then: [Edge] T-LIB-KSST-04: calling without a value argument sets an empty string"
           kv_set "set_store" "name"
           When call kv_get "set_store" "name"
           The status should equal 0
           The output should equal ""
         End
 
-        It "Then: [Error] T-LIB-KSST-05: スキーマ外キーを kv_set すると return 1 かつ 'Error: kv_set:' を出力する"
+        It "Then: [Error] T-LIB-KSST-05: kv_set on a key outside the schema returns 1 and prints 'Error: kv_set:'"
           When call kv_set "set_store" "extra_for_all" "extra_val"
           The status should equal 1
           The stderr should include "Error: kv_set:"
         End
       End
 
-      Describe "When: 特殊文字を含む値を kv_set する"
+      Describe "When: kv_set is called with a value containing special characters"
         Parameters
           "twenty five"
           "a|b"
           "a=b"
         End
 
-        It "Then: [Edge] T-LIB-KSST-06: '$1' を含む値がセットできる"
+        It "Then: [Edge] T-LIB-KSST-06: a value containing '$1' can be set"
           kv_set "set_store" "age" "$1"
           When call kv_get "set_store" "age"
           The status should equal 0
@@ -394,14 +394,14 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: ストア未初期化の状態"
-      Describe "When: kv_set を呼ぶ"
-        It "Then: [Edge] T-LIB-KSST-07: 未初期化ストアへの kv_set は return 0 を返す"
+    Describe "Given: the store is not initialized"
+      Describe "When: kv_set is called"
+        It "Then: [Edge] T-LIB-KSST-07: kv_set on an uninitialized store returns 0"
           When call kv_set "uninit_set_store" "key1" "val"
           The status should equal 0
         End
 
-        It "Then: [Edge] T-LIB-KSST-08: キー引数なしで kv_set を呼ぶと return 1 かつ 'Error:' を出力する"
+        It "Then: [Edge] T-LIB-KSST-08: kv_set without a key argument returns 1 and prints 'Error:'"
           When call kv_set "uninit_set_store2" "" "val"
           The status should equal 1
           The stderr should include "Error:"
@@ -409,11 +409,11 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 前後に空白を含むキーを kv_set する"
+    Describe "Given: kv_set is called on a key with surrounding whitespace"
       Before "kv_init 'norm_set_store' 'name|alice'"
 
-      Describe "When: kv_set を呼ぶ"
-        It "Then: [Normal] T-LIB-KSST-09: ' name ' が normalize されて 'name' キーで値がセットされる"
+      Describe "When: kv_set is called"
+        It "Then: [Normal] T-LIB-KSST-09: ' name ' is normalized and the value is set under the 'name' key"
           kv_set "norm_set_store" " name " "bob"
           When call kv_get "norm_set_store" "name"
           The status should equal 0
@@ -422,17 +422,17 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 不正なキー名を kv_set する"
+    Describe "Given: kv_set is called on an invalid key name"
       Before "kv_init 'invalid_set_store' 'name|alice'"
 
-      Describe "When: kv_set を呼ぶ"
+      Describe "When: kv_set is called"
         Parameters
           "my-key"
           "1key"
           "my.key"
         End
 
-        It "Then: [Error] T-LIB-KSST-10: '$1' は return 1 かつ 'Error:' を出力する"
+        It "Then: [Error] T-LIB-KSST-10: '$1' returns 1 and prints 'Error:'"
           When call kv_set "invalid_set_store" "$1" "val"
           The status should equal 1
           The stderr should include "Error:"
@@ -442,32 +442,32 @@ Describe "kv-store.lib.sh (store)"
   End
 
   Describe "T-LIB-KSAL: kv_all"
-    Describe "Given: 複数キーを持つ初期化済みストア"
+    Describe "Given: an initialized store with multiple keys"
       Before "kv_init 'allstore' $'name|alice\ncity|tokyo'"
 
-      Describe "When: kv_all を呼ぶ"
-        It "Then: [Normal] T-LIB-KSAL-01: name=alice が出力に含まれる"
+      Describe "When: kv_all is called"
+        It "Then: [Normal] T-LIB-KSAL-01: name=alice is included in the output"
           When call kv_all "allstore"
           The status should equal 0
           The output should include "name=alice"
         End
 
-        It "Then: [Normal] T-LIB-KSAL-02: city=tokyo が出力に含まれる"
+        It "Then: [Normal] T-LIB-KSAL-02: city=tokyo is included in the output"
           When call kv_all "allstore"
           The status should equal 0
           The output should include "city=tokyo"
         End
       End
 
-      Describe "When: kv_set 後に kv_all を呼ぶ"
-        It "Then: [Normal] T-LIB-KSAL-03: 更新された name=bob が出力に含まれる"
+      Describe "When: kv_all is called after kv_set"
+        It "Then: [Normal] T-LIB-KSAL-03: the updated name=bob is included in the output"
           kv_set "allstore" "name" "bob"
           When call kv_all "allstore"
           The status should equal 0
           The output should include "name=bob"
         End
 
-        It "Then: [Normal] T-LIB-KSAL-04: 更新されていない city=tokyo は出力に含まれる"
+        It "Then: [Normal] T-LIB-KSAL-04: the unchanged city=tokyo is included in the output"
           kv_set "allstore" "name" "bob"
           When call kv_all "allstore"
           The status should equal 0
@@ -476,11 +476,11 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: = を含む値がセットされた状態"
+    Describe "Given: a value containing = is set"
       Before "kv_init 'eqval_store' 'key1|a=b'"
 
-      Describe "When: kv_all を呼ぶ"
-        It "Then: [Edge] T-LIB-KSAL-05: key1=a=b が出力に含まれる"
+      Describe "When: kv_all is called"
+        It "Then: [Edge] T-LIB-KSAL-05: key1=a=b is included in the output"
           When call kv_all "eqval_store"
           The status should equal 0
           The output should include "key1=a=b"
@@ -488,9 +488,9 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: ストア未初期化の状態"
-      Describe "When: kv_all を呼ぶ"
-        It "Then: [Edge] T-LIB-KSAL-06: return 0 かつ空出力になる"
+    Describe "Given: the store is not initialized"
+      Describe "When: kv_all is called"
+        It "Then: [Edge] T-LIB-KSAL-06: returns 0 and the output is empty"
           When call kv_all "uninit_all_store"
           The status should equal 0
           The lines of output should equal 0
@@ -500,9 +500,9 @@ Describe "kv-store.lib.sh (store)"
   End
 
   Describe "T-LIB-KSLD: kv_load"
-    Describe "Given: スキーマ未登録のストア"
-      Describe "When: kv_load を呼ぶ"
-        It "Then: [Error] T-LIB-KSLD-01: return 1 かつ stderr に 'Error: kv_load:' を出力する"
+    Describe "Given: a store with no registered schema"
+      Describe "When: kv_load is called"
+        It "Then: [Error] T-LIB-KSLD-01: returns 1 and prints 'Error: kv_load:' to stderr"
           When call kv_load "noschema_load_store" "/tmp/dummy"
           The status should equal 1
           The stderr should include "Error: kv_load:"
@@ -510,12 +510,12 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: ファイルが存在しない状態"
+    Describe "Given: the file does not exist"
       Before "setup_tmpdir; kv_init 'nofile_load_store' $'key1|default1\nkey2|default2'"
       After "teardown_tmpdir"
 
-      Describe "When: kv_load を呼ぶ (ファイルなし)"
-        It "Then: [Normal] T-LIB-KSLD-02: return 0 を返す"
+      Describe "When: kv_load is called (no file)"
+        It "Then: [Normal] T-LIB-KSLD-02: returns 0"
           When call kv_load "nofile_load_store" "${NAMING_TMPDIR}/nonexistent"
           The status should equal 0
         End
@@ -525,7 +525,7 @@ Describe "kv-store.lib.sh (store)"
           "key2"  "default2"
         End
 
-        It "Then: [Normal] T-LIB-KSLD-03: $1 がデフォルト値で初期化される"
+        It "Then: [Normal] T-LIB-KSLD-03: $1 is initialized with the default value"
           kv_load "nofile_load_store" "${NAMING_TMPDIR}/nonexistent"
           When call kv_get "nofile_load_store" "$1"
           The status should equal 0
@@ -534,17 +534,17 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 有効な JSON ファイルが存在する"
+    Describe "Given: a valid JSON file exists"
       Before "setup_tmpdir; kv_init 'valid_json_store' $'key1|default1\nkey2|default2'"
       After "teardown_tmpdir"
 
-      Describe "When: kv_load を呼ぶ"
+      Describe "When: kv_load is called"
         Parameters
           "key1"  "loaded1"
           "key2"  "loaded2"
         End
 
-        It "Then: [Normal] T-LIB-KSLD-04: $1 が JSON から読み込まれる"
+        It "Then: [Normal] T-LIB-KSLD-04: $1 is loaded from the JSON"
           printf '%s' '{"key1":"loaded1","key2":"loaded2"}' > "${NAMING_TMPDIR}/valid.kv"
           kv_load "valid_json_store" "${NAMING_TMPDIR}/valid"
           When call kv_get "valid_json_store" "$1"
@@ -553,8 +553,8 @@ Describe "kv-store.lib.sh (store)"
         End
       End
 
-      Describe "When: kv_load を呼ぶ (部分的な JSON)"
-        It "Then: [Normal] T-LIB-KSLD-05: JSON に存在しないキーはデフォルト値になる"
+      Describe "When: kv_load is called (partial JSON)"
+        It "Then: [Normal] T-LIB-KSLD-05: a key missing from the JSON gets the default value"
           printf '%s' '{"key1":"only_key1"}' > "${NAMING_TMPDIR}/partial.kv"
           kv_load "valid_json_store" "${NAMING_TMPDIR}/partial"
           When call kv_get "valid_json_store" "key2"
@@ -564,19 +564,19 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 無効な JSON ファイルが存在する"
+    Describe "Given: an invalid JSON file exists"
       Before "setup_tmpdir; kv_init 'invalid_json_store' $'key1|default1'"
       After "teardown_tmpdir"
 
-      Describe "When: kv_load を呼ぶ"
-        It "Then: [Error] T-LIB-KSLD-06: return 1 を返す"
+      Describe "When: kv_load is called"
+        It "Then: [Error] T-LIB-KSLD-06: returns 1"
           printf '%s' 'this is not json' > "${NAMING_TMPDIR}/broken.kv"
           When call kv_load "invalid_json_store" "${NAMING_TMPDIR}/broken"
           The status should equal 1
           The stderr should include "Error: kv_load:"
         End
 
-        It "Then: [Error] T-LIB-KSLD-07: stdout に 'Error: kv_load:' を出力する"
+        It "Then: [Error] T-LIB-KSLD-07: prints 'Error: kv_load:' to stdout"
           printf '%s' 'this is not json' > "${NAMING_TMPDIR}/broken.kv"
           When call kv_load "invalid_json_store" "${NAMING_TMPDIR}/broken"
           The status should equal 1
@@ -585,12 +585,12 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 空 JSON {} のファイルが存在する"
+    Describe "Given: a file with empty JSON {} exists"
       Before "setup_tmpdir; kv_init 'emptyjson_load_store' $'key1|def1\nkey2|def2'"
       After "teardown_tmpdir"
 
-      Describe "When: kv_load を呼ぶ"
-        It "Then: [Edge] T-LIB-KSLD-08: return 0 を返す"
+      Describe "When: kv_load is called"
+        It "Then: [Edge] T-LIB-KSLD-08: returns 0"
           printf '%s' '{}' > "${NAMING_TMPDIR}/empty.kv"
           When call kv_load "emptyjson_load_store" "${NAMING_TMPDIR}/empty"
           The status should equal 0
@@ -601,7 +601,7 @@ Describe "kv-store.lib.sh (store)"
           "key2"  "def2"
         End
 
-        It "Then: [Edge] T-LIB-KSLD-09: $1 はデフォルト値になる"
+        It "Then: [Edge] T-LIB-KSLD-09: $1 gets the default value"
           printf '%s' '{}' > "${NAMING_TMPDIR}/empty.kv"
           kv_load "emptyjson_load_store" "${NAMING_TMPDIR}/empty"
           When call kv_get "emptyjson_load_store" "$1"
@@ -611,17 +611,17 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 特殊文字を含む値の JSON ファイルが存在する"
+    Describe "Given: a JSON file with values containing special characters exists"
       Before "setup_tmpdir; kv_init 'special_load_store' $'key1|default\nkey2|default'"
       After "teardown_tmpdir"
 
-      Describe "When: 特殊文字を含む値のファイルを kv_load する"
+      Describe "When: kv_load is called on a file with values containing special characters"
         Parameters
           "key1"  "hello world"  "space"
           "key2"  "a=b=c"        "eq"
         End
 
-        It "Then: [Edge] T-LIB-KSLD-10: '$2' を含む値が正しく読み込まれる"
+        It "Then: [Edge] T-LIB-KSLD-10: a value containing '$2' is loaded correctly"
           printf '%s' "{\"$1\":\"$2\"}" > "${NAMING_TMPDIR}/$3.kv"
           kv_load "special_load_store" "${NAMING_TMPDIR}/$3"
           When call kv_get "special_load_store" "$1"
@@ -631,12 +631,12 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: スキーマ外キーを含む JSON ファイルが存在する"
+    Describe "Given: a JSON file with a key outside the schema exists"
       Before "setup_tmpdir; kv_init 'extra_key_store' $'key1|default1\nkey2|default2'"
       After "teardown_tmpdir"
 
-      Describe "When: kv_load を呼ぶ"
-        It "Then: [Error] T-LIB-KSLD-11: return 1 かつ stderr に 'Error:' を出力する"
+      Describe "When: kv_load is called"
+        It "Then: [Error] T-LIB-KSLD-11: returns 1 and prints 'Error:' to stderr"
           printf '%s' '{"key1":"v1","key2":"v2","unknown":"x"}' > "${NAMING_TMPDIR}/extra.kv"
           When call kv_load "extra_key_store" "${NAMING_TMPDIR}/extra"
           The status should equal 1
@@ -647,9 +647,9 @@ Describe "kv-store.lib.sh (store)"
   End
 
   Describe "T-LIB-KSSV: kv_save"
-    Describe "Given: スキーマ未登録のストア"
-      Describe "When: kv_save を呼ぶ"
-        It "Then: [Error] T-LIB-KSSV-01: return 1 かつ stderr に 'Error: kv_save:' を出力する"
+    Describe "Given: a store with no registered schema"
+      Describe "When: kv_save is called"
+        It "Then: [Error] T-LIB-KSSV-01: returns 1 and prints 'Error: kv_save:' to stderr"
           When call kv_save "noschema_save_store" "/tmp/dummy"
           The status should equal 1
           The stderr should include "Error: kv_save:"
@@ -657,25 +657,25 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: データがセットされた状態"
+    Describe "Given: data is set"
       Before "setup_tmpdir; kv_init 'unit_save_store' $'key1|v1\nkey2|v2'"
       After "teardown_tmpdir"
 
-      Describe "When: kv_save を呼ぶ"
-        It "Then: [Normal] T-LIB-KSSV-02: return 0 を返す"
+      Describe "When: kv_save is called"
+        It "Then: [Normal] T-LIB-KSSV-02: returns 0"
           kv_set "unit_save_store" "key1" "saved_val"
           When call kv_save "unit_save_store" "${NAMING_TMPDIR}/save_test"
           The status should equal 0
         End
 
-        It "Then: [Normal] T-LIB-KSSV-03: ファイルが作成される"
+        It "Then: [Normal] T-LIB-KSSV-03: the file is created"
           kv_set "unit_save_store" "key1" "saved_val"
           kv_save "unit_save_store" "${NAMING_TMPDIR}/save_file"
           When call test -f "${NAMING_TMPDIR}/save_file.kv"
           The status should equal 0
         End
 
-        It "Then: [Normal] T-LIB-KSSV-04: kv_load で key1 の値が復元できる (round-trip  )"
+        It "Then: [Normal] T-LIB-KSSV-04: the key1 value can be restored by kv_load (round-trip  )"
           kv_set "unit_save_store" "key1" "roundtrip_val"
           kv_save "unit_save_store" "${NAMING_TMPDIR}/rt"
           kv_init "unit_save_store" $'key1|v1\nkey2|v2'
@@ -687,18 +687,18 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
-    Describe "Given: 特殊文字を含む値がセットされた状態"
+    Describe "Given: values with special characters are set"
       Before "setup_tmpdir; kv_init 'special_save_store' $'key1|default'"
       After "teardown_tmpdir"
 
-      Describe "When: 特殊文字を含む値を kv_save / kv_load する"
+      Describe "When: kv_save / kv_load is called with a value containing special characters"
         Parameters
           "hello world"  "sp_space"
           "a=b"          "sp_eq"
           "a|b"          "sp_pipe"
         End
 
-        It "Then: [Edge] T-LIB-KSSV-05: round-trip 後に '$1' を含む値が正しく復元できる"
+        It "Then: [Edge] T-LIB-KSSV-05: after the round trip, a value containing '$1' is restored correctly"
           kv_set "special_save_store" "key1" "$1"
           kv_save "special_save_store" "${NAMING_TMPDIR}/$2"
           kv_init "special_save_store" $'key1|default'

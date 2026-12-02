@@ -113,7 +113,7 @@ Describe "asset-diff.lib.sh"
     Before "setup_tmpdir"
     After "teardown_tmpdir"
 
-    Describe "Given: 入れ子のソースディレクトリに非ソート順でファイルを作成した"
+    Describe "Given: files were created in a nested source directory in unsorted order"
       setup_nested() {
         put_file "${NAMING_TMPDIR}/src" "z.md" "z"
         put_file "${NAMING_TMPDIR}/src" "a.md" "a"
@@ -121,8 +121,8 @@ Describe "asset-diff.lib.sh"
       }
       Before "setup_nested"
 
-      Describe "When: _list_all_files を呼ぶ"
-        It "Then: [Normal] T-LIB-LALF-01: 再帰的に相対パスをソートして出力する"
+      Describe "When: _list_all_files is called"
+        It "Then: [Normal] T-LIB-LALF-01: prints relative paths recursively, sorted"
           When call _list_all_files "${NAMING_TMPDIR}/src"
           The status should equal 0
           The output should equal "$(printf '%s\n' a.md rules/b.md z.md)"
@@ -130,14 +130,14 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリに dotfile だけが存在する"
+    Describe "Given: only a dotfile exists in the source directory"
       setup_dotfile_only() {
         put_file "${NAMING_TMPDIR}/src" ".gitignore.org" "ignore"
       }
       Before "setup_dotfile_only"
 
-      Describe "When: _list_all_files を呼ぶ"
-        It "Then: [Normal] T-LIB-LALF-02: dotfile も出力する"
+      Describe "When: _list_all_files is called"
+        It "Then: [Normal] T-LIB-LALF-02: prints dotfiles too"
           When call _list_all_files "${NAMING_TMPDIR}/src"
           The status should equal 0
           The output should equal ".gitignore.org"
@@ -145,9 +145,9 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリが存在しない"
-      Describe "When: _list_all_files を呼ぶ"
-        It "Then: [Error] T-LIB-LALF-03: 何も出力せず status 0 で終わる"
+    Describe "Given: the source directory does not exist"
+      Describe "When: _list_all_files is called"
+        It "Then: [Error] T-LIB-LALF-03: prints nothing and ends with status 0"
           When call _list_all_files "${NAMING_TMPDIR}/no-such-src"
           The status should equal 0
           The output should equal ""
@@ -156,14 +156,14 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリが空"
+    Describe "Given: the source directory is empty"
       setup_empty_src() {
         mkdir -p "${NAMING_TMPDIR}/src"
       }
       Before "setup_empty_src"
 
-      Describe "When: _list_all_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LALF-04: 何も出力しない"
+      Describe "When: _list_all_files is called"
+        It "Then: [Edge] T-LIB-LALF-04: prints nothing"
           When call _list_all_files "${NAMING_TMPDIR}/src"
           The status should equal 0
           The output should equal ""
@@ -171,14 +171,14 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリに空のサブディレクトリだけが存在する"
+    Describe "Given: only an empty subdirectory exists in the source directory"
       setup_empty_subdir() {
         mkdir -p "${NAMING_TMPDIR}/src/rules"
       }
       Before "setup_empty_subdir"
 
-      Describe "When: _list_all_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LALF-05: ディレクトリは出力しない"
+      Describe "When: _list_all_files is called"
+        It "Then: [Edge] T-LIB-LALF-05: does not print directories"
           When call _list_all_files "${NAMING_TMPDIR}/src"
           The status should equal 0
           The output should equal ""
@@ -186,14 +186,14 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリにファイルがあり、パスを末尾スラッシュ付きで渡す"
+    Describe "Given: the source directory has a file, and the path is given with a trailing slash"
       setup_single_file() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "a"
       }
       Before "setup_single_file"
 
-      Describe "When: _list_all_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LALF-06: 先頭に / のない相対パスを出力する"
+      Describe "When: _list_all_files is called"
+        It "Then: [Edge] T-LIB-LALF-06: prints relative paths without a leading /"
           When call _list_all_files "${NAMING_TMPDIR}/src/"
           The status should equal 0
           The output should equal "a.md"
@@ -201,7 +201,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリにファイルがあり、パスを \ 区切りと末尾 \ 付きで渡す"
+    Describe "Given: the source directory has a file, and the path is given with backslash separators and a trailing backslash"
       setup_backslash_src() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "a"
         put_file "${NAMING_TMPDIR}/src/rules" "b.md" "b"
@@ -209,8 +209,8 @@ Describe "asset-diff.lib.sh"
       }
       Before "setup_backslash_src"
 
-      Describe "When: _list_all_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LALF-07: / 区切りの相対パスを出力する"
+      Describe "When: _list_all_files is called"
+        It "Then: [Edge] T-LIB-LALF-07: prints relative paths separated by /"
           When call _list_all_files "${bs}\\src\\"
           The status should equal 0
           The output should equal "$(printf '%s\n' a.md rules/b.md)"
@@ -218,7 +218,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: find が \ を含む相対パスを出力する"
+    Describe "Given: find prints a relative path containing a backslash"
       # Helper: create the empty src dir the -d guard requires
       setup_empty_src_for_stub() {
         mkdir -p "${NAMING_TMPDIR}/src"
@@ -230,8 +230,8 @@ Describe "asset-diff.lib.sh"
         printf '%s\n' './sub/a\b.md' './z.md'
       }
 
-      Describe "When: _list_all_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LALF-08: \ を / に正規化して出力する"
+      Describe "When: _list_all_files is called"
+        It "Then: [Edge] T-LIB-LALF-08: normalizes \ to / in the output"
           When call _list_all_files "${NAMING_TMPDIR}/src"
           The status should equal 0
           The output should equal "$(printf '%s\n' sub/a/b.md z.md)"
@@ -244,15 +244,15 @@ Describe "asset-diff.lib.sh"
     BeforeEach "setup_tmpdir"
     AfterEach "teardown_tmpdir"
 
-    Describe "Given: ソースに入れ子ディレクトリとトップレベルのファイルがあり配置先が未作成"
+    Describe "Given: the source has nested directories and a top-level file, and the destination does not exist"
       setup_nested_and_top_src() {
         put_file "${NAMING_TMPDIR}/src/rules" "a.md" "A"
         put_file "${NAMING_TMPDIR}/src" "top.md" "T"
       }
       BeforeEach "setup_nested_and_top_src"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Normal] T-LIB-LAF-01: 全ファイルを src_rel として列挙順に出力する"
+      Describe "When: list_asset_files is called"
+        It "Then: [Normal] T-LIB-LAF-01: prints all files as src_rel in listing order"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "$(printf '%s\n' rules/a.md top.md)"
@@ -261,14 +261,14 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースに .org 付き dotfile があり配置先が未作成"
+    Describe "Given: the source has a dotfile with .org and the destination does not exist"
       setup_org_src() {
         put_file "${NAMING_TMPDIR}/src/rules" ".gitignore.org" "ignored"
       }
       BeforeEach "setup_org_src"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Normal] T-LIB-LAF-02: .org を残したソース相対パスを出力する"
+      Describe "When: list_asset_files is called"
+        It "Then: [Normal] T-LIB-LAF-02: prints the source relative path keeping .org"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "rules/.gitignore.org"
@@ -276,7 +276,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先に古く内容が違う同名ファイルが既存"
+    Describe "Given: an older file with the same name and different content exists at the destination"
       setup_dest_outdated() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "new"
         put_file "${NAMING_TMPDIR}/dest" "a.md" "old"
@@ -284,8 +284,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_outdated"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Normal] T-LIB-LAF-03: src_rel を出力し配置先ファイルは変えない"
+      Describe "When: list_asset_files is called"
+        It "Then: [Normal] T-LIB-LAF-03: prints src_rel and leaves the destination file unchanged"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "a.md"
@@ -294,7 +294,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先にソースより新しく内容が同じ同名ファイルが既存"
+    Describe "Given: a file with the same name, newer than the source and with the same content, exists at the destination"
       setup_dest_up_to_date() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "same"
         make_old "${NAMING_TMPDIR}/src/a.md"
@@ -302,8 +302,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_up_to_date"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Normal] T-LIB-LAF-04: 配置済みで最新なので何も出力しない"
+      Describe "When: list_asset_files is called"
+        It "Then: [Normal] T-LIB-LAF-04: prints nothing because the file is already placed and up to date"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -311,9 +311,9 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリが存在しない"
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Error] T-LIB-LAF-05: 何も出力せず status 0 で終わる"
+    Describe "Given: the source directory does not exist"
+      Describe "When: list_asset_files is called"
+        It "Then: [Error] T-LIB-LAF-05: prints nothing and ends with status 0"
           When call list_asset_files "${NAMING_TMPDIR}/missing" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -322,7 +322,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先にソースより新しく内容が違う同名ファイル (ユーザー編集) が既存"
+    Describe "Given: a file with the same name, newer than the source and with different content (user edit), exists at the destination"
       setup_dest_user_edited() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "upstream"
         make_old "${NAMING_TMPDIR}/src/a.md"
@@ -330,8 +330,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_user_edited"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-06: ユーザー編集とみなし何も出力せず配置先を変えない"
+      Describe "When: list_asset_files is called"
+        It "Then: [Edge] T-LIB-LAF-06: treats it as a user edit, prints nothing, and leaves the destination unchanged"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -340,7 +340,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先にソースより古く内容が同じ同名ファイルが既存"
+    Describe "Given: a file with the same name, older than the source and with the same content, exists at the destination"
       setup_dest_old_same() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "same"
         put_file "${NAMING_TMPDIR}/dest" "a.md" "same"
@@ -348,8 +348,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_old_same"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-07: 内容が同じなので何も出力しない"
+      Describe "When: list_asset_files is called"
+        It "Then: [Edge] T-LIB-LAF-07: prints nothing because the content is the same"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -357,7 +357,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先に keep 対象の古く内容が違うファイルが既存"
+    Describe "Given: an older file with different content that matches a keep pattern exists at the destination"
       setup_dest_keep_outdated() {
         put_file "${NAMING_TMPDIR}/src/rules" ".gitignore.org" "upstream"
         put_file "${NAMING_TMPDIR}/dest/rules" ".gitignore" "user"
@@ -365,8 +365,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_keep_outdated"
 
-      Describe "When: keep パターン '*/.gitignore' を渡して list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-08: keep 対象は何も出力せず配置先を変えない"
+      Describe "When: list_asset_files is called with the keep pattern '*/.gitignore'"
+        It "Then: [Edge] T-LIB-LAF-08: prints nothing for keep matches and leaves the destination unchanged"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" '*/.gitignore'
           The status should equal 0
           The output should equal ""
@@ -375,14 +375,14 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースに keep 対象の dotfile があり配置先が未作成"
+    Describe "Given: the source has a dotfile that matches a keep pattern and the destination does not exist"
       setup_keep_src_only() {
         put_file "${NAMING_TMPDIR}/src/rules" ".gitignore.org" "upstream"
       }
       BeforeEach "setup_keep_src_only"
 
-      Describe "When: keep パターン '*/.gitignore' を渡して list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-09: 未配置なので keep 対象でも src_rel を出力する"
+      Describe "When: list_asset_files is called with the keep pattern '*/.gitignore'"
+        It "Then: [Edge] T-LIB-LAF-09: prints src_rel even for a keep match because it is not yet placed"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" '*/.gitignore'
           The status should equal 0
           The output should equal "rules/.gitignore.org"
@@ -390,7 +390,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先が存在しないターゲットを指すシンボリックリンク (dangling)"
+    Describe "Given: the destination is a symlink to a nonexistent target (dangling)"
       Skip if "dangling symlinks are not supported on this host" dangling_symlink_unsupported
       setup_dest_dangling_symlink() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
@@ -398,8 +398,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_dangling_symlink"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-10: 配置済みとみなし何も出力せずシンボリックリンクを維持する"
+      Describe "When: list_asset_files is called"
+        It "Then: [Edge] T-LIB-LAF-10: treats it as placed, prints nothing, and keeps the symlink"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -410,7 +410,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先がプロジェクト外の古く内容が違うファイルを指すシンボリックリンク"
+    Describe "Given: the destination is a symlink to an older file outside the project with different content"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_dest_symlink_outdated() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "NEW"
@@ -420,8 +420,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_symlink_outdated"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Normal] T-LIB-LAF-11: リンク先が古く内容が違っても配置済みとみなし何も出力しない"
+      Describe "When: list_asset_files is called"
+        It "Then: [Normal] T-LIB-LAF-11: treats it as placed and prints nothing even if the link target is older and differs"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -433,7 +433,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先が自分自身を指すシンボリックリンク (ループ)"
+    Describe "Given: the destination is a symlink pointing to itself (loop)"
       Skip if "dangling symlinks are not supported on this host" dangling_symlink_unsupported
       setup_dest_symlink_loop() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "NEW"
@@ -441,9 +441,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_symlink_loop"
 
-      Describe "When: list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called"
         # Characterization: passes before the symlink guard; RED confirmed by dropping `! -L` from the existence check.
-        It "Then: [Error] T-LIB-LAF-12: ループしたリンクも配置済みとみなし何も出力しない"
+        It "Then: [Error] T-LIB-LAF-12: treats a looping link as placed and prints nothing"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -453,14 +453,14 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースに入れ子のファイルがあり配置先ディレクトリが未作成"
+    Describe "Given: the source has a nested file and the destination directory does not exist"
       setup_nested_src_no_dest() {
         put_file "${NAMING_TMPDIR}/src/rules" "a.md" "A"
       }
       BeforeEach "setup_nested_src_no_dest"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-13: src_rel を出力するが配置先ディレクトリを作らない"
+      Describe "When: list_asset_files is called"
+        It "Then: [Edge] T-LIB-LAF-13: prints src_rel but does not create the destination directory"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "rules/a.md"
@@ -469,7 +469,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置済みと未配置のファイルがあり、src/dest を \ 区切りと末尾区切り付きで渡す"
+    Describe "Given: there are placed and unplaced files, and src/dest are given with \ separators and a trailing separator"
       setup_backslash_src_dest() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
         put_file "${NAMING_TMPDIR}/src/rules" "b.md" "B"
@@ -479,8 +479,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_backslash_src_dest"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-14: 配置先を正しく解決し未配置の src_rel だけを出力する"
+      Describe "When: list_asset_files is called"
+        It "Then: [Edge] T-LIB-LAF-14: resolves the destination correctly and prints only the unplaced src_rel"
           When call list_asset_files "${bs}\\src\\" "${bs}\\dest\\"
           The status should equal 0
           The output should equal "rules/b.md"
@@ -489,14 +489,14 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリが空で配置先が未作成"
+    Describe "Given: the source directory is empty and the destination does not exist"
       setup_empty_src_no_dest() {
         mkdir -p "${NAMING_TMPDIR}/src"
       }
       BeforeEach "setup_empty_src_no_dest"
 
-      Describe "When: list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-15: 何も出力しない"
+      Describe "When: list_asset_files is called"
+        It "Then: [Edge] T-LIB-LAF-15: prints nothing"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -504,7 +504,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: トップと入れ子の .gitignore と my.gitignore が古く内容が違う状態で配置済み"
+    Describe "Given: top-level and nested .gitignore and my.gitignore are placed, older and with different content"
       setup_dest_gitignores_outdated() {
         put_file "${NAMING_TMPDIR}/src" ".gitignore.org" "up1"
         put_file "${NAMING_TMPDIR}/src/rules" ".gitignore.org" "up2"
@@ -518,10 +518,10 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_gitignores_outdated"
 
-      Describe "When: ASSET_KEEP_PATTERNS を渡して list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with ASSET_KEEP_PATTERNS"
         # Boundary: `.gitignore` at the top level and at any depth is kept;
         # `my.gitignore` only ends in `.gitignore`, so it must still be reported.
-        It "Then: [Edge] T-LIB-LAF-16: 任意の深さの .gitignore だけを除外し my.gitignore は出力する"
+        It "Then: [Edge] T-LIB-LAF-16: excludes only .gitignore at any depth and prints my.gitignore"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal "my.gitignore"
@@ -532,7 +532,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースにトップと入れ子の .gitignore.org があり配置先に .gitignore が無い"
+    Describe "Given: the source has top-level and nested .gitignore.org and the destination has no .gitignore"
       setup_dest_gitignores_missing() {
         put_file "${NAMING_TMPDIR}/src" ".gitignore.org" "up1"
         put_file "${NAMING_TMPDIR}/src/rules" ".gitignore.org" "up2"
@@ -540,10 +540,10 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_gitignores_missing"
 
-      Describe "When: ASSET_KEEP_PATTERNS を渡して list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with ASSET_KEEP_PATTERNS"
         # Differs from T-LIB-LAF-09 (nested only, pattern '*/.gitignore', no dest dir):
         # covers the top-level `.gitignore` with the real ASSET_KEEP_PATTERNS and an existing dest dir.
-        It "Then: [Edge] T-LIB-LAF-17: 未配置の保護ファイルは .gitignore.org と rules/.gitignore.org を出力する"
+        It "Then: [Edge] T-LIB-LAF-17: prints .gitignore.org and rules/.gitignore.org for unplaced protected files"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The line 1 of output should equal ".gitignore.org"
@@ -555,7 +555,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先にソースより新しく内容が同じ同名ファイルが既存 (--force 検証)"
+    Describe "Given: a file with the same name, newer than the source and with the same content, exists at the destination (--force check)"
       setup_force_dest_up_to_date() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
         make_old "${NAMING_TMPDIR}/src/a.md"
@@ -563,18 +563,18 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_force_dest_up_to_date"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force"
         # Differs from T-LIB-LAF-04: --force ignores dest mtime and content.
-        It "Then: [Normal] T-LIB-LAF-18: 配置済みで最新でも src_rel を出力する"
+        It "Then: [Normal] T-LIB-LAF-18: prints src_rel even if placed and up to date"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "a.md"
         End
       End
 
-      Describe "When: --force を 3 番目の引数に置いて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force as the third argument"
         # Differs from T-LIB-LAF-18: --force is recognized only as $1; elsewhere it does not enable force mode.
-        It "Then: [Edge] T-LIB-LAF-19: 強制モードにならず何も出力しない"
+        It "Then: [Edge] T-LIB-LAF-19: does not enter force mode and prints nothing"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" --force
           The status should equal 0
           The output should equal ""
@@ -582,7 +582,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先にソースより新しく内容が違う同名ファイル (ユーザー編集) が既存 (強制モード)"
+    Describe "Given: a file with the same name, newer than the source and with different content (user edit), exists at the destination (force mode)"
       setup_force_dest_user_edited() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "upstream"
         make_old "${NAMING_TMPDIR}/src/a.md"
@@ -590,9 +590,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_force_dest_user_edited"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force"
         # Differs from T-LIB-LAF-06: --force reports user-edited files too.
-        It "Then: [Normal] T-LIB-LAF-20: ユーザー編集済みでも src_rel を出力し配置先を変えない"
+        It "Then: [Normal] T-LIB-LAF-20: prints src_rel even if user-edited and leaves the destination unchanged"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "a.md"
@@ -601,7 +601,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先がプロジェクト外のファイルを指すシンボリックリンク (強制モード)"
+    Describe "Given: the destination is a symlink to a file outside the project (force mode)"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_force_dest_symlink() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "NEW"
@@ -610,10 +610,10 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_force_dest_symlink"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force"
         # Differs from T-LIB-LAF-11: --force ignores the symlink check.
         # Characterization: passes before the symlink guard; RED confirmed by disabling the --force branch.
-        It "Then: [Edge] T-LIB-LAF-21: 強制モードではリンクでも src_rel を出力し配置先を変えない"
+        It "Then: [Edge] T-LIB-LAF-21: in force mode, prints src_rel even for a link and leaves the destination unchanged"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "a.md"
@@ -623,9 +623,9 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリが存在しない (強制モード)"
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
-        It "Then: [Error] T-LIB-LAF-22: 何も出力せず status 0 で終わり配置先を作らない"
+    Describe "Given: the source directory does not exist (force mode)"
+      Describe "When: list_asset_files is called with --force"
+        It "Then: [Error] T-LIB-LAF-22: prints nothing, ends with status 0, and does not create the destination"
           When call list_asset_files --force "${NAMING_TMPDIR}/missing" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -635,16 +635,16 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先に keep 対象の .gitignore が既存 (強制モード)"
+    Describe "Given: a .gitignore that matches a keep pattern exists at the destination (force mode)"
       setup_force_dest_keep_exists() {
         put_file "${NAMING_TMPDIR}/src" ".gitignore.org" "upstream"
         put_file "${NAMING_TMPDIR}/dest" ".gitignore" "user"
       }
       BeforeEach "setup_force_dest_keep_exists"
 
-      Describe "When: --force と ASSET_KEEP_PATTERNS を渡して list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force and ASSET_KEEP_PATTERNS"
         # Differs from T-LIB-LAF-08: --force ignores keep patterns.
-        It "Then: [Edge] T-LIB-LAF-23: keep 対象でも .gitignore.org を出力し配置先を変えない"
+        It "Then: [Edge] T-LIB-LAF-23: prints .gitignore.org even for a keep match and leaves the destination unchanged"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal ".gitignore.org"
@@ -653,7 +653,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 未配置・入れ子・配置済みのファイルが混在する (強制モード)"
+    Describe "Given: unplaced, nested and placed files are mixed (force mode)"
       setup_force_mixed() {
         put_file "${NAMING_TMPDIR}/src" "b.md" "B"
         put_file "${NAMING_TMPDIR}/src" "Z.md" "Z"
@@ -664,8 +664,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_force_mixed"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-24: 全ファイルを byte-sorted で出力し配置先ディレクトリを作らない"
+      Describe "When: list_asset_files is called with --force"
+        It "Then: [Edge] T-LIB-LAF-24: prints all files byte-sorted and does not create the destination directory"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "$(printf '%s\n' Z.md a.md b.md rules/c.md)"
@@ -674,14 +674,14 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリが空で配置先が未作成 (強制モード)"
+    Describe "Given: the source directory is empty and the destination does not exist (force mode)"
       setup_force_empty_src() {
         mkdir -p "${NAMING_TMPDIR}/src"
       }
       BeforeEach "setup_force_empty_src"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-25: 何も出力せず status 0 で終わる"
+      Describe "When: list_asset_files is called with --force"
+        It "Then: [Edge] T-LIB-LAF-25: prints nothing and ends with status 0"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -689,15 +689,15 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースにトップレベルと入れ子のファイルがあり配置先が未作成 (未配置モード)"
+    Describe "Given: the source has top-level and nested files and the destination does not exist (missing-only mode)"
       setup_missing_only_no_dest() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
         put_file "${NAMING_TMPDIR}/src/sub" "b.md" "B"
       }
       BeforeEach "setup_missing_only_no_dest"
 
-      Describe "When: --missing-only を付けて list_asset_files を呼ぶ"
-        It "Then: [Normal] T-LIB-LAF-26: 全ファイルを src_rel として出力し配置先ディレクトリを作らない"
+      Describe "When: list_asset_files is called with --missing-only"
+        It "Then: [Normal] T-LIB-LAF-26: prints all files as src_rel and does not create the destination directory"
           When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "$(printf '%s\n' a.md sub/b.md)"
@@ -706,7 +706,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先に古く内容が違う同名ファイルが既存 (未配置モード)"
+    Describe "Given: an older file with the same name and different content exists at the destination (missing-only mode)"
       setup_missing_only_dest_outdated() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "new"
         put_file "${NAMING_TMPDIR}/dest" "a.md" "old"
@@ -714,9 +714,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_missing_only_dest_outdated"
 
-      Describe "When: --missing-only を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --missing-only"
         # Differs from T-LIB-LAF-03: --missing-only ignores dest mtime and content.
-        It "Then: [Normal] T-LIB-LAF-27: 配置済みなので何も出力せず配置先の内容と mtime を変えない"
+        It "Then: [Normal] T-LIB-LAF-27: prints nothing because it is placed and leaves the destination content and mtime unchanged"
           When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -726,9 +726,9 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリが存在しない (未配置モード)"
-      Describe "When: --missing-only を付けて list_asset_files を呼ぶ"
-        It "Then: [Error] T-LIB-LAF-28: 何も出力せず status 0 で終わり配置先を作らない"
+    Describe "Given: the source directory does not exist (missing-only mode)"
+      Describe "When: list_asset_files is called with --missing-only"
+        It "Then: [Error] T-LIB-LAF-28: prints nothing, ends with status 0, and does not create the destination"
           When call list_asset_files --missing-only "${NAMING_TMPDIR}/missing" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -738,7 +738,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置済みと未配置のファイルが入れ子・.org 付きで混在する (未配置モード)"
+    Describe "Given: placed and unplaced files, nested and with .org, are mixed (missing-only mode)"
       setup_missing_only_mixed() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
         put_file "${NAMING_TMPDIR}/src" "b.md" "B"
@@ -751,9 +751,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_missing_only_mixed"
 
-      Describe "When: --missing-only を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --missing-only"
         # Differs from the default mode: outdated a.md and sub/d.md are excluded because they exist.
-        It "Then: [Normal] T-LIB-LAF-29: 配置先に存在するファイルを除き未配置分だけを出力する"
+        It "Then: [Normal] T-LIB-LAF-29: excludes files present at the destination and prints only the unplaced ones"
           When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "$(printf '%s\n' b.md sub/c.md)"
@@ -763,7 +763,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先にソースより新しく内容が違う同名ファイル (ユーザー編集) が既存 (未配置モード)"
+    Describe "Given: a file with the same name, newer than the source and with different content (user edit), exists at the destination (missing-only mode)"
       setup_missing_only_dest_user_edited() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "upstream"
         make_old "${NAMING_TMPDIR}/src/a.md"
@@ -771,8 +771,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_missing_only_dest_user_edited"
 
-      Describe "When: --missing-only を付けて list_asset_files を呼ぶ"
-        It "Then: [Normal] T-LIB-LAF-30: 配置済みなので何も出力せず配置先を変えない"
+      Describe "When: list_asset_files is called with --missing-only"
+        It "Then: [Normal] T-LIB-LAF-30: prints nothing because it is placed and leaves the destination unchanged"
           When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -781,7 +781,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先がプロジェクト外のファイルを指すシンボリックリンク (未配置モード)"
+    Describe "Given: the destination is a symlink to a file outside the project (missing-only mode)"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_missing_only_dest_symlink() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "NEW"
@@ -790,8 +790,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_missing_only_dest_symlink"
 
-      Describe "When: --missing-only を付けて list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-31: リンクも配置済みとみなし何も出力せずリンク先を変えない"
+      Describe "When: list_asset_files is called with --missing-only"
+        It "Then: [Edge] T-LIB-LAF-31: treats a link as placed, prints nothing, and leaves the link target unchanged"
           When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -801,7 +801,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先が存在しないターゲットを指すシンボリックリンク (dangling, 未配置モード)"
+    Describe "Given: the destination is a symlink to a nonexistent target (dangling, missing-only mode)"
       Skip if "dangling symlinks are not supported on this host" dangling_symlink_unsupported
       setup_missing_only_dest_dangling() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
@@ -809,8 +809,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_missing_only_dest_dangling"
 
-      Describe "When: --missing-only を付けて list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-32: dangling リンクも配置済みとみなし何も出力しない"
+      Describe "When: list_asset_files is called with --missing-only"
+        It "Then: [Edge] T-LIB-LAF-32: treats a dangling link as placed and prints nothing"
           When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -820,7 +820,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先ディレクトリがソース以外のディレクトリを指すシンボリックリンク"
+    Describe "Given: the destination directory is a symlink to a directory other than the source"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_dest_dir_symlink_outside() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "NEW"
@@ -830,10 +830,10 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_dir_symlink_outside"
 
-      Describe "When: list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called"
         # Differs from T-LIB-LAF-36: dest_dir links to a directory other than src_dir, so it is not a self-deploy.
         # Characterization: passes before the fix; RED confirmed by making _asset_dest_is_blocked always block.
-        It "Then: [Normal] T-LIB-LAF-33: リンク先の古いファイルを更新対象として出力しリンク先を変えない"
+        It "Then: [Normal] T-LIB-LAF-33: prints the older file in the link target as an update candidate and leaves the link target unchanged"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "a.md"
@@ -843,7 +843,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先ファイルパスがソース以外のディレクトリを指すシンボリックリンク (強制モード)"
+    Describe "Given: the destination file path is a symlink to a directory other than the source (force mode)"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_force_dest_file_dir_symlink() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
@@ -852,10 +852,10 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_force_dest_file_dir_symlink"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force"
         # Differs from T-LIB-LAF-35: a symlink to a directory is not a real directory, so --force still lists it.
         # Characterization: passes before the fix; RED confirmed by dropping `! -L` from the directory check.
-        It "Then: [Edge] T-LIB-LAF-34: ディレクトリへのリンクでも src_rel を出力しリンクを変えない"
+        It "Then: [Edge] T-LIB-LAF-34: prints src_rel even for a link to a directory and leaves the link unchanged"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "a.md"
@@ -865,7 +865,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先ファイルパスに通常のディレクトリがある (強制モード)"
+    Describe "Given: a regular directory exists at the destination file path (force mode)"
       setup_force_dest_file_is_dir() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
         put_file "${NAMING_TMPDIR}/src" "b.md" "B"
@@ -873,9 +873,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_force_dest_file_is_dir"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force"
         # Differs from T-LIB-LAF-24: --force skips a destination that is a real directory.
-        It "Then: [Error] T-LIB-LAF-35: ディレクトリの配置先を除いて出力しディレクトリを変えない"
+        It "Then: [Error] T-LIB-LAF-35: excludes directory destinations from the output and leaves the directory unchanged"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "b.md"
@@ -886,7 +886,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先ディレクトリがソースディレクトリ自身を指すシンボリックリンク"
+    Describe "Given: the destination directory is a symlink to the source directory itself"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_dest_dir_symlink_self() {
         put_file "${NAMING_TMPDIR}/src" ".gitignore.org" "G"
@@ -895,9 +895,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_dir_symlink_self"
 
-      Describe "When: ASSET_KEEP_PATTERNS を渡して list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with ASSET_KEEP_PATTERNS"
         # Differs from T-LIB-LAF-17: .gitignore.org would deploy onto the source tree itself, so it is excluded.
-        It "Then: [Edge] T-LIB-LAF-36: 自己配置になるファイルを除き何も出力しない"
+        It "Then: [Edge] T-LIB-LAF-36: excludes files that would be placed onto themselves and prints nothing"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal ""
@@ -905,8 +905,8 @@ Describe "asset-diff.lib.sh"
         End
       End
 
-      Describe "When: --missing-only と ASSET_KEEP_PATTERNS を渡して list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-37: 未配置モードでも自己配置になるファイルを除き何も出力しない"
+      Describe "When: list_asset_files is called with --missing-only and ASSET_KEEP_PATTERNS"
+        It "Then: [Edge] T-LIB-LAF-37: in missing-only mode too, excludes files that would be placed onto themselves and prints nothing"
           When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal ""
@@ -914,9 +914,9 @@ Describe "asset-diff.lib.sh"
         End
       End
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force"
         # Differs from T-LIB-LAF-24: --force also skips self-deploy, since copying a file onto itself fails.
-        It "Then: [Edge] T-LIB-LAF-38: 強制モードでも自己配置になるファイルを除き何も出力しない"
+        It "Then: [Edge] T-LIB-LAF-38: in force mode too, excludes files that would be placed onto themselves and prints nothing"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
@@ -924,7 +924,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先サブディレクトリがソースの同名サブディレクトリを指すシンボリックリンク"
+    Describe "Given: the destination subdirectory is a symlink to the source's subdirectory of the same name"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_dest_subdir_symlink_self() {
         put_file "${NAMING_TMPDIR}/src" "top.md" "T"
@@ -935,9 +935,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_subdir_symlink_self"
 
-      Describe "When: ASSET_KEEP_PATTERNS を渡して list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with ASSET_KEEP_PATTERNS"
         # Differs from T-LIB-LAF-36: only the files under the linked subdirectory are self-deploys.
-        It "Then: [Edge] T-LIB-LAF-39: リンクしたサブディレクトリ配下を除き top.md だけを出力する"
+        It "Then: [Edge] T-LIB-LAF-39: excludes files under the linked subdirectory and prints only top.md"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal "top.md"
@@ -945,8 +945,8 @@ Describe "asset-diff.lib.sh"
         End
       End
 
-      Describe "When: --missing-only と ASSET_KEEP_PATTERNS を渡して list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-40: 未配置モードでもリンクしたサブディレクトリ配下を除き top.md だけを出力する"
+      Describe "When: list_asset_files is called with --missing-only and ASSET_KEEP_PATTERNS"
+        It "Then: [Edge] T-LIB-LAF-40: in missing-only mode too, excludes files under the linked subdirectory and prints only top.md"
           When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal "top.md"
@@ -954,8 +954,8 @@ Describe "asset-diff.lib.sh"
         End
       End
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-41: 強制モードでもリンクしたサブディレクトリ配下を除き top.md だけを出力する"
+      Describe "When: list_asset_files is called with --force"
+        It "Then: [Edge] T-LIB-LAF-41: in force mode too, excludes files under the linked subdirectory and prints only top.md"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "top.md"
@@ -963,7 +963,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先サブディレクトリがソースのルート (別階層) を指すシンボリックリンク"
+    Describe "Given: the destination subdirectory is a symlink to the source root (a different level)"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_dest_subdir_symlink_root() {
         put_file "${NAMING_TMPDIR}/src" "top.md" "T"
@@ -978,25 +978,25 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_subdir_symlink_root"
 
-      Describe "When: ASSET_KEEP_PATTERNS を渡して list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with ASSET_KEEP_PATTERNS"
         # Differs from T-LIB-LAF-39: the link points to the source root, one level above the matching subdirectory.
-        It "Then: [Edge] T-LIB-LAF-42: 別階層を指すリンク配下を除き a.md と top.md だけを出力する"
+        It "Then: [Edge] T-LIB-LAF-42: excludes files under the link to a different level and prints only a.md and top.md"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal "$(printf '%s\n' a.md top.md)"
         End
       End
 
-      Describe "When: --missing-only と ASSET_KEEP_PATTERNS を渡して list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-43: 未配置モードでも別階層を指すリンク配下を除き a.md と top.md だけを出力する"
+      Describe "When: list_asset_files is called with --missing-only and ASSET_KEEP_PATTERNS"
+        It "Then: [Edge] T-LIB-LAF-43: in missing-only mode too, excludes files under the link to a different level and prints only a.md and top.md"
           When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal "$(printf '%s\n' a.md top.md)"
         End
       End
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
-        It "Then: [Edge] T-LIB-LAF-44: 強制モードでも別階層を指すリンク配下を除き a.md と top.md だけを出力する"
+      Describe "When: list_asset_files is called with --force"
+        It "Then: [Edge] T-LIB-LAF-44: in force mode too, excludes files under the link to a different level and prints only a.md and top.md"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "$(printf '%s\n' a.md top.md)"
@@ -1004,7 +1004,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先サブディレクトリがソースのルートを指し、ソースに無い中間ディレクトリを経由する"
+    Describe "Given: the destination subdirectory points to the source root through an intermediate directory not in the source"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_dest_subdir_symlink_root_missing_mid() {
         put_file "${NAMING_TMPDIR}/src" "top.md" "T"
@@ -1014,9 +1014,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_subdir_symlink_root_missing_mid"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force"
         # Differs from T-LIB-LAF-44: dest/rules/new does not exist, so the check falls back to the nearest existing ancestor.
-        It "Then: [Edge] T-LIB-LAF-45: 中間ディレクトリが無くても別階層を指すリンク配下を除き top.md だけを出力する"
+        It "Then: [Edge] T-LIB-LAF-45: even without the intermediate directory, excludes files under the link to a different level and prints only top.md"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "top.md"
@@ -1024,7 +1024,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先サブディレクトリが大文字小文字だけ異なるソースのルートを指すシンボリックリンク"
+    Describe "Given: the destination subdirectory is a symlink to a source root that differs only in letter case"
       Skip if "case-variant symlinks are not supported on this host" case_variant_symlink_unsupported
       setup_dest_subdir_symlink_root_case_variant() {
         put_file "${NAMING_TMPDIR}/src" "top.md" "T"
@@ -1034,9 +1034,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_subdir_symlink_root_case_variant"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force"
         # Differs from T-LIB-LAF-44: the link target differs from src_dir only in letter case, so a string comparison misses it.
-        It "Then: [Edge] T-LIB-LAF-46: 大文字小文字違いのリンク配下を除き top.md だけを出力する"
+        It "Then: [Edge] T-LIB-LAF-46: excludes files under the case-different link and prints only top.md"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "top.md"
@@ -1044,7 +1044,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先サブディレクトリが名前の先頭がソースと同じ別ディレクトリを指すシンボリックリンク"
+    Describe "Given: the destination subdirectory is a symlink to another directory whose name starts with the source's name"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_dest_subdir_symlink_prefix_sibling() {
         put_file "${NAMING_TMPDIR}/src" "top.md" "T"
@@ -1054,9 +1054,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_subdir_symlink_prefix_sibling"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force"
         # Differs from T-LIB-LAF-44: src2 only shares a name prefix with src and is not under it, so nothing is blocked.
-        It "Then: [Edge] T-LIB-LAF-47: ソースの外を指すリンク配下も除かず rules/a.md と top.md を出力する"
+        It "Then: [Edge] T-LIB-LAF-47: does not exclude files under a link pointing outside the source and prints rules/a.md and top.md"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "$(printf '%s\n' rules/a.md top.md)"
@@ -1064,16 +1064,16 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 相対パスで指定した配置先ディレクトリと、その親が存在しない"
+    Describe "Given: the destination directory is given as a relative path and its parent does not exist"
       setup_relative_dest_missing() {
         put_file "${NAMING_TMPDIR}/src" "top.md" "T"
         cd "${NAMING_TMPDIR}" || return 1
       }
       BeforeEach "setup_relative_dest_missing"
 
-      Describe "When: --force を付けて相対パスで list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force and a relative path"
         # The ancestor walk ends at the current directory, which is outside src, so nothing is blocked.
-        It "Then: [Edge] T-LIB-LAF-48: 存在する祖先が無くても判定が終わり top.md を出力する"
+        It "Then: [Edge] T-LIB-LAF-48: finishes the check without an existing ancestor and prints top.md"
           When call list_asset_files --force "src" "missing/dest"
           The status should equal 0
           The output should equal "top.md"
@@ -1081,16 +1081,16 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ソースディレクトリ内をカレントにし、相対パスの配置先が存在しない"
+    Describe "Given: the current directory is inside the source directory and the relative destination path does not exist"
       setup_relative_dest_missing_in_src() {
         put_file "${NAMING_TMPDIR}/src" "top.md" "T"
         cd "${NAMING_TMPDIR}/src" || return 1
       }
       BeforeEach "setup_relative_dest_missing_in_src"
 
-      Describe "When: --force を付けて相対パスで list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force and a relative path"
         # Differs from T-LIB-LAF-48: the walk ends at the current directory, which is src itself, so dest is in the source tree.
-        It "Then: [Edge] T-LIB-LAF-49: 配置先がソースツリー内に解決されるので何も出力しない"
+        It "Then: [Edge] T-LIB-LAF-49: prints nothing because the destination resolves inside the source tree"
           When call list_asset_files --force "." "out"
           The status should equal 0
           The output should equal ""
@@ -1098,7 +1098,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ドライブレター形式のパスで、配置先サブディレクトリがソースの同名サブディレクトリを指すシンボリックリンク"
+    Describe "Given: with a drive-letter path, the destination subdirectory is a symlink to the source's subdirectory of the same name"
       Skip if "drive-letter paths or symlinks are not supported on this host" drive_path_symlink_unsupported
       setup_drive_dest_subdir_symlink_self() {
         DRIVE_TMPDIR="$(drive_path "$NAMING_TMPDIR")"
@@ -1111,7 +1111,7 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_drive_dest_subdir_symlink_self"
 
-      Describe "When: ドライブレター形式のパスと ASSET_KEEP_PATTERNS を渡し、各モードで list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called in each mode with a drive-letter path and ASSET_KEEP_PATTERNS"
         Parameters
           "default"
           "--missing-only"
@@ -1119,7 +1119,7 @@ Describe "asset-diff.lib.sh"
         End
 
         # Differs from T-LIB-LAF-39..41: Git Bash folds `..` in a drive-letter path textually, so the check must not walk `..`.
-        It "Then: [Edge] T-LIB-LAF-50: $1 でもリンクしたサブディレクトリ配下を除き top.md だけを出力する"
+        It "Then: [Edge] T-LIB-LAF-50: $1 also excludes files under the linked subdirectory and prints only top.md"
           When call list_in_mode "$1" "${DRIVE_TMPDIR}/src" "${DRIVE_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal "top.md"
@@ -1127,7 +1127,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: ドライブレター形式のパスで、配置先サブディレクトリがソースのルート (別階層) を指すシンボリックリンク"
+    Describe "Given: with a drive-letter path, the destination subdirectory is a symlink to the source root (a different level)"
       Skip if "drive-letter paths or symlinks are not supported on this host" drive_path_symlink_unsupported
       setup_drive_dest_subdir_symlink_root() {
         DRIVE_TMPDIR="$(drive_path "$NAMING_TMPDIR")"
@@ -1139,7 +1139,7 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_drive_dest_subdir_symlink_root"
 
-      Describe "When: ドライブレター形式のパスと ASSET_KEEP_PATTERNS を渡し、各モードで list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called in each mode with a drive-letter path and ASSET_KEEP_PATTERNS"
         Parameters
           "default"
           "--missing-only"
@@ -1147,7 +1147,7 @@ Describe "asset-diff.lib.sh"
         End
 
         # Differs from T-LIB-LAF-50: the link points to the source root, one level above the matching subdirectory.
-        It "Then: [Edge] T-LIB-LAF-51: $1 でも別階層を指すリンク配下を除き top.md だけを出力する"
+        It "Then: [Edge] T-LIB-LAF-51: $1 also excludes files under the link to a different level and prints only top.md"
           When call list_in_mode "$1" "${DRIVE_TMPDIR}/src" "${DRIVE_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal "top.md"
@@ -1155,7 +1155,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先ファイルパスがソース外のディレクトリを指すシンボリックリンクで、その親がソース自身"
+    Describe "Given: the destination file path is a symlink to a directory outside the source, and its parent is the source itself"
       Skip if "symlinks are not supported on this host" symlink_unsupported
       setup_dest_file_dir_symlink_in_src() {
         put_file "${NAMING_TMPDIR}/src" "a.md.org" "A"
@@ -1164,10 +1164,10 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_file_dir_symlink_in_src"
 
-      Describe "When: --force を付けて配置先にソースディレクトリを渡し list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force and the source directory as the destination"
         # Differs from T-LIB-LAF-34: the parent of the linked dest is src itself, so the check must start at the parent, not follow the link.
         # Only --force is meaningful: the other modes already skip a dest that is a symlink.
-        It "Then: [Edge] T-LIB-LAF-52: リンク先ではなく親ディレクトリで判定し自己配置として何も出力しない"
+        It "Then: [Edge] T-LIB-LAF-52: judges by the parent directory, not the link target, and prints nothing as a self-placement"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/src"
           The status should equal 0
           The output should equal ""
@@ -1175,16 +1175,16 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 名前が - で始まるソースディレクトリをカレントからの相対パスで指定する"
+    Describe "Given: a source directory whose name starts with - is given as a path relative to the current directory"
       setup_relative_src_dash() {
         put_file "${NAMING_TMPDIR}/-s" "t.md" "T"
         cd "${NAMING_TMPDIR}" || return 1
       }
       BeforeEach "setup_relative_src_dash"
 
-      Describe "When: --force を付けて配置先にも同じディレクトリを渡し list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force and the same directory as the destination"
         # Differs from T-LIB-LAF-49: a leading `-` must not be taken as a find option, or the source tree list ends up empty.
-        It "Then: [Edge] T-LIB-LAF-53: - で始まるソースでも自己配置として何も出力しない"
+        It "Then: [Edge] T-LIB-LAF-53: prints nothing as a self-placement even for a source starting with -"
           When call list_asset_files --force "-s" "-s"
           The status should equal 0
           The output should equal ""
@@ -1192,7 +1192,7 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: 配置先のファイルがソースファイルへのハードリンク"
+    Describe "Given: the destination file is a hard link to the source file"
       setup_dest_hardlink_to_src() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
         put_file "${NAMING_TMPDIR}/src" "b.md" "B"
@@ -1201,9 +1201,9 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_dest_hardlink_to_src"
 
-      Describe "When: --force を付けて list_asset_files を呼ぶ"
+      Describe "When: list_asset_files is called with --force"
         # cp onto the same file fails, so a hard-linked dest must not be listed even in --force mode.
-        It "Then: [Edge] T-LIB-LAF-54: ハードリンクの a.md を除き b.md だけを出力する"
+        It "Then: [Edge] T-LIB-LAF-54: excludes the hard-linked a.md and prints only b.md"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal "b.md"
@@ -1222,9 +1222,9 @@ Describe "asset-diff.lib.sh"
     }
     Before "unset_asset_vars"
 
-    Describe "Given: asset 系変数が未設定"
-      Describe "When: init_asset_dirs を呼ぶ"
-        It "Then: [Normal] T-LIB-IAD-01: ASSET_TARGETS が 4 件で規定順に並ぶ"
+    Describe "Given: the asset variables are unset"
+      Describe "When: init_asset_dirs is called"
+        It "Then: [Normal] T-LIB-IAD-01: ASSET_TARGETS has 4 entries in the defined order"
           When call init_asset_dirs
           The status should equal 0
           The value "${#ASSET_TARGETS[@]}" should equal 4
@@ -1234,7 +1234,7 @@ Describe "asset-diff.lib.sh"
           The value "${ASSET_TARGETS[3]}" should equal "local-deckrd|${LOCAL_SRC_DIR}|${DECKRD_LOCAL_DATA}"
         End
 
-        It "Then: [Normal] T-LIB-IAD-02: 既定値が設定される"
+        It "Then: [Normal] T-LIB-IAD-02: default values are set"
           When call init_asset_dirs
           The status should equal 0
           The variable CLAUDE_RULES_SRC_DIR should equal "${DECKRD_ROOT}/assets/inits/claude-rules"
@@ -1243,7 +1243,7 @@ Describe "asset-diff.lib.sh"
           The value "${ASSET_TARGETS[0]}" should equal "claude-rules|${DECKRD_ROOT}/assets/inits/claude-rules|${PROJECT_ROOT}/.claude/rules/claude-rules"
         End
 
-        It "Then: [Normal] T-LIB-IAD-03: RULES_SRC_DIR と DECKRD_RULES_DIR は設定されない"
+        It "Then: [Normal] T-LIB-IAD-03: RULES_SRC_DIR and DECKRD_RULES_DIR are not set"
           When call init_asset_dirs
           The status should equal 0
           The variable RULES_SRC_DIR should be undefined
@@ -1252,15 +1252,15 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: CLAUDE_RULES_SRC_DIR と CLAUDE_RULES_DIR が事前設定されている"
+    Describe "Given: CLAUDE_RULES_SRC_DIR and CLAUDE_RULES_DIR are preset"
       preset_claude_rules_dirs() {
         CLAUDE_RULES_SRC_DIR="/tmp/src/claude-rules"
         CLAUDE_RULES_DIR="/tmp/dst/claude-rules"
       }
       Before "preset_claude_rules_dirs"
 
-      Describe "When: init_asset_dirs を呼ぶ"
-        It "Then: [Normal] T-LIB-IAD-04: 事前設定値が ASSET_TARGETS に反映される"
+      Describe "When: init_asset_dirs is called"
+        It "Then: [Normal] T-LIB-IAD-04: the preset values are reflected in ASSET_TARGETS"
           When call init_asset_dirs
           The status should equal 0
           The value "${ASSET_TARGETS[0]}" should equal "claude-rules|/tmp/src/claude-rules|/tmp/dst/claude-rules"
@@ -1268,14 +1268,14 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: CLAUDE_RULES_SRC_DIR が空文字で設定されている"
+    Describe "Given: CLAUDE_RULES_SRC_DIR is set to an empty string"
       preset_empty_claude_rules_src() {
         CLAUDE_RULES_SRC_DIR=""
       }
       Before "preset_empty_claude_rules_src"
 
-      Describe "When: init_asset_dirs を呼ぶ"
-        It "Then: [Error] T-LIB-IAD-05: 空文字の変数は既定値になる"
+      Describe "When: init_asset_dirs is called"
+        It "Then: [Error] T-LIB-IAD-05: an empty variable falls back to its default"
           When call init_asset_dirs
           The status should equal 0
           The variable CLAUDE_RULES_SRC_DIR should equal "${DECKRD_ROOT}/assets/inits/claude-rules"
@@ -1283,15 +1283,15 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: INITS_DIR のみ事前設定されている"
+    Describe "Given: only INITS_DIR is preset"
       preset_inits_dir() {
         # shellcheck disable=SC2034  # read by init_asset_dirs
         INITS_DIR="/tmp/inits"
       }
       Before "preset_inits_dir"
 
-      Describe "When: init_asset_dirs を呼ぶ"
-        It "Then: [Edge] T-LIB-IAD-06: 各ソースディレクトリが INITS_DIR 配下になる"
+      Describe "When: init_asset_dirs is called"
+        It "Then: [Edge] T-LIB-IAD-06: each source directory is under INITS_DIR"
           When call init_asset_dirs
           The status should equal 0
           The value "${ASSET_TARGETS[2]}" should equal "docs|/tmp/inits/docs|${DECKRD_DOCS_DIR}"
@@ -1300,11 +1300,11 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: init_asset_dirs を一度呼んだ後"
+    Describe "Given: after init_asset_dirs has been called once"
       Before "init_asset_dirs"
 
-      Describe "When: init_asset_dirs を再度呼ぶ"
-        It "Then: [Edge] T-LIB-IAD-07: 再呼び出しでも ASSET_TARGETS は 4 件のまま"
+      Describe "When: init_asset_dirs is called again"
+        It "Then: [Edge] T-LIB-IAD-07: ASSET_TARGETS stays at 4 entries after a repeated call"
           When call init_asset_dirs
           The status should equal 0
           The value "${#ASSET_TARGETS[@]}" should equal 4
@@ -1321,44 +1321,44 @@ Describe "asset-diff.lib.sh"
     _GITIGNORE_RULE=$'*\n!/workspaces/'
     _GITIGNORE_RULE_CRLF=$'*\r\n!/workspaces/\r\n'
 
-    Describe "Given: !/workspaces/ 行を持たない gitignore の内容"
-      Describe "When: 正常系"
-        It "Then: [Normal] T-LIB-WRM-01: LF の内容は rule 欠落と判定し status 0 で終わる"
+    Describe "Given: gitignore content without a !/workspaces/ line"
+      Describe "When: normal cases"
+        It "Then: [Normal] T-LIB-WRM-01: LF content is judged as missing the rule and ends with status 0"
           When call workspaces_rule_missing "$_GITIGNORE_NO_RULE"
           The status should equal 0
         End
 
-        It "Then: [Normal] T-LIB-WRM-02: CRLF の内容も rule 欠落と判定し status 0 で終わる"
+        It "Then: [Normal] T-LIB-WRM-02: CRLF content is also judged as missing the rule and ends with status 0"
           When call workspaces_rule_missing "$_GITIGNORE_NO_RULE_CRLF"
           The status should equal 0
         End
       End
     End
 
-    Describe "Given: !/workspaces/ に似ているが完全一致しない行だけを持つ内容"
-      Describe "When: 異常系"
-        It "Then: [Error] T-LIB-WRM-03: 部分一致・コメント・先頭空白の行は rule とみなさず status 0 で終わる"
+    Describe "Given: content with only lines that resemble !/workspaces/ but do not match exactly"
+      Describe "When: error cases"
+        It "Then: [Error] T-LIB-WRM-03: partial matches, comments and lines with leading spaces are not treated as the rule and end with status 0"
           When call workspaces_rule_missing "$_GITIGNORE_NEAR_MISS"
           The status should equal 0
         End
       End
     End
 
-    Describe "Given: !/workspaces/ 行を持つ内容、または空の内容"
-      Describe "When: エッジケース"
-        It "Then: [Edge] T-LIB-WRM-04: LF の rule 行があれば rule ありと判定し status 1 で終わる"
+    Describe "Given: content with a !/workspaces/ line, or empty content"
+      Describe "When: edge cases"
+        It "Then: [Edge] T-LIB-WRM-04: an LF rule line is judged as having the rule and ends with status 1"
           When call workspaces_rule_missing "$_GITIGNORE_RULE"
           The status should equal 1
         End
 
-        It "Then: [Edge] T-LIB-WRM-05: 行末の CR を無視して rule ありと判定し、何も出力せず status 1 で終わる"
+        It "Then: [Edge] T-LIB-WRM-05: ignores a trailing CR, is judged as having the rule, prints nothing, and ends with status 1"
           When call workspaces_rule_missing "$_GITIGNORE_RULE_CRLF"
           The status should equal 1
           The output should equal ""
           The stderr should equal ""
         End
 
-        It "Then: [Edge] T-LIB-WRM-06: 空の内容は rule 欠落と判定し status 0 で終わる"
+        It "Then: [Edge] T-LIB-WRM-06: empty content is judged as missing the rule and ends with status 0"
           When call workspaces_rule_missing ""
           The status should equal 0
         End
@@ -1396,21 +1396,21 @@ Describe "asset-diff.lib.sh"
       tail -n "+$((marker_line - 1))" "$1"
     }
 
-    Describe "Given: marker 行と直上の banner 行を持つテンプレートの内容"
+    Describe "Given: template content with a marker line and the banner line just above it"
       TEMPLATE="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/assets/inits/local-deckrd/.gitignore.org"
       read_bundled_template() {
         TEMPLATE_CONTENT="$(cat -- "$TEMPLATE")"
       }
       Before "read_bundled_template"
 
-      Describe "When: 正常系"
-        It "Then: [Normal] T-LIB-WRB-01: 同梱テンプレートの内容から marker 直上の banner 行から末尾までと完全に一致する block を出力する"
+      Describe "When: normal cases"
+        It "Then: [Normal] T-LIB-WRB-01: prints a block that exactly matches the bundled template from the banner line above the marker to the end"
           When call workspaces_rule_block "$TEMPLATE_CONTENT"
           The status should equal 0
           The output should equal "$(_expected_rule_block "$TEMPLATE")"
         End
 
-        It "Then: [Normal] T-LIB-WRB-02: 前の無関係なセクションを含めず marker 直上の banner 行から末尾までを出力する"
+        It "Then: [Normal] T-LIB-WRB-02: prints from the banner line above the marker to the end, without the unrelated preceding section"
           When call workspaces_rule_block "$_TEMPLATE_TWO_SECTIONS"
           The status should equal 0
           The output should equal "$_BLOCK_OF_TWO_SECTIONS"
@@ -1419,9 +1419,9 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: marker 行を持たないテンプレートの内容"
-      Describe "When: 異常系"
-        It "Then: [Error] T-LIB-WRB-03: 何も出力せず status 1 で終わる"
+    Describe "Given: template content without a marker line"
+      Describe "When: error cases"
+        It "Then: [Error] T-LIB-WRB-03: prints nothing and ends with status 1"
           When call workspaces_rule_block "$_TEMPLATE_MARKERLESS"
           The status should equal 1
           The output should equal ""
@@ -1429,9 +1429,9 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: marker 行はあるが、その上に banner 行がないテンプレートの内容"
-      Describe "When: エッジケース"
-        It "Then: [Edge] T-LIB-WRB-04: block の開始位置がないため何も出力せず status 1 で終わる"
+    Describe "Given: template content with a marker line but no banner line above it"
+      Describe "When: edge cases"
+        It "Then: [Edge] T-LIB-WRB-04: prints nothing and ends with status 1 because there is no block start"
           When call workspaces_rule_block "$_TEMPLATE_MARKER_NO_BANNER"
           The status should equal 1
           The output should equal ""

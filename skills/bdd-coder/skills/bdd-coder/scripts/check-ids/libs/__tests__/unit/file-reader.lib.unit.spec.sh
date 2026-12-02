@@ -9,31 +9,31 @@
 
 # shellcheck shell=bash
 
-# --- テスト対象 ---
+# --- Target under test ---
 _LIBRARY_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs"
 _LIBRARY="${_LIBRARY_DIR}/file-reader.lib.sh"
 Include "${_LIBRARY_DIR}/report.lib.sh"
 Include "${_LIBRARY_DIR}/test-id.lib.sh"
 Include "$_LIBRARY"
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 定数
-# UTF-8 のバイトオーダーマーク。ライブラリの _BOM とは別の名前にする
+# Constants
+# UTF-8 byte order mark. Uses a name different from the library's _BOM
 _UTF8_BOM=$'\xEF\xBB\xBF'
 
-# 関数
-# 空のフィクスチャディレクトリを作る
+# Functions
+# Create an empty fixture directory
 _setup_fixture() {
   _FIXTURE="$(mktemp -d)"
 }
 
-# フィクスチャディレクトリを削除する
+# Remove the fixture directory
 _teardown_fixture() {
   rm -rf "$_FIXTURE"
 }
 
-# フィクスチャ内にファイルを作る。$1: ルート相対のパス、$2 以降: ファイルの各行
+# Create a file in the fixture. $1: path relative to the root, $2 onward: lines of the file
 _write_file() {
   local path="${_FIXTURE}/$1"
   shift
@@ -41,37 +41,37 @@ _write_file() {
   printf '%s\n' "$@" >"$path"
 }
 
-# 受け取った引数を | でつないで出力するハンドラ
+# Handler that prints its arguments joined with |
 _record() {
   local IFS='|'
   echo "$*"
 }
 
-# 呼び出し時点のグループ ID を [] で囲んで出力するハンドラ
+# Handler that prints the group ID at call time wrapped in []
 _print_group_id() {
   echo "[${_GROUP_ID}]"
 }
 
-# 行の for ループ状態を追跡し、_IN_LOOP を [] で囲んで出力するハンドラ
+# Handler that tracks the for-loop state of a line and prints _IN_LOOP wrapped in []
 _track_loop() {
   track_loop_block "$2"
   echo "[${_IN_LOOP}]"
 }
 
-# 前のファイル a.txt ($1 の 1 行) を _track_loop で読み、出力は捨てる
+# Read the previous file a.txt (one line, $1) with _track_loop and discard the output
 _read_previous_file() {
   _write_file a.txt "$1"
   read_file_lines "$_FIXTURE" a.txt _track_loop >/dev/null
 }
 
-# --- テスト本体 ---
+# --- Tests ---
 
-# file-reader.lib.sh の read_file_lines。ファイルの各行を、次の行とともにハンドラに渡す
+# read_file_lines in file-reader.lib.sh: passes each line of a file to the handler together with the next line
 Describe 'T-RUN-RFL: read_file_lines'
   BeforeEach 'counts_init' '_setup_fixture'
   AfterEach '_teardown_fixture'
 
-  Describe 'When: 正常系'
+  Describe 'When: normal cases'
     It 'Then: [Normal] T-RUN-RFL-01: passes each line with its number, the extra arguments and the next line'
       _write_file sub/a.txt '  a\b ' '' 'c'
       When call read_file_lines "$_FIXTURE" sub/a.txt _record 'x y' '*'
@@ -111,7 +111,7 @@ Describe 'T-RUN-RFL: read_file_lines'
     End
   End
 
-  Describe 'When: 異常系'
+  Describe 'When: error cases'
     It 'Then: [Error] T-RUN-RFL-03: reports an unreadable file without calling the handler'
       When call read_file_lines "$_FIXTURE" gone.txt _record
       The status should be success
@@ -129,9 +129,9 @@ Describe 'T-RUN-RFL: read_file_lines'
     End
   End
 
-  Describe 'When: エッジケース'
+  Describe 'When: edge cases'
     Describe 'a byte order mark'
-      # 枝番、説明、期待する出力、ファイルの各行
+      # Branch number, description, expected output, lines of the file
       Parameters
         '01' 'strips it from the first line' $'a.txt:1|a|b\na.txt:2|b|' "${_UTF8_BOM}a" b
         '02' 'keeps it on the second line, as the next line and as the current line' $'a.txt:1|a|'"${_UTF8_BOM}b"$'\na.txt:2|'"${_UTF8_BOM}b|" a "${_UTF8_BOM}b"
@@ -186,7 +186,7 @@ Describe 'T-RUN-RFL: read_file_lines'
     End
   End
 
-  Describe 'When: 状態遷移'
+  Describe 'When: state transitions'
     It 'Then: [Normal] T-RUN-RFL-14: keeps the loop state from line to line within a file'
       _write_file a.txt 'for (const x of xs) {' '  f(x);'
       When call read_file_lines "$_FIXTURE" a.txt _track_loop

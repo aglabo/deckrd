@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # skills/deckrd/skills/deckrd/scripts/__tests__/unit/module.unit.spec.sh
-# @(#) : BDD unit tests for module.sh (モジュールディレクトリ管理)
+# @(#) : BDD unit tests for module.sh (module directory management)
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
 #
@@ -49,7 +49,7 @@ chmod_cannot_block_read() {
 
 Describe "module.sh"
 
-  Describe "T-CLI-MOD: module.sh の引数処理とディレクトリ生成"
+  Describe "T-CLI-MOD: argument handling and directory creation in module.sh"
 
     # --------------------------------------------------------------------------
     # Given: no arguments provided
@@ -270,7 +270,7 @@ Describe "module.sh"
     # --------------------------------------------------------------------------
 
     Describe "Given: module.sh is sourced instead of executed"
-      # Mock: validate_env が source 時に実行されたら検出できるよう、大きく失敗させる
+      # Mock: make validate_env fail loudly so that running it at source time is detected
       # shellcheck disable=SC2329
       mock_validate_env_must_not_run() {
         validate_env() { echo "validate_env must not run on source" >&2; return 1; }
@@ -506,7 +506,7 @@ Describe "module.sh"
     End
 
     Describe "Given: a <module>-only path and a resolvable default namespace"
-      # Mock: source 後に _get_default_ns を上書きし、既定 namespace 'proj' を返す
+      # Mock: override _get_default_ns after source to return the default namespace 'proj'
       mock_default_ns_resolves() {
         # shellcheck disable=SC2329
         _get_default_ns() { echo "proj"; }
@@ -532,7 +532,7 @@ Describe "module.sh"
     End
 
     Describe "Given: a <module>-only path and an unresolvable default namespace"
-      # Mock: source 後に _get_default_ns を上書きし、解決失敗を返す
+      # Mock: override _get_default_ns after source to return a resolution failure
       mock_default_ns_fails() {
         # shellcheck disable=SC2329
         _get_default_ns() {
@@ -664,7 +664,7 @@ Describe "module.sh"
       Before "setup_blocked_subdir"
 
       Describe "When: call create_module_dirs with force=true inside a caller that handles the failure"
-        # main と同じ `|| ` 文脈 (set -e 無効) で呼び出す
+        # call in the same `|| ` context as main (set -e disabled)
         caller_handles_mkdir_failure() {
           create_module_dirs "my-ns/my-mod" true || echo "failed"
         }
@@ -712,7 +712,7 @@ Describe "module.sh"
       . "$SCRIPT"
     }
 
-    # Helper: 一時 docs ディレクトリに <namespace>/<module>/module.md を作る
+    # Helper: create <namespace>/<module>/module.md in a temporary docs directory
     # shellcheck disable=SC2329
     write_module_md() {
       local module_path="$1"
@@ -1061,8 +1061,8 @@ Describe "module.sh"
       . "$SCRIPT"
     }
 
-    # Helper: 一時 docs ディレクトリに test_scope を宣言した module.md を作る
-    # 値は加工せずそのまま書き込むので、引用符つきの宣言もそのまま再現できる
+    # Helper: create module.md declaring test_scope in a temporary docs directory
+    # the value is written as is, so quoted declarations are reproduced unchanged
     # shellcheck disable=SC2329
     declare_raw_module_scope() {
       local module_path="$1"
@@ -1209,7 +1209,7 @@ Describe "module.sh"
       . "$SCRIPT"
     }
 
-    # Helper: 一時 docs ディレクトリに <namespace>/<module>/module.md を作る
+    # Helper: create <namespace>/<module>/module.md in a temporary docs directory
     # shellcheck disable=SC2329
     declare_module_scope() {
       local module_path="$1"
@@ -1457,7 +1457,7 @@ Describe "module.sh"
     End
   End
 
-  Describe "T-CLI-MMT: create_module_meta と CLI 連携"
+  Describe "T-CLI-MMT: create_module_meta and CLI integration"
 
     # --------------------------------------------------------------------------
     # create_module_meta / CLI wiring
@@ -1749,7 +1749,7 @@ Describe "module.sh"
     End
   End
 
-  Describe "T-CLI-MSW: main の switch モード (既存モジュールの切り替え)"
+  Describe "T-CLI-MSW: main switch mode (switching to an existing module)"
     # Two registered modules: ns/a (active, has progress) and ns/b (module.md declares BBB)
     _MSW_MODULES='{"ns/a":{"current_step":"req","completed":["module","req"],"documents":{"req":"x.md"},"test_scope":"AAA"},"ns/b":{"current_step":"module","completed":["module"],"documents":{},"test_scope":"BBB"}}'
     _MSW_SESSION="{\"active\":\"ns/a\",\"modules\":${_MSW_MODULES},\"created_at\":\"2026-01-01T00:00:00Z\",\"updated_at\":\"2026-01-01T00:00:00Z\"}"

@@ -8,26 +8,26 @@
 # https://opensource.org/licenses/MIT
 
 # shellcheck shell=bash
-# SC2034: プラグインが使う言語の表は、このファイルでは宣言するだけ
+# SC2034: the language tables the plugin uses are only declared in this file
 # shellcheck disable=SC2016,SC2034
 
-# --- テスト対象 ---
+# --- Target ---
 _PLUGIN_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/check-ids/plugins"
-# 検査スクリプトが宣言する言語の表。プラグインの読み込み前に宣言する
+# Language tables declared by the check script. Declared before the plugin is loaded
 declare -gA LANG_FILES=() LANG_HANDLER=()
 Include "${_PLUGIN_DIR}/tsjs-id-checker.plugin.sh"
 Include "${_PLUGIN_DIR}/../libs/file-reader.lib.sh"
 
-# --- テストデータ ---
-# ファイルの先頭に置くグループ宣言の行
+# --- Test data ---
+# Group declaration line placed at the top of the file
 _DESCRIBE_LINE="describe('T-ABC-AA: x', () => {"
-# for ブロックのテストで、ファイルの先頭に置くグループ宣言の行
+# Group declaration line placed at the top of the file in for-block tests
 _LOOP_DESCRIBE_LINE="describe('T-A-B: x', () => {"
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 関数
-# ファイルを書く一時ディレクトリを作り、削除する
+# Functions
+# Creates and removes the temporary directory the files are written to
 _setup_tmpdir() {
   _TMPDIR="$(mktemp -d)"
 }
@@ -36,52 +36,52 @@ _cleanup_tmpdir() {
   rm -rf "$_TMPDIR"
 }
 
-# 行をファイルに書き、言語のハンドラで読んで、グループ・ケース・エラーの件数を出力する。
-# _setup_tmpdir、counts_init、declared_ids_init の後に呼ぶ。
-# $1: 言語 (ts / js)、$2: ファイル名、$3 以降: ファイルの各行
+# Writes lines to a file, reads it with the language handler, and prints the group, case, and error counts.
+# Call after _setup_tmpdir, counts_init, and declared_ids_init.
+# $1: language (ts / js), $2: file name, $3 and later: file lines
 _check_file() {
   printf '%s\n' "${@:3}" > "${_TMPDIR}/$2"
   read_file_lines "$_TMPDIR" "$2" "${LANG_HANDLER[$1]}" || return 1
   _print_counts
 }
 
-# for ブロックを閉じない ts ファイルを読んだ後に、次の ts ファイルを読み、最後の件数だけを出力する。
-# _check_file と同じ準備の後に呼ぶ。引数: 次のファイルの各行
+# Reads a ts file that does not close its for block, then reads the next ts file, and prints only the final counts.
+# Call after the same setup as _check_file. Arguments: lines of the next file
 _check_file_after_open_loop() {
   _check_file ts a.spec.ts "$_LOOP_DESCRIBE_LINE" '  for (const r of rows) {' > /dev/null || return 1
   _check_file ts b.spec.ts "$@"
 }
 
-# グループ・ケース・エラーの件数を出力する
+# Prints the group, case, and error counts
 _print_counts() {
   echo "${_COUNTS[group]} ${_COUNTS[case]} ${_COUNTS[errors]}"
 }
 
-# プラグインが言語の表に登録した値を出力する。$1: 表の名前、$2: 言語 (ts / js)
+# Prints the value the plugin registered in a language table. $1: table name, $2: language (ts / js)
 _registered_value() {
   local -n _table="$1"
   echo "${_table[$2]}"
 }
 
-# 直前のグループ ID を設定して 1 行を読み、グループ・ケース・エラーの件数を出力する。
-# counts_init と declared_ids_init の後に呼ぶ。$1: 直前のグループ ID、$2: 行、
-# $3: 次の行 (省略時は渡さない)
+# Sets the preceding group ID, reads one line, and prints the group, case, and error counts.
+# Call after counts_init and declared_ids_init. $1: preceding group ID, $2: line,
+# $3: next line (not passed when omitted)
 _check_line() {
   _GROUP_ID="$1"
   check_tsjs_line a.spec.ts:1 "${@:2}" || return 1
   _print_counts
 }
 
-# --- テスト本体 ---
+# --- Tests ---
 
-# tsjs-id-checker.plugin.sh の check_tsjs_line。言語の表への登録と、ts / js の宣言行の計数と検査、
-# for ブロック内のケース ID の可変枝番の検査
+# check_tsjs_line of tsjs-id-checker.plugin.sh. Registration in the language tables, counting and checking of ts / js declaration lines,
+# and checking of variable branch numbers of case IDs inside for blocks
 Describe 'T-RUN-PTS: check_tsjs_line'
   BeforeEach 'counts_init' 'declared_ids_init'
 
-  Describe 'When: 正常系'
+  Describe 'When: normal cases'
     Describe 'language tables'
-      # 枝番、説明、表の名前、言語、期待する値
+      # Branch number, description, table name, language, expected value
       Parameters
         '01' 'the ts file name glob' LANG_FILES ts '*.spec.ts *.spec.tsx'
         '02' 'the ts line handler' LANG_HANDLER ts check_tsjs_line
@@ -106,7 +106,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
     End
 
     Describe 'case keywords'
-      # 枝番、キーワード、行
+      # Branch number, keyword, line
       Parameters
         '01' 'it' "it('T-ABC-AA-01: x'"
         '02' 'test' "test('T-ABC-AA-01: x'"
@@ -121,7 +121,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
     End
 
     Describe 'title quotes'
-      # 枝番、引用符の種類、行
+      # Branch number, quote type, line
       Parameters
         '01' 'a double quote' 'it("T-ABC-AA-01: x"'
         '02' 'a backquote' 'it(`T-ABC-AA-01: x`'
@@ -186,7 +186,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
 
-      # 枝番、説明、言語、for ブロック内の行
+      # Branch number, description, language, line inside the for block
       Parameters
         '01' 'a $ variable branch' ts '    it(`T-A-B-01-$branch: x`, f);'
         '02' 'a ${} variable branch' js '    it(`T-A-B-01-${row.branch}: x`, f);'
@@ -205,9 +205,9 @@ Describe 'T-RUN-PTS: check_tsjs_line'
     End
   End
 
-  Describe 'When: 異常系'
+  Describe 'When: error cases'
     Describe 'case keywords without a title literal'
-      # 枝番、キーワードの後ろの説明、行
+      # Branch number, description after the keyword, line
       Parameters
         '01' 'a variable title' 'it(title, fn)'
         '02' 'the line end' 'test('
@@ -302,7 +302,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
 
-      # 枝番、説明、言語、グループ宣言より後の行、エラーの行番号、ID
+      # Branch number, description, language, line after the group declaration, error line number, ID
       Parameters
         '01' 'an ID without a branch in a ts file' ts $'  for (const r of rows) {\n    it(\'T-A-B-01: x\', f);\n  }' 3 T-A-B-01
         '02' 'a fixed branch in a js file' js $'  for (const r of rows) {\n    it(\'T-A-B-01-01: x\', f);\n  }' 3 T-A-B-01-01
@@ -323,12 +323,12 @@ Describe 'T-RUN-PTS: check_tsjs_line'
     End
   End
 
-  Describe 'When: エッジケース'
+  Describe 'When: edge cases'
     Describe 'cases that a for loop does not reach'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
 
-      # 枝番、説明、グループ宣言より後の行
+      # Branch number, description, line after the group declaration
       Parameters
         '01' 'a case after a for block' $'  for (const r of rows) {\n    run(r);\n  }\n  it(\'T-A-B-01: x\', f);'
         '02' 'a case after a brace-less for' $'  for (const r of rows) run(r);\n  it(\'T-A-B-01: x\', f);'
@@ -369,7 +369,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
     End
 
     Describe 'indented lines'
-      # 枝番、説明、直前のグループ ID、行、期待する件数
+      # Branch number, description, preceding group ID, line, expected counts
       Parameters
         '01' 'an indented group line' '' $' \tdescribe(\'T-ABC-AA: x\'' '1 0 0'
         '02' 'an indented case line' T-ABC-AA $' \tit(\'T-ABC-AA-01: x\'' '0 1 0'
@@ -393,7 +393,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
     End
 
     Describe 'lines that declare nothing'
-      # 枝番、説明、行
+      # Branch number, description, line
       Parameters
         '01' 'a derived case keyword' "it.each(rows)('T-ABC-AA-01: x'"
         '02' 'a case keyword separated from "("' "it ('T-ABC-AA-01: x'"

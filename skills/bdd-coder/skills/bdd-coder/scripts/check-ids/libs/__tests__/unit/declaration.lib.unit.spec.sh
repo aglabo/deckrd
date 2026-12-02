@@ -10,33 +10,33 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2016
 
-# --- テスト対象 ---
+# --- Target under test ---
 _LIBRARY_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs"
 _LIBRARY="${_LIBRARY_DIR}/declaration.lib.sh"
 Include "${_LIBRARY_DIR}/report.lib.sh"
 Include "${_LIBRARY_DIR}/test-id.lib.sh"
 Include "$_LIBRARY"
 
-# 見本のケース開始パターン (tsjs プラグインと同形)
+# Sample case-start pattern (same form as the tsjs plugin)
 _CASE_START='^[[:blank:]]*(it|test)[(]'
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 関数
-# 言語に依存しない見本のパターンで行を読み、種類|タイトル の形で出力する。$1: 行
+# Functions
+# Read a line with a language-neutral sample pattern and print "kind|title". $1: line
 _read_line() {
   read_declaration "$1" "^(Describe) +${_QUOTE}(.*)" "^(It) +${_QUOTE}(.*)" '^(It)( |$)' || return 1
   echo "${_KIND}|${_TITLE}"
 }
 
-# 前の行のタイトルが残った状態で、UTF-8 ロケールから行を読む。$1: 行
+# Read a line in a UTF-8 locale while the previous line's title remains. $1: line
 _read_after_stale() {
   local LC_ALL=C.UTF-8
   _TITLE=stale
   _read_line "$1"
 }
 
-# 宣言を順に数え、グループ ID・ケース ID・エラーの件数を出力する。$@: "group|case <at> <title>"
+# Count declarations in order and print the group ID, case ID and error counts. $@: "group|case <at> <title>"
 _count_declarations() {
   local step kind at title
   for step in "$@"; do
@@ -46,29 +46,29 @@ _count_declarations() {
   echo "${_COUNTS[group]} ${_COUNTS[case]} ${_COUNTS[errors]}"
 }
 
-# 折り返された宣言なら、次の行の一致を 引用符|残り の形で出力する。引数は is_wrapped_declaration と同じ
+# For a wrapped declaration, print the next line's match as "quote|rest". Arguments are the same as is_wrapped_declaration
 _read_wrapped() {
   is_wrapped_declaration "$@" || return 1
   echo "${BASH_REMATCH[-2]}|${BASH_REMATCH[-1]}"
 }
 
-# 見本のパターンで 1 行を数え、グループ・ケース・エラーの件数と直前のグループ ID を出力する。
-# $1: 直前のグループ ID、$2: ファイル名と行番号、$3: 行、$4: 次の行 (省略可)
+# Count one line with the sample pattern and print the group, case and error counts and the last group ID.
+# $1: last group ID, $2: file name and line number, $3: line, $4: next line (optional)
 _count_line() {
   _GROUP_ID="$1"
   count_line_declaration "$2" "$3" "^(Describe) ${_QUOTE}(.*)" "^(It) ${_QUOTE}(.*)" '^(It)$' "${@:4}" || return 1
   echo "${_COUNTS[group]} ${_COUNTS[case]} ${_COUNTS[errors]} ${_GROUP_ID}"
 }
 
-# 見本のパターン (tsjs プラグインと同形) で 1 行を数える。引数は count_line_declaration の
-# パターン以外と同じ。$1: ファイル名と行番号、$2: 行、$3: 次の行 (省略可)
+# Count one line with the sample pattern (same form as the tsjs plugin). Arguments are the same as count_line_declaration
+# except the patterns. $1: file name and line number, $2: line, $3: next line (optional)
 _declare_wrapped() {
   count_line_declaration "$1" "$2" "^[[:blank:]]*(describe)[(]${_QUOTE}(.*)" \
     "^[[:blank:]]*(it|test)[(]${_QUOTE}(.*)" "$_CASE_START" "${@:3}"
 }
 
-# 見本のパターンで行を順に数え、グループ・ケース・エラーの件数と直前のグループ ID を出力する。
-# $1: 直前のグループ ID、$2 以降: _declare_wrapped の引数。複数の呼び出しは -- で区切る
+# Count lines in order with the sample pattern and print the group, case and error counts and the last group ID.
+# $1: last group ID, $2 onward: arguments of _declare_wrapped. Separate multiple calls with --
 _count_wrapped() {
   _GROUP_ID="$1"
   local arg
@@ -84,23 +84,23 @@ _count_wrapped() {
   echo "${_COUNTS[group]} ${_COUNTS[case]} ${_COUNTS[errors]} ${_GROUP_ID}"
 }
 
-# UTF-8 ロケールから _count_wrapped を呼ぶ。引数は _count_wrapped と同じ
+# Call _count_wrapped in a UTF-8 locale. Arguments are the same as _count_wrapped
 _count_wrapped_in_utf8() {
   local LC_ALL=C.UTF-8
   _count_wrapped "$@"
 }
 
-# for ブロックの中にいる状態にする
+# Put the state inside a for block
 _enter_loop() {
   _IN_LOOP='}'
 }
 
-# --- テスト本体 ---
+# --- Tests ---
 
-# declaration.lib.sh の read_declaration。行を宣言として読む
+# read_declaration in declaration.lib.sh: reads a line as a declaration
 Describe 'T-RUN-RDC: read_declaration'
-  Describe 'When: 正常系'
-    # 枝番、説明、行、期待する 種類|タイトル
+  Describe 'When: normal cases'
+    # Branch number, description, line, expected kind|title
     Parameters
       '01' 'the kind and the title of a group declaration' "Describe 'T-ABC-AA: x'" 'group|T-ABC-AA: x'
       '02' 'a double-quoted title holding another quote' "It \"it's T-ABC-AA-01: x\"" "case|it's T-ABC-AA-01: x"
@@ -115,7 +115,7 @@ Describe 'T-RUN-RDC: read_declaration'
     End
   End
 
-  Describe 'When: 異常系'
+  Describe 'When: error cases'
     It 'Then: [Error] T-RUN-RDC-03: rejects a line that is not a declaration'
       When call _read_line 'echo x'
       The status should equal 1
@@ -123,8 +123,8 @@ Describe 'T-RUN-RDC: read_declaration'
     End
   End
 
-  Describe 'When: エッジケース'
-    # 枝番、説明、行、期待する 種類|タイトル
+  Describe 'When: edge cases'
+    # Branch number, description, line, expected kind|title
     Parameters
       '01' 'an empty title for a case keyword with no title literal' 'It $title' 'case|'
       '02' 'a title holding a byte that is not UTF-8' $'It \x27\xff T-ABC-AA-01\x27' $'case|\xff T-ABC-AA-01'
@@ -138,11 +138,11 @@ Describe 'T-RUN-RDC: read_declaration'
   End
 End
 
-# declaration.lib.sh の count_group_declaration。グループ宣言の ID の計数と検査
+# count_group_declaration in declaration.lib.sh: counts and checks group declaration IDs
 Describe 'T-RUN-CGD: count_group_declaration'
   BeforeEach 'counts_init' 'declared_ids_init' 'group_id_reset' 'loop_block_reset'
 
-  Describe 'When: 正常系'
+  Describe 'When: normal cases'
     It 'Then: [Normal] T-RUN-CGD-01: counts a group declaration with a group ID'
       When call _count_declarations 'group a.spec.sh:1 T-ABC-AA: x'
       The status should be success
@@ -151,7 +151,7 @@ Describe 'T-RUN-CGD: count_group_declaration'
     End
   End
 
-  Describe 'When: 異常系'
+  Describe 'When: error cases'
     It 'Then: [Error] T-RUN-CGD-02: reports a duplicate group ID'
       When call _count_declarations 'group a.spec.sh:1 T-ABC-AA: x' 'group a.spec.sh:2 T-ABC-AA: x'
       The status should be success
@@ -160,8 +160,8 @@ Describe 'T-RUN-CGD: count_group_declaration'
     End
   End
 
-  Describe 'When: エッジケース'
-    # 枝番、説明、数えない宣言
+  Describe 'When: edge cases'
+    # Branch number, description, declaration not counted
     Parameters
       '01' 'a group declaration without an ID' 'group a.spec.sh:1 When: x'
       '02' 'a group declaration with a case ID' 'group a.spec.sh:1 T-ABC-AA-01: y'
@@ -177,7 +177,7 @@ Describe 'T-RUN-CGD: count_group_declaration'
     End
   End
 
-  Describe 'When: for ブロック内のエッジケース'
+  Describe 'When: edge cases inside a for block'
     BeforeEach '_enter_loop'
 
     It 'Then: [Edge] T-RUN-CGD-04: does not report a group ID without a variable branch'
@@ -189,11 +189,11 @@ Describe 'T-RUN-CGD: count_group_declaration'
   End
 End
 
-# declaration.lib.sh の count_case_declaration。ケース宣言の ID の計数と検査
+# count_case_declaration in declaration.lib.sh: counts and checks case declaration IDs
 Describe 'T-RUN-CCD: count_case_declaration'
   BeforeEach 'counts_init' 'declared_ids_init' 'group_id_reset' 'loop_block_reset'
 
-  Describe 'When: 正常系'
+  Describe 'When: normal cases'
     It 'Then: [Normal] T-RUN-CCD-01: counts a case declaration with a case ID in its group'
       When call _count_declarations 'group a.spec.sh:1 T-ABC-AA: x' 'case a.spec.sh:2 T-ABC-AA-01: x'
       The status should be success
@@ -202,8 +202,8 @@ Describe 'T-RUN-CCD: count_case_declaration'
     End
   End
 
-  Describe 'When: 異常系'
-    # 枝番、説明、期待する件数、期待するエラー出力、順に数える宣言
+  Describe 'When: error cases'
+    # Branch number, description, expected counts, expected error output, declarations counted in order
     Parameters
       '01' 'a case declaration without an ID' '0 0 1' 'Error: a.spec.sh:1: no case ID' 'case a.spec.sh:1 sample'
       '02' 'a case declaration with a group ID' '0 0 1' 'Error: a.spec.sh:1: no case ID' 'case a.spec.sh:1 T-ABC-AA: x'
@@ -218,10 +218,10 @@ Describe 'T-RUN-CCD: count_case_declaration'
     End
   End
 
-  Describe 'When: for ブロック内の異常系'
+  Describe 'When: error cases inside a for block'
     BeforeEach '_enter_loop'
 
-    # 枝番、説明、行 2 のケース ID
+    # Branch number, description, case ID on line 2
     Parameters
       '01' 'a case ID without a branch' 'T-ABC-AA-01'
       '02' 'a case ID with a fixed branch' 'T-ABC-AA-01-01'
@@ -235,10 +235,10 @@ Describe 'T-RUN-CCD: count_case_declaration'
     End
   End
 
-  Describe 'When: for ブロック内の正常系'
+  Describe 'When: normal cases inside a for block'
     BeforeEach '_enter_loop'
 
-    # 枝番、説明、行 2 のタイトル
+    # Branch number, description, title on line 2
     Parameters
       '01' 'a $variable branch' 'T-ABC-AA-01-$branch: x'
       '02' 'a ${row.branch} branch' 'T-ABC-AA-01-${row.branch}: x'
@@ -255,10 +255,10 @@ Describe 'T-RUN-CCD: count_case_declaration'
     End
   End
 
-  Describe 'When: for ブロック内のエッジケース'
+  Describe 'When: edge cases inside a for block'
     BeforeEach '_enter_loop'
 
-    # 枝番、説明、期待する件数、期待するエラー出力、グループ宣言の後に順に数える宣言
+    # Branch number, description, expected counts, expected error output, declarations counted in order after the group declaration
     Parameters
       '01' 'only no case ID for a title without an ID' '1 0 1' 'Error: a.spec.sh:2: no case ID' 'case a.spec.sh:2 sample'
       '02' 'only no case ID for a group ID followed by a variable' '1 0 1' 'Error: a.spec.sh:2: no case ID' 'case a.spec.sh:2 T-ABC-AA-$x: x'
@@ -275,9 +275,9 @@ Describe 'T-RUN-CCD: count_case_declaration'
   End
 End
 
-# declaration.lib.sh の is_wrapped_declaration。次の行にタイトルがある折り返し宣言の判定
+# is_wrapped_declaration in declaration.lib.sh: detects a wrapped declaration whose title is on the next line
 Describe 'T-RUN-IWD: is_wrapped_declaration'
-  Describe 'When: 正常系'
+  Describe 'When: normal cases'
     It 'Then: [Normal] T-RUN-IWD-01: accepts a keyword line ending with "(" before a quoted next line'
       When call _read_wrapped 'it(' "$_CASE_START" "  'T-ABC-AA-01: x',"
       The status should be success
@@ -285,14 +285,14 @@ Describe 'T-RUN-IWD: is_wrapped_declaration'
     End
   End
 
-  Describe 'When: 異常系'
+  Describe 'When: error cases'
     It 'Then: [Error] T-RUN-IWD-02: rejects a line with text after "("'
       When call is_wrapped_declaration 'it(name,' "$_CASE_START" "  'T-ABC-AA-01: x',"
       The status should equal 1
     End
   End
 
-  Describe 'When: エッジケース'
+  Describe 'When: edge cases'
     It 'Then: [Edge] T-RUN-IWD-03: does not treat the CR of a CRLF line as text after "("'
       When call is_wrapped_declaration $'it(\r' "$_CASE_START" $'  \'T-ABC-AA-01: x\',\r'
       The status should be success
@@ -307,13 +307,13 @@ Describe 'T-RUN-IWD: is_wrapped_declaration'
   End
 End
 
-# declaration.lib.sh の count_line_declaration。行を読み、宣言なら計数と検査をする
+# count_line_declaration in declaration.lib.sh: reads a line and, if it is a declaration, counts and checks it
 Describe 'T-RUN-CLD2: count_line_declaration'
   BeforeEach 'counts_init' 'declared_ids_init' 'loop_block_reset'
 
-  Describe 'When: 正常系'
+  Describe 'When: normal cases'
     Describe 'a one-line declaration'
-      # 枝番、説明、直前のグループ ID、ファイル名と行番号、行、期待する件数とグループ ID
+      # Branch number, description, last group ID, file name and line number, line, expected counts and group ID
       Parameters
         '01' 'a group line' '' a:1 "Describe 'T-ABC-AA: x'" '1 0 0 T-ABC-AA'
         '02' 'a case line' T-ABC-AA a:2 "It 'T-ABC-AA-01: x'" '0 1 0 T-ABC-AA'
@@ -372,7 +372,7 @@ Describe 'T-RUN-CLD2: count_line_declaration'
     End
   End
 
-  Describe 'When: 異常系'
+  Describe 'When: error cases'
     It 'Then: [Error] T-RUN-CLD2-02: reports a case keyword line without a title'
       When call _count_line '' a:2 'It'
       The status should be success
@@ -477,7 +477,7 @@ Describe 'T-RUN-CLD2: count_line_declaration'
     End
   End
 
-  Describe 'When: for ブロック内の異常系'
+  Describe 'When: error cases inside a for block'
     BeforeEach '_enter_loop'
 
     It 'Then: [Error] T-RUN-CLD2-33: reports a wrapped case without a branch at its keyword line'
@@ -488,7 +488,7 @@ Describe 'T-RUN-CLD2: count_line_declaration'
     End
   End
 
-  Describe 'When: エッジケース'
+  Describe 'When: edge cases'
     It 'Then: [Edge] T-RUN-CLD2-03: ignores a line that is not a declaration'
       When call _count_line '' a:1 'It=1'
       The status should be success
@@ -498,7 +498,7 @@ Describe 'T-RUN-CLD2: count_line_declaration'
 
     Describe 'the title on the next line'
       Describe 'text after the closing quote'
-        # 枝番、説明、次の行
+        # Branch number, description, next line
         Parameters
           '01' 'a quoted ID' "  'sample', 'T-ABC-AA-01'"
           '02' 'a bare ID' "  'sample', // T-ABC-AA-01"

@@ -78,7 +78,7 @@ _config_copy_session_value() {
 #       keep the schema defaults, write nothing to stderr, return 0
 #   - the file exists but neither jq nor jaq is callable:
 #       report the missing interpreter by the name that was looked up, leaving the
-#       session file unaccused, and return 1
+#       session file untouched, and return 1
 #   - the file exists but no JSON object can be read out of it (empty file,
 #     truncated JSON, a top-level array or scalar):
 #       report "cannot read ... as a JSON object" on stderr and return 1

@@ -15,30 +15,30 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 . "${_RUNTIME_LIBS_DIR}/naming.lib.sh"
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 定数
+# Constants
 
-# _NHR_DECKRD_DIC - deckrd 本体の既定辞書。既定パス解決の Case で返値の所属を確かめる
+# _NHR_DECKRD_DIC - default dictionary of deckrd itself. Used in default-path resolution cases to check which dictionary the return value belongs to
 _NHR_DECKRD_DIC="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/assets/dic/hackers.dic"
 
-# _NHR_SYMLINK_HINT_KEYWORD - 辞書を使えない異常系で stderr に含まれるべきヒントの語
+# _NHR_SYMLINK_HINT_KEYWORD - hint word that stderr should contain in error cases where the dictionary cannot be used
 _NHR_SYMLINK_HINT_KEYWORD="symlink"
 
-# 関数
+# Functions
 
-# _nhr_fresh_hacker_random - 新しい bash プロセスで naming.lib.sh を source し hacker_random を呼ぶ
+# _nhr_fresh_hacker_random - source naming.lib.sh in a new bash process and call hacker_random
 #
-# 二重読み込みガード (_NAMING_LIB_LOADED) と source 時に解決される既定パスを
-# Case ごとに作り直すため、現在のシェルではなく子プロセスで読み込む。
-# PROJECT_ROOT は子プロセスで unset し、既定パスが PROJECT_ROOT に依存しないことを前提にする。
+# The double-load guard (_NAMING_LIB_LOADED) and the default path resolved at source time are
+# rebuilt for each case, so the library is loaded in a child process, not the current shell.
+# PROJECT_ROOT is unset in the child process, assuming the default path does not depend on PROJECT_ROOT.
 #
-# @arg $1 string 前処理 (source の前に実行するコマンド。不要なら空文字)
-# @arg $2 string source する naming.lib.sh のパス (相対パス可)
-# @arg $3 string (optional) source 後・呼び出し前に実行するコマンド
-# @stdout hacker_random の出力
-# @stderr hacker_random のエラー出力
-# @return hacker_random の終了ステータス (source 失敗時は 1)
+# @arg $1 string pre-step (command run before source; empty if not needed)
+# @arg $2 string path of naming.lib.sh to source (relative path allowed)
+# @arg $3 string (optional) command run after source and before the call
+# @stdout output of hacker_random
+# @stderr error output of hacker_random
+# @return exit status of hacker_random (1 if source fails)
 _nhr_fresh_hacker_random() {
   local pre="${1}"
   local lib="${2}"
@@ -46,12 +46,12 @@ _nhr_fresh_hacker_random() {
   bash -c "unset PROJECT_ROOT; ${pre:-:}; . '${lib}' || exit 1; ${post}; hacker_random"
 }
 
-# _nhr_symlink_unsupported - 実リンクを作れない環境かを調べる (Skip if の条件)
+# _nhr_symlink_unsupported - check whether the environment cannot create real links (condition for Skip if)
 #
-# Windows の Git Bash は MSYS=winsymlinks:nativestrict がないと ln -s がコピーになる。
-# 独立した一時ディレクトリでリンクを作り、[[ -L ]] で実リンクかを確かめる。
+# Git Bash on Windows makes ln -s copy unless MSYS=winsymlinks:nativestrict is set.
+# Create a link in a separate temp directory and check with [[ -L ]] that it is a real link.
 #
-# @return 0 実リンクを作れない (Skip する), 1 作れる
+# @return 0 real links cannot be created (Skip), 1 they can
 _nhr_symlink_unsupported() {
   local probe_dir
   probe_dir="$(mktemp -d)"
@@ -62,13 +62,13 @@ _nhr_symlink_unsupported() {
   return "$status"
 }
 
-# _nhr_setup_linked_skill - naming.lib.sh へのリンクと専用辞書を持つ別スキルを作る
+# _nhr_setup_linked_skill - create another skill that has a link to naming.lib.sh and its own dictionary
 #
-# 前提: NAMING_TMPDIR が作成済みであること (setup_tmpdir)
+# Precondition: NAMING_TMPDIR has been created (setup_tmpdir)
 #
-# @arg $1 string スキルのディレクトリ名 (NAMING_TMPDIR 直下)
-# @arg $2 string 辞書に書く唯一のエントリ
-# @stdout リンクとして置いた naming.lib.sh のパス
+# @arg $1 string directory name of the skill (directly under NAMING_TMPDIR)
+# @arg $2 string the only entry written to the dictionary
+# @stdout path of naming.lib.sh placed as a link
 _nhr_setup_linked_skill() {
   local skill_dir="${NAMING_TMPDIR}/${1}"
   mkdir -p "${skill_dir}/scripts/libs" "${skill_dir}/assets/dic"
@@ -77,13 +77,13 @@ _nhr_setup_linked_skill() {
   printf '%s' "${skill_dir}/scripts/libs/naming.lib.sh"
 }
 
-# _nhr_write_dic - 一時辞書を NAMING_TMPDIR 直下に作る
+# _nhr_write_dic - create a temp dictionary directly under NAMING_TMPDIR
 #
-# 前提: NAMING_TMPDIR が作成済みであること (setup_tmpdir)
+# Precondition: NAMING_TMPDIR has been created (setup_tmpdir)
 #
-# @arg $1   string 辞書のファイル名
-# @arg $2.. string 辞書の各行 (コメント行・空行も 1 引数 1 行で渡す)
-# @stdout 作成した辞書のパス
+# @arg $1   string file name of the dictionary
+# @arg $2.. string lines of the dictionary (comment and empty lines too, one line per argument)
+# @stdout path of the created dictionary
 _nhr_write_dic() {
   local dic="${NAMING_TMPDIR}/${1}"
   shift
@@ -94,8 +94,8 @@ _nhr_write_dic() {
 Describe "naming.lib.sh"
 
   Describe "T-LIB-NLD: naming.lib.sh loading"
-    Describe "When: スクリプトを読み込む"
-      It "Then: [Normal] T-LIB-NLD-01: hacker_random 関数が存在する"
+    Describe "When: the script is loaded"
+      It "Then: [Normal] T-LIB-NLD-01: the hacker_random function exists"
         When call type hacker_random
         The status should equal 0
         The output should include "hacker_random"
@@ -104,17 +104,17 @@ Describe "naming.lib.sh"
   End
 
   Describe "T-LIB-NHR: hacker_random"
-    Describe "Given: PROJECT_ROOT に依存せず既定の hackers.dic が存在する"
+    Describe "Given: the default hackers.dic exists independent of PROJECT_ROOT"
       Before "unset PROJECT_ROOT"
 
-      Describe "When: hacker_random を引数なしで呼ぶ"
-        It "Then: [Normal] T-LIB-NHR-01: 空文字でない名前が返る"
+      Describe "When: hacker_random is called with no arguments"
+        It "Then: [Normal] T-LIB-NHR-01: returns a non-empty name"
           When call hacker_random
           The status should equal 0
           The output should not equal ""
         End
 
-        It "Then: [Normal] T-LIB-NHR-02: 返値が hackers.dic 内のエントリである"
+        It "Then: [Normal] T-LIB-NHR-02: the return value is an entry in hackers.dic"
           result=$(hacker_random)
           When call grep -qx "$result" "$_NHR_DECKRD_DIC"
           The status should equal 0
@@ -122,9 +122,9 @@ Describe "naming.lib.sh"
       End
     End
 
-    Describe "Given: 存在しないファイルパスを指定する"
-      Describe "When: hacker_random に存在しないパスを渡す"
-        It "Then: [Error] T-LIB-NHR-03: status=1 を返し stderr にエラーメッセージが出力される"
+    Describe "Given: a nonexistent file path is given"
+      Describe "When: hacker_random is given a nonexistent path"
+        It "Then: [Error] T-LIB-NHR-03: returns status=1 and prints an error message to stderr"
           When call hacker_random "/no/such/file.dic"
           The status should equal 1
           The error should include "file not found"
@@ -132,12 +132,12 @@ Describe "naming.lib.sh"
       End
     End
 
-    Describe "Given: カスタム .dic ファイルを用意する"
+    Describe "Given: a custom .dic file is prepared"
       Before "setup_tmpdir"
       After "teardown_tmpdir"
 
-      Describe "When: hacker_random にカスタムファイルを渡す"
-        It "Then: [Normal] T-LIB-NHR-04: ファイル内のエントリが返る"
+      Describe "When: hacker_random is given the custom file"
+        It "Then: [Normal] T-LIB-NHR-04: returns an entry in the file"
           custom_dic=$(_nhr_write_dic "custom.dic" "# comment" "alice" "bob")
           result=$(hacker_random "$custom_dic")
           When call grep -qx "$result" "$custom_dic"
@@ -146,12 +146,12 @@ Describe "naming.lib.sh"
       End
     End
 
-    Describe "Given: 環境変数・カレントディレクトリ・読み込み経路が異なる"
+    Describe "Given: the environment variables, current directory and load path differ"
       Before "setup_tmpdir"
       After "teardown_tmpdir"
 
-      Describe "When: 存在しない PROJECT_ROOT を設定して引数なしで呼ぶ"
-        It "Then: [Normal] T-LIB-NHR-05: status=0 を返し空でない名前が返る"
+      Describe "When: called with no arguments after setting a nonexistent PROJECT_ROOT"
+        It "Then: [Normal] T-LIB-NHR-05: returns status=0 and a non-empty name"
           export PROJECT_ROOT=/no/such/project
           When call hacker_random
           The status should equal 0
@@ -159,8 +159,8 @@ Describe "naming.lib.sh"
         End
       End
 
-      Describe "When: 辞書のない別スキルの SKILL_ROOT を export してから source する"
-        It "Then: [Normal] T-LIB-NHR-06: deckrd の hackers.dic のエントリが返る"
+      Describe "When: sourced after exporting SKILL_ROOT of another skill without a dictionary"
+        It "Then: [Normal] T-LIB-NHR-06: returns an entry of the hackers.dic of deckrd"
           mkdir -p "${NAMING_TMPDIR}/other-skill"
           result=$(_nhr_fresh_hacker_random "export SKILL_ROOT='${NAMING_TMPDIR}/other-skill'" "${_RUNTIME_LIBS_DIR}/naming.lib.sh")
           When call grep -qx "$result" "$_NHR_DECKRD_DIC"
@@ -168,17 +168,17 @@ Describe "naming.lib.sh"
         End
       End
 
-      Describe "When: 相対パスで source した後に別ディレクトリへ cd して呼ぶ"
-        It "Then: [Normal] T-LIB-NHR-07: deckrd の hackers.dic のエントリが返る"
+      Describe "When: sourced by a relative path, then called after cd to another directory"
+        It "Then: [Normal] T-LIB-NHR-07: returns an entry of the hackers.dic of deckrd"
           result=$(_nhr_fresh_hacker_random "cd '${_RUNTIME_LIBS_DIR}'" "./naming.lib.sh" "cd '${NAMING_TMPDIR}'")
           When call grep -qx "$result" "$_NHR_DECKRD_DIC"
           The status should equal 0
         End
       End
 
-      Describe "When: 別スキルに置いたリンク経由で source する"
-        It "Then: [Normal] T-LIB-NHR-08: リンクを置いたスキルの辞書のエントリが返る"
-          Skip if "実リンクを作れない環境" _nhr_symlink_unsupported
+      Describe "When: sourced through a link placed in another skill"
+        It "Then: [Normal] T-LIB-NHR-08: returns an entry of the dictionary of the skill where the link is placed"
+          Skip if "real links cannot be created" _nhr_symlink_unsupported
           linked_lib=$(_nhr_setup_linked_skill "skillB" "zeta")
           When call _nhr_fresh_hacker_random "" "$linked_lib"
           The status should equal 0
@@ -187,12 +187,12 @@ Describe "naming.lib.sh"
       End
     End
 
-    Describe "Given: 辞書を名前の候補として使えない"
+    Describe "Given: the dictionary cannot be used as name candidates"
       Before "setup_tmpdir"
       After "teardown_tmpdir"
 
-      Describe "When: assets を持たない場所へコピーした naming.lib.sh を source して引数なしで呼ぶ"
-        It "Then: [Error] T-LIB-NHR-09: status=1 を返し stderr に解決パスと symlink ヒントが出力される"
+      Describe "When: naming.lib.sh copied to a place without assets is sourced and called with no arguments"
+        It "Then: [Error] T-LIB-NHR-09: returns status=1 and prints the resolved path and a symlink hint to stderr"
           mkdir -p "${NAMING_TMPDIR}/skillC/scripts/libs"
           cp "${_RUNTIME_LIBS_DIR}/naming.lib.sh" "${NAMING_TMPDIR}/skillC/scripts/libs/naming.lib.sh"
           When call _nhr_fresh_hacker_random "" "${NAMING_TMPDIR}/skillC/scripts/libs/naming.lib.sh"
@@ -204,8 +204,8 @@ Describe "naming.lib.sh"
         End
       End
 
-      Describe "When: リンク先パス 1 行だけのテキストになった辞書を渡す"
-        It "Then: [Error] T-LIB-NHR-10: status=1 を返し名前を出力せず stderr に symlink ヒントが出力される"
+      Describe "When: given a dictionary that became a text file with one link-target path line"
+        It "Then: [Error] T-LIB-NHR-10: returns status=1, prints no name, and prints a symlink hint to stderr"
           linktext_dic=$(_nhr_write_dic "linktext.dic" "../../../../deckrd/skills/deckrd/assets/dic/hackers.dic")
           When call hacker_random "$linktext_dic"
           The status should equal 1
@@ -215,12 +215,12 @@ Describe "naming.lib.sh"
       End
     End
 
-    Describe "Given: コメント・空行を除いた有効エントリが 1 件だけの辞書"
+    Describe "Given: a dictionary with only one valid entry excluding comments and empty lines"
       Before "setup_tmpdir"
       After "teardown_tmpdir"
 
-      Describe "When: コメント・空行に続くパス 1 件だけの辞書を渡す"
-        It "Then: [Edge] T-LIB-NHR-11: status=1 を返し名前を出力せず stderr に symlink ヒントが出力される"
+      Describe "When: given a dictionary with only one path after comments and empty lines"
+        It "Then: [Edge] T-LIB-NHR-11: returns status=1, prints no name, and prints a symlink hint to stderr"
           commented_dic=$(_nhr_write_dic "commented.dic" "# header" "" "../dic/hackers.dic")
           When call hacker_random "$commented_dic"
           The status should equal 1
@@ -229,8 +229,8 @@ Describe "naming.lib.sh"
         End
       End
 
-      Describe "When: / を含まないエントリ 1 件だけの辞書を渡す"
-        It "Then: [Edge] T-LIB-NHR-12: そのエントリが名前として返る"
+      Describe "When: given a dictionary with only one entry that has no /"
+        It "Then: [Edge] T-LIB-NHR-12: that entry is returned as the name"
           solo_dic=$(_nhr_write_dic "solo.dic" "# c" "solo")
           When call hacker_random "$solo_dic"
           The status should equal 0
@@ -238,8 +238,8 @@ Describe "naming.lib.sh"
         End
       End
 
-      Describe "When: - で始まるエントリ 1 件だけの辞書を渡す"
-        It "Then: [Edge] T-LIB-NHR-13: shuf のオプションとして扱われず、そのエントリが名前として返る"
+      Describe "When: given a dictionary with only one entry starting with -"
+        It "Then: [Edge] T-LIB-NHR-13: is not treated as an option of shuf and that entry is returned as the name"
           dash_dic=$(_nhr_write_dic "dash.dic" "--help")
           When call hacker_random "$dash_dic"
           The status should equal 0
@@ -248,20 +248,20 @@ Describe "naming.lib.sh"
       End
     End
 
-    Describe "Given: 名前の抽選または辞書パスの解決を妨げる環境"
+    Describe "Given: an environment that prevents drawing a name or resolving the dictionary path"
       Before "setup_tmpdir"
       After "teardown_tmpdir"
 
-      Describe "When: shuf が失敗する状態で引数なしで呼ぶ"
-        It "Then: [Error] T-LIB-NHR-14: status=1 を返し名前を出力しない"
+      Describe "When: called with no arguments while shuf fails"
+        It "Then: [Error] T-LIB-NHR-14: returns status=1 and prints no name"
           When call _nhr_fresh_hacker_random "" "${_RUNTIME_LIBS_DIR}/naming.lib.sh" "shuf() { return 1; }"
           The status should equal 1
           The output should equal ""
         End
       End
 
-      Describe "When: CDPATH を設定し相対パスで source して引数なしで呼ぶ"
-        It "Then: [Edge] T-LIB-NHR-15: deckrd の hackers.dic のエントリが返る"
+      Describe "When: CDPATH is set, then sourced by a relative path and called with no arguments"
+        It "Then: [Edge] T-LIB-NHR-15: returns an entry of the hackers.dic of deckrd"
           skill_dir="${_RUNTIME_LIBS_DIR}/../.."
           result=$(_nhr_fresh_hacker_random "cd '${skill_dir}'; export CDPATH='${skill_dir}'" "scripts/libs/naming.lib.sh")
           When call grep -qx "$result" "$_NHR_DECKRD_DIC"
@@ -273,8 +273,8 @@ Describe "naming.lib.sh"
 
   Describe "T-LIB-NAR: adjective_random"
     Describe "naming.lib.sh loading"
-      Describe "When: スクリプトを読み込む"
-        It "Then: [Normal] T-LIB-NAR-01: adjective_random 関数が存在する"
+      Describe "When: the script is loaded"
+        It "Then: [Normal] T-LIB-NAR-01: the adjective_random function exists"
           When call type adjective_random
           The status should equal 0
           The output should include "adjective_random"
@@ -282,15 +282,15 @@ Describe "naming.lib.sh"
       End
     End
 
-    Describe "Given: _ADJECTIVES 配列が定義されている"
-      Describe "When: adjective_random を引数なしで呼ぶ"
-        It "Then: [Normal] T-LIB-NAR-02: 空文字でない adjective が返る"
+    Describe "Given: the _ADJECTIVES array is defined"
+      Describe "When: adjective_random is called with no arguments"
+        It "Then: [Normal] T-LIB-NAR-02: returns a non-empty adjective"
           When call adjective_random
           The status should equal 0
           The output should not equal ""
         End
 
-        It "Then: [Normal] T-LIB-NAR-03: 返値が _ADJECTIVES 配列内の語である"
+        It "Then: [Normal] T-LIB-NAR-03: the return value is a word in the _ADJECTIVES array"
           _check_in_adjectives() {
             local word
             for word in "${_ADJECTIVES[@]}"; do
@@ -303,7 +303,7 @@ Describe "naming.lib.sh"
           The status should equal 0
         End
 
-        It "Then: [Normal] T-LIB-NAR-04: 30回呼び出すと 2種類以上の異なる値が返る (ランダム性)"
+        It "Then: [Normal] T-LIB-NAR-04: calling 30 times returns 2 or more distinct values (randomness)"
           result=$(for _ in $(seq 1 30); do adjective_random; done | sort -u | wc -l | tr -d ' ')
           When call test "$result" -gt 1
           The status should equal 0
@@ -314,8 +314,8 @@ Describe "naming.lib.sh"
 
   Describe "T-LIB-NGF: generate_filename"
     Describe "naming.lib.sh loading"
-      Describe "When: スクリプトを読み込む"
-        It "Then: [Normal] T-LIB-NGF-01: generate_filename 関数が存在する"
+      Describe "When: the script is loaded"
+        It "Then: [Normal] T-LIB-NGF-01: the generate_filename function exists"
           When call type generate_filename
           The status should equal 0
           The output should include "generate_filename"
@@ -323,33 +323,33 @@ Describe "naming.lib.sh"
       End
     End
 
-    Describe "Given: PROJECT_ROOT が設定されており hackers.dic が存在する"
+    Describe "Given: PROJECT_ROOT is set and hackers.dic exists"
       Before "PROJECT_ROOT=${SHELLSPEC_PROJECT_ROOT}"
 
-      Describe "When: generate_filename に slug と postfix を渡す"
-        It "Then: [Normal] T-LIB-NGF-02: status=0 を返し出力が空でない"
+      Describe "When: generate_filename is given a slug and a postfix"
+        It "Then: [Normal] T-LIB-NGF-02: returns status=0 and the output is non-empty"
           When call generate_filename "myfile" "doc"
           The status should equal 0
           The output should not equal ""
         End
 
-        It "Then: [Normal] T-LIB-NGF-03: 出力が <slug>-<token>-<timestamp>-<hash>-<postfix> 形式に一致する"
+        It "Then: [Normal] T-LIB-NGF-03: the output matches the <slug>-<token>-<timestamp>-<hash>-<postfix> format"
           When call generate_filename "myfile" "doc"
           The output should match pattern "myfile-[a-z0-9-][a-z0-9-]*-[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-doc"
         End
 
-        It "Then: [Normal] T-LIB-NGF-04: hash 部分が 16進数4桁 (仕様固定) に一致する"
+        It "Then: [Normal] T-LIB-NGF-04: the hash part matches 4 hex digits (fixed by spec)"
           When call generate_filename "myfile" "doc"
           The output should match pattern "*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-doc"
         End
       End
     End
 
-    Describe "Given: 既定の hackers.dic が見つからない"
+    Describe "Given: the default hackers.dic cannot be found"
       Before "_NAMING_DIC_DEFAULT=/no/such/assets/dic/hackers.dic"
 
-      Describe "When: generate_filename を呼ぶ"
-        It "Then: [Error] T-LIB-NGF-05: status=1 を返す"
+      Describe "When: generate_filename is called"
+        It "Then: [Error] T-LIB-NGF-05: returns status=1"
           When call generate_filename "myfile" "doc"
           The status should equal 1
           The stderr should include "Error:"
@@ -357,27 +357,27 @@ Describe "naming.lib.sh"
       End
     End
 
-    Describe "Given: キャッシュディレクトリ設定済みで PROJECT_ROOT が有効"
+    Describe "Given: the cache directory is set and PROJECT_ROOT is valid"
       Before "setup_naming_cache"
       Before "PROJECT_ROOT=${SHELLSPEC_PROJECT_ROOT}"
       After "teardown_naming_cache"
 
-      Describe "When: generate_filename を呼ぶ"
-        It "Then: [Normal] T-LIB-NGF-06: キャッシュディレクトリが作成される"
+      Describe "When: generate_filename is called"
+        It "Then: [Normal] T-LIB-NGF-06: the cache directory is created"
           When call generate_filename "myfile" "doc"
           The status should equal 0
           The output should not equal ""
           The path "${_FILENAME_CACHE_DIR}" should be directory
         End
 
-        It "Then: [Normal] T-LIB-NGF-07: 生成されたファイル名がキャッシュに存在する"
+        It "Then: [Normal] T-LIB-NGF-07: the generated file name exists in the cache"
           result=$(generate_filename "myfile" "doc")
           The path "${_FILENAME_CACHE_DIR}/${result}" should be exist
         End
       End
     End
 
-    Describe "Given: generate_filename で登録済みの名前が存在する (衝突回避)"
+    Describe "Given: a name already registered by generate_filename exists (collision avoidance)"
       Before "setup_naming_cache"
       Before "PROJECT_ROOT=${SHELLSPEC_PROJECT_ROOT}"
       After "teardown_naming_cache"
@@ -408,29 +408,29 @@ Describe "naming.lib.sh"
         generate_filename "myfile" "doc" >/dev/null
       }
 
-      Describe "When: generate_filename で登録し、同じ候補が返る状態で再度呼ぶ"
+      Describe "When: registered with generate_filename, then called again while the same candidate is returned"
         Before "setup_collision_mock"
         Before "register_first_filename"
 
-        It "Then: [Normal] T-LIB-NGF-08: status=0 を返しファイル名が出力される"
+        It "Then: [Normal] T-LIB-NGF-08: returns status=0 and prints a file name"
           When call generate_filename "myfile" "doc"
           The status should equal 0
           The output should not equal ""
         End
 
-        It "Then: [Normal] T-LIB-NGF-09: 登録済みの候補と異なるファイル名が返る"
+        It "Then: [Normal] T-LIB-NGF-09: returns a file name different from the registered candidate"
           When call generate_filename "myfile" "doc"
           The output should not equal "myfile-fixed-260101-000000-abcd-doc"
         End
 
-        It "Then: [Normal] T-LIB-NGF-10: 返されたファイル名がキャッシュに登録される"
+        It "Then: [Normal] T-LIB-NGF-10: the returned file name is registered in the cache"
           result=$(generate_filename "myfile" "doc")
           The path "${_FILENAME_CACHE_DIR}/${result}" should be exist
         End
       End
     End
 
-    Describe "Given: すべての候補が登録済みでリトライ上限を超える"
+    Describe "Given: all candidates are registered and the retry limit is exceeded"
       Before "setup_naming_cache"
       After "teardown_naming_cache"
 
@@ -454,24 +454,24 @@ Describe "naming.lib.sh"
         generate_filename "myfile" "doc" >/dev/null
       }
 
-      Describe "When: リトライ上限を超えるまですべての候補が登録済み"
+      Describe "When: all candidates are registered until the retry limit is exceeded"
         Before "setup_always_same_mock"
         Before "register_fixed_filename"
         After "teardown_always_same_mock"
 
-        It "Then: [Error] T-LIB-NGF-11: status=1 を返しエラーが stderr に出力される"
+        It "Then: [Error] T-LIB-NGF-11: returns status=1 and prints an error to stderr"
           When call generate_filename "myfile" "doc"
           The status should equal 1
           The error should include "max retries"
         End
 
-        It "Then: [Error] T-LIB-NGF-12: stderr に max retries exceeded メッセージが出力される"
+        It "Then: [Error] T-LIB-NGF-12: the max retries exceeded message is printed to stderr"
           When call generate_filename "myfile" "doc"
           The status should equal 1
           The error should include "max retries"
         End
 
-        It "Then: [Error] T-LIB-NGF-13: stderr に slug 名 myfile が含まれる"
+        It "Then: [Error] T-LIB-NGF-13: stderr contains the slug name myfile"
           When call generate_filename "myfile" "doc"
           The status should equal 1
           The error should include "myfile"
@@ -480,7 +480,7 @@ Describe "naming.lib.sh"
     End
   End
 
-  Describe "T-LIB-NGFR: generate_filename 並列実行 (race condition)"
+  Describe "T-LIB-NGFR: generate_filename parallel execution (race condition)"
     Before "setup_naming_cache"
     Before "PROJECT_ROOT=${SHELLSPEC_PROJECT_ROOT}"
     After "teardown_naming_cache"
@@ -537,10 +537,10 @@ Describe "naming.lib.sh"
       _PARALLEL_STATUS=$?
     }
 
-    Describe "When: token と timestamp を固定して _generate_filename を 2 回呼ぶ"
+    Describe "When: _generate_filename is called twice with token and timestamp fixed"
       Before "setup_fixed_entropy_mock"
 
-      It "Then: [Normal] T-LIB-NGFR-03: 同一 token/timestamp でも呼び出しごとに異なる候補名を返す"
+      It "Then: [Normal] T-LIB-NGFR-03: returns a different candidate name per call even with the same token/timestamp"
         # $() runs in a subshell, making $RANDOM progression hard to follow, so capture output via a file
         _generate_filename 'parallel' 'doc' >"${NAMING_TMPDIR}/ngfr03-first"
         _generate_filename 'parallel' 'doc' >"${NAMING_TMPDIR}/ngfr03-second"
@@ -551,7 +551,7 @@ Describe "naming.lib.sh"
       End
     End
 
-    Describe "When: 10並列 × 20回 generate_filename を同時実行する"
+    Describe "When: generate_filename is run concurrently with 10 workers x 20 calls"
       Before "run_parallel_generate 10 20"
 
       # T-LIB-NGFR-04 / -05 are symptom canaries, not guards against the race.
@@ -559,24 +559,24 @@ Describe "naming.lib.sh"
       # Only T-LIB-NGFR-03 guards this defect deterministically.
       # This covers the only user-visible symptom, a worker exiting non-zero,
       # at the cost of just one extra parallel run.
-      It "Then: [Normal] T-LIB-NGFR-04: 全ワーカーが成功し xargs の終了コードが 0 になる"
+      It "Then: [Normal] T-LIB-NGFR-04: all workers succeed and the exit code of xargs is 0"
         When call test "$_PARALLEL_STATUS" -eq 0
         The status should equal 0
       End
 
-      It "Then: [Normal] T-LIB-NGFR-05: 生成されたファイル名が 20 件そろう"
+      It "Then: [Normal] T-LIB-NGFR-05: 20 file names are generated"
         generated=$(grep -c '^parallel-' "${_PARALLEL_RESULTS}")
         When call test "$generated" -eq 20
         The status should equal 0
       End
 
-      It "Then: [Normal] T-LIB-NGFR-01: 生成されたファイル名に重複がない"
+      It "Then: [Normal] T-LIB-NGFR-01: the generated file names have no duplicates"
         duplicated=$(sort "${_PARALLEL_RESULTS}" | uniq -d)
         When call test -z "$duplicated"
         The status should equal 0
       End
 
-      It "Then: [Normal] T-LIB-NGFR-02: 生成されたファイル名が全てキャッシュに存在する"
+      It "Then: [Normal] T-LIB-NGFR-02: all generated file names exist in the cache"
         missing=0
         while IFS= read -r name; do
           [[ -f "${_FILENAME_CACHE_DIR}/${name}" ]] || missing=1
@@ -587,7 +587,7 @@ Describe "naming.lib.sh"
 
       # Proves the duplicate check is not a vacuous pass. The implementation's printf '%s' emits no newline,
       # so without the worker's newline all 20 names would be joined into one line and uniq -d would always be empty
-      It "Then: [Normal] T-LIB-NGFR-08: 結果ファイルが 1 件 1 行の 20 行になる"
+      It "Then: [Normal] T-LIB-NGFR-08: the result file has 20 lines, one per entry"
         lines=$(wc -l <"${_PARALLEL_RESULTS}" | tr -d ' ')
         When call test "$lines" -eq 20
         The status should equal 0
@@ -595,23 +595,23 @@ Describe "naming.lib.sh"
     End
 
     # Pass NAMING_MAX_RETRIES=0 to the workers only. The library default of 5 is left unchanged
-    Describe "When: リトライ上限 0 のワーカーで 10並列 × 20回 実行する"
+    Describe "When: run with 10 workers x 20 calls whose retry limit is 0"
       Before "run_parallel_generate 10 20 0"
 
       # Example showing the T-LIB-NGFR-04 status check is not vacuous.
       # The exit code alone is 123 even for a wrong source path or a missing command,
       # so check the stderr message to confirm the cause is retry exhaustion
-      It "Then: [Error] T-LIB-NGFR-06: リトライ枯渇が xargs の終了コード 123 と stderr に現れる"
+      It "Then: [Error] T-LIB-NGFR-06: retry exhaustion shows up as xargs exit code 123 and on stderr"
         When call test "$_PARALLEL_STATUS" -eq 123
         The status should equal 0
         The contents of file "${_PARALLEL_STDERR}" should include "max retries"
       End
     End
 
-    Describe "When: 1並列 × 1回 generate_filename を実行する (並列度の下限)"
+    Describe "When: generate_filename is run with 1 worker x 1 call (minimum parallelism)"
       Before "run_parallel_generate 1 1"
 
-      It "Then: [Edge] T-LIB-NGFR-07: 成功し結果 1 行・キャッシュ 1 件になる"
+      It "Then: [Edge] T-LIB-NGFR-07: succeeds with 1 result line and 1 cache entry"
         lines=$(wc -l <"${_PARALLEL_RESULTS}" | tr -d ' ')
         cached=$(find "${_FILENAME_CACHE_DIR}" -type f | wc -l | tr -d ' ')
         When call printf '%s %s %s' "$_PARALLEL_STATUS" "$lines" "$cached"
@@ -624,24 +624,24 @@ Describe "naming.lib.sh"
     Before "setup_naming_cache"
     After "teardown_naming_cache"
 
-    Describe "Given: キャッシュディレクトリが設定されている"
+    Describe "Given: the cache directory is set"
 
-      Describe "When: 存在しないファイル名で呼ぶ (新規作成)"
-        It "Then: [Normal] T-LIB-NTCC-01: status=0 を返す"
+      Describe "When: called with a nonexistent file name (new creation)"
+        It "Then: [Normal] T-LIB-NTCC-01: returns status=0"
           When call _try_create_cache_file "newfile-test-260101-000000-abcd-doc"
           The status should equal 0
         End
 
-        It "Then: [Normal] T-LIB-NTCC-02: キャッシュファイルが作成される"
+        It "Then: [Normal] T-LIB-NTCC-02: the cache file is created"
           _try_create_cache_file "newfile-test-260101-000000-abcd-doc"
           The path "${_FILENAME_CACHE_DIR}/newfile-test-260101-000000-abcd-doc" should be exist
         End
       End
 
-      Describe "When: 同じファイル名で2回目を呼ぶ (既存ファイル)"
+      Describe "When: called a second time with the same file name (existing file)"
         Before "_try_create_cache_file 'existing-test-260101-000000-abcd-doc'"
 
-        It "Then: [Error] T-LIB-NTCC-03: status=1 を返す"
+        It "Then: [Error] T-LIB-NTCC-03: returns status=1"
           When call _try_create_cache_file "existing-test-260101-000000-abcd-doc"
           The status should equal 1
         End

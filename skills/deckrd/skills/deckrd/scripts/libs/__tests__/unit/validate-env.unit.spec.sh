@@ -19,8 +19,8 @@ SCRIPT="${DECKRD_LIB_DIR}/validate-env.lib.sh"
 
 Describe "validate-env.sh"
   Describe "T-LIB-VLD: validate-env.sh loading"
-    Describe "When: スクリプトを読み込む"
-      It "Then: [Normal] T-LIB-VLD-01: validate_env 関数が存在する"
+    Describe "When: the script is loaded"
+      It "Then: [Normal] T-LIB-VLD-01: the validate_env function exists"
         When call type validate_env
         The status should equal 0
         The output should include "validate_env"
@@ -29,9 +29,9 @@ Describe "validate-env.sh"
   End
 
   Describe "T-LIB-VENV: validate_env"
-    Describe "Given: jq がインストールされている環境"
-      Describe "When: validate_env を呼ぶ"
-        It "Then: [Normal] T-LIB-VENV-01: exit 0 を返し、jqexe が設定される"
+    Describe "Given: an environment with jq installed"
+      Describe "When: validate_env is called"
+        It "Then: [Normal] T-LIB-VENV-01: returns exit 0 and jqexe is set"
           When call validate_env
           The status should equal 0
           The variable jqexe should not be blank
@@ -39,9 +39,9 @@ Describe "validate-env.sh"
       End
     End
 
-    Describe "Given: jaq も jq もインストールされていない環境 (両方を隠す)"
-      Describe "When: validate_env を呼ぶ"
-        It "Then: [Error] T-LIB-VENV-02: return 1 を返し、stderr に 'jq or jaq is required' を含む"
+    Describe "Given: an environment with neither jaq nor jq installed (both hidden)"
+      Describe "When: validate_env is called"
+        It "Then: [Error] T-LIB-VENV-02: returns 1 and stderr contains 'jq or jaq is required'"
           When run /usr/bin/bash -c "command() { [[ \"\$*\" == *jq* || \"\$*\" == *jaq* ]] && return 1; builtin command \"\$@\"; }; export -f command; . '${DECKRD_LIB_DIR}/validate-env.lib.sh'; validate_env"
           The status should equal 1
           The stderr should include "jq or jaq is required"
@@ -49,9 +49,9 @@ Describe "validate-env.sh"
       End
     End
 
-    Describe "Given: jq と jaq の両方が使える環境 (両方を見つかる扱いにする)"
-      Describe "When: validate_env を呼ぶ"
-        It "Then: [Normal] T-LIB-VENV-03-01: jqexe が 'jq' に解決される"
+    Describe "Given: an environment where both jq and jaq are available (both treated as found)"
+      Describe "When: validate_env is called"
+        It "Then: [Normal] T-LIB-VENV-03-01: jqexe resolves to 'jq'"
           When run /usr/bin/bash -c "command() { [[ \"\$*\" == *jaq* || \"\$*\" == *jq* ]] && return 0; builtin command \"\$@\"; }; export -f command; . '${DECKRD_LIB_DIR}/validate-env.lib.sh'; validate_env; echo \"\$jqexe\""
           The status should equal 0
           The output should equal "jq"
@@ -59,9 +59,9 @@ Describe "validate-env.sh"
       End
     End
 
-    Describe "Given: jq が使えず jaq だけがある環境 (jq を隠す)"
-      Describe "When: validate_env を呼ぶ"
-        It "Then: [Normal] T-LIB-VENV-03-02: jqexe が 'jaq' にフォールバックする"
+    Describe "Given: an environment with only jaq and no usable jq (jq hidden)"
+      Describe "When: validate_env is called"
+        It "Then: [Normal] T-LIB-VENV-03-02: jqexe falls back to 'jaq'"
           When run /usr/bin/bash -c "command() { [[ \"\$*\" == *jaq* ]] && return 0; [[ \"\$*\" == *jq* ]] && return 1; builtin command \"\$@\"; }; export -f command; . '${DECKRD_LIB_DIR}/validate-env.lib.sh'; validate_env; echo \"\$jqexe\""
           The status should equal 0
           The output should equal "jaq"
@@ -69,9 +69,9 @@ Describe "validate-env.sh"
       End
     End
 
-    Describe "Given: jqexe が事前に設定されている環境"
-      Describe "When: validate_env を呼ぶ"
-        It "Then: [Normal] T-LIB-VENV-04: 事前設定値を無条件に上書きする"
+    Describe "Given: an environment where jqexe is preset"
+      Describe "When: validate_env is called"
+        It "Then: [Normal] T-LIB-VENV-04: the preset value is unconditionally overwritten"
           When run /usr/bin/bash -c "command() { [[ \"\$*\" == *jaq* || \"\$*\" == *jq* ]] && return 0; builtin command \"\$@\"; }; export -f command; export jqexe=PRESET; . '${DECKRD_LIB_DIR}/validate-env.lib.sh'; validate_env; echo \"\$jqexe\""
           The status should equal 0
           The output should equal "jq"

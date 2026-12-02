@@ -9,70 +9,70 @@
 
 # shellcheck shell=bash
 
-# --- テスト基盤 ---
+# --- Test base ---
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
-# --- テスト対象 ---
+# --- Target under test ---
 Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/module-decl.lib.sh"
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 定数
+# Constants
 
-# _MDL_SUFFIX - 宣言ファイルの <ns>/<mod> ディレクトリから見た位置。期待値は lib の定数を使わずに書く
+# _MDL_SUFFIX - location of the declaration file relative to the <ns>/<mod> directory. Expected values are written without using the lib constant
 _MDL_SUFFIX='workspaces/module/module.md'
 
-# _MDL_NL - 改行 1 文字。解決したパスに改行が無いことを確かめる
+# _MDL_NL - a single newline character. Used to check that the resolved path has no newline
 _MDL_NL=$'\n'
 
-# 関数
+# Functions
 
-# _mdl_setup - 空の一時ディレクトリを作り、その下を docs ルート _MDL_DOCS とする
-#   (docs ルート自体は作らない)
-# @return 0 成功
+# _mdl_setup - create an empty temp directory and use a path under it as the docs root _MDL_DOCS
+#   (the docs root itself is not created)
+# @return 0 on success
 _mdl_setup() {
   _MDL_TMPDIR="$(mktemp -d)"
   _MDL_DOCS="${_MDL_TMPDIR}/docs"
 }
 
-# _mdl_teardown - _mdl_setup が作った一時ディレクトリを削除する
+# _mdl_teardown - remove the temp directory created by _mdl_setup
 # @return 0 always
 _mdl_teardown() {
   [[ -n "${_MDL_TMPDIR:-}" && -d "$_MDL_TMPDIR" ]] && rm -rf "$_MDL_TMPDIR"
   unset _MDL_TMPDIR _MDL_DOCS
 }
 
-# _mdl_add_file - docs ルート配下に空でないファイルを置く。親ディレクトリが無ければ作る
-# 前提: _mdl_setup 済みであること
-# @arg $1 string docs ルートからの相対パス
-# @return 0 成功
+# _mdl_add_file - put a non-empty file under the docs root. Create the parent directory if missing
+# Precondition: _mdl_setup has been called
+# @arg $1 string path relative to the docs root
+# @return 0 on success
 _mdl_add_file() {
   local path="${_MDL_DOCS}/$1"
   mkdir -p "${path%/*}"
   printf -- '---\ntest_scope: SMP\n---\n' >"$path"
 }
 
-# _mdl_round_trip - 参照をパスに解決し、そのパスから参照を導き直す
-# @arg $1 string docs ルート
-# @arg $2 string モジュール参照 (<ns>/<mod>)
+# _mdl_round_trip - resolve a reference to a path and derive the reference again from that path
+# @arg $1 string docs root
+# @arg $2 string module reference (<ns>/<mod>)
 # @set _MODULE_FILE, _MODULE_REF
-# @return 0 成功
+# @return 0 on success
 _mdl_round_trip() {
   module_decl_file_of "$1" "$2"
   module_decl_ref_of "$1" "$_MODULE_FILE"
 }
 
-# --- テスト本体 ---
+# --- Tests ---
 
 Describe "module-decl.lib.sh"
 
-  # docs ルート配下のモジュール宣言を列挙する
+  # List module declarations under the docs root
   Describe "T-LIB-MDLS: module_decl_list"
     Before "_mdl_setup"
     After "_mdl_teardown"
 
-    Describe "When: 正常系"
-      It "Then: [Normal] T-LIB-MDLS-01: workspaces/module 配下の宣言をソートしたフルパスで出力する"
+    Describe "When: normal cases"
+      It "Then: [Normal] T-LIB-MDLS-01: prints the declarations under workspaces/module as sorted full paths"
         _mdl_add_file "ns/beta/${_MDL_SUFFIX}"
         _mdl_add_file "ns/alpha/${_MDL_SUFFIX}"
         When call module_decl_list "$_MDL_DOCS"
@@ -83,8 +83,8 @@ Describe "module-decl.lib.sh"
       End
     End
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-MDLS-02: docs ルートが無ければ何も出力せず成功する"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-MDLS-02: succeeds and prints nothing when the docs root is missing"
         When call module_decl_list "${_MDL_TMPDIR}/absent"
         The status should be success
         The output should equal ""
@@ -92,8 +92,8 @@ Describe "module-decl.lib.sh"
       End
     End
 
-    Describe "When: エッジケース"
-      It "Then: [Edge] T-LIB-MDLS-03: 旧配置 <ns>/<mod>/module.md は列挙しない"
+    Describe "When: edge cases"
+      It "Then: [Edge] T-LIB-MDLS-03: does not list the old layout <ns>/<mod>/module.md"
         _mdl_add_file "ns/legacy/module.md"
         When call module_decl_list "$_MDL_DOCS"
         The status should be success
@@ -102,10 +102,10 @@ Describe "module-decl.lib.sh"
     End
   End
 
-  # 宣言ファイルのパスから <ns>/<mod> 参照を導く。module_decl_file_of の逆
+  # Derive the <ns>/<mod> reference from the path of a declaration file. The inverse of module_decl_file_of
   Describe "T-LIB-MDRF: module_decl_ref_of"
-    Describe "When: 正常系"
-      It "Then: [Normal] T-LIB-MDRF-01: 宣言ファイルのパスから <ns>/<mod> を _MODULE_REF に代入し何も出力しない"
+    Describe "When: normal cases"
+      It "Then: [Normal] T-LIB-MDRF-01: assigns <ns>/<mod> from the declaration file path to _MODULE_REF and prints nothing"
         When call module_decl_ref_of "/r/docs" "/r/docs/ns/alpha/${_MDL_SUFFIX}"
         The status should be success
         The output should equal ""
@@ -113,16 +113,16 @@ Describe "module-decl.lib.sh"
       End
     End
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-MDRF-02: docs ルート外のパスは接尾辞だけを剥がす"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-MDRF-02: for a path outside the docs root, strips only the suffix"
         When call module_decl_ref_of "/r/docs" "/other/ns/alpha/${_MDL_SUFFIX}"
         The status should be success
         The variable _MODULE_REF should equal "/other/ns/alpha"
       End
     End
 
-    Describe "When: エッジケース"
-      It "Then: [Edge] T-LIB-MDRF-03: 多階層の名前空間を保つ"
+    Describe "When: edge cases"
+      It "Then: [Edge] T-LIB-MDRF-03: keeps a multi-level namespace"
         When call module_decl_ref_of "/r/docs" "/r/docs/ns/sub/alpha/${_MDL_SUFFIX}"
         The status should be success
         The variable _MODULE_REF should equal "ns/sub/alpha"
@@ -130,10 +130,10 @@ Describe "module-decl.lib.sh"
     End
   End
 
-  # <ns>/<mod> 参照を宣言ファイルのパスに解決する。ファイルの存在は問わない
+  # Resolve a <ns>/<mod> reference to the path of a declaration file. The file need not exist
   Describe "T-LIB-MDFL: module_decl_file_of"
-    Describe "When: 正常系"
-      It "Then: [Normal] T-LIB-MDFL-01: 参照を宣言ファイルのパスとして _MODULE_FILE に代入し何も出力しない"
+    Describe "When: normal cases"
+      It "Then: [Normal] T-LIB-MDFL-01: assigns the reference to _MODULE_FILE as a declaration file path and prints nothing"
         When call module_decl_file_of "/r/docs" "ns/alpha"
         The status should be success
         The output should equal ""
@@ -141,8 +141,8 @@ Describe "module-decl.lib.sh"
       End
     End
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-MDFL-02: 宣言ファイルの無い参照もパスを解決し前回の値を残さない"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-MDFL-02: a reference without a declaration file still resolves a path and leaves no previous value"
         _MODULE_FILE="stale"
         When call module_decl_file_of "/r/docs" "ns/missing"
         The status should be success
@@ -150,14 +150,14 @@ Describe "module-decl.lib.sh"
       End
     End
 
-    Describe "When: エッジケース"
-      It "Then: [Edge] T-LIB-MDFL-03: 解決したパスに改行を付けない"
+    Describe "When: edge cases"
+      It "Then: [Edge] T-LIB-MDFL-03: adds no newline to the resolved path"
         When call module_decl_file_of "/r/docs" "ns/alpha"
         The status should be success
         The variable _MODULE_FILE should not include "$_MDL_NL"
       End
 
-      It "Then: [Edge] T-LIB-MDFL-04: 空白を含む docs ルートで参照がパスを経て元に戻る"
+      It "Then: [Edge] T-LIB-MDFL-04: with a docs root containing spaces, a reference round-trips through the path"
         When call _mdl_round_trip "/r x/docs" "ns/alpha"
         The status should be success
         The variable _MODULE_REF should equal "ns/alpha"

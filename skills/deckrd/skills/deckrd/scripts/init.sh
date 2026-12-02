@@ -112,7 +112,7 @@ Example:
   init.sh myapp webapp
   init.sh myapp lib --prog go
   init.sh myapp lib --prog go --lang ja
-  init.sh voift webapp --prog typescript --ai-model claude-sonnet-4-5
+  init.sh demoapp webapp --prog typescript --ai-model claude-sonnet-4-5
   init.sh myapp webapp --force
 EOF
 }

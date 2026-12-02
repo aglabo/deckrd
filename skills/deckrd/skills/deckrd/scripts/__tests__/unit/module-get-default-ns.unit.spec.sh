@@ -68,7 +68,7 @@ Describe "T-CLI-GDN: module.sh: _get_default_ns"
     After "teardown_deckrd_tmpdir"
 
     setup_git_repo() {
-      # Mock: git rev-parse --show-toplevel でローカルリポジトリルートを返す
+      # Mock: git rev-parse --show-toplevel returns the local repository root
       # shellcheck disable=SC2329
       git() {
         if [[ "$1" == "rev-parse" && "$2" == "--show-toplevel" ]]; then
@@ -99,7 +99,7 @@ Describe "T-CLI-GDN: module.sh: _get_default_ns"
     After "teardown_deckrd_tmpdir"
 
     setup_no_git_repo() {
-      # Mock: git rev-parse --show-toplevel が失敗する
+      # Mock: git rev-parse --show-toplevel fails
       # shellcheck disable=SC2329
       git() {
         if [[ "$1" == "rev-parse" && "$2" == "--show-toplevel" ]]; then

@@ -45,7 +45,7 @@ setup_naming_cache() {
 
 # Helper: clean up naming cache temp directory
 #
-# Mirrors the variables overridden by setup_naming_cache and unsets all of them.
+# Mirrors the variables overridden by setup_naming_cache and clears all of them.
 teardown_naming_cache() {
   [[ -n ${NAMING_TMPDIR:-} && -d $NAMING_TMPDIR     ]] && rm -rf "$NAMING_TMPDIR"
   unset_sandbox_local_dirs

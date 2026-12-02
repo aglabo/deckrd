@@ -2,11 +2,11 @@
 # ai-runner-stderr-separation.unit.spec.sh - ShellSpec tests for stdout/stderr separation in run_ai
 #
 # Unit test design:
-#   - 実 AI CLI を起こさずにリダイレクトの配線だけを確かめるので unit が正しい階層である。
-#     timeout と CLI コマンドをシェル関数で差し替え、stdout と stderr の両方へ
-#     互いに区別できる印を出させて、どちらの経路にどちらの印が届くかを見る。
-#   - stdout は完全一致で比べる。部分一致にすると、本文にノイズが混ざっていても通ってしまう。
-#   - モックは 1 組に保ち、ケースごとの前提の違いは Before が渡す状態変数だけに現れるようにする。
+#   - unit is the right layer: only the redirect wiring is checked, without starting a real AI CLI.
+#     timeout and the CLI command are replaced with shell functions that print distinguishable
+#     markers to both stdout and stderr, to see which marker reaches which path.
+#   - stdout is compared by exact match. A partial match would pass even with noise mixed into the body.
+#   - Keep one set of mocks; differences in the case preconditions appear only in the state variables passed by Before.
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -17,7 +17,7 @@
 # cspell:words RASE sonnet
 
 # ============================================================================
-# テスト基盤
+# Test infrastructure
 # ============================================================================
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
@@ -27,82 +27,82 @@ unset _RUNTIME_BOOTSTRAP
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 # ============================================================================
-# テスト対象
+# Test target
 # ============================================================================
 
 # shellcheck source=../../ai-runner.lib.sh
 . "${DECKRD_LIB_DIR}/ai-runner.lib.sh"
 
 # ============================================================================
-# 内部ヘルパー
+# Internal helpers
 # ============================================================================
 
-# 定数
+# Constants
 
-# _BODY_SENTINEL - AI CLI が stdout へ出す応答本文の印。_NOISE_SENTINEL の部分文字列にならない値にする
+# _BODY_SENTINEL - marker for the response body the AI CLI writes to stdout. Must not be a substring of _NOISE_SENTINEL
 _BODY_SENTINEL='AI-RESPONSE-BODY'
 
-# _NOISE_SENTINEL - AI CLI が stderr へ出す診断の印。_BODY_SENTINEL の部分文字列にならない値にする
+# _NOISE_SENTINEL - marker for the diagnostics the AI CLI writes to stderr. Must not be a substring of _BODY_SENTINEL
 _NOISE_SENTINEL='CLI-DIAGNOSTIC-NOISE'
 
-# _EXIT_CLI_FAILURE - CLI の異常終了を表す終了ステータス。run_ai 自身が返す 1 / 2 / 3 / 4 / 124 のどれとも異なる値にする
+# _EXIT_CLI_FAILURE - exit status for an abnormal CLI exit. Differs from every one of 1 / 2 / 3 / 4 / 124 that run_ai itself returns
 _EXIT_CLI_FAILURE='3'
 
-# _EXIT_CLI_TIMEOUT - CLI の実行が打ち切られたことを表す終了ステータス。timeout(1) が打ち切り時に返す 124 に合わせる
+# _EXIT_CLI_TIMEOUT - exit status meaning the CLI run was aborted. Matches 124, which timeout(1) returns on abort
 _EXIT_CLI_TIMEOUT='124'
 
-# 関数
+# Functions
 
-# _arrange_cli - timeout モックが出す応答本文と返す終了ステータスをケースの前提へ整える
+# _arrange_cli - set the response body the timeout mock prints and the exit status it returns to the case precondition
 #
-# 本文の量と終了ステータスだけがケース間の違いなので、モックを増やさず
-# モックが読む状態変数を差し替えて前提を撃ち分ける。
+# Only the amount of body and the exit status differ between cases, so instead of adding mocks,
+# the state variables the mock reads are swapped to set up each precondition.
 #
-# @arg $1 string  モックが stdout へ出す応答本文。空文字なら何も出さない
-# @arg $2 string  モックが返す終了ステータス
+# @arg $1 string  response body the mock writes to stdout. Writes nothing if empty
+# @arg $2 string  exit status the mock returns
 # @return 0 always
 _arrange_cli() {
   _mock_body="$1"
   _mock_exit="$2"
 }
 
-# _restore_mock_state - _arrange_cli が置いた状態変数を消してケース間に持ち越さない
+# _restore_mock_state - remove the state variables _arrange_cli set so they do not carry over between cases
 #
 # @return 0 always
 _restore_mock_state() {
   unset _mock_body _mock_exit
 }
 
-# _run_ai_with_errexit - errexit を有効にしたうえで、固定プロンプトを stdin に与えて run_ai を呼ぶ
+# _run_ai_with_errexit - call run_ai with errexit enabled and a fixed prompt on stdin
 #
-# 実際の呼び出し元 (generate-doc.sh) は `set -eo pipefail` 配下でパイプラインの要素として
-# run_ai を呼び、errexit はパイプライン要素のサブシェルでも生きている。CLI の実行結果を
-# 伝える経路が errexit に奪われないことは、errexit を有効にしたケースだけが観測できる。
-# set -e はシェル全体の設定であり関数スコープに閉じないため、このヘルパーは
-# ShellSpec 自身のシェルへ設定を漏らさないよう `When run` (サブシェル) から呼ぶ。
+# The real caller (generate-doc.sh) calls run_ai as a pipeline element under `set -eo pipefail`,
+# and errexit is still active in the pipeline element subshell. Whether errexit steals the path that
+# reports the CLI result can only be observed by cases with errexit enabled.
+# set -e is a shell-wide setting and is not confined to function scope, so this helper is called from
+# `When run` (a subshell) so as not to leak the setting into ShellSpec's own shell.
 #
-# @arg $@  run_ai へそのまま渡す引数
+# @arg $@  arguments passed to run_ai as is
 _run_ai_with_errexit() {
   set -e
   run_ai_piped "$@"
 }
 
 # ============================================================================
-# テスト本体
+# Test body
 # ============================================================================
 
-# ai-runner.lib.sh の run_ai が返す stdout に、AI CLI の stderr が混ざらないことの確認。
-# run_ai の stdout は「AI の応答本文」という 1 つの意味を持つ経路であり、
-# CLI の進捗表示・警告・診断はそこではなく呼び出し元の stderr へ届かなければならない。
-# 各ケースは応答本文の量と CLI の終了ステータスだけを変え、2 つの経路の中身を確かめる。
-Describe "T-LIB-RASE: ai-runner.lib.sh run_ai の stdout/stderr 分離"
+# Confirms that the stderr of the AI CLI does not mix into the stdout returned by run_ai of ai-runner.lib.sh.
+# The stdout of run_ai is a path with a single meaning, "the AI response body";
+# CLI progress, warnings, and diagnostics must reach the caller stderr instead.
+# Each case changes only the amount of response body and the CLI exit status, and checks the contents of the 2 paths.
+Describe "T-LIB-RASE: ai-runner.lib.sh run_ai stdout/stderr separation"
 
   After "_restore_mock_state"
 
-  # timeout - timeout(1) を差し替えるモック。stdout へ応答本文を、stderr へ診断の印を出して CLI は起動しない。
-  # run_ai は stdin の読み取りも timeout 配下で行うため、このモックは 1 回の呼び出しで 2 度踏まれる。
-  # 読み取り側（cat）を模してしまうと応答本文がプロンプトに化けるので、そちらは実物へ素通しし、
-  # CLI 起動側の呼び出しだけを差し替える
+  # timeout - mock replacing timeout(1). Writes the response body to stdout and a diagnostic marker to stderr, and does not start the CLI.
+  # run_ai also reads stdin under timeout, so this mock is hit twice per call.
+  # Imitating the read side (cat) would turn the response body into the prompt, so that side passes through to the real one,
+  # and only the call that starts the CLI is replaced
   timeout() {
     shift
     if [[ "$1" == "cat" ]]; then
@@ -115,16 +115,16 @@ Describe "T-LIB-RASE: ai-runner.lib.sh run_ai の stdout/stderr 分離"
     return "${_mock_exit:-0}"
   }
 
-  # claude - run_ai の command -v ガードを満たすための CLI モック。timeout モックが起動しないので呼ばれない
+  # claude - CLI mock to satisfy the command -v guard of run_ai. Not called, because the timeout mock does not start it
   claude() {
     return 0
   }
 
-  Describe "Given: AI CLI が stdout へ応答本文を、stderr へ診断を出して正常終了する"
+  Describe "Given: the AI CLI writes the response body to stdout and diagnostics to stderr, then exits normally"
     Before "_arrange_cli '$_BODY_SENTINEL' 0"
 
-    Describe "When: 正常系"
-      It "Then: [Normal] T-LIB-RASE-01: stdout に応答本文だけが残り、診断は stderr へ届く"
+    Describe "When: normal cases"
+      It "Then: [Normal] T-LIB-RASE-01: only the response body is left on stdout and diagnostics reach stderr"
         When call run_ai_piped "sonnet"
         The status should equal 0
         The output should equal "$_BODY_SENTINEL"
@@ -133,16 +133,16 @@ Describe "T-LIB-RASE: ai-runner.lib.sh run_ai の stdout/stderr 分離"
     End
   End
 
-  Describe "Given: AI CLI が stdout へ何も出さず stderr へ診断だけを出す"
+  Describe "Given: the AI CLI writes nothing to stdout and only diagnostics to stderr"
     Before "_arrange_cli '' 0"
 
-    # CLI が exit 0 を返しても応答本文が無ければ run_ai は成功にしない (exit 4)。
-    # codex-cli 0.157 系は起動拒否を exit 0 + 空 stdout で返すため、ここを成功として
-    # 通すと呼び出し元には「空の応答で成功した」としか見えなくなる。
-    # このケースが見ているのは経路の分離なので、stdout が空のままであること、
-    # CLI の診断が stderr へ届くことは変わらない
-    Describe "When: エッジケース"
-      It "Then: [Edge] T-LIB-RASE-02: 応答本文が無ければ stdout は空のまま exit 4 になる"
+    # Even if the CLI returns exit 0, run_ai does not treat it as success without a response body (exit 4).
+    # codex-cli 0.157 reports a refusal to start as exit 0 + empty stdout, so passing that as success
+    # would show the caller only "succeeded with an empty response".
+    # This case looks at path separation, so stdout staying empty and
+    # the CLI diagnostic reaching stderr do not change
+    Describe "When: edge cases"
+      It "Then: [Edge] T-LIB-RASE-02: without a response body, stdout stays empty and the exit is 4"
         When call run_ai_piped "sonnet"
         The status should equal 4
         The output should equal ""
@@ -152,18 +152,18 @@ Describe "T-LIB-RASE: ai-runner.lib.sh run_ai の stdout/stderr 分離"
     End
   End
 
-  Describe "Given: AI CLI が診断を stderr へ出して非 0 で終了する"
+  Describe "Given: the AI CLI writes diagnostics to stderr and exits non-zero"
     Before "_arrange_cli '$_BODY_SENTINEL' '$_EXIT_CLI_FAILURE'"
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-RASE-03: 非 0 終了でも stdout は応答本文のみで、終了ステータスはそのまま返る"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-RASE-03: even on a non-zero exit, stdout holds only the response body and the exit status is returned as is"
         When call run_ai_piped "sonnet"
         The status should equal "$_EXIT_CLI_FAILURE"
         The output should equal "$_BODY_SENTINEL"
         The stderr should include "$_NOISE_SENTINEL"
       End
 
-      It "Then: [Error] T-LIB-RASE-04: errexit 有効でも応答本文と終了ステータスがそのまま返る"
+      It "Then: [Error] T-LIB-RASE-04: even with errexit enabled, the response body and exit status are returned as is"
         When run _run_ai_with_errexit "sonnet"
         The status should equal "$_EXIT_CLI_FAILURE"
         The output should equal "$_BODY_SENTINEL"
@@ -172,15 +172,15 @@ Describe "T-LIB-RASE: ai-runner.lib.sh run_ai の stdout/stderr 分離"
     End
   End
 
-  # CLI の実行が打ち切られたときだけを見るグループ。モックに応答本文を出させるのは、
-  # 本文が空だと errexit 下でモック自身の `[[ ]] &&` が先に死に、run_ai ではなく
-  # モックを測ってしまうためである。打ち切り経路は $output を出さずに戻るので、
-  # 本文を出しても stdout が空のままであることは変わらない
-  Describe "Given: AI CLI の実行が制限時間内に終わらない"
+  # Group that looks only at the case where the CLI run is aborted. The mock is made to write a response body because,
+  # with an empty body, the mock's own `[[ ]] &&` would die first under errexit, and
+  # the mock would be measured instead of run_ai. The abort path returns without printing $output,
+  # so stdout staying empty does not change even if a body is written
+  Describe "Given: the AI CLI does not finish within the time limit"
     Before "_arrange_cli '$_BODY_SENTINEL' '$_EXIT_CLI_TIMEOUT'"
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-RASE-05: errexit 有効でも打ち切りの診断を出して 124 を返す"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-RASE-05: even with errexit enabled, the abort diagnostic is printed and 124 is returned"
         When run _run_ai_with_errexit "sonnet"
         The status should equal "$_EXIT_CLI_TIMEOUT"
         The entire output should equal ""

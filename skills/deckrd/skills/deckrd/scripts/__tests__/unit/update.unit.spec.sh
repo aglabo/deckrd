@@ -57,7 +57,7 @@ _main_update_then_default() {
 Describe "T-CLI-UPA: update.sh: main argument parsing"
   Before "_load_update_script"
 
-  Describe "When: 正常系"
+  Describe "When: normal cases"
     It "[Normal] T-CLI-UPA-10: Should: hand true to print_updated_assets for --update"
       When run main --update
       The status should equal 0
@@ -80,7 +80,7 @@ Describe "T-CLI-UPA: update.sh: main argument parsing"
     End
   End
 
-  Describe "When: 異常系"
+  Describe "When: error cases"
     It "[Error] T-CLI-UPA-20: Should: report the unknown option with usage and exit 1"
       When run main --unknown
       The status should equal 1
@@ -106,7 +106,7 @@ Describe "T-CLI-UPA: update.sh: main argument parsing"
     End
   End
 
-  Describe "When: エッジケース"
+  Describe "When: edge cases"
     It "[Edge] T-CLI-UPA-30: Should: hand false to print_updated_assets when no arguments are given"
       When run main
       The status should equal 0
@@ -137,7 +137,7 @@ Describe "T-CLI-UPA: update.sh: main argument parsing"
     End
   End
 
-  Describe "When: FN確認"
+  Describe "When: function checks"
     It "[Normal] T-CLI-UPA-40: Should: use the args.lib.sh parse_args, not the old nameref parser"
       When call declare -f parse_args
       The status should equal 0
@@ -153,7 +153,7 @@ Describe "T-CLI-UPA: update.sh: main argument parsing"
     End
   End
 
-  Describe "When: 状態遷移"
+  Describe "When: state transitions"
     It "[Edge] T-CLI-UPA-50: Should: hand false to the second main after main --update in the same shell"
       When call _main_update_then_default
       The status should equal 0

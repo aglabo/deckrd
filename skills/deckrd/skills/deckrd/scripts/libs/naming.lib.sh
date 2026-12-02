@@ -8,7 +8,6 @@
 # https://opensource.org/licenses/MIT
 
 # shellcheck shell=bash
-# cspell:words shuf TOCTOU
 
 if [[ -n ${_NAMING_LIB_LOADED:-}   ]]; then
   return 0

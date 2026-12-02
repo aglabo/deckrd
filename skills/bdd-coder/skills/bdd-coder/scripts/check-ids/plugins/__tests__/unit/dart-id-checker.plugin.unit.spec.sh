@@ -8,26 +8,26 @@
 # https://opensource.org/licenses/MIT
 
 # shellcheck shell=bash
-# SC2034: プラグインが使う言語の表は、このファイルでは宣言するだけ
+# SC2034: the language tables the plugin uses are only declared in this file
 # shellcheck disable=SC2034
 
-# --- テスト対象 ---
+# --- Target ---
 _PLUGIN_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/check-ids/plugins"
-# 検査スクリプトが宣言する言語の表。プラグインの読み込み前に宣言する
+# Language tables declared by the check script. Declared before the plugin is loaded
 declare -gA LANG_FILES=() LANG_HANDLER=()
 Include "${_PLUGIN_DIR}/dart-id-checker.plugin.sh"
 Include "${_PLUGIN_DIR}/../libs/file-reader.lib.sh"
 
-# --- テストデータ ---
-# ファイルの先頭に置くグループ宣言の行
+# --- Test data ---
+# Group declaration line placed at the top of the file
 _GROUP_LINE="group('T-ABC-AA: x', () {"
-# for ブロックのテストで、ファイルの先頭に置くグループ宣言の行
+# Group declaration line placed at the top of the file in for-block tests
 _LOOP_GROUP_LINE="group('T-A-B: x', () {"
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 関数
-# ファイルを書く一時ディレクトリを作り、削除する
+# Functions
+# Creates and removes the temporary directory the files are written to
 _setup_tmpdir() {
   _TMPDIR="$(mktemp -d)"
 }
@@ -36,57 +36,57 @@ _cleanup_tmpdir() {
   rm -rf "$_TMPDIR"
 }
 
-# 行をファイルに書き、dart のハンドラで読んで、グループ・ケース・エラーの件数を出力する。
-# _setup_tmpdir、counts_init、declared_ids_init の後に呼ぶ。$1: ファイル名、
-# 残り: ファイルの各行
+# Writes lines to a file, reads it with the dart handler, and prints the group, case, and error counts.
+# Call after _setup_tmpdir, counts_init, and declared_ids_init. $1: file name,
+# rest: file lines
 _check_named_file() {
   printf '%s\n' "${@:2}" > "${_TMPDIR}/$1"
   read_file_lines "$_TMPDIR" "$1" "${LANG_HANDLER[dart]}" || return 1
   _print_counts
 }
 
-# a.spec.dart を _check_named_file で読む。$@: ファイルの各行
+# Reads a.spec.dart with _check_named_file. $@: file lines
 _check_file() {
   _check_named_file a.spec.dart "$@"
 }
 
-# for ブロックを閉じないファイルを読んだ後に、次のファイルを読み、最後の件数だけを出力する。
-# _check_file と同じ準備の後に呼ぶ。$@: 次のファイルの各行
+# Reads a file that does not close its for block, then reads the next file, and prints only the final counts.
+# Call after the same setup as _check_file. $@: lines of the next file
 _check_file_after_open_loop() {
   _check_file "$_LOOP_GROUP_LINE" '  for (final r in rows) {' > /dev/null || return 1
   _check_named_file b.spec.dart "$@"
 }
 
-# グループ・ケース・エラーの件数を出力する
+# Prints the group, case, and error counts
 _print_counts() {
   echo "${_COUNTS[group]} ${_COUNTS[case]} ${_COUNTS[errors]}"
 }
 
-# プラグインが言語の表に登録した dart の値を出力する。$1: 表の名前
+# Prints the dart value the plugin registered in a language table. $1: table name
 _registered_value() {
   local -n _table="$1"
   echo "${_table[dart]}"
 }
 
-# 直前のグループ ID を設定して 1 行を読み、グループ・ケース・エラーの件数を出力する。
-# counts_init と declared_ids_init の後に呼ぶ。$1: 直前のグループ ID、$2: 行、
-# $3: 次の行 (省略時は渡さない)
+# Sets the preceding group ID, reads one line, and prints the group, case, and error counts.
+# Call after counts_init and declared_ids_init. $1: preceding group ID, $2: line,
+# $3: next line (not passed when omitted)
 _check_line() {
   _GROUP_ID="$1"
   check_dart_line a.spec.dart:1 "${@:2}" || return 1
   _print_counts
 }
 
-# --- テスト本体 ---
+# --- Tests ---
 
-# dart-id-checker.plugin.sh の check_dart_line。言語の表への登録と、group と test の宣言行 (折り返しを含む) の計数と検査、
-# for ブロック内のケース ID の可変枝番の検査
+# check_dart_line of dart-id-checker.plugin.sh. Registration in the language tables, counting and checking of group and test declaration lines (including wrapped ones),
+# and checking of variable branch numbers of case IDs inside for blocks
 Describe 'T-RUN-PDA: check_dart_line'
   BeforeEach 'counts_init' 'declared_ids_init'
 
-  Describe 'When: 正常系'
+  Describe 'When: normal cases'
     Describe 'language tables'
-      # 枝番、説明、表の名前、期待する値
+      # Branch number, description, table name, expected value
       Parameters
         '01' 'the file name glob' LANG_FILES '*.spec.dart'
         '02' 'the line handler' LANG_HANDLER check_dart_line
@@ -109,7 +109,7 @@ Describe 'T-RUN-PDA: check_dart_line'
     End
 
     Describe 'case declarations'
-      # 枝番、説明、行
+      # Branch number, description, line
       Parameters
         '01' 'a case declared by test(' "test('T-ABC-AA-01: x', f);"
         '02' 'a case declared by testWidgets(' "testWidgets('T-ABC-AA-01: x', f);"
@@ -166,7 +166,7 @@ Describe 'T-RUN-PDA: check_dart_line'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
 
-      # 枝番、説明、for ブロック内の行
+      # Branch number, description, line inside the for block
       Parameters
         '01' 'a $ variable branch' $'    test(\'T-A-B-01-$branch: x\', f);'
         '02' 'a ${} variable branch' $'    test(\'T-A-B-01-${row.branch}: x\', f);'
@@ -185,9 +185,9 @@ Describe 'T-RUN-PDA: check_dart_line'
     End
   End
 
-  Describe 'When: 異常系'
+  Describe 'When: error cases'
     Describe 'case keyword lines without a readable title'
-      # 枝番、説明、行
+      # Branch number, description, line
       Parameters
         '01' 'a test( call without a title literal' 'test(title, f);'
         '02' 'a testWidgets( call without a title literal' 'testWidgets(title, f);'
@@ -281,7 +281,7 @@ Describe 'T-RUN-PDA: check_dart_line'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
 
-      # 枝番、説明、グループ宣言より後の行、エラーの行番号、ID
+      # Branch number, description, line after the group declaration, error line number, ID
       Parameters
         '01' 'an ID without a branch' $'  for (final r in rows) {\n    test(\'T-A-B-01: x\', f);\n  }' 3 T-A-B-01
         '02' 'a fixed branch' $'  for (final r in rows) {\n    test(\'T-A-B-01-01: x\', f);\n  }' 3 T-A-B-01-01
@@ -302,12 +302,12 @@ Describe 'T-RUN-PDA: check_dart_line'
     End
   End
 
-  Describe 'When: エッジケース'
+  Describe 'When: edge cases'
     Describe 'cases that a for loop does not reach'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
 
-      # 枝番、説明、グループ宣言より後の行
+      # Branch number, description, line after the group declaration
       Parameters
         '01' 'a case after a for block' $'  for (final r in rows) {\n    run(r);\n  }\n  test(\'T-A-B-01: x\', f);'
         '02' 'a case after a brace-less for' $'  for (final r in rows) run(r);\n  test(\'T-A-B-01: x\', f);'
@@ -348,7 +348,7 @@ Describe 'T-RUN-PDA: check_dart_line'
     End
 
     Describe 'indented lines'
-      # 枝番、説明、直前のグループ ID、行、期待する件数、期待する stderr
+      # Branch number, description, preceding group ID, line, expected counts, expected stderr
       Parameters
         '01' 'counts an indented group line' '' $' \tgroup(\'T-ABC-AA: x\', () {' '1 0 0' ''
         '02' 'counts an indented case line' T-ABC-AA $' \ttest(\'T-ABC-AA-01: x\', f);' '0 1 0' ''
@@ -373,7 +373,7 @@ Describe 'T-RUN-PDA: check_dart_line'
     End
 
     Describe 'lines that declare nothing'
-      # 枝番、説明、行
+      # Branch number, description, line
       Parameters
         '01' 'a case keyword after another character' "// test('T-ABC-AA-01: x', f);"
         '02' 'a case keyword not followed by (' "test.skip('T-ABC-AA-01: x', f);"
