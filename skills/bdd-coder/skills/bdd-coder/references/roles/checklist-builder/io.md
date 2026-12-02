@@ -92,6 +92,7 @@ BLOCKED: <Task ID> has <N> inputs in one Case — split it in tasks.md (by hand 
 
 For an `N-` `task_id`:
 
+<!-- dprint-ignore -->
 ```bash
 BLOCKED: <Task ID> has <N> inputs in one Case — split the task before implementing
 ```

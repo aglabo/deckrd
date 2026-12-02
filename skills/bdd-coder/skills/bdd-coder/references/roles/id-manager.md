@@ -168,9 +168,9 @@ A continuation line is valid whatever its text: for example, one that reads `- D
      rc_dirs=$?
    fi
    highest=$({
-     sed -nE 's#^.*/(N-[0-9]+)$#\1#p' <<<"$dirs"
-     sed -nE 's#^.*/(N-[0-9]+)-[0-9]+(-[0-9]+)?\.checklist\.md$#\1#p' <<<"$names"
-     sed -nE 's#^[^N]*(N-[0-9]+).*$#\1#p' <<<"$lines"
+     sed -nE 's#^.*/(N-[0-9]+)$#\1#p' <<< "$dirs"
+     sed -nE 's#^.*/(N-[0-9]+)-[0-9]+(-[0-9]+)?\.checklist\.md$#\1#p' <<< "$names"
+     sed -nE 's#^[^N]*(N-[0-9]+).*$#\1#p' <<< "$lines"
    } | sort -t- -k2,2n | tail -n 1)
    echo "rc_names=$rc_names rc_lines=$rc_lines rc_dirs=$rc_dirs highest=$highest"
    ```
