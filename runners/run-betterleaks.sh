@@ -28,20 +28,36 @@ readonly CONFIG_LOCAL_RELPATH='configs/betterleaks.toml'
 # @description Run betterleaks with the checked-in config,
 #              or with the global config when the checked-in one is absent.
 #              With --staged, scan the staged changes (pre-commit);
+#              with --outgoing, scan every commit not yet on the remote (pre-push);
 #              otherwise scan each given path (default: the current directory).
 #              Findings are printed with the secret redacted
-# @arg $1 string Optional "--staged" to scan the staged changes
-# @arg $@ string Paths to scan (ignored with --staged)
+# @arg $1 string Optional "--staged" or "--outgoing" to select the scan mode
+# @arg $2 string Remote name (required with --outgoing)
+# @arg $@ string Paths to scan (ignored with --staged and --outgoing)
+# @stderr "Error: --outgoing requires a remote name" when the remote is missing or empty
 # @stderr "Error: <not-found message>" when no config file is found
 # @exitcode 0 No leaks found
 # @exitcode 1 Leaks found
+# @exitcode 2 --outgoing without a remote name
 # @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
 main() {
-  local staged=0
-  if [[ ${1:-} == '--staged'   ]]; then
-    staged=1
-    shift
-  fi
+  local mode='dir' remote=''
+  case "${1:-}" in
+    --staged)
+      mode='staged'
+      shift
+      ;;
+    --outgoing)
+      mode='outgoing'
+      remote="${2:-}"
+      # an empty "--remotes=" would not limit the scan to this remote
+      if [[ -z $remote ]]; then
+        echo "Error: --outgoing requires a remote name" >&2
+        return 2
+      fi
+      shift 2
+      ;;
+  esac
   local -a targets=("$@")
   local configFile status=0
   configFile="$(resolve_config_file "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" || status=$?
@@ -51,8 +67,12 @@ main() {
   fi
 
   local -a commonOpts=(--config "${configFile}" --no-banner --redact --verbose)
-  if [[ $staged -eq 1 ]]; then
+  if [[ $mode == 'staged' ]]; then
     betterleaks git --pre-commit --staged "${commonOpts[@]}"
+  elif [[ $mode == 'outgoing' ]]; then
+    # scan every outgoing commit, including the changes brought in by merges
+    betterleaks git "${commonOpts[@]}" \
+      --log-opts="--diff-merges=first-parent HEAD --branches --tags --not --remotes=${remote}"
   elif [[ ${#targets[@]} -eq 0 ]]; then
     betterleaks dir "${commonOpts[@]}" .
   else
@@ -70,7 +90,7 @@ main() {
   fi
 }
 
-if [[ ${BASH_SOURCE[0]} == "${0}"   ]]; then
+if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
   main "$@"
   exit $?
 fi

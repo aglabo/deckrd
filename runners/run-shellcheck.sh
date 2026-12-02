@@ -73,7 +73,7 @@ main() {
     echo "No .sh files found." >&2
     return 0
   fi
-  if [[ -z $rcfile   ]]; then
+  if [[ -z $rcfile ]]; then
     local status=0
     rcfile="$(resolve_config_file "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" || status=$?
     if [[ $status -ne 0 ]]; then

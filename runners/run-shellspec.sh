@@ -38,7 +38,7 @@ readonly WSL_REQUIRED_COMMANDS=('bash' 'git' 'rg' 'jq')
 #
 should_use_wsl() {
   local __os_name="$1"
-  if [[ ${SHELLSPEC_NO_WSL:-} == '1'   ]]; then
+  if [[ ${SHELLSPEC_NO_WSL:-} == '1' ]]; then
     return 1
   fi
   is_windows_host "$__os_name"
@@ -69,7 +69,7 @@ check_wsl_ready() {
 
   local __missing_commands
   __missing_commands="$(find_missing_wsl_commands "${WSL_REQUIRED_COMMANDS[@]}")"
-  if [[ -n $__missing_commands   ]]; then
+  if [[ -n $__missing_commands ]]; then
     printf '%s\n' "${__missing_commands//$'\n'/ }"
     return 2
   fi
@@ -108,6 +108,6 @@ main() {
 }
 
 # Execute main only if script is run directly (not sourced)
-if [[ ${BASH_SOURCE[0]} == "${0}"   ]]; then
+if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
   main "$@"
 fi
