@@ -32,6 +32,7 @@ Quote `T01-*` in a shell so that it is not expanded as a glob.
 ## Run the queue
 
 - Phase 0 runs once. For each item, run Phase 1b to Phase 5 as a full pass, with that item's `Handoff` only.
+  The exception is `--resume`: see the stop rule below.
   Quality gate, code review, and write-backs belong to the item.
 - An item is complete when every Case is `DONE` / `DONE_WITH_CONCERNS` and Phase 4 passed.
   Then advance `index` and `item`. After the last item, set `status: done` and end the session (Phase 6).
@@ -41,5 +42,7 @@ Quote `T01-*` in a shell so that it is not expanded as a glob.
 - Also stop before the next item when `git status --short` / `git diff --stat` shows files this item should not touch.
 - On a stop, keep `status: in-progress`, `queue`, and `index`. Report the stopped item and its cause,
   the completed items, and the items not run. Tell the user to fix the cause and run
-  `/bdd-coder:bdd-coder --resume`, which runs Phase 1b again from `queue[index]`.
+  `/bdd-coder:bdd-coder --resume`. `--resume` reuses the recorded checklist of `queue[index]` as is, skipping Phase 1b
+  for that item, so its Progress is kept. Phase 1b builds the checklists of the later items only.
+  If `queue[index]` has no recorded checklist (`checklist` is `null`), build it in Phase 1b as usual.
 - Never commit or push, not even between items. All changes stay in the working tree.

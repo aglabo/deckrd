@@ -31,7 +31,7 @@ deckrd ワークフローと統合された BDD コーディングスキルで�
 "implement config file parser"
 
 # 既存チェックリストを使用
-/bdd-coder:bdd-coder T01-02 --checklist .local/deckrd/temp/tasks/my-checklist.md
+/bdd-coder:bdd-coder T01-02 --checklist .local/deckrd/temp/checklist/deckrd/libs/T-01-02.checklist.md
 ```
 
 ## 実行フェーズ

@@ -15,7 +15,7 @@ Stored task list and checklist paths start with `<temp_dir>`.
   "bdd_coder": {
     "tasklist": "<temp_dir>/tasklist/deckrd/libs/T-01.tasklist.md",
     "item": "L-02",
-    "checklist": "<temp_dir>/tasks/parse-config-calm-checklist.md",
+    "checklist": "<temp_dir>/checklist/deckrd/libs/T-01-02.checklist.md",
     "queue": null,
     "index": null,
     "status": "in-progress",
@@ -87,5 +87,7 @@ select the recorded item without asking, and tell the user, if all of these hold
 - the recorded `item` is still `pending` in the task list
 - `--item` is not given, or names the recorded `item` (an explicit `--item` always wins)
 
-Run Phase 1b for the restored item even when the recorded checklist exists: tasks.md may have changed since
-it was built. Only `--resume` reuses the checklist as is; if tasks.md has changed, run the Target ID instead.
+Run Phase 1b for the restored item even when the recorded checklist exists: it rebuilds the checklist,
+with every Case unchecked, and discards its progress (see [checklist-path.md](checklist-path.md#rebuild-and-resume)).
+Only `--resume` reuses the checklist as is, also in a multi-task run (`queue`); if tasks.md has changed,
+run the Target ID instead.

@@ -79,7 +79,7 @@ deckrd commands do not read or write it. They must keep it when they rewrite `se
   "bdd_coder": {
     "tasklist": "<temp_dir>/tasklist/deckrd/libs/T-01.tasklist.md",
     "item": "L-02",
-    "checklist": "<temp_dir>/tasks/parse-config-calm-checklist.md",
+    "checklist": "<temp_dir>/checklist/deckrd/libs/T-01-02.checklist.md",
     "status": "in-progress",
     "updated_at": "2026-11-09T00:00:00Z"
   }

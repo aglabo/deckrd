@@ -124,8 +124,9 @@ If it does not, fall back to the common conventions below and **state in the rep
 
 ### Step 3: Resolve `task_id`
 
-Argument → the Target ID of the single `<temp_dir>/bdd-coder/<scope>/<Target ID>/bdd-todo.md` → `N/A`, in that order.
-If several `bdd-todo.md` files exist, the task is ambiguous: use `N/A`.
+Argument → the task ID in the file name of `bdd_coder.checklist` in `<local_dir>/session.json`
+(`.../T-01-02.checklist.md` → `T-01-02`) → `N/A`, in that order.
+If `bdd_coder` is missing or `checklist` is `null`, use `N/A`.
 
 `N/A` is normal, not an error: an aggregate review spanning several tasks has no single task ID.
 
