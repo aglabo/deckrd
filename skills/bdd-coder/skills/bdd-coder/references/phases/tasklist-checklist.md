@@ -195,6 +195,7 @@ Run these steps for a `T-` item after checklist-builder returns the path, and be
 1. When a `REPLACED` line comes with the path, uncheck each Case that it names, without any further condition.
    Replace `<Case IDs>` with those IDs, separated by `|`:
 
+   <!-- dprint-ignore -->
    ```bash
    tmp="<temp_dir>/tasks-uncheck-$$.md"
    sed -E 's/^([[:space:]]*)- \[[xX]\] (\*\*(<Case IDs>)\*\*)/\1- [ ] \2/' "<tasks_md>" >"$tmp" &&

@@ -108,6 +108,7 @@ Only the checklist of a `T-` `task_id` with a `tasks_md` path can be stale. `N-`
 The Cases of the task are the Case lines of `tasks_md` under `task_id`: every Case of a Scenario ID,
 or the one Case of a Case ID. Hash them with:
 
+<!-- dprint-ignore -->
 ```bash
 bash "<skill_dir>/scripts/case-hashes.sh" "<tasks_md>" <Case ID>...
 ```
