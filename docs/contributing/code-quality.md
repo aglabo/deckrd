@@ -74,6 +74,10 @@ dprint check
 dprint fmt README.md
 ```
 
+**Bash blocks with placeholders**: dprint runs `shfmt` on `bash` code blocks in Markdown.
+`shfmt` reads `<placeholder>` text as input redirection and rewrites it, which changes the meaning.
+Put `<!-- dprint-ignore -->` on the line directly above the fence (same indent as the fence) for such blocks.
+
 ### EditorConfig
 
 **Configuration**: `.editorconfig`
