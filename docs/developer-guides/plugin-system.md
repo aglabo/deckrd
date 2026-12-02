@@ -343,8 +343,9 @@ Steps live in the Role file `references/roles/tasklist-builder.md`. Never invoke
 
 **Entry point**: bdd-coder skill Phase 1b, after tasklist-builder.
 Writes the checklist to the path that it receives.
-It rebuilds an unfinished checklist whose Cases changed in `tasks.md`.
-Unchanged Cases keep their progress.
+Without `--resume`, it always rebuilds the checklist of the task with every Case unchecked.
+No progress is carried over.
+`--resume` is the only way to continue an interrupted task: it uses the recorded checklist as is.
 Steps live in the Role file `references/roles/checklist-builder.md`.
 
 #### bdd-coder

@@ -31,6 +31,7 @@ For the Role's "semantic code search tool", use `mcp__plugin_deckrd_cocoindex-co
 | `skill_dir`   | Absolute path of the skill directory (where `SKILL.md` is)     |
 | `local_dir`   | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)   |
 | `temp_dir`    | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`) |
+| `scope`       | `<scope>` of the checklist path (see the Role)                 |
 | `instruction` | Natural-language instruction OR Task ID (e.g. `T01-02`)        |
 | `tasks_md`    | Path to tasks.md (required only when instruction is a Task ID) |
 | `directory`   | Repository root (default: current working directory)           |

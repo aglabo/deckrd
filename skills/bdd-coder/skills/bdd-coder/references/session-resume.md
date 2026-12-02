@@ -15,7 +15,7 @@ Stored task list and checklist paths start with `<temp_dir>`.
   "bdd_coder": {
     "tasklist": "<temp_dir>/tasklist/deckrd/libs/T-01.tasklist.md",
     "item": "L-02",
-    "checklist": "<temp_dir>/tasks/parse-config-calm-checklist.md",
+    "checklist": "<temp_dir>/checklist/deckrd/libs/T-01-02.checklist.md",
     "queue": null,
     "index": null,
     "status": "in-progress",
@@ -59,11 +59,11 @@ Rules:
 - If `<local_dir>/session.json` does not exist, do not create it. Warn that the session cannot be
   saved (`/deckrd init` has not run) and continue without it.
 
-| When                                    | Write                                                                                                             |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Phase 1a: an item is selected           | `tasklist`, `item`, `checklist: null`, `status: in-progress`                                                      |
-| Phase 1b: CHECKLIST PATH is returned    | Keep `tasklist` / `item` (or `null`), set `checklist`, `status: in-progress`                                      |
-| Phase 5 Step 4c: every case is complete | `status: done` (single-task run), or move to the next queue item (see [multi-task run](phases/multi-task-run.md)) |
+| When                                    | Write                                                                                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 1a: an item is selected           | `tasklist`, `item`, `checklist: null`, `status: in-progress`                                                                             |
+| Phase 1b: CHECKLIST PATH is returned    | Keep `tasklist` / `item` (or `null`), set `checklist`, `status: in-progress`                                                             |
+| Phase 5 Step 4c: every case is complete | `status: done` (single-task run), or move to the next queue item with `checklist: null` (see [multi-task run](phases/multi-task-run.md)) |
 
 A session that ends early (`BLOCKED`, abort) keeps `status: in-progress`, so it can be resumed.
 
@@ -87,5 +87,7 @@ select the recorded item without asking, and tell the user, if all of these hold
 - the recorded `item` is still `pending` in the task list
 - `--item` is not given, or names the recorded `item` (an explicit `--item` always wins)
 
-Run Phase 1b for the restored item even when the recorded checklist exists: tasks.md may have changed since
-it was built. Only `--resume` reuses the checklist as is; if tasks.md has changed, run the Target ID instead.
+Run Phase 1b for the restored item even when the recorded checklist exists: it rebuilds the checklist,
+with every Case unchecked, and discards its progress (see [checklist-path.md](checklist-path.md#rebuild-and-resume)).
+Only `--resume` reuses the checklist as is, also in a multi-task run (`queue`); if tasks.md has changed,
+run the Target ID instead.

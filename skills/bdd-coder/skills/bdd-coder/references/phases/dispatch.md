@@ -21,7 +21,7 @@ Split only when one of these holds:
 | Repeated failure | 3 or more quality gate failures caused by the size (`NEEDS_CONTEXT`; if splitting cannot help, it is `BLOCKED`) |
 
 - Split at a Case boundary, Scenario first. Split inside a Scenario only when it is large.
-- Parts change the same files: run them one after another. They share one `progress_path`.
+- Parts change the same files: run them one after another. They share one checklist, and each part appends to its `## Progress`.
 - Run `-TF` / `-CF` and the Target regression in the last part, or in Phase 5.
 - Each part reports `CASES: <first>..<last>`. Check that no Case is missing.
 
@@ -35,12 +35,8 @@ Split only when one of these holds:
 | Target ID         | e.g. `T-01` (plus a Case range when the Target is split)                         |
 | Task description  | Full Given/When/Then of the Target's Cases from the checklist                    |
 | Quality gate cmds | Commands table from ENV PROFILE                                                  |
-| Checklist path    | CHECKLIST PATH                                                                   |
-| `progress_path`   | `<temp_dir>/bdd-coder/<scope>/<Target ID>/bdd-todo.md` (one per Target)          |
+| Checklist path    | CHECKLIST PATH (progress is written to its `## Progress`)                        |
 | Prior state       | Split parts only: one-line summary of files changed so far. No earlier Case logs |
-
-`<scope>` is the `<ns>/<module>` directory of the task list under `<temp_dir>/tasklist/`;
-for a task list with no module it is the task list's file name without `.tasklist.md`.
 
 Do NOT pass session-wide context, other Targets' information, Case logs of finished Cases, or session.json.
 "1 delegation = 1 task" (`docs/.deckrd/rules/deckrd-rule-bdd-cycle.md`) holds with the Target as the task:
@@ -51,7 +47,7 @@ the checklist handed over contains that Target only.
 - Verify the changed files with `git status --short` / `git diff --stat`, not from the self-report.
 - Record Status, Cases (done/total), `REGRESSION`, `CHANGED_FILES`, and notes.
   Copy `CHANGED_FILES` as reported and never leave it empty: it defines the Phase 4 review scope.
-- Per-Case results stay in the `## Case Log` table of `progress_path`.
+- Per-Case results stay in the `### Case Log` table of the checklist.
 
 ## `DONE_WITH_CONCERNS`
 

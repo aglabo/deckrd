@@ -404,8 +404,9 @@ A checklist is finished only after the write-back sets `write_back: done` in its
 The `bdd_coder` entry of `.local/deckrd/session.json` records the work in progress,
 including the task list and checklist in use. `--resume` continues from it.
 
-When the Cases of a task change in `tasks.md`, an unfinished checklist is rebuilt:
-unchanged Cases keep their progress, and changed or added Cases are implemented again.
+A run without `--resume` always rebuilds the checklist of the task with every Case unchecked,
+so every Case is implemented again and the progress of an interrupted run is discarded.
+Use `--resume` to continue an interrupted task: it uses the recorded checklist as is.
 
 Old-format working files are not supported.
 

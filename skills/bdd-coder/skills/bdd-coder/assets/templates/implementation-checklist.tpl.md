@@ -153,6 +153,22 @@ T-01: {{TEST_TARGET_NAME}}
 
 ---
 
+## 5. Progress
+
+> bdd-coder agent が書く欄。checklist-builder は空のまま出力する。
+> 項目の本文・ID・上の表は編集しない。変更してよいのは、各項目のチェックボックス (`- [ ]` → `- [x]`) と、この欄への書き込みだけ。
+
+### Assertions
+
+<!-- 1 assertion = 1 行。state: todo → red → green → done。done にしたら `- [x]` にする -->
+
+### Case Log
+
+| Case ID | RED | GREEN | REFACTOR |
+| ------- | --- | ----- | -------- |
+
+---
+
 <!--
 Task ID Format: T-<Target>-<Scenario>-<Case>[-Phase]
 

@@ -8,7 +8,8 @@ Start only when every bdd-coder reported `DONE` / `DONE_WITH_CONCERNS` and Phase
 ## Step 1: Completion per Case
 
 The source of truth is the **Phase 3 status report**, not any file's checkbox state:
-nothing updates `tasks.md` before this phase, and a checklist can lag behind an interrupted run.
+nothing completes a Case in `tasks.md` before this phase (Phase 1b only unchecks Cases of a rebuilt task),
+and a checklist can lag behind an interrupted run.
 
 | Phase 3 status                 | Case result                 |
 | ------------------------------ | --------------------------- |
@@ -65,7 +66,7 @@ If every Case of this invocation is completed, set `status: done` in the
 `/bdd-coder:bdd-coder --resume` to the report.
 
 In a [multi-task run](multi-task-run.md), "this invocation" means the current item. While later items remain
-in `queue`, advance `index` and `item` instead; set `status: done` only after the last one.
+in `queue`, advance `index` and `item` and set `checklist` to `null` instead; set `status: done` only after the last one.
 
 ## Step 5: Report
 
