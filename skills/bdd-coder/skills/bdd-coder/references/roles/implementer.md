@@ -165,14 +165,14 @@ After each Case reaches `state: done`, append one row to the `### Case Log` tabl
 (`<temp_dir>/checklist/<scope>/<ID>.checklist.md`), find the item line
 `- [ ] **[<TaskID>-R] Red** : ...` and replace `- [ ]` with `- [x]`.
 
-| Rule         | Detail                                                                                                                |
-| ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Canonical ID | Match in the checklist's `T-XX-YY-ZZ` form, whatever form the caller passed                                           |
-| Marker only  | Change the checkbox marker. Never edit the item text, ID, or table rows. The only place you may edit is `## Progress` |
-| Idempotent   | An item already `- [x]` stays as is                                                                                   |
-| Verified     | Check an item only AFTER the step it represents actually passed                                                       |
-| Missing ID   | If the item is absent, skip it and note it in the status report NOTES                                                 |
-| Scope        | `-R` / `-G` / `-F`. `-TF` / `-CF` only under the conditions in Phase 5 / Phase 6                                      |
+| Rule         | Detail                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Canonical ID | Match in the checklist's `T-XX-YY-ZZ` form, whatever form the caller passed                                                     |
+| Marker only  | Change the checkbox marker, in any section. Never edit the item text, ID, or table rows. Write other text only in `## Progress` |
+| Idempotent   | An item already `- [x]` stays as is                                                                                             |
+| Verified     | Check an item only AFTER the step it represents actually passed                                                                 |
+| Missing ID   | If the item is absent, skip it and note it in the status report NOTES                                                           |
+| Scope        | `-R` / `-G` / `-F`. `-TF` / `-CF` only under the conditions in Phase 5 / Phase 6                                                |
 
 Do this immediately at the step, not batched at the end: an interrupted run must
 leave the checklist showing exactly how far it got.
