@@ -101,6 +101,7 @@ Delegate a full review to Codex by running `codex exec` over Bash. Write the pro
 file first, so that the placeholders below are substituted textually and nothing in the
 prompt is re-interpreted by the shell:
 
+<!-- dprint-ignore -->
 ```bash
 PROMPT_FILE="$(mktemp)"
 REVIEW_OUT="$(mktemp)"

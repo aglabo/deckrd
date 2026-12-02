@@ -14,6 +14,7 @@ The checker reads one simple way of writing tests. It is not a language parser.
 `<BDD_CODER_SKILL_DIR>` is the absolute path of the directory containing `SKILL.md`.
 Run from the target repository:
 
+<!-- dprint-ignore -->
 ```bash
 bash "<BDD_CODER_SKILL_DIR>/scripts/check-test-ids.sh" [--lang <lang>[,<lang>...]]
 ```

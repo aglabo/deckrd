@@ -20,7 +20,7 @@
 # stdout, so that no caller pays for a subshell: copy the answer into a local before
 # calling anything that could fill the same variable again.
 
-if [[ -n ${_LIB_MODULE_DECL_LOADED:-}   ]]; then
+if [[ -n ${_LIB_MODULE_DECL_LOADED:-} ]]; then
   return 0
 fi
 readonly _LIB_MODULE_DECL_LOADED=1
@@ -39,7 +39,7 @@ _MODULE_FILE=''
 #   empty when the docs root is absent
 # @return 0 on success or when the docs root is absent
 module_decl_list() {
-  [[ -d $1   ]] || return 0
+  [[ -d $1 ]] || return 0
   find "$1" -type f -path "*/${MODULE_FILE_SUFFIX}" | sort
 }
 

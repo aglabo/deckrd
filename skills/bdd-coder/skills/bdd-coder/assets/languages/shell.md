@@ -35,6 +35,7 @@ aliases:
 
 ### Test Structure
 
+<!-- dprint-ignore -->
 ```bash
 Describe "Given <context>"
   It "[Normal] When <action> Then <expected result>"
@@ -85,6 +86,7 @@ For canonical host-safety, idempotency, and mock discipline principles, see:
 
 Never write to `$HOME` or project root in tests. Use `mktemp -d` and clean up in `AfterEach`:
 
+<!-- dprint-ignore -->
 ```bash
 BeforeEach
   TEST_DIR="$(mktemp -d)"
@@ -99,6 +101,7 @@ End
 
 Never call `date` directly inside tested functions. Accept a timestamp as a parameter:
 
+<!-- dprint-ignore -->
 ```bash
 # Bad: non-idempotent — result changes depending on when the test runs
 get_timestamp() { date +%s; }
@@ -116,6 +119,7 @@ End
 
 Save and restore any environment variable changed during a test:
 
+<!-- dprint-ignore -->
 ```bash
 BeforeEach
   _SAVED_HOME="$HOME"

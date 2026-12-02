@@ -10,7 +10,7 @@
 # USAGE: source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/declaration.lib.sh"
 
-if [[ -n ${_LIB_DECLARATION_LOADED:-}   ]]; then
+if [[ -n ${_LIB_DECLARATION_LOADED:-} ]]; then
   return 0
 fi
 readonly _LIB_DECLARATION_LOADED=1
@@ -120,8 +120,8 @@ count_case_declaration() {
 #
 is_wrapped_declaration() {
   local LC_ALL=C line="${1%$'\r'}"
-  [[ $line == *'(' && $line =~ $2 && ${BASH_REMATCH[0]} == "$line" &&
-    ${3-} =~ ^[[:blank:]]*${_QUOTE}(.*) ]]
+  [[ $line == *'(' && $line =~ $2 && ${BASH_REMATCH[0]} == "$line"
+    && ${3-} =~ ^[[:blank:]]*${_QUOTE}(.*) ]]
 }
 
 #

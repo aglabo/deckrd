@@ -120,6 +120,7 @@ yourself, step by step.
 
 ## Test ID checks
 
+<!-- dprint-ignore -->
 ```bash
 bash "<BDD_CODER_SKILL_DIR>/scripts/check-test-ids.sh" --lang <lang>[,<lang>...]
 ```

@@ -10,7 +10,7 @@
 # USAGE: source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/utils.lib.sh"
 
-if [[ -n ${_UTILS_LOADED:-}   ]]; then
+if [[ -n ${_UTILS_LOADED:-} ]]; then
   return 0
 fi
 readonly _UTILS_LOADED=1
@@ -33,7 +33,7 @@ readonly _UTILS_LOADED=1
 #         `jq_read ... 2>/dev/null`
 # @return jq exit code
 jq_read() {
-  ( 
+  (
     set -o pipefail
     "${jqexe:-jq}" "$@" | tr -d '\r'
   )
@@ -55,11 +55,11 @@ jq_read() {
 write_json_file() {
   local target="$1"
   shift
-  [[ -d $target   ]] && return 1
+  [[ -d $target ]] && return 1
   local tmp
   tmp="$(mktemp "${target}.tmp.XXXXXX")" || return 1
   if ! {
-         jq_read "$@" > "$tmp" && mv -f "$tmp" "$target"
+    jq_read "$@" > "$tmp" && mv -f "$tmp" "$target"
   }; then
     rm -f "$tmp"
     return 1
