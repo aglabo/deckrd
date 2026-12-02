@@ -81,15 +81,15 @@ claude plugin install bdd-coder@deckrd
 
 # Phase 2: Plan with deckrd
 /deckrd init my-project shell
-/deckrd module my-project/feature   # or: /deckrd module feature
+/deckrd module my-project/feature # or: /deckrd module feature
 /deckrd req
 /deckrd spec
 /deckrd impl
 /deckrd tasks
 
 # Phase 3: Implement and release (bdd-coder + IDD)
-/bdd-coder:bdd-coder T01-01    # Implement task T01-01
-/bdd-coder:bdd-coder T01-02    # Implement task T01-02
+/bdd-coder:bdd-coder T01-01 # Implement task T01-01
+/bdd-coder:bdd-coder T01-02 # Implement task T01-02
 # ... (run for each task)
 /idd-commit-message
 git commit -m "..."
@@ -178,8 +178,8 @@ claude plugin install bdd-coder@deckrd
 /deckrd tasks
 
 # Step 2: Implement automatically with bdd-coder (optional)
-/bdd-coder:bdd-coder T01-01    # Implement task T01-01
-/bdd-coder:bdd-coder T01-02    # Implement task T01-02
+/bdd-coder:bdd-coder T01-01 # Implement task T01-01
+/bdd-coder:bdd-coder T01-02 # Implement task T01-02
 # ... (run for each task)
 
 # Step 3: Commit and create PR (IDD)

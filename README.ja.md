@@ -87,8 +87,8 @@ claude plugin install bdd-coder@deckrd
 /deckrd tasks
 
 # フェーズ 3: 実装とリリース（bdd-coder + IDD）
-/bdd-coder:bdd-coder T01-01    # タスク T01-01 を実装
-/bdd-coder:bdd-coder T01-02    # タスク T01-02 を実装
+/bdd-coder:bdd-coder T01-01 # タスク T01-01 を実装
+/bdd-coder:bdd-coder T01-02 # タスク T01-02 を実装
 # ... (タスクごとに実行)
 /idd-commit-message
 git commit -m "..."
@@ -177,8 +177,8 @@ claude plugin install bdd-coder@deckrd
 /deckrd tasks
 
 # Step 2: bdd-coder で自動実装（オプション）
-/bdd-coder:bdd-coder T01-01    # タスク T01-01 を実装
-/bdd-coder:bdd-coder T01-02    # タスク T01-02 を実装
+/bdd-coder:bdd-coder T01-01 # タスク T01-01 を実装
+/bdd-coder:bdd-coder T01-02 # タスク T01-02 を実装
 # ... (タスクごとに実行)
 
 # Step 3: コミットと PR 作成（IDD）
