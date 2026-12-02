@@ -267,6 +267,7 @@ Both the input and the output resolve from it.
 Read every input before the pipeline starts.
 A missing file then stops the run before `tasks.md` is overwritten.
 
+<!-- dprint-ignore -->
 ```bash
 DOCS="<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh"
 SPECS="$(bash "$DOCS" specifications)" || exit 1

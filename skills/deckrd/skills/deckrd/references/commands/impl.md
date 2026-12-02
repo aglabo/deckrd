@@ -302,6 +302,7 @@ Both the input and the output resolve from it.
 Read the specifications before the pipeline starts.
 A missing file then stops the run before any overwrite:
 
+<!-- dprint-ignore -->
 ```bash
 DOCS="<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh"
 SPECS="$(bash "$DOCS" specifications)" || exit 1
