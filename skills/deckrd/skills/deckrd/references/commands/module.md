@@ -10,7 +10,7 @@ When the module already exists, switch the active module to it and keep its prog
 
 ## Usage
 
-```bash
+```text
 /deckrd module <namespace>/<module> [--force] [--test-scope <SCOPE>]
 /deckrd module <module> [--force] [--test-scope <SCOPE>]
 /deckrd module create <namespace>/<module> [--force] [--test-scope <SCOPE>]
@@ -117,7 +117,7 @@ AI runs: bash module.sh auth/user-login
 3. Check characters: both parts must match `a-z`, `-`, `_` (starting with `a-z`). Uppercase is rejected, not converted
 4. Create module directory structure under `docs/.deckrd/`:
 
-   ```bash
+   ```text
    docs/.deckrd/<namespace>/<module>/
    ├── requirements/
    ├── specifications/
@@ -192,6 +192,7 @@ Runs when the module directory exists and `--force` is not given.
 
 Execute: [scripts/module.sh](../../scripts/module.sh)
 
+<!-- dprint-ignore -->
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/module.sh" <namespace>/<module> [--force]
 bash "<DECKRD_SKILL_DIR>/scripts/module.sh" <module> [--force]

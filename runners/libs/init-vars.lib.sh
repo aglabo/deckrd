@@ -8,7 +8,7 @@
 # https://opensource.org/licenses/MIT
 
 # Guard against double sourcing
-[[ -n ${_INIT_VARS_LIB_SH:-}   ]] && return 0
+[[ -n ${_INIT_VARS_LIB_SH:-} ]] && return 0
 readonly _INIT_VARS_LIB_SH=1
 
 # SCRIPT_ROOT: directory of the runner script that sourced this file

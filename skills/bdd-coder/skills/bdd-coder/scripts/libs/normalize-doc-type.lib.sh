@@ -10,7 +10,7 @@
 # USAGE: source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/libs/normalize-doc-type.lib.sh"
 
-if [[ -n ${_NORMALIZE_DOC_TYPE_LOADED:-}   ]]; then
+if [[ -n ${_NORMALIZE_DOC_TYPE_LOADED:-} ]]; then
   return 0
 fi
 readonly _NORMALIZE_DOC_TYPE_LOADED=1
@@ -51,12 +51,12 @@ readonly -a LONG_TYPES=(
 normalize_doc_type() {
   local doc_type="${1:-}"
 
-  if [[ -z ${doc_type}   ]]; then
+  if [[ -z ${doc_type} ]]; then
     echo "Error: doc-type is required" >&2
     return 1
   fi
 
-  if [[ ! ${doc_type} =~ ^[a-z]([a-z-]*[a-z])?$   ]]; then
+  if [[ ! ${doc_type} =~ ^[a-z]([a-z-]*[a-z])?$ ]]; then
     echo "Error: doc-type must match [a-z][a-z-]* ${doc_type}" >&2
     return 1
   fi

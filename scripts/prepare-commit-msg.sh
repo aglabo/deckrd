@@ -214,7 +214,7 @@ has_existing_message() {
   local file="$1"
 
   # Fail safely if file does not exist
-  if [[ ! -f $file   ]]; then
+  if [[ ! -f $file ]]; then
     return 1
   fi
 
@@ -348,7 +348,7 @@ generate_commit_message() {
   local test_message="${1:-}"
 
   # Return test message if provided (for testing purposes)
-  if [[ -n $test_message   ]]; then
+  if [[ -n $test_message ]]; then
     echo "${test_message}"
     return 0
   fi
@@ -384,20 +384,20 @@ generate_commit_message() {
   if echo "$after_diff" | grep -qE '^`?=== commit header ===`?'; then
     # shellcheck disable=SC2016
     extracted_msg=$(echo "$after_diff" \
-                                       | sed -n '/^`\?=== commit header ===`\?/,/^`\?=== commit footer ===`\?/p' \
-                                                                              | sed '1d;$d')
+      | sed -n '/^`\?=== commit header ===`\?/,/^`\?=== commit footer ===`\?/p' \
+      | sed '1d;$d')
   fi
 
   # Format 2: If not found, try markdown code blocks (```text, ```yaml, or plain ```)
   # shellcheck disable=SC2016
-  if [[ -z $extracted_msg   ]] && echo "$after_diff" | grep -qE '^```(text|yaml)?$'; then
+  if [[ -z $extracted_msg ]] && echo "$after_diff" | grep -qE '^```(text|yaml)?$'; then
     extracted_msg=$(echo "$after_diff" \
-                                       | sed -nE '/^```(text|yaml)?$/,/^```$/p' \
-                                             | sed '1d;$d')
+      | sed -nE '/^```(text|yaml)?$/,/^```$/p' \
+      | sed '1d;$d')
   fi
 
   # If still not found, report error
-  if [[ -z $extracted_msg   ]]; then
+  if [[ -z $extracted_msg ]]; then
     echo "Error: commit message not found in AI output" >&2
     echo 'Expected format: either === commit header === markers or ```text code blocks' >&2
     echo "Debug output:" >&2
@@ -421,7 +421,7 @@ generate_commit_message() {
 output_commit_message() {
   local commit_msg="$1"
 
-  if [[ -z $OUTPUT_FILE   ]]; then
+  if [[ -z $OUTPUT_FILE ]]; then
     # Output to stdout (interactive mode)
     echo "$commit_msg"
   else
@@ -436,7 +436,7 @@ output_commit_message() {
 # Main Execution
 # ============================================================================
 
-if [[ ${BASH_SOURCE[0]} == "${0}"   ]]; then
+if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
   cd "$REPO_ROOT"
 
   # Parse command-line options
@@ -444,7 +444,7 @@ if [[ ${BASH_SOURCE[0]} == "${0}"   ]]; then
 
   # Check for existing message in Git buffer mode
   # Skip generation if commit message was previously generated
-  if [[ -n $OUTPUT_FILE && -f $OUTPUT_FILE     ]]; then
+  if [[ -n $OUTPUT_FILE && -f $OUTPUT_FILE ]]; then
     if has_existing_message "$OUTPUT_FILE"; then
       echo "[OK] Detected existing Git-generated commit message. Skipping generation." >&2
       exit 0

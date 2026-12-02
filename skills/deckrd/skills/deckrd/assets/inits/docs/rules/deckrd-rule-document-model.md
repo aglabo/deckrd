@@ -127,6 +127,7 @@ When you reference it from outside the module, add the module path.
 
 Detect duplicates by deriving them from the term headings. The output must be empty.
 
+<!-- dprint-ignore -->
 ```bash
 grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " \
   docs/.deckrd/<namespace>/<module>/universal-dictionary.md \
@@ -382,6 +383,7 @@ detect contradictions in meaning, so confirm them in review.
 
 Listing referencing sources:
 
+<!-- dprint-ignore -->
 ```bash
 grep -rn "UD-<章コード>-<NNN>" --include=*.md docs/.deckrd/<namespace>/<module>/
 ```

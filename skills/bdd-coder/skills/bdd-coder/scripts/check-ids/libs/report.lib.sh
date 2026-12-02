@@ -10,7 +10,7 @@
 # USAGE: source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/report.lib.sh"
 
-if [[ -n ${_LIB_REPORT_LOADED:-}   ]]; then
+if [[ -n ${_LIB_REPORT_LOADED:-} ]]; then
   return 0
 fi
 readonly _LIB_REPORT_LOADED=1

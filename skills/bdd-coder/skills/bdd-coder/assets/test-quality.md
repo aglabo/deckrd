@@ -158,7 +158,7 @@ The canonical rule is [references/roles/code-reviewer.md](../references/roles/co
 
 Include per-function CRAP scores in the quality gate report:
 
-```bash
+```text
 CRAP SCORES:
   functionA  CC=3  cov=95%  CRAP=3.0   [PASS]
   functionB  CC=8  cov=60%  CRAP=34.2  [CRITICAL — must fix]

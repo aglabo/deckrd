@@ -387,7 +387,7 @@ cspell check "**/*.{sh,md,json,yml,yaml}"
 betterleaks detect --config ./configs/betterleaks.toml
 
 # Verify commit messages
-git log --oneline -10  # Check format
+git log --oneline -10 # Check format
 ```
 
 ## Bash Script Standards
@@ -414,6 +414,7 @@ readonly PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 ### Error Handling
 
+<!-- dprint-ignore -->
 ```bash
 # Check prerequisites
 if [[ ! -f "$CONFIG_FILE" ]]; then
@@ -519,6 +520,7 @@ command --flag value
 
 ### Monitoring
 
+<!-- dprint-ignore -->
 ```bash
 # Check all metrics
 dprint check && \

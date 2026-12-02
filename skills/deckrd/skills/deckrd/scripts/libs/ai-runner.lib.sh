@@ -10,7 +10,7 @@
 # USAGE: dot-source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/ai-runner.lib.sh"
 
-if [[ -n ${_AI_RUNNER_LOADED:-}   ]]; then
+if [[ -n ${_AI_RUNNER_LOADED:-} ]]; then
   return 0
 fi
 readonly _AI_RUNNER_LOADED=1
@@ -24,7 +24,7 @@ readonly _AI_RUNNER_LOADED=1
 resolve_ai_cli() {
   local model="${1:-}"
 
-  if [[ -z $model   ]]; then
+  if [[ -z $model ]]; then
     return 1
   fi
 
@@ -62,13 +62,13 @@ resolve_ai_cli() {
 validate_ai_model() {
   local model="${1:-}"
 
-  if [[ -z $model   ]]; then
+  if [[ -z $model ]]; then
     echo "Error: AI model is required" >&2
     return 1
   fi
 
   # <provider>/ 形式（モデル部分が空）は無効
-  if [[ $model == */   ]]; then
+  if [[ $model == */ ]]; then
     echo "Error: unknown AI model: ${model}" >&2
     return 1
   fi
@@ -95,13 +95,13 @@ validate_ai_model() {
 resolve_ai_model() {
   local model="${1:-}"
 
-  if [[ -z $model   ]]; then
+  if [[ -z $model ]]; then
     echo "Error: AI model is required" >&2
     return 1
   fi
 
   # <provider>/ 形式（モデル部分が空）は無効
-  if [[ $model == */   ]]; then
+  if [[ $model == */ ]]; then
     local provider="${model%/}"
     echo "Error: model name is required after provider: ${provider}" >&2
     return 1
@@ -352,7 +352,7 @@ run_ai() {
   local timeout_sec
   timeout_sec="$(resolve_ai_timeout "${2:-}")"
 
-  if [[ -z $model   ]]; then
+  if [[ -z $model ]]; then
     echo "Error: model is required" >&2
     return 1
   fi
@@ -407,7 +407,7 @@ run_ai() {
     return 3
   fi
 
-  if [[ -z $prompt   ]]; then
+  if [[ -z $prompt ]]; then
     echo "Error: empty prompt on stdin (model: $model)" >&2
     return 3
   fi
@@ -431,7 +431,7 @@ run_ai() {
   # 起動拒否 (trusted directory / git リポジトリ判定) を exit 0 + 空 stdout で返すため、
   # ここを素通しすると呼び出し元には「空の応答で成功した」としか見えない。
   # 他のエラー経路と同じく stdout へは何も書かず、理由は stderr だけが伝える。
-  if [[ $exit_code -eq 0 && -z $output   ]]; then
+  if [[ $exit_code -eq 0 && -z $output ]]; then
     echo "Error: ${cli} exited 0 without a response (model: $model); see its stderr above" >&2
     return 4
   fi

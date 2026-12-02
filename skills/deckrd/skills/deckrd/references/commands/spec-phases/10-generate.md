@@ -44,6 +44,7 @@ A missing file then stops the run before any overwrite.
 
 For **each file** in SPLIT PLAN, execute:
 
+<!-- dprint-ignore -->
 ```bash
 DOCS="<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh"
 DICT="$(bash "$DOCS" universal-dictionary)" || exit 1

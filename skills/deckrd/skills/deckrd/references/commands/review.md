@@ -18,7 +18,7 @@ requirements and specifications.
 
 ## Usage
 
-```bash
+```text
 /deckrd review                    # Display usage information
 /deckrd review usage              # Display usage information
 
@@ -73,7 +73,7 @@ Options:
 
 ### Review Mode
 
-```bash
+```text
 /deckrd review <doc_phase> [--phase <review_phase>]
 /deckrd review --phase <review_phase> [@document_path]
 ```
@@ -292,6 +292,7 @@ Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
 For review mode:
 
+<!-- dprint-ignore -->
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @review-<phase> @<document> --lang <DOC_LANG> [--output <file>]
 ```

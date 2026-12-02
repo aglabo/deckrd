@@ -46,7 +46,7 @@ Inside `/bdd-coder:bdd-coder`, Phase 4 already runs this review; invoking it man
 
 ## Usage
 
-```bash
+```text
 /bdd-coder:bdd-coder-review [task_id] [--branch [<base>] | <paths...>] [--coverage-cmd <cmd>]
 ```
 

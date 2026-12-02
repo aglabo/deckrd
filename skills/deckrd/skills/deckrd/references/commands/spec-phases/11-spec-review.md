@@ -65,6 +65,7 @@ If `universal-dictionary.md` exists, confirm the following according to the sect
 
 Detect broken references with the following command. The output MUST be empty.
 
+<!-- dprint-ignore -->
 ```bash
 MODULE_DOCS_DIR="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" --dir)" || exit 1
 dict="$MODULE_DOCS_DIR/universal-dictionary.md"
@@ -96,7 +97,7 @@ REMOVE (requirements restatement):
 
 If no issues found:
 
-```bash
+```text
 [Spec Review] No external-spec violations found in <filename>.
 ```
 

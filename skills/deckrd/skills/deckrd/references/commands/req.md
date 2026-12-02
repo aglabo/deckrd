@@ -135,8 +135,17 @@ Conduct an interactive Q&A loop to fill information gaps.
 
 ### Phase 3: Document Generation
 
-The script takes only one context argument, so pass the combined context on stdin:
+Build the combined prompt context:
 
+```text
+CODEBASE CONTEXT: <Phase 0 findings>
+HEARING NOTES:    <Phase 2 accumulated answers>
+USER INPUT:       <Phase 1 initial text>
+```
+
+Then execute:
+
+<!-- dprint-ignore -->
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @requirements \
   --lang <DOC_LANG> \
@@ -299,7 +308,7 @@ Use the prompt and template to write requirements.md.
 > Requirements documents define **normative intent and constraints**.
 > Only stated requirements and constraints are normative; examples and explanations are illustrative.
 
-```bash
+```text
 deckrd/assets/
        ├── prompts/requirements.prompt.md
        └── templates/requirements.template.md
@@ -309,7 +318,10 @@ deckrd/assets/
 
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
-Run it as shown in [Phase 3](#phase-3-document-generation), with the combined context on stdin.
+<!-- dprint-ignore -->
+```bash
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @requirements <user_input> --lang <DOC_LANG> --output "requirements/requirements.md"
+```
 
 ## Session Update
 

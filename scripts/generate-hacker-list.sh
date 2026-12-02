@@ -72,7 +72,7 @@ generated_at=$(date '+%Y-%m-%d %H:%M:%S %Z')
 
 header="# @(#) Hacker Name List -- generated: ${generated_at} from ${input_source}"
 
-if [[ -n $output_file   ]]; then
+if [[ -n $output_file ]]; then
   {
     printf '%s\n' "$header"
     printf '%s\n' "$result"

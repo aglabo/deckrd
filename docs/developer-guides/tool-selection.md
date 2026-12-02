@@ -248,7 +248,7 @@ Read skills/deckrd/skills/deckrd/scripts/init.sh --limit 50
 
 ```bash
 # Inefficient: reads beyond what is needed
-Read skills/deckrd/skills/deckrd/scripts/init.sh  # reads entire file
+Read skills/deckrd/skills/deckrd/scripts/init.sh # reads entire file
 ```
 
 ### Execution Speed
