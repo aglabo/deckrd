@@ -164,11 +164,11 @@ docs/.deckrd/<ns>/<mod>/  (ディレクトリ作成)
 ### 実行例
 
 ```bash
-/deckrd init myapp webapp                              # 最小構成
-/deckrd init myapp lib --prog go                       # Go プロジェクト
-/deckrd init myapp lib --prog go --lang ja             # ドキュメントは日本語
+/deckrd init myapp webapp                  # 最小構成
+/deckrd init myapp lib --prog go           # Go プロジェクト
+/deckrd init myapp lib --prog go --lang ja # ドキュメントは日本語
 /deckrd init myapp webapp --prog typescript --ai-model claude-sonnet-4-5
-/deckrd init myapp webapp --force                      # アセットを同梱版に戻す
+/deckrd init myapp webapp --force # アセットを同梱版に戻す
 ```
 
 > 注意:
@@ -236,7 +236,7 @@ docs/.deckrd/<ns>/<mod>/  (ディレクトリ作成)
 
 ## module — モジュール作成
 
-```bash
+```text
 /deckrd module <namespace>/<module> [--force] [--test-scope <SCOPE>]
 /deckrd module <module> [--force] [--test-scope <SCOPE>]          # namespace を自動解決
 /deckrd module create <namespace>/<module> [--force] [--test-scope <SCOPE>]
@@ -258,7 +258,7 @@ docs/.deckrd/<ns>/<mod>/  (ディレクトリ作成)
 - `session.json` が無い、またはそのモジュールのエントリが無いときは終了コード 1 になる。`--force` で登録する (進捗はリセットされる)
 
 ```bash
-/deckrd module http/retry-client      # 既存なら active を切り替える
+/deckrd module http/retry-client # 既存なら active を切り替える
 ```
 
 ### 入出力図
@@ -594,9 +594,9 @@ T-<Target>-<Scenario>-<Case>
 ### 実行例
 
 ```bash
-/deckrd review req                            # 要件を explore でレビュー
-/deckrd review req --phase harden             # 要件を harden (DR 生成)
-/deckrd review spec --phase fix               # 仕様を fix でクリーンアップ
+/deckrd review req                # 要件を explore でレビュー
+/deckrd review req --phase harden # 要件を harden (DR 生成)
+/deckrd review spec --phase fix   # 仕様を fix でクリーンアップ
 /deckrd review --phase explore @requirements/requirements.md
 ```
 
@@ -647,8 +647,8 @@ DR 本文は `dr-writer` エージェントが [DR 作成ガイドライン](../
 ### 既存 DR の書き直し（refine）
 
 ```bash
-/deckrd dr --refine              # すべての DR を対象にする
-/deckrd dr --refine DR-03 DR-05  # 指定した DR だけを対象にする
+/deckrd dr --refine             # すべての DR を対象にする
+/deckrd dr --refine DR-03 DR-05 # 指定した DR だけを対象にする
 ```
 
 `dr-refiner` エージェントが、既存の DR をガイドラインと読みやすさの規約でレビューし、決定の意味を変えずに書き直す。
@@ -706,8 +706,8 @@ Workflow Progress:
 ## update — 同梱ルールの更新
 
 ```bash
-/deckrd update            # 古くなった配置済みファイルを一覧表示する（変更しない）
-/deckrd update --update   # 一覧に出たファイルを同梱ソースで置き換える
+/deckrd update          # 古くなった配置済みファイルを一覧表示する（変更しない）
+/deckrd update --update # 一覧に出たファイルを同梱ソースで置き換える
 ```
 
 `init` と `update` は同じコピー処理を使います。
@@ -763,7 +763,7 @@ Assets are up to date.
 
 ## rev — リバースエンジニアリング
 
-```bash
+```text
 /deckrd rev [--to req|spec|impl] [--path <path>]...
 ```
 
