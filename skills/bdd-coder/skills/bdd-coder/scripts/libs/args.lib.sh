@@ -12,7 +12,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034 # OPTIONS, OPTIONS_SET and ARGS_ERROR are consumed by callers
 
-if [[ -n ${_ARGS_LIB_LOADED:-}   ]]; then
+if [[ -n ${_ARGS_LIB_LOADED:-} ]]; then
   return 0
 fi
 readonly _ARGS_LIB_LOADED=1
@@ -93,7 +93,7 @@ args_positional() {
 # @return 0 when stored, 1 when the value is missing
 _args_take_value() {
   local key="$1" opt="$2"
-  if [[ -z ${3-}   ]]; then
+  if [[ -z ${3-} ]]; then
     ARGS_ERROR="${opt} requires a value"
     return 1
   fi
@@ -114,24 +114,24 @@ _args_take_value() {
 # @return 0 when applied, 1 on error
 _args_option() {
   local arg="$1" name="$1" inline=false
-  if [[ $arg == --*=*   ]]; then
+  if [[ $arg == --*=* ]]; then
     name="${arg%%=*}"
     inline=true
   fi
   local key="${_ARGS_KEY_OF[$name]:-}"
-  if [[ -z $key   ]]; then
+  if [[ -z $key ]]; then
     ARGS_ERROR="Unknown option: ${name}"
     return 1
   fi
   _ARGS_SHIFT=1
-  if [[ ${_ARGS_TYPE[$key]} == value   ]]; then
-    if [[ $inline == true   ]]; then
+  if [[ ${_ARGS_TYPE[$key]} == value ]]; then
+    if [[ $inline == true ]]; then
       _args_take_value "$key" "$name" "${arg#*=}" || return 1
     else
       _args_take_value "$key" "$name" "${2-}" || return 1
       _ARGS_SHIFT=2
     fi
-  elif [[ $inline == true   ]]; then
+  elif [[ $inline == true ]]; then
     ARGS_ERROR="${name} does not take a value"
     return 1
   else
@@ -173,11 +173,11 @@ parse_args() {
   local arg pos=0
   while (($# > 0)); do
     arg="$1"
-    if [[ $arg == --help || $arg == -h     ]]; then
+    if [[ $arg == --help || $arg == -h ]]; then
       OPTIONS[SHOW_HELP]=true
       return 0
     fi
-    if [[ $arg != -*   ]]; then
+    if [[ $arg != -* ]]; then
       _args_positional "$pos" "$arg" || return 1
       pos=$((pos + 1))
       shift

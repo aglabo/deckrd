@@ -10,7 +10,7 @@
 # USAGE: source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/test-id.lib.sh"
 
-if [[ -n ${_LIB_TEST_ID_LOADED:-}   ]]; then
+if [[ -n ${_LIB_TEST_ID_LOADED:-} ]]; then
   return 0
 fi
 readonly _LIB_TEST_ID_LOADED=1

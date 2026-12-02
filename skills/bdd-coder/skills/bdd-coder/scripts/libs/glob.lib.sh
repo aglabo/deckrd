@@ -16,7 +16,7 @@
 #   glob_to_regex, path_matches_glob   match a whole relative path: `**` spans
 #                                      directory separators, a single `*` does not
 
-if [[ -n ${_LIB_GLOB_LOADED:-}   ]]; then
+if [[ -n ${_LIB_GLOB_LOADED:-} ]]; then
   return 0
 fi
 readonly _LIB_GLOB_LOADED=1
@@ -58,7 +58,7 @@ path_matches_glob() {
     regex="$(glob_to_regex "$glob")"
     _GLOB_REGEX_CACHE[$glob]="$regex"
   fi
-  [[ $path =~ $regex   ]]
+  [[ $path =~ $regex ]]
 }
 
 # file_list_by_globs - List the files under a root whose name matches any glob, unsorted
