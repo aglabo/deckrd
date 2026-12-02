@@ -8,41 +8,41 @@
 # https://opensource.org/licenses/MIT
 
 # shellcheck shell=bash
-# SC2034: プラグインが使う言語の表は、このファイルでは宣言するだけ
+# SC2034: the language tables the plugin uses are only declared in this file
 # shellcheck disable=SC2034
 
-# --- テスト対象 ---
+# --- Target ---
 _PLUGIN_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/check-ids/plugins"
-# 検査スクリプトが宣言する言語の表。プラグインの読み込み前に宣言する
+# Language tables declared by the check script. Declared before the plugin is loaded
 declare -gA LANG_FILES=() LANG_HANDLER=()
 Include "${_PLUGIN_DIR}/go-id-checker.plugin.sh"
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 関数
-# プラグインが言語の表に登録した go の値を出力する。$1: 表の名前
+# Functions
+# Prints the go value the plugin registered in a language table. $1: table name
 _registered_value() {
   local -n _table="$1"
   echo "${_table[go]}"
 }
 
-# 直前のグループ ID を設定して 1 行を読み、グループ・ケース・エラーの件数を出力する。
-# counts_init と declared_ids_init の後に呼ぶ。$1: 直前のグループ ID、$2: 行
+# Sets the preceding group ID, reads one line, and prints the group, case, and error counts.
+# Call after counts_init and declared_ids_init. $1: preceding group ID, $2: line
 _check_line() {
   _GROUP_ID="$1"
   check_go_line a_test.go:1 "$2" || return 1
   echo "${_COUNTS[group]} ${_COUNTS[case]} ${_COUNTS[errors]}"
 }
 
-# --- テスト本体 ---
+# --- Tests ---
 
-# go-id-checker.plugin.sh の check_go_line。言語の表への登録と、t.Run の宣言行の計数と検査
+# check_go_line of go-id-checker.plugin.sh. Registration in the language tables, and counting and checking of t.Run declaration lines
 Describe 'T-RUN-PGO: check_go_line'
   BeforeEach 'counts_init' 'declared_ids_init'
 
-  Describe 'When: 正常系'
+  Describe 'When: normal cases'
     Describe 'language tables'
-      # 枝番、説明、表の名前、期待する値
+      # Branch number, description, table name, expected value
       Parameters
         '01' 'the file name glob' LANG_FILES '*_test.go'
         '02' 'the line handler' LANG_HANDLER check_go_line
@@ -65,7 +65,7 @@ Describe 'T-RUN-PGO: check_go_line'
     End
 
     Describe 'case declarations'
-      # 枝番、説明、行
+      # Branch number, description, line
       Parameters
         '01' 'a case declared by t.Run' 't.Run("T-ABC-AA-01: x", f)'
         '02' 'a table-driven ID as a case' 't.Run("T-ABC-AA-03-"+tc.name, f)'
@@ -80,9 +80,9 @@ Describe 'T-RUN-PGO: check_go_line'
     End
   End
 
-  Describe 'When: 異常系'
+  Describe 'When: error cases'
     Describe 't.Run lines without a readable ID'
-      # 枝番、説明、行
+      # Branch number, description, line
       Parameters
         '01' 'a title without an ID' 't.Run("sample", f)'
         '02' 'a call without a title literal' 't.Run(name, f)'
@@ -98,9 +98,9 @@ Describe 'T-RUN-PGO: check_go_line'
     End
   End
 
-  Describe 'When: エッジケース'
+  Describe 'When: edge cases'
     Describe 'indented lines'
-      # 枝番、説明、直前のグループ ID、行、期待する件数
+      # Branch number, description, preceding group ID, line, expected counts
       Parameters
         '01' 'an indented group line' '' $' \tt.Run("T-ABC-AA: x", f)' '1 0 0'
         '02' 'an indented case line' T-ABC-AA $'\tt.Run("T-ABC-AA-01: x", f)' '0 1 0'
@@ -115,7 +115,7 @@ Describe 'T-RUN-PGO: check_go_line'
     End
 
     Describe 'lines that declare nothing'
-      # 枝番、説明、行
+      # Branch number, description, line
       Parameters
         '01' 'a call that does not start its line' 'if !t.Run("T-ABC-AA-01: x", f) {'
         '02' 'a word that differs from t.Run at the dot' $'\ttXRun(name, f)'

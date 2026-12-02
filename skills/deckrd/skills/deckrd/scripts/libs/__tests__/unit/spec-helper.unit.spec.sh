@@ -63,7 +63,7 @@ _REAL_LOCAL_DATA_DIR="${SHELLSPEC_PROJECT_ROOT}/.local/deckrd"
 # _coder_tmpscript_dir - Print the directory where setup_coder_tmpscript placed the temp script
 #
 # The location is reachable only through the public contract _CODER_TMPSCRIPT. Teardown
-# unsets _CODER_TMPSCRIPT, so cases that call teardown must call this first.
+# clears _CODER_TMPSCRIPT, so cases that call teardown must call this first.
 # Fails immediately via `:?` when unset; taking dirname of an empty string is meaningless.
 #
 # @stdout Absolute path of the directory holding the temp script
@@ -95,7 +95,7 @@ _tmpscript_outside_fixed_dir() {
 # _teardown_leaves_no_dir - Report whether teardown_coder_tmpscript leaves
 #     none of the created directories behind
 #
-# Record the created paths before calling teardown. Teardown unsets _CODER_TMPSCRIPT,
+# Record the created paths before calling teardown. Teardown clears _CODER_TMPSCRIPT,
 # so afterwards there is no way to know what to check.
 #
 # Check all three levels. Setup creates the root from mktemp -d, `plugins` under it,

@@ -9,14 +9,14 @@
 
 # shellcheck shell=bash
 
-# --- テスト対象 ---
+# --- Target under test ---
 _LIBRARY="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/report.lib.sh"
 Include "$_LIBRARY"
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 関数
-# 引数の種類を順に 1 件ずつ数える。counts_init 済みであること。$@: counts_add に渡す種類
+# Functions
+# Count each kind argument one by one. counts_init must have been called. $@: kinds passed to counts_add
 _add_counts() {
   local kind
   for kind in "$@"; do
@@ -24,9 +24,9 @@ _add_counts() {
   done
 }
 
-# --- テスト本体 ---
+# --- Tests ---
 
-# report.lib.sh の counts_add。種類ごとの計数と、その件数の出力
+# counts_add in report.lib.sh: counts per kind and prints the counts
 Describe 'T-RUN-CNA: counts_add'
   BeforeEach 'counts_init'
 
@@ -38,7 +38,7 @@ Describe 'T-RUN-CNA: counts_add'
   End
 End
 
-# report.lib.sh の counts_init。呼び直しによる全件数の初期化
+# counts_init in report.lib.sh: resets all counts when called again
 Describe 'T-RUN-CNI: counts_init'
   BeforeEach 'counts_init'
 
@@ -51,7 +51,7 @@ Describe 'T-RUN-CNI: counts_init'
   End
 End
 
-# report.lib.sh の report_error。エラーの標準エラー出力
+# report_error in report.lib.sh: error output on stderr
 Describe 'T-RUN-RER: report_error'
   BeforeEach 'counts_init'
 
@@ -63,7 +63,7 @@ Describe 'T-RUN-RER: report_error'
   End
 End
 
-# report.lib.sh の counts_summary。エラーがあるときは出力せずに失敗する
+# counts_summary in report.lib.sh: fails without output when there are errors
 Describe 'T-RUN-CNS: counts_summary'
   BeforeEach 'counts_init'
 

@@ -10,63 +10,63 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2016
 
-# --- 内部ヘルパー ---
+# --- Internal helpers ---
 
-# 定数
-# テスト対象。サブプロセスとして実行する
+# Constants
+# The script under test. Run as a subprocess
 _SCRIPT="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/check-test-abbrs.sh"
-# usage の出力
+# Usage output
 _USAGE='Usage: check-test-abbrs.sh [-h|--help]'
-# module 宣言の fixture のパス
+# Path of the module declaration fixture
 _P1='docs/.deckrd/a/m/workspaces/module/module.md'
 _P2='docs/.deckrd/b/n/workspaces/module/module.md'
 _P3='docs/.deckrd/c/o/workspaces/module/module.md'
-# 略語表の見出し
+# Heading of the abbreviation table
 _HEADING='## テスト対象の略語'
-# 略語 AA の行
+# Row for abbreviation AA
 _AA_ROW='| `AA` | x |'
-# 略語 AA だけの表を持つ宣言の内容
+# Content of a declaration whose table has only AA
 _AA_TABLE="${_HEADING}"$'\n'"${_AA_ROW}"
-# 略語 1 件、宣言 1 件の成功出力
+# Success output for 1 abbreviation and 1 declaration
 _ONE_EACH='OK: 1 abbreviations, 1 declarations'
-# 重複エラーの行の先頭
+# Start of the duplicate error line
 _DUP='Error: duplicate abbreviation'
-# P1 の AA が P1 の中で重複するときのエラー出力
+# Error output when AA in P1 is duplicated within P1
 _DUP_P1="${_DUP} AA: ${_P1}"
-# P1, P2 の閉じていないコードフェンスのエラーの行
+# Error lines for unclosed code fences in P1 and P2
 _UNCLOSED_P1="Error: ${_P1}: unclosed code fence"
 _UNCLOSED_P2="Error: ${_P2}: unclosed code fence"
-# 略語が 1 件も無いときのエラー出力
+# Error output when there are no abbreviations
 _NONE='Error: no abbreviation found'
-# 存在しない宣言の読込エラーの行
+# Read error line for a declaration that does not exist
 _UNREADABLE='Error: docs/.deckrd/a/gone/workspaces/module/module.md: cannot read'
-# 存在しない宣言と P2 を一覧する偽の find の行。$1 は find が受け取る docs ディレクトリ
+# Lines of a fake find that lists the missing declaration and P2. $1 is the docs directory find receives
 _FIND_WITH_GONE='printf "%s\n" "$1/a/gone/workspaces/module/module.md" "$1/b/n/workspaces/module/module.md"'
-# 所有者の違うリポジトリを拒む git のメッセージの 1 行目
+# First line of the git message that rejects a repository with a different owner
 _DUBIOUS="fatal: detected dubious ownership in repository at '/r'"
-# 壊れたリポジトリを読んだ git のメッセージ
+# git message for reading a broken repository
 _BROKEN_REPO='fatal: not a git repository: /r/.git/worktrees/w'
-# LC_ALL=C のときだけ英語で「リポジトリの外」を返す偽の git の各行
+# Lines of a fake git that answers "outside the repository" in English only when LC_ALL=C
 _OUTSIDE_GIT=(
   '[[ ${LC_ALL-} == C ]] && echo "fatal: not a git repository (or any of the parent directories): .git" >&2'
   '[[ ${LC_ALL-} == C ]] || echo "fatal: translated message" >&2'
   'exit 128'
 )
 
-# 関数
-# git 管理外の空のフィクスチャディレクトリを作り、走査ルートと宣言の場所の上書きを解除する。
-# 呼び出し元が指すリポジトリを読まないように git の環境変数も解除する
+# Functions
+# Creates an empty fixture directory outside git and clears the scan root and declaration location overrides.
+# Also clears git environment variables so the caller's repository is not read
 _setup_fixture() {
   _FIXTURE="$(mktemp -d)"
   unset TEST_ID_CHECK_ROOT MODULE_DOCS_SUBDIR GIT_DIR GIT_WORK_TREE
 }
 
-# フィクスチャディレクトリを削除する
+# Removes the fixture directory
 _teardown_fixture() {
   rm -rf "$_FIXTURE"
 }
 
-# フィクスチャ内にファイルを作る。$1: ルート相対のパス、$2 以降: ファイルの各行
+# Creates a file in the fixture. $1: path relative to the root, $2 and later: file lines
 _write_file() {
   local path="${_FIXTURE}/$1"
   shift
@@ -74,7 +74,7 @@ _write_file() {
   printf '%s\n' "$@" >"$path"
 }
 
-# 内容が空でない宣言だけを P1 から順に作る。$@: P1, P2, P3 の内容
+# Creates only the non-empty declarations, in order from P1. $@: contents of P1, P2, P3
 _write_texts() {
   local -a paths=("$_P1" "$_P2" "$_P3")
   local i=0 text
@@ -84,7 +84,7 @@ _write_texts() {
   done
 }
 
-# 略語表を持つ宣言を作る。$1: ルート相対のパス、$2 以降: 略語
+# Creates a declaration with an abbreviation table. $1: path relative to the root, $2 and later: abbreviations
 _write_decl() {
   local path="$1" abbr
   local -a lines=("$_HEADING")
@@ -95,7 +95,7 @@ _write_decl() {
   _write_file "$path" "${lines[@]}"
 }
 
-# 引数 1 個につき宣言を 1 つ、P1 から順に作る。$@: 空白区切りの略語
+# Creates one declaration per argument, in order from P1. $@: space-separated abbreviations
 _write_decls() {
   local -a paths=("$_P1" "$_P2" "$_P3") abbrs
   local i=0 arg
@@ -106,43 +106,43 @@ _write_decls() {
   done
 }
 
-# AA の表を持つ P1 を作り、末尾に文字列を改行を足さずに続ける。$1: 続ける文字列
+# Creates P1 with an AA table and appends a string to the end without a newline. $1: the string to append
 _write_aa_followed_by() {
   _write_texts "$_AA_TABLE"
   printf '%s' "$1" >>"${_FIXTURE}/${_P1}"
 }
 
-# フィクスチャのルートを cwd にしてチェッカーを実行する。$@: チェッカーの引数
-# 引数を渡すのは When run の行だけで、shellcheck は呼び出しと認識しない
+# Runs the checker with the fixture root as cwd. $@: checker arguments
+# Arguments are passed only on the When run line, which shellcheck does not recognize as a call
 # shellcheck disable=SC2120
 _run_check() {
   cd "$_FIXTURE" && bash "$_SCRIPT" "$@"
 }
 
-# フィクスチャ内に空のサブディレクトリを作り、そこを cwd にしてチェッカーを実行する
+# Creates an empty subdirectory in the fixture and runs the checker with it as cwd
 _run_check_in_subdir() {
   mkdir -p "${_FIXTURE}/sub" && cd "${_FIXTURE}/sub" && bash "$_SCRIPT"
 }
 
-# フィクスチャを git リポジトリにし、サブディレクトリからチェッカーを実行する。
-# 所有者を記録しないファイルシステムでは git が dubious ownership で止まるので、
-# 利用者の git 設定は変えず、このプロセスにだけ safe.directory を渡す
+# Makes the fixture a git repository and runs the checker from a subdirectory.
+# On a filesystem that does not record owners, git stops with "dubious ownership",
+# so safe.directory is passed to this process only, without changing the user git config
 _run_check_in_git_subdir() {
   git init -q "$_FIXTURE" &&
     GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' _run_check_in_subdir
 }
 
-# TEST_ID_CHECK_ROOT にフィクスチャを指定し、サブディレクトリからチェッカーを実行する
+# Sets TEST_ID_CHECK_ROOT to the fixture and runs the checker from a subdirectory
 _run_check_with_root() {
   TEST_ID_CHECK_ROOT="$_FIXTURE" _run_check_in_subdir
 }
 
-# MODULE_DOCS_SUBDIR を meta にしてチェッカーを実行する
+# Runs the checker with MODULE_DOCS_SUBDIR set to meta
 _run_check_with_docs_subdir() {
   MODULE_DOCS_SUBDIR=meta _run_check
 }
 
-# フィクスチャの .bin/ にコマンドを作る。$1: コマンド名、$2 以降: bash スクリプトの各行
+# Creates a command in the fixture .bin/. $1: command name, $2 and later: lines of the bash script
 _write_command() {
   local name="$1"
   shift
@@ -150,26 +150,26 @@ _write_command() {
   chmod +x "${_FIXTURE}/.bin/${name}"
 }
 
-# 偽の git を PATH の先頭に置いてサブディレクトリからチェッカーを実行する。
-# $@: 偽の git の bash スクリプトの各行
+# Puts a fake git at the front of PATH and runs the checker from a subdirectory.
+# $@: lines of the fake git bash script
 _run_check_in_subdir_with_git() {
   _write_command git "$@"
   PATH="${_FIXTURE}/.bin:${PATH}" _run_check_in_subdir
 }
 
-# git が終了コード 128 で失敗する状態でチェッカーを実行する。$1: git の stderr
+# Runs the checker while git fails with exit code 128. $1: git stderr
 _run_check_with_failing_git() {
   _FAKE_GIT_STDERR="$1" _run_check_in_subdir_with_git 'printf "%s\n" "$_FAKE_GIT_STDERR" >&2' 'exit 128'
 }
 
-# LC_ALL を解除し、git がリポジトリの外と答える状態でチェッカーを実行する
+# Clears LC_ALL and runs the checker while git answers "outside the repository"
 _run_check_outside_git() {
   unset LC_ALL
   _run_check_in_subdir_with_git "${_OUTSIDE_GIT[@]}"
 }
 
-# git が無い PATH でサブディレクトリからチェッカーを実行する。
-# .bin/ にはチェッカーが使うコマンドを呼ぶスクリプトだけを置く
+# Runs the checker from a subdirectory with a PATH that has no git.
+# .bin/ holds only scripts that call the commands the checker uses
 _run_check_without_git() {
   local name
   for name in find sort; do
@@ -178,22 +178,22 @@ _run_check_without_git() {
   cd "${_FIXTURE}/sub" && PATH="${_FIXTURE}/.bin" "$BASH" "$_SCRIPT"
 }
 
-# 偽の find を PATH の先頭に置いてチェッカーを実行する。$1: 偽の find の本体
+# Puts a fake find at the front of PATH and runs the checker. $1: body of the fake find
 _run_check_with_find() {
   _write_command find "$1"
   PATH="${_FIXTURE}/.bin:${PATH}" _run_check
 }
 
-# --- テスト本体 ---
+# --- Tests ---
 
-# 略語の重複検査。表の読み取り、コードフェンス、重複と読み取り失敗の報告
+# Duplicate abbreviation check. Table reading, code fences, and reporting of duplicates and read failures
 Describe 'T-ABR-ABCK: check_abbrs()'
   BeforeEach '_setup_fixture'
   AfterEach '_teardown_fixture'
 
-  Describe 'When: 正常系'
+  Describe 'When: normal cases'
     Describe 'the table of a declaration'
-      # 枝番、説明、略語の件数、宣言の件数、P1 の内容、P2 の内容
+      # Branch number, description, abbreviation count, declaration count, content of P1, content of P2
       Parameters
         '01' 'a declaration without a table' 1 2 "$_AA_TABLE" '## 概要'
         '02' 'only the first column' 2 1 "${_HEADING}"$'\n| `AA` | `main` |\n| `BB` | `main` |'
@@ -211,7 +211,7 @@ Describe 'T-ABR-ABCK: check_abbrs()'
     End
 
     Describe 'lines after the table that are not read'
-      # 枝番、説明、AA の表に続ける行。続く AA の行を読むと重複エラーになる
+      # Branch number, description, line to append after the AA table. Reading the following AA row would cause a duplicate error
       Parameters
         '01' 'a row after a heading with a tab' $'\n##\t別の表\n| `AA` | x |'
         '02' 'a row in a fence with a language name' $'```markdown\n| `AA` | x |\n```'
@@ -239,9 +239,9 @@ Describe 'T-ABR-ABCK: check_abbrs()'
     End
   End
 
-  Describe 'When: 異常系'
+  Describe 'When: error cases'
     Describe 'a duplicate'
-      # 枝番、説明、期待するエラー出力、宣言ごとの略語
+      # Branch number, description, expected error output, abbreviations per declaration
       Parameters
         '01' 'in one table' "$_DUP_P1" 'AA AA'
         '02' 'in three declarations, in one line' "${_DUP} AA: ${_P1}, ${_P2}, ${_P3}" AA AA AA
@@ -267,7 +267,7 @@ Describe 'T-ABR-ABCK: check_abbrs()'
     End
 
     Describe 'an unclosed code fence'
-      # 枝番、説明、期待するエラー出力 (全行)、宣言ごとの内容
+      # Branch number, description, expected error output (all lines), content per declaration
       Parameters
         '01' 'that hides the table, and nothing else' "$_UNCLOSED_P1" "${_HEADING}"$'\n```\n'"$_AA_ROW"
         '02' 'in every declaration' "${_UNCLOSED_P1}"$'\n'"${_UNCLOSED_P2}" "${_AA_TABLE}"$'\n```' $'~~~'
@@ -315,8 +315,8 @@ Describe 'T-ABR-ABCK: check_abbrs()'
     End
   End
 
-  Describe 'When: エッジケース'
-    # 枝番、説明、AA の表に続ける文字列。続く AA の行を読んで重複エラーになる
+  Describe 'When: edge cases'
+    # Branch number, description, string to append after the AA table. Reading the following AA row causes a duplicate error
     Parameters
       '01' 'after a line starting with # without a blank' $'#123 note\n| `AA` | x |'
       '02' 'after a # comment in a fence' $'```\n# comment\n```\n| `AA` | x |'
@@ -335,12 +335,12 @@ Describe 'T-ABR-ABCK: check_abbrs()'
   End
 End
 
-# コマンドラインと走査ルート
+# Command line and scan root
 Describe 'T-ABR-ABMN: main()'
   BeforeEach '_setup_fixture'
   AfterEach '_teardown_fixture'
 
-  Describe 'When: 正常系'
+  Describe 'When: normal cases'
     Describe 'usage'
       Parameters
         '01' -h
@@ -356,7 +356,7 @@ Describe 'T-ABR-ABMN: main()'
     End
 
     Describe 'the current directory as the scan root'
-      # 枝番、説明、実行する関数
+      # Branch number, description, function to run
       Parameters
         '01' 'outside git, whatever the locale' _run_check_outside_git
         '02' 'without git' _run_check_without_git
@@ -372,7 +372,7 @@ Describe 'T-ABR-ABMN: main()'
     End
 
     Describe 'the scan root'
-      # 枝番、説明、実行する関数、宣言のパス
+      # Branch number, description, function to run, declaration path
       Parameters
         '01' 'the git toplevel from a subdirectory' _run_check_in_git_subdir "$_P1"
         '02' 'TEST_ID_CHECK_ROOT' _run_check_with_root "$_P1"
@@ -388,7 +388,7 @@ Describe 'T-ABR-ABMN: main()'
     End
   End
 
-  Describe 'When: 異常系'
+  Describe 'When: error cases'
     It 'Then: [Error] T-ABR-ABMN-03: rejects an argument and runs no check'
       _write_decls 'AA AA'
       When run _run_check extra
@@ -398,10 +398,10 @@ Describe 'T-ABR-ABMN: main()'
     End
 
     Describe 'a git failure'
-      # sub の宣言は検査に通るので、sub を走査すると成功する
+      # The declaration in sub passes the check, so scanning sub succeeds
       BeforeEach '_write_decl "sub/${_P1}" AA'
 
-      # 枝番、説明、git の stderr、その 1 行目
+      # Branch number, description, git stderr, its first line
       Parameters
         '01' 'dubious ownership, with its first line only' "${_DUBIOUS}"$'\nTo add an exception, call:' "$_DUBIOUS"
         '02' 'a broken repository' "$_BROKEN_REPO" "$_BROKEN_REPO"
