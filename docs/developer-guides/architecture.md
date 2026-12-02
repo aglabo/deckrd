@@ -294,10 +294,10 @@ See [MCP Servers Reference](../specs/mcp-servers.md) for detailed information ab
 Developers should run via `pnpm run`:
 
 ```bash
-dprint check               # Formatting
-pnpm run lint:markdown     # Markdown
-pnpm run lint:text         # Text quality
-pnpm run test:sh           # ShellSpec tests
+dprint check           # Formatting
+pnpm run lint:markdown # Markdown
+pnpm run lint:text     # Text quality
+pnpm run test:sh       # ShellSpec tests
 ```
 
 #### Running ShellSpec on Windows
@@ -313,7 +313,7 @@ Windows but `wsl.exe` is unavailable it stops with an error rather than falling 
 the slow path. Set `SHELLSPEC_NO_WSL=1` to force execution on the current shell:
 
 ```bash
-SHELLSPEC_NO_WSL=1 pnpm run test:sh   # skip WSL, run on this shell
+SHELLSPEC_NO_WSL=1 pnpm run test:sh # skip WSL, run on this shell
 ```
 
 The WSL distro needs the same command-line tools the specs shell out to — `bash`, `git`,
@@ -322,7 +322,7 @@ with a single line naming what is missing, so a missing `jq` shows up as one err
 instead of a hundred failing examples:
 
 ```bash
-sudo apt install jq   # inside the WSL distro
+sudo apt install jq # inside the WSL distro
 ```
 
 Those four tools have to be on the PATH the runner inherits, which is the plain non-login
@@ -333,8 +333,8 @@ one WSL hands to `wsl.exe -e`. The real-machine tests need more than that — `c
 same shell you get when you open a terminal — and runs ShellSpec under it:
 
 ```bash
-pnpm run test:sh system          # gate open, startup-file PATH in effect
-pnpm run test:sh unit runners    # gate closed, inherited PATH untouched
+pnpm run test:sh system       # gate open, startup-file PATH in effect
+pnpm run test:sh unit runners # gate closed, inherited PATH untouched
 ```
 
 A startup file that prints progress lines to stdout is fine: the reported PATH is read off
