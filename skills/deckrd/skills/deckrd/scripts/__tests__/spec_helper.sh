@@ -55,7 +55,7 @@ setup_deckrd_tmpdir() {
 
 # Helper: clean up temp directory
 #
-# Pairs with setup_deckrd_tmpdir. Unsets every variable it overrode.
+# Pairs with setup_deckrd_tmpdir. Clears every variable it overrode.
 teardown_deckrd_tmpdir() {
   [[ -n ${DECKRD_TMPDIR:-} && -d $DECKRD_TMPDIR     ]] && rm -rf "$DECKRD_TMPDIR"
   unset_sandbox_local_dirs

@@ -2,24 +2,24 @@
 # generate-doc-validate-env.unit.spec.sh - ShellSpec tests for the validate_env guard in generate-doc.sh
 #
 # Unit test design:
-#   - generate-doc.sh は他の 4 本の入口スクリプト（init / project / status / update）と同じく、
-#     ライブラリ読み込みの直後に
-#     トップレベルで `validate_env || exit 1` を呼ばなければならない。
-#     module.sh だけは main の中で呼ぶ（source 時に走らないことを T-CLI-MOD-15 が検査する）。
-#     validate_env だけが jqexe を export するので、呼ばないと jq_read が
-#     リテラル jq へフォールバックし、jaq しか無い環境で全コマンドが落ちる。
-#   - 静的検査はソーステキストを見る。source 行と呼び出し行のどちらが欠けても
-#     配線は成立しないので、2 つを別ケースで検査する。
-#   - 存在検査だけではガードが機能ライブラリの後ろへ動いたことを見逃す。
-#     行番号を比べるケースを別に置き、4 入口と同じ「ガードが先」の形を機械的に守る。
-#   - 機能検査は generate-doc.sh を source せずサブプロセスで起動する。
-#     source すると spec 自身のシェルでトップレベルの validate_env が走り、
-#     スタブの戻り値で spec ごと終了してしまう。
-#   - サブプロセスは引数なしで起動する。doc_type チェックで止まるため
-#     AI CLI (claude) を絶対に起動しない。
-#   - 読み書きはすべて tmpdir に閉じ込める。隔離しないとサブプロセスが
-#     SESSION_FILE を開発者の実 .local/deckrd/session.json へ解決し、
-#     そのファイルの状態でしか再現しない flake になる。
+#   - Like the other 4 entry scripts (init / project / status / update), generate-doc.sh must call
+#     `validate_env || exit 1` at top level
+#     right after loading the libraries.
+#     Only module.sh calls it inside main (T-CLI-MOD-15 checks that it does not run on source).
+#     Only validate_env exports jqexe, so without it jq_read
+#     falls back to the literal jq and every command fails where only jaq exists.
+#   - Static checks read the source text. The wiring fails if either the source line or the call line
+#     is missing, so the two are checked in separate cases.
+#   - An existence check alone would miss the guard moving after the feature libraries.
+#     A separate case compares line numbers, mechanically keeping the same "guard first" shape as the 4 entries.
+#   - The functional checks run generate-doc.sh in a subprocess without sourcing it.
+#     Sourcing would run the top-level validate_env in the spec's own shell,
+#     and the stub's return value would end the whole spec.
+#   - The subprocess is started with no arguments. It stops at the doc_type check,
+#     so the AI CLI (claude) is never started.
+#   - All reads and writes are confined to a tmpdir. Without isolation the subprocess
+#     resolves SESSION_FILE to the developer's real .local/deckrd/session.json,
+#     and the spec becomes flaky depending on that file's state.
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -29,7 +29,7 @@
 # shellcheck disable=SC1090,SC1091
 
 # ============================================================================
-# テスト基盤
+# Test infrastructure
 # ============================================================================
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
@@ -39,31 +39,31 @@ unset _RUNTIME_BOOTSTRAP
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 # ============================================================================
-# テスト対象
+# Code under test
 # ============================================================================
 
-# generate-doc.sh は source しない。検査対象はソーステキストと、
-# サブプロセスとして起動したときの振る舞いである (冒頭の Unit test design 参照)。
+# generate-doc.sh is not sourced. What is checked is the source text and the behavior
+# when it is started as a subprocess (see Unit test design at the top).
 
 # ============================================================================
-# 内部ヘルパー
+# Internal helpers
 # ============================================================================
 
-# 定数
+# Constants
 
-# _STUB_MARKER - validate_env スタブが呼ばれた印。実装のどのメッセージとも衝突しない固有値
+# _STUB_MARKER - mark that the validate_env stub was called. A unique value that collides with no implementation message
 _STUB_MARKER='STUB-VALIDATE-ENV-CALLED'
 
-# _PROCEEDED_MESSAGE - validate_env より後 (doc_type チェック) へ進んだ印となる実装のメッセージ
+# _PROCEEDED_MESSAGE - implementation message marking that execution got past validate_env (to the doc_type check)
 _PROCEEDED_MESSAGE='prompt or @keyword is required'
 
-# _GUARD_PATTERN - トップレベルのガード行に一致する正規表現。存在検査と順序検査で共有する
+# _GUARD_PATTERN - regex matching the top-level guard line. Shared by the existence check and the order check
 _GUARD_PATTERN='^validate_env \|\| exit 1$'
 
-# _FEATURE_LIB_PATTERNS - ガードより後に読み込まれなければならない機能ライブラリの source 行
+# _FEATURE_LIB_PATTERNS - source lines of the feature libraries that must be loaded after the guard
 #
-# validate_env だけが jqexe を export するので、これらのライブラリが
-# トップレベルで jq_read を呼ぶようになった時点でガードが先に無いと壊れる。
+# Only validate_env exports jqexe, so once these libraries
+# call jq_read at top level, things break unless the guard comes first.
 _FEATURE_LIB_PATTERNS=(
   '^\. .*session\.lib\.sh'
   '^\. .*config\.lib\.sh'
@@ -71,17 +71,17 @@ _FEATURE_LIB_PATTERNS=(
   '^\. .*normalize-doc-type\.lib\.sh'
 )
 
-# _ORDER_OK - 順序検査が通ったときの出力。理由つきの失敗メッセージと区別できる固有値
+# _ORDER_OK - output when the order check passes. A unique value distinguishable from failure messages with a reason
 _ORDER_OK='guard-before-feature-libs'
 
-# 関数
+# Functions
 
-# _setup_isolated_env - サブプロセスの読み書き先を tmpdir へ隔離する
+# _setup_isolated_env - isolate the subprocess read/write targets into a tmpdir
 #
-# setup_deckrd_tmpdir が DECKRD_LOCAL_DATA / DECKRD_DOCS_DIR を tmpdir へ向けるので、
-# SESSION_FILE は tmpdir 内の不在パスへ解決され、config_init は静かに 0 を返す。
-# DECKRD_DOCS もピン留めする。main() のフォールバックが
-# git rev-parse --show-toplevel に落ちて実リポジトリの docs/.deckrd へ書くのを防ぐ。
+# setup_deckrd_tmpdir points DECKRD_LOCAL_DATA / DECKRD_DOCS_DIR at the tmpdir,
+# so SESSION_FILE resolves to a missing path inside the tmpdir and config_init quietly returns 0.
+# DECKRD_DOCS is pinned too. This keeps the main() fallback from
+# falling to git rev-parse --show-toplevel and writing to the real repository's docs/.deckrd.
 #
 # @return 0 always
 _setup_isolated_env() {
@@ -89,10 +89,10 @@ _setup_isolated_env() {
   export DECKRD_DOCS="${DECKRD_DOCS_DIR}"
 }
 
-# _teardown_isolated_env - tmpdir と export した validate_env スタブを片付ける
+# _teardown_isolated_env - clean up the tmpdir and the exported validate_env stub
 #
-# スタブを残すと以後のサブプロセスが頼んでいない validate_env を継承するので、
-# tmpdir の削除とあわせて必ず消す。未定義でも unset -f は 0 を返す。
+# A leftover stub would be inherited by later subprocesses as a validate_env nobody asked for,
+# so always remove it along with the tmpdir. unset -f returns 0 even if undefined.
 #
 # @return 0 always
 _teardown_isolated_env() {
@@ -101,13 +101,13 @@ _teardown_isolated_env() {
   teardown_deckrd_tmpdir
 }
 
-# _source_has_pattern - generate-doc.sh のソースに正規表現が現れるかを判定する
+# _source_has_pattern - check whether a regex appears in the generate-doc.sh source
 #
-# 存在だけを見る静的検査でファイル読み出しを共通化する。
-# パスは SUBCOMMANDS_DIR 基準に統一する。
+# Shares the file read among static checks that only look for existence.
+# The path is relative to SUBCOMMANDS_DIR.
 #
-# @arg $1 string pattern  grep -E に渡す正規表現
-# @stdout 見つかれば "found"、見つからなければ "absent"
+# @arg $1 string pattern  regex passed to grep -E
+# @stdout "found" if present, "absent" otherwise
 # @return 0 always
 _source_has_pattern() {
   local _pattern="$1"
@@ -118,12 +118,12 @@ _source_has_pattern() {
   fi
 }
 
-# _first_line_matching - generate-doc.sh のソースで正規表現に最初に一致する行番号を返す
+# _first_line_matching - return the first line number in the generate-doc.sh source that matches a regex
 #
-# パスは _source_has_pattern と同じく SUBCOMMANDS_DIR 基準に統一する。
+# The path is relative to SUBCOMMANDS_DIR, as in _source_has_pattern.
 #
-# @arg $1 string pattern  grep -E に渡す正規表現
-# @stdout 一致した最初の行番号。一致が無ければ 0
+# @arg $1 string pattern  regex passed to grep -E
+# @stdout first matching line number. 0 if none match
 # @return 0 always
 _first_line_matching() {
   local _pattern="$1" _line
@@ -131,13 +131,13 @@ _first_line_matching() {
   printf '%s\n' "${_line:-0}"
 }
 
-# _guard_order_report - validate_env ガードが機能ライブラリ 4 本より前にあるかを 1 行で報告する
+# _guard_order_report - report in one line whether the validate_env guard comes before the 4 feature libraries
 #
-# _first_line_matching は不在を 0 で返す。0 は「最も早い行」ではなく「不在」なので、
-# 行番号を比べる前に各パターンが 1 件以上一致したことを確かめる。
-# そうしないと source 行やガード行を消した変更が「順序 OK」として素通りする。
+# _first_line_matching returns 0 for absent. 0 means "absent", not "earliest line",
+# so confirm each pattern matched at least once before comparing line numbers.
+# Otherwise a change that deletes the source line or the guard line would pass as "order OK".
 #
-# @stdout 順序が正しければ $_ORDER_OK、崩れていれば理由を含む 1 行
+# @stdout $_ORDER_OK if the order is right, otherwise one line with the reason
 # @return 0 always
 _guard_order_report() {
   local _guard_line
@@ -163,60 +163,60 @@ _guard_order_report() {
   printf '%s\n' "$_ORDER_OK"
 }
 
-# _run_generate_doc_with_stubbed_validate_env - validate_env を差し替えて generate-doc.sh を実行する
+# _run_generate_doc_with_stubbed_validate_env - run generate-doc.sh with validate_env replaced
 #
-# validate-env.lib.sh は validate_env が定義済みなら上書きしないガードを持つので、
-# export -f したスタブが実装より優先される。generate-doc.sh は引数なしで起動し、
-# doc_type チェックで止めることで AI CLI を起動させない。
-# stdin は /dev/null から与え、将来 `cat` へ到達する順序になってもハングさせない。
+# validate-env.lib.sh has a guard that does not overwrite validate_env if already defined,
+# so the exported stub takes priority over the implementation. generate-doc.sh is started with no arguments
+# and stopped at the doc_type check so that the AI CLI is not started.
+# stdin comes from /dev/null so it cannot hang even if a future order reaches `cat`.
 #
-# @arg $1 int rc  スタブが返す終了ステータス (0 = 検証成功、1 = 検証失敗)
-# @stdout generate-doc.sh の stdout (usage 等)
-# @stderr スタブのマーカーと generate-doc.sh の stderr
-# @return generate-doc.sh の終了ステータス
+# @arg $1 int rc  exit status the stub returns (0 = validation success, 1 = validation failure)
+# @stdout stdout of generate-doc.sh (usage etc.)
+# @stderr stub marker and stderr of generate-doc.sh
+# @return exit status of generate-doc.sh
 _run_generate_doc_with_stubbed_validate_env() {
   local _rc="$1"
-  # rc とマーカーをスタブ本体に埋め込む。export -f は関数の定義テキストだけを子へ渡すので、
-  # 呼び出し側のローカル変数を参照する形では値が届かない
+  # Embed rc and the marker in the stub body. export -f passes only the function's definition text to the child,
+  # so a form that references the caller's local variables would not deliver the values
   eval "validate_env() { printf '%s\\n' '${_STUB_MARKER}' >&2; return ${_rc}; }"
   export -f validate_env
   bash "${SUBCOMMANDS_DIR}/generate-doc.sh" </dev/null
 }
 
 # ============================================================================
-# テスト本体
+# Tests
 # ============================================================================
 
-# generate-doc.sh の validate_env 呼び出し配線。
-# 他 4 入口と同じ位置・同じ形でガードが入っており、
-# かつ validate_env の失敗で後続処理へ進まないことを担保する。
-Describe "T-SUB-VE: generate-doc.sh の validate_env 呼び出し配線"
+# Wiring of the validate_env call in generate-doc.sh.
+# The guard is in the same position and shape as the other 4 entries,
+# and a validate_env failure must not proceed to later processing.
+Describe "T-SUB-VE: validate_env call wiring in generate-doc.sh"
 
   Before "_setup_isolated_env"
   After "_teardown_isolated_env"
 
-  Describe "Given: 修正後の generate-doc.sh のソーステキスト"
-    # 配線が静的に存在し、かつ 4 入口と同じ順序で並んでいることの検査
-    Describe "When: 正常系"
-      It "Then: [Normal] T-SUB-VE-01: validate-env.lib.sh を source している"
+  Describe "Given: the source text of the fixed generate-doc.sh"
+    # Check that the wiring exists statically and is ordered like the 4 entries
+    Describe "When: normal case"
+      It "Then: [Normal] T-SUB-VE-01: sources validate-env.lib.sh"
         When call _source_has_pattern '^\. .*validate-env\.lib\.sh'
         The output should equal "found"
         The stderr should be blank
       End
 
-      It "Then: [Normal] T-SUB-VE-02: トップレベルに validate_env || exit 1 を持つ"
+      It "Then: [Normal] T-SUB-VE-02: has validate_env || exit 1 at top level"
         When call _source_has_pattern "$_GUARD_PATTERN"
         The output should equal "found"
         The stderr should be blank
       End
 
-      It "Then: [Normal] T-SUB-VE-05: ガードが機能ライブラリ 4 本の source より前にある"
+      It "Then: [Normal] T-SUB-VE-05: the guard comes before the sources of the 4 feature libraries"
         When call _guard_order_report
         The output should equal "$_ORDER_OK"
         The stderr should be blank
       End
 
-      It "Then: [Normal] T-SUB-VE-06: utils.lib.sh を明示的に source している"
+      It "Then: [Normal] T-SUB-VE-06: sources utils.lib.sh explicitly"
         When call _source_has_pattern '^\. .*utils\.lib\.sh'
         The output should equal "found"
         The stderr should be blank
@@ -224,10 +224,10 @@ Describe "T-SUB-VE: generate-doc.sh の validate_env 呼び出し配線"
     End
   End
 
-  Describe "Given: validate_env をスタブに差し替えた generate-doc.sh のサブプロセス実行"
-    # 配線が実行時に効いていることの検査
-    Describe "When: 正常系"
-      It "Then: [Normal] T-SUB-VE-03: スタブが 0 を返す → 呼ばれた上で後続処理へ進む"
+  Describe "Given: a subprocess run of generate-doc.sh with validate_env replaced by a stub"
+    # Check that the wiring takes effect at run time
+    Describe "When: normal case"
+      It "Then: [Normal] T-SUB-VE-03: stub returns 0 -> it is called and execution proceeds"
         When run _run_generate_doc_with_stubbed_validate_env 0
         The status should equal 1
         The stderr should include "$_STUB_MARKER"
@@ -236,8 +236,8 @@ Describe "T-SUB-VE: generate-doc.sh の validate_env 呼び出し配線"
       End
     End
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-SUB-VE-04: スタブが 1 を返す → 非ゼロで終了し後続処理へ進まない"
+    Describe "When: error case"
+      It "Then: [Error] T-SUB-VE-04: stub returns 1 -> exits non-zero and does not proceed"
         When run _run_generate_doc_with_stubbed_validate_env 1
         The status should not equal 0
         The stderr should include "$_STUB_MARKER"

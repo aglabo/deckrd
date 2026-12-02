@@ -165,7 +165,7 @@ Describe "T-CLI-INS: init.sh: init_session"
   After "_teardown_session"
 
   # Successful creation and update of session.json
-  Describe "When: 正常系"
+  Describe "When: normal cases"
     It "[Normal] T-CLI-INS-01: new file with --lang -> all keys incl. lang, 'Session created', 0"
       OPTIONS[lang]="ja"
       OPTIONS_SET[lang]=true
@@ -240,7 +240,7 @@ Describe "T-CLI-INS: init.sh: init_session"
   End
 
   # Boundary and special values
-  Describe "When: エッジケース"
+  Describe "When: edge cases"
     It "[Edge] T-CLI-INS-08: new file with explicit --lang system (the default value) -> lang \"system\" written"
       OPTIONS[lang]="system"
       OPTIONS_SET[lang]=true
@@ -276,7 +276,7 @@ Describe "T-CLI-INS: init.sh: init_session"
   End
 
   # Write failures (existing and new session.json)
-  Describe "When: 異常系"
+  Describe "When: error cases"
     It "[Error] T-CLI-INS-11: existing empty file with --lang -> migration fails, 1, lang not written"
       _write_session_fixture ""
       OPTIONS[lang]="ja"

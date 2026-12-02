@@ -147,7 +147,7 @@ End
 Describe "T-CLI-MPA: module.sh: main argument parsing"
   Before "_load_script_with_dumper"
 
-  Describe "When: 正常系"
+  Describe "When: normal cases"
     It "[Normal] T-CLI-MPA-02: main my-ns/my-mod -> module path set, every option at its default"
       When run main my-ns/my-mod
       The status should equal 0
@@ -234,7 +234,7 @@ Describe "T-CLI-MPA: module.sh: main argument parsing"
     End
   End
 
-  Describe "When: 異常系"
+  Describe "When: error cases"
     It "[Error] T-CLI-MPA-08: --bogus -> exit 1, library error on stderr, Usage on stdout"
       When run main my-ns/my-mod --bogus
       The status should equal 1
@@ -303,7 +303,7 @@ Describe "T-CLI-MPA: module.sh: main argument parsing"
     End
   End
 
-  Describe "When: エッジケース"
+  Describe "When: edge cases"
     It "[Edge] T-CLI-MPA-10: --test-scope \"\" (empty separate value) -> exit 1, requires a value, Usage on stdout"
       When run main my-ns/my-mod --test-scope ""
       The status should equal 1

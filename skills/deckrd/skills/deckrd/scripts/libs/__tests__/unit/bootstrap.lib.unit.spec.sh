@@ -48,19 +48,19 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BLOAD: loading"
 
-    It "[Normal] T-LIB-BLOAD-01: source して status=0 で終了する"
+    It "[Normal] T-LIB-BLOAD-01: sourcing exits with status=0"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BLOAD-02: bootstrap_init を呼んで status=0 で終了する"
+    It "[Normal] T-LIB-BLOAD-02: calling bootstrap_init exits with status=0"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" --no-finalize; bootstrap_init && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BLOAD-03: bootstrap_finalize を呼んで status=0 で終了する"
+    It "[Normal] T-LIB-BLOAD-03: calling bootstrap_finalize exits with status=0"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; bootstrap_finalize && echo ok"
       The status should equal 0
       The output should equal "ok"
@@ -70,115 +70,115 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   #  export check - confirm actual export via export -p                #
   # ------------------------------------------------------------------ #
-  Describe "T-LIB-BEXP: export 検証"
+  Describe "T-LIB-BEXP: export checks"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj で bootstrap_init を呼ぶ"
+    Describe "Given: bootstrap_init is called with PROJECT_ROOT=/tmp/proj"
       Before "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_LIB_DIR DECKRD_DATA_DIR DECKRD_LOCAL_DATA DECKRD_LOCAL_WORKSPACES DECKRD_LOCAL_TEMP DECKRD_DOCS_DIR SYMBOL; bootstrap_init"
       Before "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_LIB_DIR DECKRD_DATA_DIR DECKRD_LOCAL_DATA DECKRD_LOCAL_WORKSPACES DECKRD_LOCAL_TEMP DECKRD_DOCS_DIR SYMBOL; bootstrap_init"
 
-      It "[Normal] T-LIB-BEXP-01: PROJECT_ROOT が export されている"
+      It "[Normal] T-LIB-BEXP-01: PROJECT_ROOT is exported"
         When call bash -c 'export -p | grep -q "^declare -x PROJECT_ROOT=" && echo ok'
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BEXP-02: RUNTIME_LIB_DIR が export されていない"
+      It "[Normal] T-LIB-BEXP-02: RUNTIME_LIB_DIR is not exported"
         When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; export -p | grep -q 'RUNTIME_LIB_DIR' && echo found || echo not-found"
         The output should equal "not-found"
       End
 
-      It "[Normal] T-LIB-BEXP-03: DECKRD_ROOT の計算値は export されない"
+      It "[Normal] T-LIB-BEXP-03: the computed DECKRD_ROOT value is not exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_ROOT=" && echo found || echo not-found'
         The output should equal "not-found"
       End
 
-      It "[Normal] T-LIB-BEXP-04: DECKRD_SCRIPTS_DIR の計算値は export されない"
+      It "[Normal] T-LIB-BEXP-04: the computed DECKRD_SCRIPTS_DIR value is not exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_SCRIPTS_DIR=" && echo found || echo not-found'
         The output should equal "not-found"
       End
 
-      It "[Normal] T-LIB-BEXP-05: DECKRD_LIB_DIR の計算値は export されない"
+      It "[Normal] T-LIB-BEXP-05: the computed DECKRD_LIB_DIR value is not exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_LIB_DIR=" && echo found || echo not-found'
         The output should equal "not-found"
       End
 
-      It "[Normal] T-LIB-BEXP-06: DECKRD_DATA_DIR が export されている"
+      It "[Normal] T-LIB-BEXP-06: DECKRD_DATA_DIR is exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_DATA_DIR=" && echo ok'
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BEXP-07: DECKRD_LOCAL_DATA が export されている"
+      It "[Normal] T-LIB-BEXP-07: DECKRD_LOCAL_DATA is exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_LOCAL_DATA=" && echo ok'
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BEXP-08: DECKRD_DOCS_DIR が export されている"
+      It "[Normal] T-LIB-BEXP-08: DECKRD_DOCS_DIR is exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_DOCS_DIR=" && echo ok'
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BEXP-09: SYMBOL が export されている"
+      It "[Normal] T-LIB-BEXP-09: SYMBOL is exported"
         When call bash -c 'export -p | grep -q "^declare -x SYMBOL=" && echo ok'
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BEXP-10: DECKRD_LOCAL_WORKSPACES が export されている"
+      It "[Normal] T-LIB-BEXP-10: DECKRD_LOCAL_WORKSPACES is exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_LOCAL_WORKSPACES=" && echo ok'
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BEXP-11: DECKRD_LOCAL_TEMP が export されている"
+      It "[Normal] T-LIB-BEXP-11: DECKRD_LOCAL_TEMP is exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_LOCAL_TEMP=" && echo ok'
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BEXP-12: SKILL_ROOT が export されていない"
+      It "[Normal] T-LIB-BEXP-12: SKILL_ROOT is not exported"
         When call bash -c 'export -p | grep -q "^declare -x SKILL_ROOT=" && echo found || echo not-found'
         The output should equal "not-found"
       End
     End
 
-    It "[Edge] T-LIB-BEXP-13: 親から export された SKILL_ROOT は子プロセスに渡らない"
+    It "[Edge] T-LIB-BEXP-13: SKILL_ROOT exported from the parent is not passed to the child process"
       When run bash -c "export PROJECT_ROOT=/tmp/proj SKILL_ROOT=/tmp/other; . \"$SCRIPT\" || exit 1; bash -c 'printf \"%s\" \"\${SKILL_ROOT-unset}\"'"
       The output should equal "unset"
     End
 
-    It "[Error] T-LIB-BEXP-14: 親から export された空文字の SKILL_ROOT は子プロセスに渡らない"
+    It "[Error] T-LIB-BEXP-14: an empty SKILL_ROOT exported from the parent is not passed to the child process"
       When run bash -c "export PROJECT_ROOT=/tmp/proj SKILL_ROOT=''; . \"$SCRIPT\" || exit 1; bash -c 'printf \"%s\" \"\${SKILL_ROOT-unset}\"'"
       The output should equal "unset"
     End
 
-    It "[Edge] T-LIB-BEXP-15: スキル依存 4 変数の計算値は子プロセスに渡らない"
+    It "[Edge] T-LIB-BEXP-15: the computed values of the 4 skill-dependent variables are not passed to the child process"
       When run bash -c "unset DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; bash -c 'printf \"%s:%s:%s:%s\" \"\${DECKRD_ROOT-unset}\" \"\${DECKRD_SCRIPTS_DIR-unset}\" \"\${DECKRD_ASSETS_DIR-unset}\" \"\${DECKRD_LIB_DIR-unset}\"'"
       The status should equal 0
       The output should equal "unset:unset:unset:unset"
     End
 
-    It "[Error] T-LIB-BEXP-17: 親から空文字で export されたスキル依存 4 変数の計算値は子プロセスに渡らない"
+    It "[Error] T-LIB-BEXP-17: the computed values of the 4 skill-dependent variables exported as empty strings from the parent are not passed to the child process"
       When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT='' DECKRD_SCRIPTS_DIR='' DECKRD_ASSETS_DIR='' DECKRD_LIB_DIR=''; . \"$SCRIPT\" || exit 1; bash -c 'printf \"%s:%s:%s:%s\" \"\${DECKRD_ROOT-unset}\" \"\${DECKRD_SCRIPTS_DIR-unset}\" \"\${DECKRD_ASSETS_DIR-unset}\" \"\${DECKRD_LIB_DIR-unset}\"'"
       The status should equal 0
       The output should equal "unset:unset:unset:unset"
     End
 
-    It "[Edge] T-LIB-BEXP-19: 親から空文字で export されたスキル依存 4 変数は親で既定値になる"
+    It "[Edge] T-LIB-BEXP-19: the 4 skill-dependent variables exported as empty strings from the parent get default values in the parent"
       When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT='' DECKRD_SCRIPTS_DIR='' DECKRD_ASSETS_DIR='' DECKRD_LIB_DIR=''; . \"$SCRIPT\" || exit 1; [ -n \"\$SKILL_ROOT\" ] && [ \"\$DECKRD_ROOT\" = \"\$SKILL_ROOT\" ] && r=skill-root || r=\"\$DECKRD_ROOT\"; printf \"%s:%s:%s:%s\" \"\$r\" \"\${DECKRD_SCRIPTS_DIR#\"\$DECKRD_ROOT\"}\" \"\${DECKRD_ASSETS_DIR#\"\$DECKRD_ROOT\"}\" \"\${DECKRD_LIB_DIR#\"\$DECKRD_ROOT\"}\""
       The status should equal 0
       The output should equal "skill-root:/scripts:/assets:/scripts/libs"
     End
 
-    It "[Edge] T-LIB-BEXP-20: 親から空文字で export されたスキル依存 4 変数は親で export 属性が外れる"
+    It "[Edge] T-LIB-BEXP-20: the 4 skill-dependent variables exported as empty strings from the parent lose the export attribute in the parent"
       When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT='' DECKRD_SCRIPTS_DIR='' DECKRD_ASSETS_DIR='' DECKRD_LIB_DIR=''; . \"$SCRIPT\" || exit 1; o=''; for v in DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; do a=\$(declare -p \"\$v\") || exit 1; a=\${a#declare -}; a=\${a%% *}; case \$a in *x*) a=x ;; *) a=no-x ;; esac; o=\${o:+\$o:}\$a; done; printf \"%s\" \"\$o\""
       The status should equal 0
       The output should equal "no-x:no-x:no-x:no-x"
     End
 
-    Describe "Given: bdd-coder の scripts/libs が deckrd の scripts/libs のコピー"
-      It "[Edge] T-LIB-BEXP-16: deckrd で source した親の子が bdd-coder 側を source すると DECKRD_ROOT は bdd-coder になる"
+    Describe "Given: bdd-coder scripts/libs is a copy of deckrd scripts/libs"
+      It "[Edge] T-LIB-BEXP-16: when a child of a parent that sourced deckrd sources the bdd-coder side, DECKRD_ROOT is bdd-coder"
         When run bash -c "unset DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; bash -c '. \"${_CODER_SCRIPT}\" || exit 1; printf \"%s\" \"\$DECKRD_ROOT\"'"
         The status should equal 0
         The output should end with "/skills/bdd-coder/skills/bdd-coder"
       End
 
-      It "[Edge] T-LIB-BEXP-18: 親が空文字の DECKRD_ROOT を export して deckrd 側を source しても、子が bdd-coder 側を source すると DECKRD_ROOT は bdd-coder になる"
+      It "[Edge] T-LIB-BEXP-18: even if the parent exports an empty DECKRD_ROOT and sources the deckrd side, DECKRD_ROOT is bdd-coder when a child sources the bdd-coder side"
         When run bash -c "unset DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; export PROJECT_ROOT=/tmp/proj DECKRD_ROOT=''; . \"$SCRIPT\" || exit 1; bash -c '. \"${_CODER_SCRIPT}\" || exit 1; printf \"%s\" \"\$DECKRD_ROOT\"'"
         The status should equal 0
         The output should end with "/skills/bdd-coder/skills/bdd-coder"
@@ -189,27 +189,27 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   #  Side effects: no impact on other variables                        #
   # ------------------------------------------------------------------ #
-  Describe "T-LIB-BSIDE: 副作用: 他変数"
+  Describe "T-LIB-BSIDE: Side effects: other variables"
 
-    It "[Normal] T-LIB-BSIDE-01: 事前設定した任意変数 FOO が bootstrap_init 後も維持される"
+    It "[Normal] T-LIB-BSIDE-01: the preset arbitrary variable FOO is kept after bootstrap_init"
       When run bash -c "export FOO=bar; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; [[ \"\$FOO\" == \"bar\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BSIDE-02: 事前設定した任意変数 MY_VAR が bootstrap_finalize 後も維持される"
+    It "[Normal] T-LIB-BSIDE-02: the preset arbitrary variable MY_VAR is kept after bootstrap_finalize"
       When run bash -c "export MY_VAR=hello; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; bootstrap_finalize; [[ \"\$MY_VAR\" == \"hello\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BSIDE-03: PATH が変化しない"
+    It "[Normal] T-LIB-BSIDE-03: PATH does not change"
       When run bash -c "before=\"\$PATH\"; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; [[ \"\$PATH\" == \"\$before\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BSIDE-04: IFS が変化しない"
+    It "[Normal] T-LIB-BSIDE-04: IFS does not change"
       When run bash -c "before=\"\${IFS}\"; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; [[ \"\${IFS}\" == \"\$before\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
@@ -221,97 +221,97 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BFIN: bootstrap_finalize"
 
-    It "[Normal] T-LIB-BFIN-01: finalize 後は PROJECT_ROOT が readonly になっている"
+    It "[Normal] T-LIB-BFIN-01: PROJECT_ROOT is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( PROJECT_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-02: finalize 後は RUNTIME_LIB_DIR が readonly になっていない"
+    It "[Normal] T-LIB-BFIN-02: RUNTIME_LIB_DIR is not readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( RUNTIME_LIB_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "writable"
     End
 
-    It "[Normal] T-LIB-BFIN-03: finalize 後は DECKRD_ROOT が readonly になっている"
+    It "[Normal] T-LIB-BFIN-03: DECKRD_ROOT is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-04: finalize 後は DECKRD_SCRIPTS_DIR が readonly になっている"
+    It "[Normal] T-LIB-BFIN-04: DECKRD_SCRIPTS_DIR is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_SCRIPTS_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-12: finalize 後は DECKRD_ASSETS_DIR が readonly になっている"
+    It "[Normal] T-LIB-BFIN-12: DECKRD_ASSETS_DIR is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_ASSETS_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-05: finalize 後は DECKRD_LIB_DIR が readonly になっている"
+    It "[Normal] T-LIB-BFIN-05: DECKRD_LIB_DIR is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_LIB_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-06: finalize 後は DECKRD_DATA_DIR が readonly になっている"
+    It "[Normal] T-LIB-BFIN-06: DECKRD_DATA_DIR is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_DATA_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-07: finalize 後は DECKRD_LOCAL_DATA が readonly になっている"
+    It "[Normal] T-LIB-BFIN-07: DECKRD_LOCAL_DATA is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_LOCAL_DATA=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-11: finalize 後は DECKRD_LOCAL_WORKSPACES が readonly になっている"
+    It "[Normal] T-LIB-BFIN-11: DECKRD_LOCAL_WORKSPACES is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_LOCAL_WORKSPACES=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-13: finalize 後は DECKRD_LOCAL_TEMP が readonly になっている"
+    It "[Normal] T-LIB-BFIN-13: DECKRD_LOCAL_TEMP is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_LOCAL_TEMP=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-08: finalize 後は DECKRD_DOCS_DIR が readonly になっている"
+    It "[Normal] T-LIB-BFIN-08: DECKRD_DOCS_DIR is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_DOCS_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-09: finalize 後は SYMBOL が readonly になっている"
+    It "[Normal] T-LIB-BFIN-09: SYMBOL is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( SYMBOL=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-14: finalize 後は SKILL_ROOT が readonly になっている"
+    It "[Normal] T-LIB-BFIN-14: SKILL_ROOT is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; . \"$SCRIPT\" || exit 1; ( SKILL_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-15: --no-finalize では SKILL_ROOT が書き換え可能なまま"
+    It "[Normal] T-LIB-BFIN-15: with --no-finalize, SKILL_ROOT stays writable"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; . \"$SCRIPT\" --no-finalize || exit 1; ( SKILL_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "writable"
     End
 
-    It "[Edge] T-LIB-BFIN-16: 事前設定した SKILL_ROOT は無視され、計算値のまま readonly になる"
+    It "[Edge] T-LIB-BFIN-16: a preset SKILL_ROOT is ignored and stays the computed value, readonly"
       When run bash -c "export PROJECT_ROOT=/tmp/proj SKILL_ROOT=/tmp/skill; . \"$SCRIPT\" || exit 1; printf '%s:' \"\$SKILL_ROOT\" && { ( SKILL_ROOT=x ) 2>/dev/null && echo writable || echo readonly; }"
       The status should equal 0
       The output should end with "/skills/deckrd/skills/deckrd:readonly"
     End
 
-    It "[Edge] T-LIB-BFIN-10: bootstrap_finalize を 2 回呼んでもエラーにならない"
+    It "[Edge] T-LIB-BFIN-10: calling bootstrap_finalize twice is not an error"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; bootstrap_finalize && echo ok"
       The status should equal 0
       The output should equal "ok"
@@ -321,33 +321,33 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   #  Idempotency: calling bootstrap_init twice                         #
   # ------------------------------------------------------------------ #
-  Describe "T-LIB-BIDEM: 冪等性: bootstrap_init 2回"
+  Describe "T-LIB-BIDEM: Idempotency: bootstrap_init twice"
 
-    It "[Normal] T-LIB-BIDEM-01: PROJECT_ROOT が変化しない"
+    It "[Normal] T-LIB-BIDEM-01: PROJECT_ROOT does not change"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" --no-finalize; FIRST=\"\$PROJECT_ROOT\"; bootstrap_init; [[ \"\$PROJECT_ROOT\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDEM-02: DECKRD_ROOT が変化しない"
+    It "[Normal] T-LIB-BIDEM-02: DECKRD_ROOT does not change"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; . \"$SCRIPT\" --no-finalize; FIRST=\"\$DECKRD_ROOT\"; bootstrap_init; [[ \"\$DECKRD_ROOT\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDEM-03: DECKRD_SCRIPTS_DIR が変化しない"
+    It "[Normal] T-LIB-BIDEM-03: DECKRD_SCRIPTS_DIR does not change"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; . \"$SCRIPT\" --no-finalize; FIRST=\"\$DECKRD_SCRIPTS_DIR\"; bootstrap_init; [[ \"\$DECKRD_SCRIPTS_DIR\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDEM-04: DECKRD_LIB_DIR が変化しない"
+    It "[Normal] T-LIB-BIDEM-04: DECKRD_LIB_DIR does not change"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; . \"$SCRIPT\" --no-finalize; FIRST=\"\$DECKRD_LIB_DIR\"; bootstrap_init; [[ \"\$DECKRD_LIB_DIR\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDEM-05: SKILL_ROOT が変化しない"
+    It "[Normal] T-LIB-BIDEM-05: SKILL_ROOT does not change"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; . \"$SCRIPT\" --no-finalize; FIRST=\"\$SKILL_ROOT\"; bootstrap_init; [[ -n \"\$FIRST\" && \"\$SKILL_ROOT\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
@@ -359,29 +359,29 @@ Describe "bootstrap.lib.sh"
   #  Resolved from where bootstrap.lib.sh lives (deckrd skill), so     #
   #  DECKRD_ROOT is always deckrd even if called from a bdd-coder path #
   # ------------------------------------------------------------------ #
-  Describe "T-LIB-BSRC: BASH_SOURCE 依存: bdd-coder パス検出"
+  Describe "T-LIB-BSRC: BASH_SOURCE dependency: bdd-coder path detection"
     Before setup_coder_tmpscript
     After teardown_coder_tmpscript
 
-    It "[Normal] T-LIB-BSRC-01: bdd-coder パスから source → DECKRD_ROOT は deckrd になる"
+    It "[Normal] T-LIB-BSRC-01: sourced from a bdd-coder path -> DECKRD_ROOT is deckrd"
       When call run_coder_tmpscript DECKRD_ROOT
       The status should equal 0
       The output should end with "/skills/deckrd/skills/deckrd"
     End
 
-    It "[Normal] T-LIB-BSRC-02: bdd-coder パスから source → DECKRD_SCRIPTS_DIR は deckrd/scripts になる"
+    It "[Normal] T-LIB-BSRC-02: sourced from a bdd-coder path -> DECKRD_SCRIPTS_DIR is deckrd/scripts"
       When call run_coder_tmpscript DECKRD_SCRIPTS_DIR
       The status should equal 0
       The output should end with "/skills/deckrd/skills/deckrd/scripts"
     End
 
-    It "[Normal] T-LIB-BSRC-03: bdd-coder パスから source → DECKRD_LIB_DIR は deckrd/scripts/libs になる"
+    It "[Normal] T-LIB-BSRC-03: sourced from a bdd-coder path -> DECKRD_LIB_DIR is deckrd/scripts/libs"
       When call run_coder_tmpscript DECKRD_LIB_DIR
       The status should equal 0
       The output should end with "/skills/deckrd/skills/deckrd/scripts/libs"
     End
 
-    It "[Normal] T-LIB-BSRC-04: bdd-coder パスでも DECKRD_ROOT 事前設定値が優先される"
+    It "[Normal] T-LIB-BSRC-04: even from a bdd-coder path, a preset DECKRD_ROOT takes precedence"
       When call run_coder_tmpscript DECKRD_ROOT "DECKRD_ROOT=/tmp/custom"
       The status should equal 0
       The output should equal "/tmp/custom"
@@ -394,70 +394,70 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BSKR: SKILL_ROOT"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj、SKILL_ROOT 未設定"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, SKILL_ROOT unset"
       Before "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; bootstrap_init"
 
-      It "[Normal] T-LIB-BSKR-01: SKILL_ROOT が /skills/deckrd/skills/deckrd で終わる"
+      It "[Normal] T-LIB-BSKR-01: SKILL_ROOT ends with /skills/deckrd/skills/deckrd"
         When call echo "$SKILL_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
       End
 
-      It "[Normal] T-LIB-BSKR-02: SKILL_ROOT/scripts/libs/bootstrap.lib.sh が存在する (配置規約)"
+      It "[Normal] T-LIB-BSKR-02: SKILL_ROOT/scripts/libs/bootstrap.lib.sh exists (layout convention)"
         When call test -f "$SKILL_ROOT/scripts/libs/bootstrap.lib.sh"
         The status should equal 0
       End
     End
 
-    Describe "Given: SKILL_ROOT=/tmp/skill を事前設定"
+    Describe "Given: SKILL_ROOT=/tmp/skill is preset"
       Before "export PROJECT_ROOT=/tmp/proj; export SKILL_ROOT=/tmp/skill; bootstrap_init"
 
-      It "[Normal] T-LIB-BSKR-03: 事前設定値を無視して計算値になる"
+      It "[Normal] T-LIB-BSKR-03: the preset value is ignored and the computed value is used"
         When call echo "$SKILL_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
         The output should not equal "/tmp/skill"
       End
     End
 
-    Describe "Given: SKILL_ROOT='' (空文字) を事前設定"
+    Describe "Given: SKILL_ROOT='' (empty string) is preset"
       Before "export PROJECT_ROOT=/tmp/proj; export SKILL_ROOT=''; bootstrap_init"
 
-      It "[Edge] T-LIB-BSKR-04: 空文字は計算値にフォールバックする"
+      It "[Edge] T-LIB-BSKR-04: an empty string falls back to the computed value"
         When call echo "$SKILL_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
       End
     End
 
-    Describe "Given: PROJECT_ROOT=/tmp/bogus、SKILL_ROOT 未設定 (BASH_SOURCE 依存の確認)"
+    Describe "Given: PROJECT_ROOT=/tmp/bogus, SKILL_ROOT unset (checks BASH_SOURCE dependency)"
       Before "export PROJECT_ROOT=/tmp/bogus; unset SKILL_ROOT; bootstrap_init"
 
-      It "[Edge] T-LIB-BSKR-05: SKILL_ROOT が /tmp/bogus を含まない"
+      It "[Edge] T-LIB-BSKR-05: SKILL_ROOT does not contain /tmp/bogus"
         When call echo "$SKILL_ROOT"
         The output should not include "/tmp/bogus"
         The output should end with "/skills/deckrd/skills/deckrd"
       End
     End
 
-    Describe "Given: SKILL_ROOT にスペースを含むパスを事前設定"
+    Describe "Given: a path with spaces is preset in SKILL_ROOT"
       Before "export PROJECT_ROOT=/tmp/proj; export SKILL_ROOT='/tmp/my skill'; bootstrap_init"
 
-      It "[Edge] T-LIB-BSKR-06: スペースを含む事前設定値も無視して計算値になる"
+      It "[Edge] T-LIB-BSKR-06: a preset value with spaces is also ignored and the computed value is used"
         When call echo "$SKILL_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
         The output should not equal "/tmp/my skill"
       End
     End
 
-    Describe "Given: SKILL_ROOT 未設定、DECKRD_ROOT=/tmp/custom を事前設定"
+    Describe "Given: SKILL_ROOT unset, DECKRD_ROOT=/tmp/custom is preset"
       Before "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; export DECKRD_ROOT=/tmp/custom; bootstrap_init"
 
-      It "[Normal] T-LIB-BSKR-07: SKILL_ROOT は DECKRD_ROOT から導出されず計算値のまま"
+      It "[Normal] T-LIB-BSKR-07: SKILL_ROOT is not derived from DECKRD_ROOT and stays the computed value"
         When call echo "$SKILL_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
       End
     End
 
-    Describe "Given: CDPATH を設定し、相対パスで source する"
-      It "[Edge] T-LIB-BSKR-08: SKILL_ROOT は cd の出力を含まない 1 行のパスになる"
+    Describe "Given: CDPATH is set and sourcing uses a relative path"
+      It "[Edge] T-LIB-BSKR-08: SKILL_ROOT is a one-line path without cd output"
         When run bash -c "unset SKILL_ROOT DECKRD_ROOT; export PROJECT_ROOT=/tmp/proj; cd \"${_RUNTIME_LIBS_DIR}/../..\" || exit 1; export CDPATH=\"\$PWD\"; . scripts/libs/bootstrap.lib.sh || exit 1; printf '%s' \"\$SKILL_ROOT\""
         The status should equal 0
         The lines of output should equal 1
@@ -465,8 +465,8 @@ Describe "bootstrap.lib.sh"
       End
     End
 
-    Describe "Given: 計算値と同じ SKILL_ROOT を readonly で事前設定"
-      It "[Edge] T-LIB-BSKR-09: source が成功し、SKILL_ROOT は変化せず子プロセスに渡らない"
+    Describe "Given: SKILL_ROOT equal to the computed value is preset as readonly"
+      It "[Edge] T-LIB-BSKR-09: source succeeds, SKILL_ROOT does not change and is not passed to the child process"
         When run bash -c "unset DECKRD_ROOT; export PROJECT_ROOT=/tmp/proj; readonly SKILL_ROOT=\"\$(cd \"${_RUNTIME_LIBS_DIR}/../..\" && pwd)\"; EXPECTED=\"\$SKILL_ROOT\"; . \"$SCRIPT\" || exit 1; [[ \"\$SKILL_ROOT\" == \"\$EXPECTED\" ]] || exit 2; bash -c 'printf \"%s\" \"\${SKILL_ROOT-unset}\"'"
         The status should equal 0
         The output should equal "unset"
@@ -474,8 +474,8 @@ Describe "bootstrap.lib.sh"
       End
     End
 
-    Describe "Given: 計算値と異なる SKILL_ROOT=/tmp/other を readonly で事前設定"
-      It "[Error] T-LIB-BSKR-10: source が失敗し、stderr に readonly を含む"
+    Describe "Given: SKILL_ROOT=/tmp/other differing from the computed value is preset as readonly"
+      It "[Error] T-LIB-BSKR-10: source fails and stderr contains readonly"
         When run bash -c "unset DECKRD_ROOT; export PROJECT_ROOT=/tmp/proj; readonly SKILL_ROOT=/tmp/other; . \"$SCRIPT\""
         The status should not equal 0
         The stderr should include "readonly"
@@ -489,103 +489,103 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BROOT: DECKRD_ROOT"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj、DECKRD_ROOT 未設定"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, DECKRD_ROOT unset"
       Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_ROOT; bootstrap_init"
 
-      It "[Normal] T-LIB-BROOT-01: DECKRD_ROOT が /skills/deckrd/skills/deckrd で終わる"
+      It "[Normal] T-LIB-BROOT-01: DECKRD_ROOT ends with /skills/deckrd/skills/deckrd"
         When call echo "$DECKRD_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
       End
 
-      It "[Normal] T-LIB-BROOT-02: 計算値は export されない"
+      It "[Normal] T-LIB-BROOT-02: the computed value is not exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_ROOT=" && echo found || echo not-found'
         The output should equal "not-found"
       End
     End
 
-    Describe "Given: DECKRD_ROOT=/tmp/custom を事前設定"
+    Describe "Given: DECKRD_ROOT=/tmp/custom is preset"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/custom; bootstrap_init"
 
-      It "[Normal] T-LIB-BROOT-03: 事前設定値が維持される"
+      It "[Normal] T-LIB-BROOT-03: the preset value is kept"
         When call echo "$DECKRD_ROOT"
         The output should equal "/tmp/custom"
       End
     End
 
-    Describe "Given: DECKRD_ROOT=/tmp/custom を事前設定し PROJECT_ROOT を変更"
+    Describe "Given: DECKRD_ROOT=/tmp/custom is preset and PROJECT_ROOT is changed"
       Before "export PROJECT_ROOT=/tmp/other; export DECKRD_ROOT=/tmp/custom; bootstrap_init"
 
-      It "[Normal] T-LIB-BROOT-04: 事前設定時は PROJECT_ROOT が変わっても維持される"
+      It "[Normal] T-LIB-BROOT-04: when preset, it is kept even if PROJECT_ROOT changes"
         When call echo "$DECKRD_ROOT"
         The output should equal "/tmp/custom"
       End
     End
 
-    Describe "Given: PROJECT_ROOT=/tmp/bogus、DECKRD_ROOT 未設定 (BASH_SOURCE 依存の確認)"
+    Describe "Given: PROJECT_ROOT=/tmp/bogus, DECKRD_ROOT unset (checks BASH_SOURCE dependency)"
       Before "export PROJECT_ROOT=/tmp/bogus; unset DECKRD_ROOT; bootstrap_init"
 
-      It "[Normal] T-LIB-BROOT-05: DECKRD_ROOT が /tmp/bogus を含まない"
+      It "[Normal] T-LIB-BROOT-05: DECKRD_ROOT does not contain /tmp/bogus"
         When call echo "$DECKRD_ROOT"
         The output should not include "/tmp/bogus"
       End
 
-      It "[Normal] T-LIB-BROOT-06: DECKRD_ROOT が /skills/deckrd/skills/deckrd で終わる"
+      It "[Normal] T-LIB-BROOT-06: DECKRD_ROOT ends with /skills/deckrd/skills/deckrd"
         When call echo "$DECKRD_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
       End
     End
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj、SKILL_ROOT / DECKRD_ROOT ともに未設定"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, SKILL_ROOT / DECKRD_ROOT both unset"
       Before "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT DECKRD_ROOT; bootstrap_init"
 
-      It "[Normal] T-LIB-BROOT-07: DECKRD_ROOT は SKILL_ROOT と同じ値になる"
+      It "[Normal] T-LIB-BROOT-07: DECKRD_ROOT has the same value as SKILL_ROOT"
         When call test "$DECKRD_ROOT" = "$SKILL_ROOT"
         The variable SKILL_ROOT should end with "/skills/deckrd/skills/deckrd"
         The status should equal 0
       End
     End
 
-    Describe "Given: SKILL_ROOT=/tmp/skill を事前設定、DECKRD_ROOT 未設定"
+    Describe "Given: SKILL_ROOT=/tmp/skill is preset, DECKRD_ROOT unset"
       Before "export PROJECT_ROOT=/tmp/proj; export SKILL_ROOT=/tmp/skill; unset DECKRD_ROOT; bootstrap_init"
 
-      It "[Normal] T-LIB-BROOT-08: DECKRD_ROOT は SKILL_ROOT の計算値になる"
+      It "[Normal] T-LIB-BROOT-08: DECKRD_ROOT is the computed value of SKILL_ROOT"
         When call echo "$DECKRD_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
         The output should not equal "/tmp/skill"
       End
     End
 
-    Describe "Given: SKILL_ROOT 未設定、DECKRD_ROOT=/tmp/custom を事前設定"
+    Describe "Given: SKILL_ROOT unset, DECKRD_ROOT=/tmp/custom is preset"
       Before "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; export DECKRD_ROOT=/tmp/custom; bootstrap_init"
 
-      It "[Normal] T-LIB-BROOT-09: DECKRD_ROOT の事前設定値が維持される"
+      It "[Normal] T-LIB-BROOT-09: the preset DECKRD_ROOT value is kept"
         When call echo "$DECKRD_ROOT"
         The output should equal "/tmp/custom"
       End
     End
 
-    Describe "Given: SKILL_ROOT=/tmp/skill を事前設定、DECKRD_ROOT='' (空文字)"
+    Describe "Given: SKILL_ROOT=/tmp/skill is preset, DECKRD_ROOT='' (empty string)"
       Before "export PROJECT_ROOT=/tmp/proj; export SKILL_ROOT=/tmp/skill; export DECKRD_ROOT=''; bootstrap_init"
 
-      It "[Error] T-LIB-BROOT-10: 空文字の DECKRD_ROOT は SKILL_ROOT の計算値にフォールバックする"
+      It "[Error] T-LIB-BROOT-10: an empty DECKRD_ROOT falls back to the computed value of SKILL_ROOT"
         When call echo "$DECKRD_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
         The output should not equal "/tmp/skill"
       End
     End
 
-    Describe "Given: SKILL_ROOT=/tmp/skill を事前設定、DECKRD_ROOT / DECKRD_SCRIPTS_DIR 未設定"
+    Describe "Given: SKILL_ROOT=/tmp/skill is preset, DECKRD_ROOT / DECKRD_SCRIPTS_DIR unset"
       Before "export PROJECT_ROOT=/tmp/proj; export SKILL_ROOT=/tmp/skill; unset DECKRD_ROOT DECKRD_SCRIPTS_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BROOT-11: DECKRD_SCRIPTS_DIR は SKILL_ROOT の計算値から導出される"
+      It "[Edge] T-LIB-BROOT-11: DECKRD_SCRIPTS_DIR is derived from the computed value of SKILL_ROOT"
         When call echo "$DECKRD_SCRIPTS_DIR"
         The output should end with "/skills/deckrd/skills/deckrd/scripts"
         The output should not equal "/tmp/skill/scripts"
       End
     End
 
-    Describe "Given: DECKRD_ROOT=/tmp/custom を export してから source"
-      It "[Normal] T-LIB-BROOT-12: 明示 export した DECKRD_ROOT は子プロセスに渡る"
+    Describe "Given: DECKRD_ROOT=/tmp/custom is exported and then sourced"
+      It "[Normal] T-LIB-BROOT-12: an explicitly exported DECKRD_ROOT is passed to the child process"
         When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT=/tmp/custom; . \"$SCRIPT\" || exit 1; bash -c 'printf \"%s\" \"\${DECKRD_ROOT-unset}\"'"
         The status should equal 0
         The output should equal "/tmp/custom"
@@ -599,47 +599,47 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BSCR: DECKRD_SCRIPTS_DIR"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj、DECKRD_ROOT=/tmp/deckrd、DECKRD_SCRIPTS_DIR 未設定"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, DECKRD_ROOT=/tmp/deckrd, DECKRD_SCRIPTS_DIR unset"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_SCRIPTS_DIR; bootstrap_init"
 
-      It "[Normal] T-LIB-BSCR-01: DECKRD_ROOT/scripts になる"
+      It "[Normal] T-LIB-BSCR-01: it is DECKRD_ROOT/scripts"
         When call echo "$DECKRD_SCRIPTS_DIR"
         The output should equal "/tmp/deckrd/scripts"
       End
 
-      It "[Normal] T-LIB-BSCR-02: DECKRD_ROOT との関係式が成立する"
+      It "[Normal] T-LIB-BSCR-02: the relation to DECKRD_ROOT holds"
         When call test "$DECKRD_SCRIPTS_DIR" = "${DECKRD_ROOT}/scripts"
         The status should equal 0
       End
 
-      It "[Normal] T-LIB-BSCR-03: 計算値は export されない"
+      It "[Normal] T-LIB-BSCR-03: the computed value is not exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_SCRIPTS_DIR=" && echo found || echo not-found'
         The output should equal "not-found"
       End
     End
 
-    Describe "Given: DECKRD_SCRIPTS_DIR=/tmp/scripts を事前設定"
+    Describe "Given: DECKRD_SCRIPTS_DIR=/tmp/scripts is preset"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; export DECKRD_SCRIPTS_DIR=/tmp/scripts; bootstrap_init"
 
-      It "[Normal] T-LIB-BSCR-04: 事前設定値が維持される"
+      It "[Normal] T-LIB-BSCR-04: the preset value is kept"
         When call echo "$DECKRD_SCRIPTS_DIR"
         The output should equal "/tmp/scripts"
       End
     End
 
-    Describe "Given: DECKRD_ROOT にスペースを含むパス"
+    Describe "Given: DECKRD_ROOT is a path with spaces"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT='/tmp/my deckrd'; unset DECKRD_SCRIPTS_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BSCR-05: パスが正しく連結される"
+      It "[Edge] T-LIB-BSCR-05: the path is joined correctly"
         When call echo "$DECKRD_SCRIPTS_DIR"
         The output should equal "/tmp/my deckrd/scripts"
       End
     End
 
-    Describe "Given: PROJECT_ROOT=/tmp/other を設定 (DECKRD_ROOT から独立)"
+    Describe "Given: PROJECT_ROOT=/tmp/other is set (independent of DECKRD_ROOT)"
       Before "export PROJECT_ROOT=/tmp/other; export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_SCRIPTS_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BSCR-06: PROJECT_ROOT に依存せず DECKRD_ROOT が基点になる"
+      It "[Edge] T-LIB-BSCR-06: it is based on DECKRD_ROOT, independent of PROJECT_ROOT"
         When call echo "$DECKRD_SCRIPTS_DIR"
         The output should equal "/tmp/deckrd/scripts"
       End
@@ -652,33 +652,33 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BASSET: DECKRD_ASSETS_DIR"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj、DECKRD_ROOT=/tmp/deckrd、DECKRD_ASSETS_DIR 未設定"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, DECKRD_ROOT=/tmp/deckrd, DECKRD_ASSETS_DIR unset"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_ASSETS_DIR; bootstrap_init"
 
-      It "[Normal] T-LIB-BASSET-01: DECKRD_ROOT/assets になる"
+      It "[Normal] T-LIB-BASSET-01: it is DECKRD_ROOT/assets"
         When call echo "$DECKRD_ASSETS_DIR"
         The output should equal "/tmp/deckrd/assets"
       End
 
-      It "[Normal] T-LIB-BASSET-02: 計算値は export されない"
+      It "[Normal] T-LIB-BASSET-02: the computed value is not exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_ASSETS_DIR=" && echo found || echo not-found'
         The output should equal "not-found"
       End
     End
 
-    Describe "Given: DECKRD_ROOT にスペースを含むパス"
+    Describe "Given: DECKRD_ROOT is a path with spaces"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT='/tmp/my deckrd'; unset DECKRD_ASSETS_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BASSET-03: パスが正しく連結される"
+      It "[Edge] T-LIB-BASSET-03: the path is joined correctly"
         When call echo "$DECKRD_ASSETS_DIR"
         The output should equal "/tmp/my deckrd/assets"
       End
     End
 
-    Describe "Given: PROJECT_ROOT=/tmp/other を設定 (DECKRD_ROOT から独立)"
+    Describe "Given: PROJECT_ROOT=/tmp/other is set (independent of DECKRD_ROOT)"
       Before "export PROJECT_ROOT=/tmp/other; export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_ASSETS_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BASSET-04: PROJECT_ROOT に依存せず DECKRD_ROOT が基点になる"
+      It "[Edge] T-LIB-BASSET-04: it is based on DECKRD_ROOT, independent of PROJECT_ROOT"
         When call echo "$DECKRD_ASSETS_DIR"
         The output should equal "/tmp/deckrd/assets"
       End
@@ -691,47 +691,47 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BLIBD: DECKRD_LIB_DIR"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj、DECKRD_ROOT=/tmp/deckrd、DECKRD_LIB_DIR 未設定"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, DECKRD_ROOT=/tmp/deckrd, DECKRD_LIB_DIR unset"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_LIB_DIR; bootstrap_init"
 
-      It "[Normal] T-LIB-BLIBD-01: DECKRD_ROOT/scripts/libs になる"
+      It "[Normal] T-LIB-BLIBD-01: it is DECKRD_ROOT/scripts/libs"
         When call echo "$DECKRD_LIB_DIR"
         The output should equal "/tmp/deckrd/scripts/libs"
       End
 
-      It "[Normal] T-LIB-BLIBD-02: DECKRD_ROOT との関係式が成立する"
+      It "[Normal] T-LIB-BLIBD-02: the relation to DECKRD_ROOT holds"
         When call test "$DECKRD_LIB_DIR" = "${DECKRD_ROOT}/scripts/libs"
         The status should equal 0
       End
 
-      It "[Normal] T-LIB-BLIBD-03: 計算値は export されない"
+      It "[Normal] T-LIB-BLIBD-03: the computed value is not exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_LIB_DIR=" && echo found || echo not-found'
         The output should equal "not-found"
       End
     End
 
-    Describe "Given: DECKRD_LIB_DIR=/tmp/libs を事前設定"
+    Describe "Given: DECKRD_LIB_DIR=/tmp/libs is preset"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; export DECKRD_LIB_DIR=/tmp/libs; bootstrap_init"
 
-      It "[Normal] T-LIB-BLIBD-04: 事前設定値が維持される"
+      It "[Normal] T-LIB-BLIBD-04: the preset value is kept"
         When call echo "$DECKRD_LIB_DIR"
         The output should equal "/tmp/libs"
       End
     End
 
-    Describe "Given: DECKRD_ROOT にスペースを含むパス"
+    Describe "Given: DECKRD_ROOT is a path with spaces"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT='/tmp/my deckrd'; unset DECKRD_LIB_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BLIBD-05: パスが正しく連結される"
+      It "[Edge] T-LIB-BLIBD-05: the path is joined correctly"
         When call echo "$DECKRD_LIB_DIR"
         The output should equal "/tmp/my deckrd/scripts/libs"
       End
     End
 
-    Describe "Given: PROJECT_ROOT=/tmp/other を設定 (DECKRD_ROOT から独立)"
+    Describe "Given: PROJECT_ROOT=/tmp/other is set (independent of DECKRD_ROOT)"
       Before "export PROJECT_ROOT=/tmp/other; export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_LIB_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BLIBD-06: PROJECT_ROOT に依存せず DECKRD_ROOT が基点になる"
+      It "[Edge] T-LIB-BLIBD-06: it is based on DECKRD_ROOT, independent of PROJECT_ROOT"
         When call echo "$DECKRD_LIB_DIR"
         The output should equal "/tmp/deckrd/scripts/libs"
       End
@@ -747,82 +747,82 @@ Describe "bootstrap.lib.sh"
     Describe "Given: XDG_DATA_HOME=/tmp/xdg"
       Before "export PROJECT_ROOT=/tmp/proj; export XDG_DATA_HOME=/tmp/xdg; unset DECKRD_DATA_DIR; bootstrap_init"
 
-      It "[Normal] T-LIB-BDATA-01: XDG_DATA_HOME/deckrd になる"
+      It "[Normal] T-LIB-BDATA-01: it is XDG_DATA_HOME/deckrd"
         When call echo "$DECKRD_DATA_DIR"
         The output should equal "/tmp/xdg/deckrd"
       End
 
-      It "[Normal] T-LIB-BDATA-02: XDG_DATA_HOME との関係式が成立する"
+      It "[Normal] T-LIB-BDATA-02: the relation to XDG_DATA_HOME holds"
         When call test "$DECKRD_DATA_DIR" = "${XDG_DATA_HOME}/deckrd"
         The status should equal 0
       End
 
-      It "[Normal] T-LIB-BDATA-03: export -p で export されている"
+      It "[Normal] T-LIB-BDATA-03: it is exported per export -p"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_DATA_DIR=" && echo ok'
         The output should equal "ok"
       End
     End
 
-    Describe "Given: XDG_DATA_HOME 未設定、HOME=/tmp/home"
+    Describe "Given: XDG_DATA_HOME unset, HOME=/tmp/home"
       Before "export PROJECT_ROOT=/tmp/proj; unset XDG_DATA_HOME; export HOME=/tmp/home; unset DECKRD_DATA_DIR; bootstrap_init"
 
-      It "[Normal] T-LIB-BDATA-04: HOME/.local/share/deckrd になる"
+      It "[Normal] T-LIB-BDATA-04: it is HOME/.local/share/deckrd"
         When call echo "$DECKRD_DATA_DIR"
         The output should equal "/tmp/home/.local/share/deckrd"
       End
 
-      It "[Normal] T-LIB-BDATA-05: HOME との関係式が成立する"
+      It "[Normal] T-LIB-BDATA-05: the relation to HOME holds"
         When call test "$DECKRD_DATA_DIR" = "${HOME}/.local/share/deckrd"
         The status should equal 0
       End
 
-      It "[Normal] T-LIB-BDATA-06: XDG_DATA_HOME が未設定のまま (副作用なし)"
+      It "[Normal] T-LIB-BDATA-06: XDG_DATA_HOME stays unset (no side effects)"
         # shellcheck disable=SC2016
         When call bash -c '[[ -z "${XDG_DATA_HOME+x}" ]] && echo ok'
         The output should equal "ok"
       End
     End
 
-    Describe "Given: DECKRD_DATA_DIR=/tmp/mydata を事前設定"
+    Describe "Given: DECKRD_DATA_DIR=/tmp/mydata is preset"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_DATA_DIR=/tmp/mydata; bootstrap_init"
 
-      It "[Normal] T-LIB-BDATA-07: 事前設定値が維持される"
+      It "[Normal] T-LIB-BDATA-07: the preset value is kept"
         When call echo "$DECKRD_DATA_DIR"
         The output should equal "/tmp/mydata"
       End
     End
 
-    Describe "Given: XDG_DATA_HOME='' (空文字)、HOME=/tmp/home"
+    Describe "Given: XDG_DATA_HOME='' (empty string), HOME=/tmp/home"
       Before "export PROJECT_ROOT=/tmp/proj; export XDG_DATA_HOME=''; export HOME=/tmp/home; unset DECKRD_DATA_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BDATA-08: HOME/.local/share/deckrd にフォールバックする"
+      It "[Edge] T-LIB-BDATA-08: falls back to HOME/.local/share/deckrd"
         When call echo "$DECKRD_DATA_DIR"
         The output should equal "/tmp/home/.local/share/deckrd"
       End
     End
 
-    Describe "Given: XDG_DATA_HOME にスペースを含むパス"
+    Describe "Given: XDG_DATA_HOME is a path with spaces"
       Before "export PROJECT_ROOT=/tmp/proj; export XDG_DATA_HOME='/tmp/my xdg'; unset DECKRD_DATA_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BDATA-09: パスが正しく連結される"
+      It "[Edge] T-LIB-BDATA-09: the path is joined correctly"
         When call echo "$DECKRD_DATA_DIR"
         The output should equal "/tmp/my xdg/deckrd"
       End
     End
 
-    Describe "Given: HOME にスペースを含むパス (XDG未設定)"
+    Describe "Given: HOME is a path with spaces (XDG unset)"
       Before "export PROJECT_ROOT=/tmp/proj; unset XDG_DATA_HOME; export HOME='/tmp/my home'; unset DECKRD_DATA_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BDATA-10: パスが正しく連結される"
+      It "[Edge] T-LIB-BDATA-10: the path is joined correctly"
         When call echo "$DECKRD_DATA_DIR"
         The output should equal "/tmp/my home/.local/share/deckrd"
       End
     End
 
-    Describe "Given: PROJECT_ROOT=/tmp/other、DECKRD_ROOT=/tmp/deckrd (非依存確認)"
+    Describe "Given: PROJECT_ROOT=/tmp/other, DECKRD_ROOT=/tmp/deckrd (checks independence)"
       Before "export PROJECT_ROOT=/tmp/other; export DECKRD_ROOT=/tmp/deckrd; export XDG_DATA_HOME=/tmp/xdg; unset DECKRD_DATA_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BDATA-11: PROJECT_ROOT/DECKRD_ROOT に依存せず XDG_DATA_HOME が基点になる"
+      It "[Edge] T-LIB-BDATA-11: it is based on XDG_DATA_HOME, independent of PROJECT_ROOT/DECKRD_ROOT"
         When call echo "$DECKRD_DATA_DIR"
         The output should equal "/tmp/xdg/deckrd"
       End
@@ -835,47 +835,47 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BLOCD: DECKRD_LOCAL_DATA"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj、DECKRD_LOCAL_DATA 未設定"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, DECKRD_LOCAL_DATA unset"
       Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_LOCAL_DATA; bootstrap_init"
 
-      It "[Normal] T-LIB-BLOCD-01: PROJECT_ROOT/.local/deckrd になる"
+      It "[Normal] T-LIB-BLOCD-01: it is PROJECT_ROOT/.local/deckrd"
         When call echo "$DECKRD_LOCAL_DATA"
         The output should equal "/tmp/proj/.local/deckrd"
       End
 
-      It "[Normal] T-LIB-BLOCD-02: PROJECT_ROOT との関係式が成立する"
+      It "[Normal] T-LIB-BLOCD-02: the relation to PROJECT_ROOT holds"
         When call test "$DECKRD_LOCAL_DATA" = "${PROJECT_ROOT}/.local/deckrd"
         The status should equal 0
       End
 
-      It "[Normal] T-LIB-BLOCD-03: export -p で export されている"
+      It "[Normal] T-LIB-BLOCD-03: it is exported per export -p"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_LOCAL_DATA=" && echo ok'
         The output should equal "ok"
       End
     End
 
-    Describe "Given: DECKRD_LOCAL_DATA=/tmp/localdata を事前設定"
+    Describe "Given: DECKRD_LOCAL_DATA=/tmp/localdata is preset"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_LOCAL_DATA=/tmp/localdata; bootstrap_init"
 
-      It "[Normal] T-LIB-BLOCD-04: 事前設定値が維持される"
+      It "[Normal] T-LIB-BLOCD-04: the preset value is kept"
         When call echo "$DECKRD_LOCAL_DATA"
         The output should equal "/tmp/localdata"
       End
     End
 
-    Describe "Given: PROJECT_ROOT にスペースを含むパス"
+    Describe "Given: PROJECT_ROOT is a path with spaces"
       Before "export PROJECT_ROOT='/tmp/my project'; unset DECKRD_LOCAL_DATA; bootstrap_init"
 
-      It "[Edge] T-LIB-BLOCD-05: パスが正しく連結される"
+      It "[Edge] T-LIB-BLOCD-05: the path is joined correctly"
         When call echo "$DECKRD_LOCAL_DATA"
         The output should equal "/tmp/my project/.local/deckrd"
       End
     End
 
-    Describe "Given: DECKRD_ROOT=/tmp/other を設定 (PROJECT_ROOT から独立)"
+    Describe "Given: DECKRD_ROOT=/tmp/other is set (independent of PROJECT_ROOT)"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/other; unset DECKRD_LOCAL_DATA; bootstrap_init"
 
-      It "[Edge] T-LIB-BLOCD-06: DECKRD_ROOT に依存せず PROJECT_ROOT が基点になる"
+      It "[Edge] T-LIB-BLOCD-06: it is based on PROJECT_ROOT, independent of DECKRD_ROOT"
         When call echo "$DECKRD_LOCAL_DATA"
         The output should equal "/tmp/proj/.local/deckrd"
       End
@@ -888,56 +888,56 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BLOCW: DECKRD_LOCAL_WORKSPACES"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj、DECKRD_LOCAL_WORKSPACES 未設定"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, DECKRD_LOCAL_WORKSPACES unset"
       Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_LOCAL_DATA; unset DECKRD_LOCAL_WORKSPACES; bootstrap_init"
 
-      It "[Normal] T-LIB-BLOCW-01: DECKRD_LOCAL_DATA/workspaces になる"
+      It "[Normal] T-LIB-BLOCW-01: it is DECKRD_LOCAL_DATA/workspaces"
         When call echo "$DECKRD_LOCAL_WORKSPACES"
         The output should equal "/tmp/proj/.local/deckrd/workspaces"
       End
 
-      It "[Normal] T-LIB-BLOCW-02: DECKRD_LOCAL_DATA との関係式が成立する"
+      It "[Normal] T-LIB-BLOCW-02: the relation to DECKRD_LOCAL_DATA holds"
         When call test "$DECKRD_LOCAL_WORKSPACES" = "${DECKRD_LOCAL_DATA}/workspaces"
         The status should equal 0
       End
 
-      It "[Normal] T-LIB-BLOCW-03: export -p で export されている"
+      It "[Normal] T-LIB-BLOCW-03: it is exported per export -p"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_LOCAL_WORKSPACES=" && echo ok'
         The output should equal "ok"
       End
     End
 
-    Describe "Given: DECKRD_LOCAL_WORKSPACES=/tmp/myws を事前設定 (事前設定値は無視される)"
+    Describe "Given: DECKRD_LOCAL_WORKSPACES=/tmp/myws is preset (the preset value is ignored)"
       Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_LOCAL_DATA; export DECKRD_LOCAL_WORKSPACES=/tmp/myws; bootstrap_init"
 
-      It "[Normal] T-LIB-BLOCW-04: 事前設定値は無視され DECKRD_LOCAL_DATA/workspaces になる"
+      It "[Normal] T-LIB-BLOCW-04: the preset value is ignored and it is DECKRD_LOCAL_DATA/workspaces"
         When call echo "$DECKRD_LOCAL_WORKSPACES"
         The output should equal "/tmp/proj/.local/deckrd/workspaces"
       End
     End
 
-    Describe "Given: DECKRD_LOCAL_WORKSPACES='' (空文字) を事前設定"
+    Describe "Given: DECKRD_LOCAL_WORKSPACES='' (empty string) is preset"
       Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_LOCAL_DATA; export DECKRD_LOCAL_WORKSPACES=''; bootstrap_init"
 
-      It "[Edge] T-LIB-BLOCW-05: 空文字の事前設定も無視され DECKRD_LOCAL_DATA/workspaces になる"
+      It "[Edge] T-LIB-BLOCW-05: an empty preset is also ignored and it is DECKRD_LOCAL_DATA/workspaces"
         When call echo "$DECKRD_LOCAL_WORKSPACES"
         The output should equal "/tmp/proj/.local/deckrd/workspaces"
       End
     End
 
-    Describe "Given: PROJECT_ROOT にスペースを含むパス"
+    Describe "Given: PROJECT_ROOT is a path with spaces"
       Before "export PROJECT_ROOT='/tmp/my project'; unset DECKRD_LOCAL_DATA; unset DECKRD_LOCAL_WORKSPACES; bootstrap_init"
 
-      It "[Edge] T-LIB-BLOCW-06: パスが正しく連結される"
+      It "[Edge] T-LIB-BLOCW-06: the path is joined correctly"
         When call echo "$DECKRD_LOCAL_WORKSPACES"
         The output should equal "/tmp/my project/.local/deckrd/workspaces"
       End
     End
 
-    Describe "Given: DECKRD_ROOT=/tmp/other を設定 (DECKRD_LOCAL_DATA から独立)"
+    Describe "Given: DECKRD_ROOT=/tmp/other is set (independent of DECKRD_LOCAL_DATA)"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/other; unset DECKRD_LOCAL_DATA; unset DECKRD_LOCAL_WORKSPACES; bootstrap_init"
 
-      It "[Edge] T-LIB-BLOCW-07: DECKRD_ROOT に依存せず DECKRD_LOCAL_DATA が基点になる"
+      It "[Edge] T-LIB-BLOCW-07: it is based on DECKRD_LOCAL_DATA, independent of DECKRD_ROOT"
         When call echo "$DECKRD_LOCAL_WORKSPACES"
         The output should equal "/tmp/proj/.local/deckrd/workspaces"
       End
@@ -950,56 +950,56 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BLOCT: DECKRD_LOCAL_TEMP"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj、DECKRD_LOCAL_TEMP 未設定"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, DECKRD_LOCAL_TEMP unset"
       Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_LOCAL_DATA; unset DECKRD_LOCAL_TEMP; bootstrap_init"
 
-      It "[Normal] T-LIB-BLOCT-01: DECKRD_LOCAL_DATA/temp になる"
+      It "[Normal] T-LIB-BLOCT-01: it is DECKRD_LOCAL_DATA/temp"
         When call echo "$DECKRD_LOCAL_TEMP"
         The output should equal "/tmp/proj/.local/deckrd/temp"
       End
 
-      It "[Normal] T-LIB-BLOCT-02: DECKRD_LOCAL_DATA との関係式が成立する"
+      It "[Normal] T-LIB-BLOCT-02: the relation to DECKRD_LOCAL_DATA holds"
         When call test "$DECKRD_LOCAL_TEMP" = "${DECKRD_LOCAL_DATA}/temp"
         The status should equal 0
       End
 
-      It "[Normal] T-LIB-BLOCT-03: export -p で export されている"
+      It "[Normal] T-LIB-BLOCT-03: it is exported per export -p"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_LOCAL_TEMP=" && echo ok'
         The output should equal "ok"
       End
     End
 
-    Describe "Given: DECKRD_LOCAL_TEMP=/tmp/mytmp を事前設定"
+    Describe "Given: DECKRD_LOCAL_TEMP=/tmp/mytmp is preset"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_LOCAL_TEMP=/tmp/mytmp; bootstrap_init"
 
-      It "[Normal] T-LIB-BLOCT-04: 事前設定値が維持される"
+      It "[Normal] T-LIB-BLOCT-04: the preset value is kept"
         When call echo "$DECKRD_LOCAL_TEMP"
         The output should equal "/tmp/mytmp"
       End
     End
 
-    Describe "Given: DECKRD_LOCAL_TEMP='' (空文字) を事前設定"
+    Describe "Given: DECKRD_LOCAL_TEMP='' (empty string) is preset"
       Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_LOCAL_DATA; export DECKRD_LOCAL_TEMP=''; bootstrap_init"
 
-      It "[Edge] T-LIB-BLOCT-05: 空文字はデフォルト値にフォールバックする"
+      It "[Edge] T-LIB-BLOCT-05: an empty string falls back to the default value"
         When call echo "$DECKRD_LOCAL_TEMP"
         The output should equal "/tmp/proj/.local/deckrd/temp"
       End
     End
 
-    Describe "Given: PROJECT_ROOT にスペースを含むパス"
+    Describe "Given: PROJECT_ROOT is a path with spaces"
       Before "export PROJECT_ROOT='/tmp/my project'; unset DECKRD_LOCAL_DATA; unset DECKRD_LOCAL_TEMP; bootstrap_init"
 
-      It "[Edge] T-LIB-BLOCT-06: パスが正しく連結される"
+      It "[Edge] T-LIB-BLOCT-06: the path is joined correctly"
         When call echo "$DECKRD_LOCAL_TEMP"
         The output should equal "/tmp/my project/.local/deckrd/temp"
       End
     End
 
-    Describe "Given: DECKRD_ROOT=/tmp/other を設定 (DECKRD_LOCAL_DATA から独立)"
+    Describe "Given: DECKRD_ROOT=/tmp/other is set (independent of DECKRD_LOCAL_DATA)"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/other; unset DECKRD_LOCAL_DATA; unset DECKRD_LOCAL_TEMP; bootstrap_init"
 
-      It "[Edge] T-LIB-BLOCT-07: DECKRD_ROOT に依存せず DECKRD_LOCAL_DATA が基点になる"
+      It "[Edge] T-LIB-BLOCT-07: it is based on DECKRD_LOCAL_DATA, independent of DECKRD_ROOT"
         When call echo "$DECKRD_LOCAL_TEMP"
         The output should equal "/tmp/proj/.local/deckrd/temp"
       End
@@ -1012,47 +1012,47 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BDOCS: DECKRD_DOCS_DIR"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj、DECKRD_DOCS_DIR 未設定"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, DECKRD_DOCS_DIR unset"
       Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS_DIR; bootstrap_init"
 
-      It "[Normal] T-LIB-BDOCS-01: PROJECT_ROOT/docs/.deckrd になる"
+      It "[Normal] T-LIB-BDOCS-01: it is PROJECT_ROOT/docs/.deckrd"
         When call echo "$DECKRD_DOCS_DIR"
         The output should equal "/tmp/proj/docs/.deckrd"
       End
 
-      It "[Normal] T-LIB-BDOCS-02: PROJECT_ROOT との関係式が成立する"
+      It "[Normal] T-LIB-BDOCS-02: the relation to PROJECT_ROOT holds"
         When call test "$DECKRD_DOCS_DIR" = "${PROJECT_ROOT}/docs/.deckrd"
         The status should equal 0
       End
 
-      It "[Normal] T-LIB-BDOCS-03: export -p で export されている"
+      It "[Normal] T-LIB-BDOCS-03: it is exported per export -p"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_DOCS_DIR=" && echo ok'
         The output should equal "ok"
       End
     End
 
-    Describe "Given: DECKRD_DOCS_DIR=/tmp/docs を事前設定"
+    Describe "Given: DECKRD_DOCS_DIR=/tmp/docs is preset"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_DOCS_DIR=/tmp/docs; bootstrap_init"
 
-      It "[Normal] T-LIB-BDOCS-04: 事前設定値が維持される"
+      It "[Normal] T-LIB-BDOCS-04: the preset value is kept"
         When call echo "$DECKRD_DOCS_DIR"
         The output should equal "/tmp/docs"
       End
     End
 
-    Describe "Given: PROJECT_ROOT にスペースを含むパス"
+    Describe "Given: PROJECT_ROOT is a path with spaces"
       Before "export PROJECT_ROOT='/tmp/my project'; unset DECKRD_DOCS_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BDOCS-05: パスが正しく連結される"
+      It "[Edge] T-LIB-BDOCS-05: the path is joined correctly"
         When call echo "$DECKRD_DOCS_DIR"
         The output should equal "/tmp/my project/docs/.deckrd"
       End
     End
 
-    Describe "Given: DECKRD_ROOT=/tmp/other を設定 (PROJECT_ROOT から独立)"
+    Describe "Given: DECKRD_ROOT=/tmp/other is set (independent of PROJECT_ROOT)"
       Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/other; unset DECKRD_DOCS_DIR; bootstrap_init"
 
-      It "[Edge] T-LIB-BDOCS-06: DECKRD_ROOT に依存せず PROJECT_ROOT が基点になる"
+      It "[Edge] T-LIB-BDOCS-06: it is based on PROJECT_ROOT, independent of DECKRD_ROOT"
         When call echo "$DECKRD_DOCS_DIR"
         The output should equal "/tmp/proj/docs/.deckrd"
       End
@@ -1064,84 +1064,84 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BSYM: SYMBOL"
 
-    Describe "Given: SYMBOL 未設定"
+    Describe "Given: SYMBOL unset"
       Before "export PROJECT_ROOT=/tmp/proj; unset SYMBOL; bootstrap_init"
 
-      It "[Normal] T-LIB-BSYM-01: デフォルト値 [a-z][a-z_-]* が設定される"
+      It "[Normal] T-LIB-BSYM-01: the default value [a-z][a-z_-]* is set"
         When call echo "$SYMBOL"
         The output should equal '[a-z][a-z_-]*'
       End
 
-      It "[Normal] T-LIB-BSYM-02: 正規表現パターン文字 [ を含む"
+      It "[Normal] T-LIB-BSYM-02: contains the regex pattern character ["
         # shellcheck disable=SC2016
         When call bash -c '[[ "$SYMBOL" == *"["* ]] && echo ok'
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BSYM-03: export -p で export されている"
+      It "[Normal] T-LIB-BSYM-03: it is exported per export -p"
         When call bash -c 'export -p | grep -q "^declare -x SYMBOL=" && echo ok'
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BSYM-04: 小文字のみ 'abc' にマッチする"
+      It "[Normal] T-LIB-BSYM-04: lowercase-only 'abc' matches"
         When call bash -c '[[ "abc" =~ ^'"$SYMBOL"'$ ]] && echo ok'
         The status should equal 0
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BSYM-05: 'abc-def_ghi' にマッチする"
+      It "[Normal] T-LIB-BSYM-05: 'abc-def_ghi' matches"
         When call bash -c '[[ "abc-def_ghi" =~ ^'"$SYMBOL"'$ ]] && echo ok'
         The status should equal 0
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BSYM-06: 大文字 'ABC' にマッチしない"
+      It "[Normal] T-LIB-BSYM-06: uppercase 'ABC' does not match"
         When call bash -c '[[ ! "ABC" =~ ^'"$SYMBOL"'$ ]] && echo ok'
         The status should equal 0
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BSYM-07: 数字含む 'abc123' にマッチしない"
+      It "[Normal] T-LIB-BSYM-07: 'abc123' with digits does not match"
         When call bash -c '[[ ! "abc123" =~ ^'"$SYMBOL"'$ ]] && echo ok'
         The status should equal 0
         The output should equal "ok"
       End
 
-      It "[Normal] T-LIB-BSYM-08: 大文字+数字混在 'Abc-1' にマッチしない"
+      It "[Normal] T-LIB-BSYM-08: mixed uppercase and digits 'Abc-1' does not match"
         When call bash -c '[[ ! "Abc-1" =~ ^'"$SYMBOL"'$ ]] && echo ok'
         The status should equal 0
         The output should equal "ok"
       End
 
-      It "[Edge] T-LIB-BSYM-09: 空文字 '' にマッチしない"
+      It "[Edge] T-LIB-BSYM-09: empty string '' does not match"
         When call bash -c '[[ ! "" =~ ^'"$SYMBOL"'$ ]] && echo ok'
         The status should equal 0
         The output should equal "ok"
       End
 
-      It "[Edge] T-LIB-BSYM-10: 先頭ハイフン '-abc' にマッチしない (先頭は小文字のみ)"
+      It "[Edge] T-LIB-BSYM-10: leading hyphen '-abc' does not match (the first character must be lowercase)"
         When call bash -c '[[ ! "-abc" =~ ^'"$SYMBOL"'$ ]] && echo ok'
         The status should equal 0
         The output should equal "ok"
       End
 
-      It "[Edge] T-LIB-BSYM-11: 先頭アンダースコア '_abc' にマッチしない (先頭は小文字のみ)"
+      It "[Edge] T-LIB-BSYM-11: leading underscore '_abc' does not match (the first character must be lowercase)"
         When call bash -c '[[ ! "_abc" =~ ^'"$SYMBOL"'$ ]] && echo ok'
         The status should equal 0
         The output should equal "ok"
       End
 
-      It "[Edge] T-LIB-BSYM-12: 1文字小文字 'a' にマッチする"
+      It "[Edge] T-LIB-BSYM-12: single lowercase character 'a' matches"
         When call bash -c '[[ "a" =~ ^'"$SYMBOL"'$ ]] && echo ok'
         The status should equal 0
         The output should equal "ok"
       End
     End
 
-    Describe "Given: SYMBOL=custom_pattern を事前設定"
+    Describe "Given: SYMBOL=custom_pattern is preset"
       Before "export PROJECT_ROOT=/tmp/proj; export SYMBOL=custom_pattern; bootstrap_init"
 
-      It "[Normal] T-LIB-BSYM-13: 事前設定値が維持される"
+      It "[Normal] T-LIB-BSYM-13: the preset value is kept"
         When call echo "$SYMBOL"
         The output should equal "custom_pattern"
       End

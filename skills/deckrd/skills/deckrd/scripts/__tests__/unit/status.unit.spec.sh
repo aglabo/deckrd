@@ -9,7 +9,7 @@
 # shellcheck disable=SC1090
 
 # ============================================================================
-# テスト基盤
+# Test base
 # ============================================================================
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
@@ -19,46 +19,46 @@ unset _RUNTIME_BOOTSTRAP
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 # ============================================================================
-# テスト対象
+# Code under test
 # ============================================================================
 
 SCRIPT="${DECKRD_SCRIPTS_DIR}/status.sh"
 
 # ============================================================================
-# 内部ヘルパー
+# Internal helpers
 # ============================================================================
 
-# 定数
+# Constants
 
-# _UNSET - _apply_docs_override に「DECKRD_DOCS を unset する」と伝える印。実パスと衝突しない固有値
+# _UNSET - _apply_docs_override marker meaning "unset DECKRD_DOCS"; a unique value that cannot collide with a real path
 _UNSET='<unset>'
 
-# _ACTIVE_MODULE - session.json の active に書く値。Module Path の末尾に現れる
+# _ACTIVE_MODULE - value written to active in session.json; appears at the end of Module Path
 _ACTIVE_MODULE='my-ns/my-mod'
 
-# _SENTINEL_DOCS - DECKRD_DOCS に入れるセンチネル。上書き枠が最優先で返ることの確認に使う
+# _SENTINEL_DOCS - sentinel put in DECKRD_DOCS; used to confirm the override slot takes top priority
 #
-# DECKRD_DOCS_DIR (一時ディレクトリ) と必ず異なる実在しないパスにする。
-# 検証対象は表示される文字列の優先順位であり、パスの実在ではない。
+# DECKRD_DOCS_DIR (temporary directory) and must be a non-existent path.
+# The target is the priority of the displayed string, not path existence.
 _SENTINEL_DOCS='/deckrd-sentinel/status-docs-override'
 
-# 関数
+# Functions
 
-# _write_valid_session - active モジュールを持つ session.json を一時ディレクトリへ書く
+# _write_valid_session - write a session.json with an active module to the temporary directory
 #
-# prog / lang はどちらも書かない。
+# Neither prog nor lang is written.
 #
 # @return 0 always
 _write_valid_session() {
   _write_session_with_config '' ''
 }
 
-# _write_session_with_config - prog / lang を持つ session.json を一時ディレクトリへ書く
+# _write_session_with_config - write a session.json with prog / lang to the temporary directory
 #
-# 空文字の引数はキーを書かない (キー欠落) ことを意味する。
+# An empty argument means the key is not written (missing key).
 #
-# @arg $1 string  prog の値。空ならキーを省く
-# @arg $2 string  lang の値。空ならキーを省く
+# @arg $1 string  value of prog; omit the key if empty
+# @arg $2 string  value of lang; omit the key if empty
 # @return 0 always
 _write_session_with_config() {
   local config=''
@@ -81,7 +81,7 @@ ${config}  "modules": {
 JSON
 }
 
-# _write_no_active_session - active モジュールを持たない session.json を一時ディレクトリへ書く
+# _write_no_active_session - write a session.json without an active module to the temporary directory
 #
 # @return 0 always
 _write_no_active_session() {
@@ -97,23 +97,23 @@ _write_no_active_session() {
 JSON
 }
 
-# _expect_module_path - status.sh が表示する "Module Path:" 行を組む
+# _expect_module_path - build the "Module Path:" line that status.sh prints
 #
-# 実装の式を写さず、「基底ディレクトリ + active モジュール」という表示仕様の側から組む。
+# Built from the display spec (base directory + active module), not by copying the implementation.
 #
-# @arg $1 string  Module Path の基底ディレクトリ
-# @stdout 期待する "Module Path:" 行
+# @arg $1 string  base directory of Module Path
+# @stdout expected "Module Path:" line
 _expect_module_path() {
   echo "Module Path:   ${1}/${_ACTIVE_MODULE}"
 }
 
-# _apply_docs_override - DECKRD_DOCS をケースの前提状態へ整える
+# _apply_docs_override - set DECKRD_DOCS to the precondition of the case
 #
-# 「未設定」と「空文字」が init_vars にとって同じ入力であることを確かめるケースがあるため、
-# 両者を引数で撃ち分けられるようにする。DECKRD_DOCS_DIR は setup_deckrd_tmpdir が
-# 一時ディレクトリへ向けるので、こちらでは触らない。
+# Some cases check that "unset" and "empty" are the same input for init_vars,
+# so both can be selected by argument. DECKRD_DOCS_DIR is pointed at
+# a temporary directory by setup_deckrd_tmpdir, so it is left alone here.
 #
-# @arg $1 string  DECKRD_DOCS に入れる値。$_UNSET なら unset する
+# @arg $1 string  value for DECKRD_DOCS; unset if $_UNSET
 # @return 0 always
 _apply_docs_override() {
   if [[ "$1" == "$_UNSET" ]]; then
@@ -123,9 +123,9 @@ _apply_docs_override() {
   fi
 }
 
-# _restore_docs_override - ケースが触った DECKRD_DOCS を元の状態へ戻す
+# _restore_docs_override - restore DECKRD_DOCS touched by the case
 #
-# DECKRD_DOCS はリポジトリの誰も設定しないので、unset が元の状態である。
+# Nothing in the repository sets DECKRD_DOCS, so unset is the original state.
 #
 # @return 0 always
 _restore_docs_override() {
@@ -133,7 +133,7 @@ _restore_docs_override() {
 }
 
 # ============================================================================
-# テスト本体
+# Tests
 # ============================================================================
 
 Describe "T-CLI-ST: status.sh"
@@ -208,7 +208,7 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
-  Describe "Given: DECKRD_DOCS が未設定で DECKRD_DOCS_DIR が一時ディレクトリを指す"
+  Describe "Given: DECKRD_DOCS is unset and DECKRD_DOCS_DIR points to a temporary directory"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
 
@@ -226,7 +226,7 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
-  Describe "Given: DECKRD_DOCS がセンチネル値で上書きされている"
+  Describe "Given: DECKRD_DOCS is overridden with the sentinel value"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
 
@@ -244,7 +244,7 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
-  Describe "Given: DECKRD_DOCS が空文字で DECKRD_DOCS_DIR が一時ディレクトリを指す"
+  Describe "Given: DECKRD_DOCS is empty and DECKRD_DOCS_DIR points to a temporary directory"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
 
@@ -262,7 +262,7 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
-  Describe "Given: session.json に prog と lang がある"
+  Describe "Given: session.json has prog and lang"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
 
@@ -277,7 +277,7 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
-  Describe "Given: session.json に lang はあるが prog が無い"
+  Describe "Given: session.json has lang but no prog"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
 
@@ -292,7 +292,7 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
-  Describe "Given: session.json に prog はあるが lang が無い"
+  Describe "Given: session.json has prog but no lang"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
 

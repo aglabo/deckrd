@@ -18,38 +18,38 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 Describe "kv-store.lib.sh"
 
   Describe "T-LIB-KPLD: kv-store.lib.sh loading"
-    Describe "When: スクリプトを読み込む"
-      It "Then: [Normal] T-LIB-KPLD-01: kv_init 関数が存在する"
+    Describe "When: the script is loaded"
+      It "Then: [Normal] T-LIB-KPLD-01: the kv_init function exists"
         When call type kv_init
         The status should equal 0
         The output should include "kv_init"
       End
 
-      It "Then: [Normal] T-LIB-KPLD-02: kv_get 関数が存在する"
+      It "Then: [Normal] T-LIB-KPLD-02: the kv_get function exists"
         When call type kv_get
         The status should equal 0
         The output should include "kv_get"
       End
 
-      It "Then: [Normal] T-LIB-KPLD-03: kv_set 関数が存在する"
+      It "Then: [Normal] T-LIB-KPLD-03: the kv_set function exists"
         When call type kv_set
         The status should equal 0
         The output should include "kv_set"
       End
 
-      It "Then: [Normal] T-LIB-KPLD-04: kv_load 関数が存在する"
+      It "Then: [Normal] T-LIB-KPLD-04: the kv_load function exists"
         When call type kv_load
         The status should equal 0
         The output should include "kv_load"
       End
 
-      It "Then: [Normal] T-LIB-KPLD-05: kv_save 関数が存在する"
+      It "Then: [Normal] T-LIB-KPLD-05: the kv_save function exists"
         When call type kv_save
         The status should equal 0
         The output should include "kv_save"
       End
 
-      It "Then: [Normal] T-LIB-KPLD-06: kv_all 関数が存在する"
+      It "Then: [Normal] T-LIB-KPLD-06: the kv_all function exists"
         When call type kv_all
         The status should equal 0
         The output should include "kv_all"
@@ -58,21 +58,21 @@ Describe "kv-store.lib.sh"
   End
 
   Describe "T-LIB-KPFP: _kv_file_path"
-    Describe "Given: Windows パス（バックスラッシュ区切り）"
-      Describe "When: _kv_file_path を呼ぶ"
-        It "Then: [Normal] T-LIB-KPFP-01: .\\session は ./session.kv になる"
+    Describe "Given: a Windows path (backslash separated)"
+      Describe "When: _kv_file_path is called"
+        It "Then: [Normal] T-LIB-KPFP-01: .\\session becomes ./session.kv"
           When call _kv_file_path '.\session'
           The status should equal 0
           The output should equal "./session.kv"
         End
 
-        It "Then: [Normal] T-LIB-KPFP-02: foo\\bar\\session は foo/bar/session.kv になる"
+        It "Then: [Normal] T-LIB-KPFP-02: foo\\bar\\session becomes foo/bar/session.kv"
           When call _kv_file_path 'foo\bar\session'
           The status should equal 0
           The output should equal "foo/bar/session.kv"
         End
 
-        It "Then: [Edge] T-LIB-KPFP-03: .\\session.json は ./session.kv になる"
+        It "Then: [Edge] T-LIB-KPFP-03: .\\session.json becomes ./session.kv"
           When call _kv_file_path '.\session.json'
           The status should equal 0
           The output should equal "./session.kv"
@@ -80,21 +80,21 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: パス + ファイル名の形式"
-      Describe "When: _kv_file_path を呼ぶ"
-        It "Then: [Normal] T-LIB-KPFP-04: ディレクトリパスが保持され .kv が付加される"
+    Describe "Given: a path plus file name form"
+      Describe "When: _kv_file_path is called"
+        It "Then: [Normal] T-LIB-KPFP-04: the directory path is kept and .kv is appended"
           When call _kv_file_path "/foo/bar/session"
           The status should equal 0
           The output should equal "/foo/bar/session.kv"
         End
 
-        It "Then: [Normal] T-LIB-KPFP-05: 深いディレクトリパスが保持される"
+        It "Then: [Normal] T-LIB-KPFP-05: a deep directory path is kept"
           When call _kv_file_path "/path/to/dir/name"
           The status should equal 0
           The output should equal "/path/to/dir/name.kv"
         End
 
-        It "Then: [Edge] T-LIB-KPFP-06: 隠しディレクトリを含むパスでもディレクトリ部が保持される"
+        It "Then: [Edge] T-LIB-KPFP-06: the directory part is kept even for a path with a hidden directory"
           When call _kv_file_path "/home/user/.config/.project.json"
           The status should equal 0
           The output should equal "/home/user/.config/.project.kv"
@@ -102,15 +102,15 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: ファイル名のみ（ディレクトリパスなし）"
-      Describe "When: _kv_file_path を呼ぶ"
-        It "Then: [Normal] T-LIB-KPFP-07: ディレクトリなしのファイル名はそのまま .kv が付加される"
+    Describe "Given: a file name only (no directory path)"
+      Describe "When: _kv_file_path is called"
+        It "Then: [Normal] T-LIB-KPFP-07: a file name without a directory just gets .kv appended"
           When call _kv_file_path "session"
           The status should equal 0
           The output should equal "session.kv"
         End
 
-        It "Then: [Edge] T-LIB-KPFP-08: ドット始まりファイル名のみはそのまま .kv が付加される"
+        It "Then: [Edge] T-LIB-KPFP-08: a dot-leading file name only just gets .kv appended"
           When call _kv_file_path ".project"
           The status should equal 0
           The output should equal ".project.kv"
@@ -118,15 +118,15 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: ./ プレフィックス付きのパス"
-      Describe "When: _kv_file_path を呼ぶ"
-        It "Then: [Normal] T-LIB-KPFP-09: ./session は ./session.kv になる"
+    Describe "Given: a path with the ./ prefix"
+      Describe "When: _kv_file_path is called"
+        It "Then: [Normal] T-LIB-KPFP-09: ./session becomes ./session.kv"
           When call _kv_file_path "./session"
           The status should equal 0
           The output should equal "./session.kv"
         End
 
-        It "Then: [Edge] T-LIB-KPFP-10: ./.project は ./.project.kv になる"
+        It "Then: [Edge] T-LIB-KPFP-10: ./.project becomes ./.project.kv"
           When call _kv_file_path "./.project"
           The status should equal 0
           The output should equal "./.project.kv"
@@ -134,15 +134,15 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: / 終わりのパス（ファイル名なし）"
-      Describe "When: _kv_file_path を呼ぶ"
-        It "Then: [Error] T-LIB-KPFP-11: /foo/bar/ は return 1 かつ stderr に Error: を出力する"
+    Describe "Given: a path ending with / (no file name)"
+      Describe "When: _kv_file_path is called"
+        It "Then: [Error] T-LIB-KPFP-11: /foo/bar/ returns 1 and prints Error: to stderr"
           When call _kv_file_path "/foo/bar/"
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPFP-12: / のみは return 1 かつ stderr に Error: を出力する"
+        It "Then: [Error] T-LIB-KPFP-12: only / returns 1 and prints Error: to stderr"
           When call _kv_file_path "/"
           The status should equal 1
           The stderr should include "Error:"
@@ -150,21 +150,21 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: 不正な basename を含むパス（ディレクトリ付き）"
-      Describe "When: _kv_file_path を呼ぶ"
-        It "Then: [Error] T-LIB-KPFP-13: 数字始まりの basename は return 1 かつ Error: を出力する"
+    Describe "Given: a path with an invalid basename (with directory)"
+      Describe "When: _kv_file_path is called"
+        It "Then: [Error] T-LIB-KPFP-13: a basename starting with a digit returns 1 and prints Error:"
           When call _kv_file_path "/foo/bar/1invalid"
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPFP-14: スペースを含む basename は return 1 かつ Error: を出力する"
+        It "Then: [Error] T-LIB-KPFP-14: a basename with spaces returns 1 and prints Error:"
           When call _kv_file_path "/foo/bar/my file"
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPFP-15: @ を含む basename は return 1 かつ Error: を出力する"
+        It "Then: [Error] T-LIB-KPFP-15: a basename with @ returns 1 and prints Error:"
           When call _kv_file_path "/foo/bar/my@store"
           The status should equal 1
           The stderr should include "Error:"
@@ -172,15 +172,15 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: 不正な basename のみ（ディレクトリなし）"
-      Describe "When: _kv_file_path を呼ぶ"
-        It "Then: [Error] T-LIB-KPFP-16: 数字始まりのファイル名のみは return 1 かつ Error: を出力する"
+    Describe "Given: an invalid basename only (no directory)"
+      Describe "When: _kv_file_path is called"
+        It "Then: [Error] T-LIB-KPFP-16: a file name only starting with a digit returns 1 and prints Error:"
           When call _kv_file_path "1invalid"
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPFP-17: スペースを含むファイル名のみは return 1 かつ Error: を出力する"
+        It "Then: [Error] T-LIB-KPFP-17: a file name only with spaces returns 1 and prints Error:"
           When call _kv_file_path "my file"
           The status should equal 1
           The stderr should include "Error:"
@@ -193,21 +193,21 @@ Describe "kv-store.lib.sh"
     Describe "Given: DECKRD_LOCAL_DATA=/tmp/deckrd-test"
       Before "export DECKRD_LOCAL_DATA=/tmp/deckrd-test"
 
-      Describe "Given: ファイル名のみ（ディレクトリなし）"
-        Describe "When: kv_store_path を呼ぶ"
-          It "Then: [Normal] T-LIB-KPSP-01: session → DECKRD_LOCAL_DATA/session.kv になる"
+      Describe "Given: a file name only (no directory)"
+        Describe "When: kv_store_path is called"
+          It "Then: [Normal] T-LIB-KPSP-01: session -> it is DECKRD_LOCAL_DATA/session.kv"
             When call kv_store_path "session"
             The status should equal 0
             The output should equal "/tmp/deckrd-test/session.kv"
           End
 
-          It "Then: [Normal] T-LIB-KPSP-02: .project → DECKRD_LOCAL_DATA/.project.kv になる"
+          It "Then: [Normal] T-LIB-KPSP-02: .project -> it is DECKRD_LOCAL_DATA/.project.kv"
             When call kv_store_path ".project"
             The status should equal 0
             The output should equal "/tmp/deckrd-test/.project.kv"
           End
 
-          It "Then: [Normal] T-LIB-KPSP-03: session.json → DECKRD_LOCAL_DATA/session.kv になる"
+          It "Then: [Normal] T-LIB-KPSP-03: session.json -> it is DECKRD_LOCAL_DATA/session.kv"
             When call kv_store_path "session.json"
             The status should equal 0
             The output should equal "/tmp/deckrd-test/session.kv"
@@ -215,21 +215,21 @@ Describe "kv-store.lib.sh"
         End
       End
 
-      Describe "Given: ディレクトリ付きパス"
-        Describe "When: kv_store_path を呼ぶ"
-          It "Then: [Normal] T-LIB-KPSP-04: /foo/bar/session → /foo/bar/session.kv になる（DECKRD_LOCAL_DATA を使わない）"
+      Describe "Given: a path with a directory"
+        Describe "When: kv_store_path is called"
+          It "Then: [Normal] T-LIB-KPSP-04: /foo/bar/session -> /foo/bar/session.kv (DECKRD_LOCAL_DATA is not used)"
             When call kv_store_path "/foo/bar/session"
             The status should equal 0
             The output should equal "/foo/bar/session.kv"
           End
 
-          It "Then: [Normal] T-LIB-KPSP-05: ./session → ./session.kv になる"
+          It "Then: [Normal] T-LIB-KPSP-05: ./session -> it is ./session.kv"
             When call kv_store_path "./session"
             The status should equal 0
             The output should equal "./session.kv"
           End
 
-          It "Then: [Normal] T-LIB-KPSP-06: /foo/bar/session.json → /foo/bar/session.kv になる"
+          It "Then: [Normal] T-LIB-KPSP-06: /foo/bar/session.json -> it is /foo/bar/session.kv"
             When call kv_store_path "/foo/bar/session.json"
             The status should equal 0
             The output should equal "/foo/bar/session.kv"
@@ -237,9 +237,9 @@ Describe "kv-store.lib.sh"
         End
       End
 
-      Describe "Given: Windows パス（バックスラッシュ区切り）"
-        Describe "When: kv_store_path を呼ぶ"
-          It "Then: [Normal] T-LIB-KPSP-07: foo\\bar\\session → foo/bar/session.kv になる"
+      Describe "Given: a Windows path (backslash separated)"
+        Describe "When: kv_store_path is called"
+          It "Then: [Normal] T-LIB-KPSP-07: foo\\bar\\session -> it is foo/bar/session.kv"
             When call kv_store_path 'foo\bar\session'
             The status should equal 0
             The output should equal "foo/bar/session.kv"
@@ -247,21 +247,21 @@ Describe "kv-store.lib.sh"
         End
       End
 
-      Describe "Given: エラーケース"
-        Describe "When: kv_store_path を呼ぶ"
-          It "Then: [Error] T-LIB-KPSP-08: /foo/bar/ は return 1 かつ Error: を出力する"
+      Describe "Given: error cases"
+        Describe "When: kv_store_path is called"
+          It "Then: [Error] T-LIB-KPSP-08: /foo/bar/ returns 1 and prints Error:"
             When call kv_store_path "/foo/bar/"
             The status should equal 1
             The stderr should include "Error:"
           End
 
-          It "Then: [Error] T-LIB-KPSP-09: 数字始まりのファイル名のみは return 1 かつ Error: を出力する"
+          It "Then: [Error] T-LIB-KPSP-09: a file name only starting with a digit returns 1 and prints Error:"
             When call kv_store_path "1invalid"
             The status should equal 1
             The stderr should include "Error:"
           End
 
-          It "Then: [Error] T-LIB-KPSP-10: 不正な basename を含むパスは return 1 かつ Error: を出力する"
+          It "Then: [Error] T-LIB-KPSP-10: a path with an invalid basename returns 1 and prints Error:"
             When call kv_store_path "/foo/bar/1invalid"
             The status should equal 1
             The stderr should include "Error:"
@@ -270,12 +270,12 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: DECKRD_LOCAL_DATA 未設定"
+    Describe "Given: DECKRD_LOCAL_DATA unset"
       Before "unset DECKRD_LOCAL_DATA"
 
-      Describe "Given: ファイル名のみ（ディレクトリなし）"
-        Describe "When: kv_store_path を呼ぶ"
-          It "Then: [Error] T-LIB-KPSP-11: return 1 かつ stderr に Error: を出力する"
+      Describe "Given: a file name only (no directory)"
+        Describe "When: kv_store_path is called"
+          It "Then: [Error] T-LIB-KPSP-11: returns 1 and prints Error: to stderr"
             When call kv_store_path "session"
             The status should equal 1
             The stderr should include "Error:"
@@ -283,9 +283,9 @@ Describe "kv-store.lib.sh"
         End
       End
 
-      Describe "Given: ディレクトリ付きパス"
-        Describe "When: kv_store_path を呼ぶ"
-          It "Then: [Normal] T-LIB-KPSP-12: DECKRD_LOCAL_DATA に依存しないため return 0 を返す"
+      Describe "Given: a path with a directory"
+        Describe "When: kv_store_path is called"
+          It "Then: [Normal] T-LIB-KPSP-12: returns 0 because it does not depend on DECKRD_LOCAL_DATA"
             When call kv_store_path "/foo/bar/session"
             The status should equal 0
             The output should equal "/foo/bar/session.kv"
@@ -296,21 +296,21 @@ Describe "kv-store.lib.sh"
   End
 
   Describe "T-LIB-KPNF: _kv_normalize_filename"
-    Describe "Given: 通常ファイル名（ドットなし/拡張子あり）"
-      Describe "When: _kv_normalize_filename を呼ぶ"
-        It "Then: [Normal] T-LIB-KPNF-01: 拡張子なしのファイル名はそのまま返る"
+    Describe "Given: normal file names (no leading dot / with extension)"
+      Describe "When: _kv_normalize_filename is called"
+        It "Then: [Normal] T-LIB-KPNF-01: a file name without an extension is returned as is"
           When call _kv_normalize_filename "session"
           The status should equal 0
           The output should equal "session"
         End
 
-        It "Then: [Normal] T-LIB-KPNF-02: .json 拡張子が除去される"
+        It "Then: [Normal] T-LIB-KPNF-02: the .json extension is removed"
           When call _kv_normalize_filename "kv.json"
           The status should equal 0
           The output should equal "kv"
         End
 
-        It "Then: [Normal] T-LIB-KPNF-03: 拡張子なしのファイル名 (name) はそのまま返る"
+        It "Then: [Normal] T-LIB-KPNF-03: a file name without an extension (name) is returned as is"
           When call _kv_normalize_filename "name"
           The status should equal 0
           The output should equal "name"
@@ -318,33 +318,33 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: エッジケース（複数ドット/ドット始まり）"
-      Describe "When: _kv_normalize_filename を呼ぶ"
-        It "Then: [Edge] T-LIB-KPNF-04: 複数ドットのファイル名は最後の拡張子のみ除去される"
+    Describe "Given: edge cases (multiple dots / leading dot)"
+      Describe "When: _kv_normalize_filename is called"
+        It "Then: [Edge] T-LIB-KPNF-04: for a file name with multiple dots, only the last extension is removed"
           When call _kv_normalize_filename "my.store.json"
           The status should equal 0
           The output should equal "my.store"
         End
 
-        It "Then: [Edge] T-LIB-KPNF-05: ドット始まりで拡張子なしはそのまま返る"
+        It "Then: [Edge] T-LIB-KPNF-05: a leading dot with no extension is returned as is"
           When call _kv_normalize_filename ".project"
           The status should equal 0
           The output should equal ".project"
         End
 
-        It "Then: [Edge] T-LIB-KPNF-06: ドット始まり + 拡張子は拡張子のみ除去される"
+        It "Then: [Edge] T-LIB-KPNF-06: a leading dot plus an extension has only the extension removed"
           When call _kv_normalize_filename ".project.json"
           The status should equal 0
           The output should equal ".project"
         End
 
-        It "Then: [Edge] T-LIB-KPNF-07: .env.json は .env になる"
+        It "Then: [Edge] T-LIB-KPNF-07: .env.json becomes .env"
           When call _kv_normalize_filename ".env.json"
           The status should equal 0
           The output should equal ".env"
         End
 
-        It "Then: [Edge] T-LIB-KPNF-08: .env 拡張子なしはそのまま返る"
+        It "Then: [Edge] T-LIB-KPNF-08: .env without an extension is returned as is"
           When call _kv_normalize_filename ".env"
           The status should equal 0
           The output should equal ".env"
@@ -352,27 +352,27 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: 連続ドットを含むファイル名"
-      Describe "When: _kv_normalize_filename を呼ぶ"
-        It "Then: [Edge] T-LIB-KPNF-09: a..json は連続ドットが正規化されて a になる"
+    Describe "Given: a file name with consecutive dots"
+      Describe "When: _kv_normalize_filename is called"
+        It "Then: [Edge] T-LIB-KPNF-09: a..json becomes a (consecutive dots are normalized)"
           When call _kv_normalize_filename "a..json"
           The status should equal 0
           The output should equal "a"
         End
 
-        It "Then: [Edge] T-LIB-KPNF-10: my..store..json は my.store になる"
+        It "Then: [Edge] T-LIB-KPNF-10: my..store..json becomes my.store"
           When call _kv_normalize_filename "my..store..json"
           The status should equal 0
           The output should equal "my.store"
         End
 
-        It "Then: [Edge] T-LIB-KPNF-11: ..project は .project になる"
+        It "Then: [Edge] T-LIB-KPNF-11: ..project becomes .project"
           When call _kv_normalize_filename "..project"
           The status should equal 0
           The output should equal ".project"
         End
 
-        It "Then: [Edge] T-LIB-KPNF-12: ...project.json は .project になる"
+        It "Then: [Edge] T-LIB-KPNF-12: ...project.json becomes .project"
           When call _kv_normalize_filename "...project.json"
           The status should equal 0
           The output should equal ".project"
@@ -380,21 +380,21 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: 数字を含む有効なファイル名"
-      Describe "When: _kv_normalize_filename を呼ぶ"
-        It "Then: [Normal] T-LIB-KPNF-13: アルファベット + 数字の名前はそのまま返る"
+    Describe "Given: a valid file name containing digits"
+      Describe "When: _kv_normalize_filename is called"
+        It "Then: [Normal] T-LIB-KPNF-13: a name of letters plus digits is returned as is"
           When call _kv_normalize_filename "session1"
           The status should equal 0
           The output should equal "session1"
         End
 
-        It "Then: [Normal] T-LIB-KPNF-14: prefix + アルファベット + 数字の名前はそのまま返る"
+        It "Then: [Normal] T-LIB-KPNF-14: a name of prefix plus letters plus digits is returned as is"
           When call _kv_normalize_filename ".v1"
           The status should equal 0
           The output should equal ".v1"
         End
 
-        It "Then: [Normal] T-LIB-KPNF-15: バージョン形式の名前はそのまま返る"
+        It "Then: [Normal] T-LIB-KPNF-15: a version-style name is returned as is"
           When call _kv_normalize_filename "v1.0"
           The status should equal 0
           The output should equal "v1"
@@ -402,51 +402,51 @@ Describe "kv-store.lib.sh"
       End
     End
 
-    Describe "Given: 不正なファイル名（バリデーションエラー）"
-      Describe "When: _kv_normalize_filename を呼ぶ"
-        It "Then: [Error] T-LIB-KPNF-16: 空文字は return 1 かつ stderr に Error: を出力する"
+    Describe "Given: invalid file names (validation error)"
+      Describe "When: _kv_normalize_filename is called"
+        It "Then: [Error] T-LIB-KPNF-16: an empty string returns 1 and prints Error: to stderr"
           When call _kv_normalize_filename ""
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPNF-17: スペースを含む名前は return 1 かつ stderr に Error: を出力する"
+        It "Then: [Error] T-LIB-KPNF-17: a name with spaces returns 1 and prints Error: to stderr"
           When call _kv_normalize_filename "my file"
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPNF-18: スラッシュを含む名前は return 1 かつ stderr に Error: を出力する"
+        It "Then: [Error] T-LIB-KPNF-18: a name with a slash returns 1 and prints Error: to stderr"
           When call _kv_normalize_filename "foo/bar"
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPNF-19: @ を含む名前は return 1 かつ stderr に Error: を出力する"
+        It "Then: [Error] T-LIB-KPNF-19: a name with @ returns 1 and prints Error: to stderr"
           When call _kv_normalize_filename "my@store"
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPNF-20: . のみの名前は return 1 かつ stderr に Error: を出力する"
+        It "Then: [Error] T-LIB-KPNF-20: a name of only . returns 1 and prints Error: to stderr"
           When call _kv_normalize_filename "."
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPNF-21: .. の名前は return 1 かつ stderr に Error: を出力する"
+        It "Then: [Error] T-LIB-KPNF-21: the name .. returns 1 and prints Error: to stderr"
           When call _kv_normalize_filename ".."
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPNF-22: __ の名前は return 1 かつ stderr に Error: を出力する"
+        It "Then: [Error] T-LIB-KPNF-22: the name __ returns 1 and prints Error: to stderr"
           When call _kv_normalize_filename "__"
           The status should equal 1
           The stderr should include "Error:"
         End
 
-        It "Then: [Error] T-LIB-KPNF-23: 数字始まりの名前は return 1 かつ stderr に Error: を出力する"
+        It "Then: [Error] T-LIB-KPNF-23: a name starting with a digit returns 1 and prints Error: to stderr"
           When call _kv_normalize_filename "1start"
           The status should equal 1
           The stderr should include "Error:"

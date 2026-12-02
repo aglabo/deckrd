@@ -19,14 +19,14 @@ SCRIPT="${_RUNTIME_LIBS_DIR}/bootstrap.lib.sh"
 
 # ---- T-LIB-BPRFI test data (internal helpers) ----
 
-# git 管理外の作業ディレクトリ。GIT_CEILING_DIRECTORIES に SHELLSPEC_TMPBASE を
-# 渡すので、一時領域がリポジトリの内外どちらにあっても git は失敗する
+# Working directory outside git. SHELLSPEC_TMPBASE is passed in GIT_CEILING_DIRECTORIES,
+# so git fails whether the temp area is inside or outside the repository
 _BPRFI_NOGIT_DIR="${SHELLSPEC_TMPBASE}/bprfi-nogit"
 
-# スペースを含む git 管理外の作業ディレクトリ (値が分割されないことを確かめる)
+# Working directory outside git, with a space in the path (checks the value is not split)
 _BPRFI_SPACE_DIR="${SHELLSPEC_TMPBASE}/bprfi no git"
 
-# git を除いた PATH で dirname まで消えたときに、dirname へのリンクだけを置く場所
+# Where to put only a link to dirname when dirname is also gone from the PATH without git
 _BPRFI_SHIM_DIR="${SHELLSPEC_TMPBASE}/bprfi-shim"
 
 # _bprfi_setup - Create the working directories used by T-LIB-BPRFI
@@ -74,36 +74,36 @@ _bprfi_git_reachable() {
 Describe "bootstrap.lib.sh"
 
   # ------------------------------------------------------------------ #
-  #  PROJECT_ROOT: git 自動検出                                         #
+  #  PROJECT_ROOT: git auto-detection                                  #
   # ------------------------------------------------------------------ #
-  Describe "T-LIB-BPRGI: PROJECT_ROOT: git 自動検出"
+  Describe "T-LIB-BPRGI: PROJECT_ROOT: git auto-detection"
 
-    It "[Normal] T-LIB-BPRGI-01: 未設定 → git rev-parse --show-toplevel と一致する"
+    It "[Normal] T-LIB-BPRGI-01: unset -> matches git rev-parse --show-toplevel"
       expected="$(git rev-parse --show-toplevel 2>/dev/null)"
       When run bash -c "unset PROJECT_ROOT; . \"$SCRIPT\" && echo \"\$PROJECT_ROOT\""
       The status should equal 0
       The output should equal "$expected"
     End
 
-    It "[Normal] T-LIB-BPRGI-02: 未設定 → PROJECT_ROOT が空でない"
+    It "[Normal] T-LIB-BPRGI-02: unset -> PROJECT_ROOT is not empty"
       When run bash -c "unset PROJECT_ROOT; . \"$SCRIPT\" && echo \"\$PROJECT_ROOT\""
       The status should equal 0
       The output should not equal ""
     End
 
-    It "[Normal] T-LIB-BPRGI-03: 未設定 → PROJECT_ROOT が実際のディレクトリである"
+    It "[Normal] T-LIB-BPRGI-03: unset -> PROJECT_ROOT is a real directory"
       When run bash -c "unset PROJECT_ROOT; . \"$SCRIPT\" && [[ -d \"\$PROJECT_ROOT\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Edge] T-LIB-BPRGI-04: 空文字設定 → 自動検出で上書きされる"
+    It "[Edge] T-LIB-BPRGI-04: empty string -> overwritten by auto-detection"
       When run bash -c "export PROJECT_ROOT=''; . \"$SCRIPT\" && echo \"\$PROJECT_ROOT\""
       The status should equal 0
       The output should not equal ""
     End
 
-    It "[Edge] T-LIB-BPRGI-05: 空文字設定 → 上書き後は実際のディレクトリになる"
+    It "[Edge] T-LIB-BPRGI-05: empty string -> a real directory after overwrite"
       When run bash -c "export PROJECT_ROOT=''; . \"$SCRIPT\" && [[ -d \"\$PROJECT_ROOT\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
@@ -111,13 +111,13 @@ Describe "bootstrap.lib.sh"
   End
 
   # ------------------------------------------------------------------ #
-  #  PROJECT_ROOT: カレントディレクトリ fallback (git 使用不可)        #
+  #  PROJECT_ROOT: current directory fallback (git unavailable)        #
   # ------------------------------------------------------------------ #
-  Describe "T-LIB-BPRFI: PROJECT_ROOT: カレントディレクトリ fallback"
+  Describe "T-LIB-BPRFI: PROJECT_ROOT: current directory fallback"
 
     BeforeAll '_bprfi_setup'
 
-    It "[Normal] T-LIB-BPRFI-01: git 管理外のディレクトリ → PROJECT_ROOT はカレントディレクトリ"
+    It "[Normal] T-LIB-BPRFI-01: outside git -> PROJECT_ROOT is the current directory"
       When run bash -c "
         cd \"${_BPRFI_NOGIT_DIR}\" || exit 1
         export GIT_CEILING_DIRECTORIES=\"${SHELLSPEC_TMPBASE}\"
@@ -128,8 +128,8 @@ Describe "bootstrap.lib.sh"
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BPRFI-02: git が PATH にない → PROJECT_ROOT はカレントディレクトリ"
-      Skip if "git を PATH から除けない" _bprfi_git_reachable
+    It "[Normal] T-LIB-BPRFI-02: git not in PATH -> PROJECT_ROOT is the current directory"
+      Skip if "git cannot be removed from PATH" _bprfi_git_reachable
       nogit_path="$(_bprfi_path_without_git)"
       When run bash -c "
         export PATH=\"${nogit_path}\"
@@ -141,7 +141,7 @@ Describe "bootstrap.lib.sh"
       The output should equal "ok"
     End
 
-    It "[Error] T-LIB-BPRFI-03: git 管理外 → git のエラーを出さず status 0"
+    It "[Error] T-LIB-BPRFI-03: outside git -> no git error, status 0"
       When run bash -c "
         cd \"${_BPRFI_NOGIT_DIR}\" || exit 1
         export GIT_CEILING_DIRECTORIES=\"${SHELLSPEC_TMPBASE}\"
@@ -152,7 +152,7 @@ Describe "bootstrap.lib.sh"
       The stderr should equal ""
     End
 
-    It "[Edge] T-LIB-BPRFI-04: スペースを含む git 管理外ディレクトリ → PROJECT_ROOT はそのパス"
+    It "[Edge] T-LIB-BPRFI-04: directory with spaces outside git -> PROJECT_ROOT is that path"
       When run bash -c "
         cd \"${_BPRFI_SPACE_DIR}\" || exit 1
         export GIT_CEILING_DIRECTORIES=\"${SHELLSPEC_TMPBASE}\"
@@ -163,7 +163,7 @@ Describe "bootstrap.lib.sh"
       The output should equal "ok"
     End
 
-    It "[Edge] T-LIB-BPRFI-05: git 管理外で PROJECT_ROOT が空文字 → カレントディレクトリで上書き"
+    It "[Edge] T-LIB-BPRFI-05: outside git with empty PROJECT_ROOT -> overwritten with the current directory"
       When run bash -c "
         cd \"${_BPRFI_NOGIT_DIR}\" || exit 1
         export GIT_CEILING_DIRECTORIES=\"${SHELLSPEC_TMPBASE}\"
@@ -176,59 +176,59 @@ Describe "bootstrap.lib.sh"
   End
 
   # ------------------------------------------------------------------ #
-  #  冪等性: 2回 source                                                 #
+  #  Idempotency: source twice                                         #
   # ------------------------------------------------------------------ #
-  Describe "T-LIB-BIDM2I: 冪等性: 2回 source"
+  Describe "T-LIB-BIDM2I: Idempotency: source twice"
 
-    It "[Normal] T-LIB-BIDM2I-01: 2回 source → PROJECT_ROOT が変化しない"
+    It "[Normal] T-LIB-BIDM2I-01: source twice -> PROJECT_ROOT does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$PROJECT_ROOT\" && . \"$SCRIPT\" && [[ \"\$PROJECT_ROOT\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDM2I-02: 2回 source → DECKRD_ROOT が変化しない"
+    It "[Normal] T-LIB-BIDM2I-02: source twice -> DECKRD_ROOT does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$DECKRD_ROOT\" && . \"$SCRIPT\" && [[ \"\$DECKRD_ROOT\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDM2I-03: 2回 source → DECKRD_SCRIPTS_DIR が変化しない"
+    It "[Normal] T-LIB-BIDM2I-03: source twice -> DECKRD_SCRIPTS_DIR does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$DECKRD_SCRIPTS_DIR\" && . \"$SCRIPT\" && [[ \"\$DECKRD_SCRIPTS_DIR\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDM2I-04: 2回 source → DECKRD_LIB_DIR が変化しない"
+    It "[Normal] T-LIB-BIDM2I-04: source twice -> DECKRD_LIB_DIR does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$DECKRD_LIB_DIR\" && . \"$SCRIPT\" && [[ \"\$DECKRD_LIB_DIR\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDM2I-05: 2回 source → DECKRD_DATA_DIR が変化しない"
+    It "[Normal] T-LIB-BIDM2I-05: source twice -> DECKRD_DATA_DIR does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$DECKRD_DATA_DIR\" && . \"$SCRIPT\" && [[ \"\$DECKRD_DATA_DIR\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDM2I-06: 2回 source → DECKRD_LOCAL_DATA が変化しない"
+    It "[Normal] T-LIB-BIDM2I-06: source twice -> DECKRD_LOCAL_DATA does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$DECKRD_LOCAL_DATA\" && . \"$SCRIPT\" && [[ \"\$DECKRD_LOCAL_DATA\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDM2I-07: 2回 source → DECKRD_DOCS_DIR が変化しない"
+    It "[Normal] T-LIB-BIDM2I-07: source twice -> DECKRD_DOCS_DIR does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$DECKRD_DOCS_DIR\" && . \"$SCRIPT\" && [[ \"\$DECKRD_DOCS_DIR\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDM2I-08: 2回 source → SYMBOL が変化しない"
+    It "[Normal] T-LIB-BIDM2I-08: source twice -> SYMBOL does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$SYMBOL\" && . \"$SCRIPT\" && [[ \"\$SYMBOL\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BIDM2I-09: 2回 source → _BOOTSTRAP_LOADED が変化しない"
+    It "[Normal] T-LIB-BIDM2I-09: source twice -> _BOOTSTRAP_LOADED does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$_BOOTSTRAP_LOADED\" && . \"$SCRIPT\" && [[ \"\$_BOOTSTRAP_LOADED\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
@@ -236,23 +236,23 @@ Describe "bootstrap.lib.sh"
   End
 
   # ------------------------------------------------------------------ #
-  #  冪等性: 3回 source                                                 #
+  #  Idempotency: source three times                                   #
   # ------------------------------------------------------------------ #
-  Describe "T-LIB-BIDM3I: 冪等性: 3回 source"
+  Describe "T-LIB-BIDM3I: Idempotency: source three times"
 
-    It "[Edge] T-LIB-BIDM3I-01: 3回 source → DECKRD_ROOT が変化しない"
+    It "[Edge] T-LIB-BIDM3I-01: source three times -> DECKRD_ROOT does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$DECKRD_ROOT\" && . \"$SCRIPT\" && . \"$SCRIPT\" && [[ \"\$DECKRD_ROOT\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Edge] T-LIB-BIDM3I-02: 3回 source → PROJECT_ROOT が変化しない"
+    It "[Edge] T-LIB-BIDM3I-02: source three times -> PROJECT_ROOT does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$PROJECT_ROOT\" && . \"$SCRIPT\" && . \"$SCRIPT\" && [[ \"\$PROJECT_ROOT\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Edge] T-LIB-BIDM3I-03: 3回 source → ステータス 0 で終了する"
+    It "[Edge] T-LIB-BIDM3I-03: source three times -> exits with status 0"
       When run bash -c ". \"$SCRIPT\" && . \"$SCRIPT\" && . \"$SCRIPT\" && echo ok"
       The status should equal 0
       The output should equal "ok"

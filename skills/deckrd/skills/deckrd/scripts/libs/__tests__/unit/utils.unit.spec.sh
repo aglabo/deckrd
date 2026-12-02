@@ -101,8 +101,8 @@ Describe "utils.lib.sh"
 
   Describe "T-LIB-UJR: jq_read"
 
-    Describe "When: 正常系"
-      It "Then: [Normal] T-LIB-UJR-01-01: CR を含む出力が LF のみに正規化される"
+    Describe "When: normal cases"
+      It "Then: [Normal] T-LIB-UJR-01-01: output with CR is normalized to LF only"
         jqexe="$(_utils_spec_fake_jq crlf "printf 'a\r\nb\r\n'")"
         When call jq_read .
         The status should equal 0
@@ -110,7 +110,7 @@ Describe "utils.lib.sh"
 b"
       End
 
-      It "Then: [Normal] T-LIB-UJR-01-02: CR を含まない出力はそのまま通る"
+      It "Then: [Normal] T-LIB-UJR-01-02: output without CR passes through as is"
         jqexe="$(_utils_spec_fake_jq lf "printf 'a\nb\n'")"
         When call jq_read .
         The status should equal 0
@@ -119,14 +119,14 @@ b"
       End
     End
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-UJR-02-01: jq が非ゼロ終了すると同じ終了コードを返す"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-UJR-02-01: when jq exits non-zero, the same exit code is returned"
         jqexe="$(_utils_spec_fake_jq fail3 'exit 3')"
         When call jq_read .
         The status should equal 3
       End
 
-      It "Then: [Error] T-LIB-UJR-02-02: 呼び出し元が pipefail 未設定でも非ゼロを返す"
+      It "Then: [Error] T-LIB-UJR-02-02: returns non-zero even if the caller has not set pipefail"
         set +o pipefail
         jqexe="$(_utils_spec_fake_jq fail5 'exit 5')"
         When call jq_read .
@@ -134,8 +134,8 @@ b"
       End
     End
 
-    Describe "When: エッジケース"
-      It "Then: [Edge] T-LIB-UJR-03-01: 呼び出し元の pipefail 設定を変えない"
+    Describe "When: edge cases"
+      It "Then: [Edge] T-LIB-UJR-03-01: does not change the caller's pipefail setting"
         set +o pipefail
         jqexe="$(_utils_spec_fake_jq ok "printf 'ok\n'")"
         jq_read . >/dev/null
@@ -152,7 +152,7 @@ b"
   # and strip a trailing `/` (the root `/` is kept).
   Describe "T-LIB-NDP: normalize_dir_path"
 
-    Describe "When: 正常系"
+    Describe "When: normal cases"
       Parameters
         'a\b\c' 'a/b/c'
         '/tmp/x/' '/tmp/x'
@@ -163,15 +163,15 @@ b"
         '//server//share///x/' '//server/share/x'
       End
 
-      It "Then: [Normal] T-LIB-NDP-01-01: $1 は $2 に正規化される"
+      It "Then: [Normal] T-LIB-NDP-01-01: $1 is normalized to $2"
         When call normalize_dir_path "$1"
         The status should equal 0
         The output should equal "$2"
       End
     End
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-NDP-02-01: 引数なしでも空行を出力し status 0 で終わる"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-NDP-02-01: prints an empty line and exits with status 0 even without arguments"
         # nounset makes a bare `$1` reference fail, so the missing-argument guard is exercised
         Set 'nounset:on'
         When call normalize_dir_path
@@ -181,7 +181,7 @@ b"
       End
     End
 
-    Describe "When: エッジケース"
+    Describe "When: edge cases"
       Parameters
         '/' '/'
         '//' '/'
@@ -190,7 +190,7 @@ b"
         '' ''
       End
 
-      It "Then: [Edge] T-LIB-NDP-03-01: $1 は $2 に正規化される"
+      It "Then: [Edge] T-LIB-NDP-03-01: $1 is normalized to $2"
         When call normalize_dir_path "$1"
         The status should equal 0
         The output should equal "$2"
@@ -204,21 +204,21 @@ b"
   # whole string with pure parameter expansion.
   Describe "T-LIB-SSF: strip_suffix"
 
-    Describe "When: 正常系"
+    Describe "When: normal cases"
       Parameters
         'rules/.gitignore.org' '.org' 'rules/.gitignore'
         'a.md' '.org' 'a.md'
       End
 
-      It "Then: [Normal] T-LIB-SSF-01-01: $1 から $2 を除くと $3 になる"
+      It "Then: [Normal] T-LIB-SSF-01-01: removing $2 from $1 gives $3"
         When call strip_suffix "$1" "$2"
         The status should equal 0
         The output should equal "$3"
       End
     End
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-SSF-02-01: 空の suffix は何も除去せず status 0 で終わる"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-SSF-02-01: an empty suffix removes nothing and exits with status 0"
         When call strip_suffix 'a.md' ''
         The status should equal 0
         The output should equal "a.md"
@@ -226,7 +226,7 @@ b"
       End
     End
 
-    Describe "When: エッジケース"
+    Describe "When: edge cases"
       Parameters
         'rules.org/a.md' '.org' 'rules.org/a.md'
         'a.org.org' '.org' 'a.org'
@@ -235,7 +235,7 @@ b"
         '' '.org' ''
       End
 
-      It "Then: [Edge] T-LIB-SSF-03-01: $1 から $2 を除くと $3 になる"
+      It "Then: [Edge] T-LIB-SSF-03-01: removing $2 from $1 gives $3"
         When call strip_suffix "$1" "$2"
         The status should equal 0
         The output should equal "$3"
@@ -249,8 +249,8 @@ b"
   # replace the target with mv -f, leaving the target intact on failure.
   Describe "T-LIB-WJF: write_json_file"
 
-    Describe "When: 正常系"
-      It "Then: [Normal] T-LIB-WJF-01-01: 別入力 (-n) の出力で既存 target の内容が置き換わる"
+    Describe "When: normal cases"
+      It "Then: [Normal] T-LIB-WJF-01-01: the existing target content is replaced by the output of a separate input (-n)"
         _utils_spec_make_target '{"a":1}'
         When call write_json_file "$target" -c -n '{"b":2}'
         The status should equal 0
@@ -258,7 +258,7 @@ b"
         The result of function _utils_spec_tmp_leftovers should equal ""
       End
 
-      It "Then: [Normal] T-LIB-WJF-01-02: target 自身を入力にしても読み込み後に置き換わる"
+      It "Then: [Normal] T-LIB-WJF-01-02: even when target itself is the input, it is replaced after reading"
         _utils_spec_make_target '{"a":1}'
         # shellcheck disable=SC2016  # $x is a jq variable
         When call write_json_file "$target" -c --arg x 1 '.x = $x' "$target"
@@ -267,7 +267,7 @@ b"
         The result of function _utils_spec_tmp_leftovers should equal ""
       End
 
-      It "Then: [Normal] T-LIB-WJF-01-03: 同じディレクトリに mktemp \"\${target}.tmp.XXXXXX\" で作った tmp を mv -f で target に置き換える"
+      It "Then: [Normal] T-LIB-WJF-01-03: a tmp made in the same directory by mktemp \"\${target}.tmp.XXXXXX\" replaces target via mv -f"
         _utils_spec_make_target '{"a":1}'
         mktemp_args="${_UTILS_SPEC_TMPDIR}/mktemp.args"
         mktemp_out="${_UTILS_SPEC_TMPDIR}/mktemp.out"
@@ -297,8 +297,8 @@ b"
       End
     End
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-WJF-02-01: 不正なフィルタで jq_read が失敗すると 1 を返し target を保ち tmp を残さない"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-WJF-02-01: when jq_read fails on an invalid filter, returns 1, keeps target, and leaves no tmp"
         _utils_spec_make_target '{"a":1}'
         When call write_json_file "$target" -c '.[' "$target"
         The status should equal 1
@@ -307,7 +307,7 @@ b"
         The stderr should be present
       End
 
-      It "Then: [Error] T-LIB-WJF-02-02: mv が失敗すると 1 を返し target を保ち tmp を残さず、自身は何も出力しない"
+      It "Then: [Error] T-LIB-WJF-02-02: when mv fails, returns 1, keeps target, leaves no tmp, and prints nothing itself"
         _utils_spec_make_target '{"a":1}'
         # shellcheck disable=SC2329  # shadows the external mv for this example
         mv() { return 1; }
@@ -318,7 +318,7 @@ b"
         The stderr should equal ""
       End
 
-      It "Then: [Error] T-LIB-WJF-02-03: target が既存ディレクトリのとき 1 を返し、ディレクトリの中身を変えず tmp を残さない"
+      It "Then: [Error] T-LIB-WJF-02-03: when target is an existing directory, returns 1, leaves the directory content unchanged, and leaves no tmp"
         _utils_spec_make_dir_target
         printf 'x\n' >"$target/keep.txt"
         When call write_json_file "$target" -c -n '{"b":2}'
@@ -329,7 +329,7 @@ b"
         The stderr should equal ""
       End
 
-      It "Then: [Error] T-LIB-WJF-02-04: target が既存ディレクトリのとき jq_read を呼ばず tmp も作らない"
+      It "Then: [Error] T-LIB-WJF-02-04: when target is an existing directory, does not call jq_read and creates no tmp"
         _utils_spec_make_dir_target
         called="${_UTILS_SPEC_TMPDIR}/jq.called"
         # spy jq: records the call, then runs the real jq
@@ -340,7 +340,7 @@ b"
         The result of function _utils_spec_tmp_leftovers should equal ""
       End
 
-      It "Then: [Error] T-LIB-WJF-02-05: mktemp が失敗すると 1 を返し、jq_read を呼ばず target を保ち tmp を残さない"
+      It "Then: [Error] T-LIB-WJF-02-05: when mktemp fails, returns 1, does not call jq_read, keeps target, and leaves no tmp"
         _utils_spec_make_target '{"a":1}'
         called="${_UTILS_SPEC_TMPDIR}/jq.called"
         # spy jq: records the call, then runs the real jq
@@ -356,8 +356,8 @@ b"
       End
     End
 
-    Describe "When: エッジケース"
-      It "Then: [Edge] T-LIB-WJF-03-01: target 自身が不正な JSON かつ入力のとき 1 を返し target を切り詰めない"
+    Describe "When: edge cases"
+      It "Then: [Edge] T-LIB-WJF-03-01: when target itself is invalid JSON and is the input, returns 1 and does not truncate target"
         _utils_spec_make_target 'not json'
         When call write_json_file "$target" -c '.x = 1' "$target"
         The status should equal 1
@@ -366,7 +366,7 @@ b"
         The stderr should be present
       End
 
-      It "Then: [Edge] T-LIB-WJF-03-02: target が存在しない場合は新規作成される"
+      It "Then: [Edge] T-LIB-WJF-03-02: when target does not exist, it is created"
         target="${_UTILS_SPEC_TMPDIR}/new.json"
         When call write_json_file "$target" -c -n '{"k":"v"}'
         The status should equal 0
@@ -374,8 +374,8 @@ b"
         The result of function _utils_spec_tmp_leftovers should equal ""
       End
 
-      It "Then: [Edge] T-LIB-WJF-03-03: target がディレクトリへのシンボリックリンクのとき 1 を返し、リンク先の中身を変えず tmp を残さない"
-        Skip if "シンボリックリンクを作れない" _utils_spec_cannot_symlink
+      It "Then: [Edge] T-LIB-WJF-03-03: when target is a symlink to a directory, returns 1, leaves the link destination content unchanged, and leaves no tmp"
+        Skip if "symlinks cannot be created" _utils_spec_cannot_symlink
         realdir="${_UTILS_SPEC_TMPDIR}/realdir"
         target="${_UTILS_SPEC_TMPDIR}/link.json"
         mkdir "$realdir"
@@ -390,7 +390,7 @@ b"
         The stderr should equal ""
       End
 
-      It "Then: [Edge] T-LIB-WJF-03-04: target の親ディレクトリが存在しないとき mktemp が失敗し 1 を返し、何も作らない"
+      It "Then: [Edge] T-LIB-WJF-03-04: when the parent directory of target does not exist, mktemp fails, returns 1, and creates nothing"
         target="${_UTILS_SPEC_TMPDIR}/missing/new.json"
         When call write_json_file "$target" -c -n '{"k":"v"}'
         The status should equal 1

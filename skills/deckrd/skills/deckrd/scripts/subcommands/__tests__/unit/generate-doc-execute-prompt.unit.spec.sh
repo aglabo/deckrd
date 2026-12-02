@@ -24,14 +24,14 @@ Describe "generate-doc.sh ai-runner.sh integration"
   After "teardown_deckrd_tmpdir"
 
   Describe "T-SUB-LD: ai-runner.sh loading"
-    Describe "When: generate-doc.sh を source する"
-      It "Then: [Normal] T-SUB-LD-01: run_ai 関数が存在する"
+    Describe "When: generate-doc.sh is sourced"
+      It "Then: [Normal] T-SUB-LD-01: the run_ai function exists"
         When call type run_ai
         The status should equal 0
         The output should include "run_ai"
       End
 
-      It "Then: [Normal] T-SUB-LD-02: validate_ai_model は ai-runner.sh 版（空引数でエラー出力）"
+      It "Then: [Normal] T-SUB-LD-02: validate_ai_model is the ai-runner.sh version (errors on empty argument)"
         When call validate_ai_model ""
         The status should equal 1
         The stderr should include "Error:"
@@ -39,10 +39,10 @@ Describe "generate-doc.sh ai-runner.sh integration"
     End
   End
 
-  Describe "T-SUB-VAM: validate_ai_model (ai-runner.sh 版)"
+  Describe "T-SUB-VAM: validate_ai_model (ai-runner.sh version)"
 
-    Describe "Given: 有効なモデル識別子"
-      Describe "When: validate_ai_model を呼ぶ"
+    Describe "Given: a valid model identifier"
+      Describe "When: validate_ai_model is called"
         Parameters
           "sonnet"              "sonnet"
           "claude-3-opus"       "claude-3-opus"
@@ -53,7 +53,7 @@ Describe "generate-doc.sh ai-runner.sh integration"
           "opencode/big-pickle" "opencode/big-pickle"
         End
 
-        It "Then: [Normal] T-SUB-VAM-01: $1 → exit 0、stdout に $2 を返す"
+        It "Then: [Normal] T-SUB-VAM-01: $1 -> exit 0, stdout returns $2"
           When call validate_ai_model "$1"
           The status should equal 0
           The output should equal "$2"
@@ -61,8 +61,8 @@ Describe "generate-doc.sh ai-runner.sh integration"
       End
     End
 
-    Describe "Given: 独自版では通っていた不正なモデル識別子"
-      Describe "When: validate_ai_model を呼ぶ"
+    Describe "Given: an invalid model identifier that the old custom version accepted"
+      Describe "When: validate_ai_model is called"
         Parameters
           "12345"
           "unknown-provider/model"
@@ -70,7 +70,7 @@ Describe "generate-doc.sh ai-runner.sh integration"
           "openai/"
         End
 
-        It "Then: [Error] T-SUB-VAM-02: $1 → exit 1、stderr に Error: を含む"
+        It "Then: [Error] T-SUB-VAM-02: $1 -> exit 1, stderr contains Error:"
           When call validate_ai_model "$1"
           The status should equal 1
           The stderr should include "Error:"
@@ -80,7 +80,7 @@ Describe "generate-doc.sh ai-runner.sh integration"
 
   End
 
-  Describe "T-SUB-EP: execute_prompt (run_ai 呼び出し確認)"
+  Describe "T-SUB-EP: execute_prompt (run_ai call check)"
 
     setup_execute_prompt_tmpdir() {
       setup_deckrd_tmpdir
@@ -93,9 +93,9 @@ Describe "generate-doc.sh ai-runner.sh integration"
     Before "setup_execute_prompt_tmpdir"
     After "teardown_deckrd_tmpdir"
 
-    Describe "When: run_ai をモックして execute_prompt を呼ぶ"
+    Describe "When: execute_prompt is called with run_ai mocked"
       ##
-      # @description execute_prompt が参照する ai_model を設定する
+      # @description Sets the ai_model that execute_prompt reads
       _setup_ai_model() {
         config_init ""
         config_set "ai_model" "sonnet"
@@ -104,8 +104,8 @@ Describe "generate-doc.sh ai-runner.sh integration"
       Before "_setup_ai_model"
 
       ##
-      # @description run_ai のモック。受け取ったモデル名と引数の個数を stdout へ出す
-      # @stdout MOCK_RUN_AI_CALLED:model=<model> と MOCK_RUN_AI_ARGC:<引数の個数>
+      # @description Mock of run_ai. Prints the received model name and argument count to stdout
+      # @stdout MOCK_RUN_AI_CALLED:model=<model> and MOCK_RUN_AI_ARGC:<argument count>
       run_ai() {
         cat >/dev/null
         echo "MOCK_RUN_AI_CALLED:model=$1"
@@ -113,7 +113,7 @@ Describe "generate-doc.sh ai-runner.sh integration"
         return 0
       }
 
-      It "Then: [Normal] T-SUB-EP-01: run_ai が ai_model で呼ばれる"
+      It "Then: [Normal] T-SUB-EP-01: run_ai is called with ai_model"
         When call execute_prompt \
           "${DECKRD_TMPDIR}/assets/prompts/requirements.prompt.md" \
           "${DECKRD_TMPDIR}/assets/templates/requirements.template.md" \
@@ -122,13 +122,13 @@ Describe "generate-doc.sh ai-runner.sh integration"
         The output should include "MOCK_RUN_AI_CALLED:model=sonnet"
       End
 
-      It "Then: [Normal] T-SUB-EP-02: run_ai にタイムアウトの位置引数を渡さない"
+      It "Then: [Normal] T-SUB-EP-02: no positional timeout argument is passed to run_ai"
         When call execute_prompt \
           "${DECKRD_TMPDIR}/assets/prompts/requirements.prompt.md" \
           "${DECKRD_TMPDIR}/assets/templates/requirements.template.md" \
           "ja" ""
         The status should equal 0
-        # 行全体で突き合わせる。部分一致だと ARGC:10 のような別の個数でも通ってしまう
+        # Match the whole line. A partial match would also pass for another count such as ARGC:10
         The line 2 of output should equal "MOCK_RUN_AI_ARGC:1"
       End
     End

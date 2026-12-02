@@ -22,14 +22,14 @@ Describe "T-SUB-GPF: generate-doc.sh get_prompt_file"
   Before "setup_deckrd_tmpdir"
   After "teardown_deckrd_tmpdir"
 
-  Describe "Given: @<keyword> 形式の引数"
-    Describe "When: get_prompt_file を呼ぶ"
+  Describe "Given: an argument of the form @<keyword>"
+    Describe "When: get_prompt_file is called"
       Parameters
         "@req" "requirements"
         "@requirements" "requirements"
       End
 
-      It "Then: [Normal] T-SUB-GPF-01: $1 → exit 0、stdout に $2 のみ返す"
+      It "Then: [Normal] T-SUB-GPF-01: $1 -> exit 0, stdout returns only $2"
         When call get_prompt_file "$1"
         The output should equal "$2"
         The stderr should be blank
@@ -38,9 +38,9 @@ Describe "T-SUB-GPF: generate-doc.sh get_prompt_file"
     End
   End
 
-  Describe "Given: @ で始まらない引数"
-    Describe "When: get_prompt_file を呼ぶ"
-      It "Then: [Error] T-SUB-GPF-02: requirements → exit 1、stderr にエラーを出し stdout は空"
+  Describe "Given: an argument that does not start with @"
+    Describe "When: get_prompt_file is called"
+      It "Then: [Error] T-SUB-GPF-02: requirements -> exit 1, stderr has an error and stdout is empty"
         When call get_prompt_file 'requirements'
         The output should be blank
         The stderr should include 'Error: argument must start with @'
@@ -49,9 +49,9 @@ Describe "T-SUB-GPF: generate-doc.sh get_prompt_file"
     End
   End
 
-  Describe "Given: @ で始まるが未対応の doc-type"
-    Describe "When: get_prompt_file を呼ぶ"
-      It "Then: [Error] T-SUB-GPF-03: @bogus → exit 1、stderr にエラーを出し stdout は空"
+  Describe "Given: an argument that starts with @ but has an unsupported doc-type"
+    Describe "When: get_prompt_file is called"
+      It "Then: [Error] T-SUB-GPF-03: @bogus -> exit 1, stderr has an error and stdout is empty"
         When call get_prompt_file '@bogus'
         The output should be blank
         The stderr should include 'Error: unknown doc-type: bogus'

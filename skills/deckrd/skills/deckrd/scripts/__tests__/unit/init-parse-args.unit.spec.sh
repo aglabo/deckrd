@@ -82,7 +82,7 @@ _main_with_options_then_defaults() {
 Describe "T-CLI-PA: init.sh: main argument parsing"
   Before "_load_script_with_dumper"
 
-  Describe "When: 正常系"
+  Describe "When: normal cases"
     It "[Normal] T-CLI-PA-01: main myapp webapp -> positionals set, every option at its default, nothing marked"
       When run main myapp webapp
       The status should equal 0
@@ -155,7 +155,7 @@ Describe "T-CLI-PA: init.sh: main argument parsing"
     End
   End
 
-  Describe "When: 異常系"
+  Describe "When: error cases"
     It "[Error] T-CLI-PA-10: --unknown -> exit 1, library error reported, Usage shown"
       When run main myapp webapp --unknown
       The status should equal 1
@@ -185,7 +185,7 @@ Describe "T-CLI-PA: init.sh: main argument parsing"
     End
   End
 
-  Describe "When: エッジケース"
+  Describe "When: edge cases"
     It "[Edge] T-CLI-PA-33: --lang bash -> lang=bash kept as is (bash to shell applies to prog only)"
       When run main myapp webapp --lang bash
       The status should equal 0
@@ -224,7 +224,7 @@ End
 Describe "T-CLI-STR: init.sh: structure after the args.lib.sh migration"
   Before "_load_script_with_dumper"
 
-  Describe "When: 正常系"
+  Describe "When: normal cases"
     It "[Normal] T-CLI-STR-01: after sourcing init.sh -> library API defined and parse_args is the library's"
       When call declare -F args_init args_value args_flag args_positional parse_args
       The status should equal 0
@@ -233,7 +233,7 @@ Describe "T-CLI-STR: init.sh: structure after the args.lib.sh migration"
     End
   End
 
-  Describe "When: 異常系"
+  Describe "When: error cases"
     It "[Error] T-CLI-STR-02: after sourcing init.sh -> the removed local parser helpers are undefined"
       When call declare -F _require_option_value _set_prog_option _set_lang_option _normalize_prog_option
       The status should equal 1
@@ -241,7 +241,7 @@ Describe "T-CLI-STR: init.sh: structure after the args.lib.sh migration"
     End
   End
 
-  Describe "When: エッジケース"
+  Describe "When: edge cases"
     It "[Edge] T-CLI-STR-03: unset OPTIONS; init_vars -> OPTIONS stays undeclared (args_init owns it)"
       _init_vars_without_options() {
         unset OPTIONS

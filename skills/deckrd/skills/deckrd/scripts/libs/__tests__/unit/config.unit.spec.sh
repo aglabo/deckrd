@@ -19,31 +19,31 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 . "${DECKRD_LIB_DIR}/config.lib.sh"
 
 # ============================================================================
-# 内部ヘルパー
+# Internal helpers
 # ============================================================================
 
-# 関数
+# Functions
 
-# _write_session_json - 標準入力の内容を ${DECKRD_LOCAL}/session.json に書き出す
+# _write_session_json - write standard input to ${DECKRD_LOCAL}/session.json
 #
-# 各フィクスチャ共通の書き出し処理。中身だけがケースごとに変わるので、
-# 置き場所とディレクトリ作成をここに 1 箇所だけ持つ。
+# Write step shared by all fixtures. Only the content varies per case, so
+# the location and directory creation live in this one place.
 #
-# 前提: setup_deckrd_tmpdir が DECKRD_LOCAL を export していること
+# Precondition: setup_deckrd_tmpdir exports DECKRD_LOCAL
 #
-# @stdin session.json として書き出す JSON テキスト
+# @stdin JSON text to write as session.json
 # @return 0 always
 _write_session_json() {
   mkdir -p "$DECKRD_LOCAL"
   cat >"${DECKRD_LOCAL}/session.json"
 }
 
-# _write_session_json_minimal - deckrd が読む 3 キーだけを持つ session.json を書き出す
+# _write_session_json_minimal - write a session.json with only the 3 keys deckrd reads
 #
-# active / ai_model / lang の反映だけを検査するための最小形式。
-# active は 1 階層 (my-project) とし、deckrd_base の連結結果を短く保つ。
+# Minimal form for checking only that active / ai_model / lang are applied.
+# active is one level (my-project) to keep the deckrd_base result short.
 #
-# 前提: setup_deckrd_tmpdir が DECKRD_LOCAL を export していること
+# Precondition: setup_deckrd_tmpdir exports DECKRD_LOCAL
 #
 # @return 0 always
 _write_session_json_minimal() {
@@ -56,12 +56,12 @@ _write_session_json_minimal() {
 JSON
 }
 
-# _write_session_json_broken - JSON として閉じていない session.json を書き出す
+# _write_session_json_broken - write a session.json that is not closed as JSON
 #
-# 途中で切れた書き込みや手による編集ミスを模す。config_init が壊れた入力を
-# 既定値で素通りさせないことを検査する。
+# Simulates a truncated write or a manual editing mistake. Checks that config_init does not
+# pass broken input through silently with defaults.
 #
-# 前提: setup_deckrd_tmpdir が DECKRD_LOCAL を export していること
+# Precondition: setup_deckrd_tmpdir exports DECKRD_LOCAL
 #
 # @return 0 always
 _write_session_json_broken() {
@@ -72,24 +72,24 @@ _write_session_json_broken() {
 JSON
 }
 
-# _write_session_json_empty - 0 バイトの session.json を書き出す
+# _write_session_json_empty - write a 0-byte session.json
 #
-# 書き込みが始まる前に中断された状態を模す。空入力を妥当な JSON と見なす判定は
-# 存在するため、この入力が既定値のまま無言で素通りしないことを検査する。
+# Simulates an interruption before writing began. Some checks treat empty input as valid JSON,
+# so this checks that this input does not pass silently with defaults.
 #
-# 前提: setup_deckrd_tmpdir が DECKRD_LOCAL を export していること
+# Precondition: setup_deckrd_tmpdir exports DECKRD_LOCAL
 #
 # @return 0 always
 _write_session_json_empty() {
   _write_session_json </dev/null
 }
 
-# _write_session_json_array - トップレベルが配列の session.json を書き出す
+# _write_session_json_array - write a session.json whose top level is an array
 #
-# JSON としては妥当だがオブジェクトではない入力を模す。値の取得が生の jq エラー
-# (Cannot index array with string) を stderr に漏らさないことを検査する。
+# Simulates input that is valid JSON but not an object. Checks that value lookup does not leak the raw jq error
+# (Cannot index array with string) to stderr.
 #
-# 前提: setup_deckrd_tmpdir が DECKRD_LOCAL を export していること
+# Precondition: setup_deckrd_tmpdir exports DECKRD_LOCAL
 #
 # @return 0 always
 _write_session_json_array() {
@@ -98,12 +98,12 @@ _write_session_json_array() {
 JSON
 }
 
-# _write_session_json_null_active - active が null の session.json を書き出す
+# _write_session_json_null_active - write a session.json whose active is null
 #
-# init.sh の init_session がアクティブモジュール未設定のまま書き出した状態を模す。
-# JSON の null が空文字として扱われ、deckrd_base が組み立てられないことを検査する。
+# Simulates the state init_session in init.sh writes with no active module set.
+# Checks that JSON null is treated as an empty string and deckrd_base is not built.
 #
-# 前提: setup_deckrd_tmpdir が DECKRD_LOCAL を export していること
+# Precondition: setup_deckrd_tmpdir exports DECKRD_LOCAL
 #
 # @return 0 always
 _write_session_json_null_active() {
@@ -116,13 +116,13 @@ _write_session_json_null_active() {
 JSON
 }
 
-# _write_session_json_real - 実運用形式の session.json を書き出す
+# _write_session_json_real - write a session.json in the real-world format
 #
-# deckrd が実際に保存する形を再現する。ネストした modules と created_at /
-# updated_at を含み、active は <namespace>/<module> の 2 階層とする。
-# これにより deckrd_base が階層を保ったまま解決されることを検査できる。
+# Reproduces the shape deckrd actually saves. Includes nested modules and created_at /
+# updated_at, and active is two levels, <namespace>/<module>.
+# This lets us check that deckrd_base is resolved with its levels preserved.
 #
-# 前提: setup_deckrd_tmpdir が DECKRD_LOCAL を export していること
+# Precondition: setup_deckrd_tmpdir exports DECKRD_LOCAL
 #
 # @return 0 always
 _write_session_json_real() {
@@ -145,26 +145,26 @@ JSON
 
 Describe "config.sh"
   Describe "T-LIB-CLD: config.sh loading"
-    Describe "When: スクリプトを読み込む"
-      It "Then: [Normal] T-LIB-CLD-01: config_init 関数が存在する"
+    Describe "When: the script is loaded"
+      It "Then: [Normal] T-LIB-CLD-01: the config_init function exists"
         When call type config_init
         The status should equal 0
         The output should include "config_init"
       End
 
-      It "Then: [Normal] T-LIB-CLD-02: config_get 関数が存在する"
+      It "Then: [Normal] T-LIB-CLD-02: the config_get function exists"
         When call type config_get
         The status should equal 0
         The output should include "config_get"
       End
 
-      It "Then: [Normal] T-LIB-CLD-03: config_set 関数が存在する"
+      It "Then: [Normal] T-LIB-CLD-03: the config_set function exists"
         When call type config_set
         The status should equal 0
         The output should include "config_set"
       End
 
-      It "Then: [Normal] T-LIB-CLD-04: config_all 関数が存在する"
+      It "Then: [Normal] T-LIB-CLD-04: the config_all function exists"
         When call type config_all
         The status should equal 0
         The output should include "config_all"
@@ -173,33 +173,33 @@ Describe "config.sh"
   End
 
   Describe "T-LIB-CGS: config_get / config_set"
-    Describe "Given: config_init 済みの状態"
+    Describe "Given: config_init has been run"
       Before "config_init"
 
-      Describe "When: config_get を呼ぶ"
-        It "Then: [Normal] T-LIB-CGS-01: セットした値が返る"
+      Describe "When: config_get is called"
+        It "Then: [Normal] T-LIB-CGS-01: returns the value that was set"
           config_set "lang" "ja"
           When call config_get "lang"
           The status should equal 0
           The output should equal "ja"
         End
 
-        It "Then: [Error] T-LIB-CGS-02: スキーマ外のキーはエラーになる"
+        It "Then: [Error] T-LIB-CGS-02: a key outside the schema is an error"
           When call config_get "no_such_key"
           The status should equal 1
           The stderr should include "not in schema"
         End
       End
 
-      Describe "When: config_set を呼ぶ"
-        It "Then: [Normal] T-LIB-CGS-03: スキーマ内キーに値をセットできる"
+      Describe "When: config_set is called"
+        It "Then: [Normal] T-LIB-CGS-03: can set a value for a key in the schema"
           config_set "lang" "en"
           When call config_get "lang"
           The status should equal 0
           The output should equal "en"
         End
 
-        It "Then: [Normal] T-LIB-CGS-04: 既存キーを上書きできる"
+        It "Then: [Normal] T-LIB-CGS-04: can overwrite an existing key"
           config_set "lang" "first"
           config_set "lang" "second"
           When call config_get "lang"
@@ -207,14 +207,14 @@ Describe "config.sh"
           The output should equal "second"
         End
 
-        It "Then: [Normal] T-LIB-CGS-05: 空文字をセットできる"
+        It "Then: [Normal] T-LIB-CGS-05: can set an empty string"
           config_set "doc_type" ""
           When call config_get "doc_type"
           The status should equal 0
           The output should equal ""
         End
 
-        It "Then: [Error] T-LIB-CGS-06: スキーマ外のキーはエラーになる"
+        It "Then: [Error] T-LIB-CGS-06: a key outside the schema is an error"
           When call config_set "no_such_key" "val"
           The status should equal 1
           The stderr should include "not in schema"
@@ -224,17 +224,17 @@ Describe "config.sh"
   End
 
   Describe "T-LIB-CALL: config_all"
-    Describe "Given: CONFIG に複数のキーがセットされた状態"
+    Describe "Given: several keys are set in CONFIG"
       Before "config_init; config_set 'ai_model' 'sonnet'; config_set 'lang' 'ja'"
 
-      Describe "When: config_all を呼ぶ"
-        It "Then: [Normal] T-LIB-CALL-01: ai_model=sonnet が出力に含まれる"
+      Describe "When: config_all is called"
+        It "Then: [Normal] T-LIB-CALL-01: ai_model=sonnet is in the output"
           When call config_all
           The status should equal 0
           The output should include "ai_model=sonnet"
         End
 
-        It "Then: [Normal] T-LIB-CALL-02: lang=ja が出力に含まれる"
+        It "Then: [Normal] T-LIB-CALL-02: lang=ja is in the output"
           When call config_all
           The status should equal 0
           The output should include "lang=ja"
@@ -244,32 +244,32 @@ Describe "config.sh"
   End
 
   Describe "T-LIB-CINI: config_init"
-    Describe "Given: セッションファイルなし（引数省略）"
+    Describe "Given: no session file (argument omitted)"
       Before "CONFIG=()"
 
-      Describe "When: config_init を引数なしで呼ぶ"
-        It "Then: [Normal] T-LIB-CINI-01: ai_model のデフォルト値が sonnet になる"
+      Describe "When: config_init is called with no arguments"
+        It "Then: [Normal] T-LIB-CINI-01: the default of ai_model is sonnet"
           config_init
           When call config_get "ai_model"
           The status should equal 0
           The output should equal "sonnet"
         End
 
-        It "Then: [Normal] T-LIB-CINI-02: lang のデフォルト値が system になる"
+        It "Then: [Normal] T-LIB-CINI-02: the default of lang is system"
           config_init
           When call config_get "lang"
           The status should equal 0
           The output should equal "system"
         End
 
-        It "Then: [Normal] T-LIB-CINI-03: doc_type のデフォルト値が空文字になる"
+        It "Then: [Normal] T-LIB-CINI-03: the default of doc_type is an empty string"
           config_init
           When call config_get "doc_type"
           The status should equal 0
           The output should equal ""
         End
 
-        It "Then: [Normal] T-LIB-CINI-04: prompt_mode のデフォルト値が 0 になる"
+        It "Then: [Normal] T-LIB-CINI-04: the default of prompt_mode is 0"
           config_init
           When call config_get "prompt_mode"
           The status should equal 0
@@ -278,12 +278,12 @@ Describe "config.sh"
       End
     End
 
-    Describe "Given: 実セッション形式の session.json が存在する"
+    Describe "Given: a session.json in the real session format exists"
       Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
       After "teardown_deckrd_tmpdir"
 
-      Describe "When: 正常系"
-        It "Then: [Normal] T-LIB-CINI-08: modules/created_at/updated_at を含む実形式 JSON でも active が読める"
+      Describe "When: normal cases"
+        It "Then: [Normal] T-LIB-CINI-08: active can be read even from real-format JSON with modules/created_at/updated_at"
           _write_session_json_real
           config_init "${DECKRD_LOCAL}/session.json"
           When call config_get "deckrd_base"
@@ -291,7 +291,7 @@ Describe "config.sh"
           The output should equal "${DECKRD_DOCS_DIR}/my-ns/my-mod"
         End
 
-        It "Then: [Normal] T-LIB-CINI-05: セッションの ai_model が CONFIG に読み込まれる"
+        It "Then: [Normal] T-LIB-CINI-05: ai_model of the session is loaded into CONFIG"
           _write_session_json_minimal
           config_init "${DECKRD_LOCAL}/session.json"
           When call config_get "ai_model"
@@ -299,7 +299,7 @@ Describe "config.sh"
           The output should equal "opus"
         End
 
-        It "Then: [Normal] T-LIB-CINI-06: セッションの lang が CONFIG に読み込まれる"
+        It "Then: [Normal] T-LIB-CINI-06: lang of the session is loaded into CONFIG"
           _write_session_json_minimal
           config_init "${DECKRD_LOCAL}/session.json"
           When call config_get "lang"
@@ -307,7 +307,7 @@ Describe "config.sh"
           The output should equal "ja"
         End
 
-        It "Then: [Normal] T-LIB-CINI-07: セッションの active から deckrd_base が計算される"
+        It "Then: [Normal] T-LIB-CINI-07: deckrd_base is computed from active of the session"
           _write_session_json_minimal
           config_init "${DECKRD_LOCAL}/session.json"
           When call config_get "deckrd_base"
@@ -317,26 +317,26 @@ Describe "config.sh"
       End
     End
 
-    Describe "Given: JSON オブジェクトとして読めない session.json が存在する"
+    Describe "Given: a session.json that cannot be read as a JSON object exists"
       Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
       After "teardown_deckrd_tmpdir"
 
-      Describe "When: 異常系"
-        It "Then: [Error] T-LIB-CINI-09: 壊れた JSON は status 1 で報告する"
+      Describe "When: error cases"
+        It "Then: [Error] T-LIB-CINI-09: broken JSON is reported with status 1"
           _write_session_json_broken
           When call config_init "${DECKRD_LOCAL}/session.json"
           The status should equal 1
           The stderr should include "Error: config_init:"
         End
 
-        It "Then: [Error] T-LIB-CINI-12: 0 バイトのセッションファイルは status 1 で報告する"
+        It "Then: [Error] T-LIB-CINI-12: a 0-byte session file is reported with status 1"
           _write_session_json_empty
           When call config_init "${DECKRD_LOCAL}/session.json"
           The status should equal 1
           The stderr should include "Error: config_init:"
         End
 
-        It "Then: [Error] T-LIB-CINI-13: オブジェクトでない JSON は status 1 で報告し生の jq エラーを漏らさない"
+        It "Then: [Error] T-LIB-CINI-13: JSON that is not an object is reported with status 1 without leaking the raw jq error"
           _write_session_json_array
           When call config_init "${DECKRD_LOCAL}/session.json"
           The status should equal 1
@@ -346,19 +346,19 @@ Describe "config.sh"
       End
     End
 
-    Describe "Given: session.json は正常だが jq も jaq も利用できない"
+    Describe "Given: session.json is valid but neither jq nor jaq is available"
       Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=(); export jqexe='deckrd-no-such-jq'"
       After "unset jqexe; teardown_deckrd_tmpdir"
 
-      Describe "When: 異常系"
-        It "Then: [Error] T-LIB-CINI-14: jq インタプリタ不在は探した名前を挙げて status 1 で報告する"
+      Describe "When: error cases"
+        It "Then: [Error] T-LIB-CINI-14: a missing jq interpreter is reported with status 1, naming the names searched"
           _write_session_json_minimal
           When call config_init "${DECKRD_LOCAL}/session.json"
           The status should equal 1
           The stderr should include "deckrd-no-such-jq"
         End
 
-        It "Then: [Error] T-LIB-CINI-15: jq インタプリタ不在を session.json の形状不正として報告しない"
+        It "Then: [Error] T-LIB-CINI-15: a missing jq interpreter is not reported as an invalid session.json shape"
           _write_session_json_minimal
           When call config_init "${DECKRD_LOCAL}/session.json"
           The status should equal 1
@@ -367,12 +367,12 @@ Describe "config.sh"
       End
     End
 
-    Describe "Given: session.json がまだ作成されていない"
+    Describe "Given: session.json has not been created yet"
       Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
       After "teardown_deckrd_tmpdir"
 
-      Describe "When: エッジケース"
-        It "Then: [Edge] T-LIB-CINI-10: セッションファイル不在は既定値のまま静かに成功する"
+      Describe "When: edge cases"
+        It "Then: [Edge] T-LIB-CINI-10: a missing session file succeeds quietly with defaults"
           When call config_init "${DECKRD_LOCAL}/session.json"
           The status should equal 0
           The stderr should equal ""
@@ -381,12 +381,12 @@ Describe "config.sh"
       End
     End
 
-    Describe "Given: active が null の session.json が存在する"
+    Describe "Given: a session.json whose active is null exists"
       Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
       After "teardown_deckrd_tmpdir"
 
-      Describe "When: エッジケース"
-        It "Then: [Edge] T-LIB-CINI-11: active が null なら deckrd_base を設定しない"
+      Describe "When: edge cases"
+        It "Then: [Edge] T-LIB-CINI-11: deckrd_base is not set when active is null"
           _write_session_json_null_active
           config_init "${DECKRD_LOCAL}/session.json"
           When call config_get "deckrd_base"

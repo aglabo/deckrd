@@ -2,10 +2,10 @@
 # ai-runner-stdout-contract.unit.spec.sh - ShellSpec tests for the stdout contract of run_ai
 #
 # Unit test design:
-#   - run_ai の 5 つのエラー経路が stdout へ何も書かないことだけを確かめるので unit が正しい階層である。
-#     実 AI CLI は起こさず、経路ごとに必要な前提（PATH / CLI モック / timeout モック）だけを最小限に置く。
-#   - stdout は完全一致で比べる。部分一致にすると空文字が常に含まれると判定され、契約を守れない。
-#   - エラーの通知は終了ステータスと stderr のメッセージだけが担う。stdout は応答本文専用である。
+#   - unit is the right layer: only that the 5 error paths of run_ai write nothing to stdout is verified.
+#     No real AI CLI is started; only the minimum premises each path needs (PATH / CLI mock / timeout mock) are set up.
+#   - stdout is compared by exact match. A partial match always counts the empty string as included, so the contract is not protected.
+#   - Error notification is carried only by the exit status and the stderr message. stdout is for the response body only.
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -16,7 +16,7 @@
 # cspell:words RASC sonnet
 
 # ============================================================================
-# テスト基盤
+# Test infrastructure
 # ============================================================================
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
@@ -26,47 +26,47 @@ unset _RUNTIME_BOOTSTRAP
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 # ============================================================================
-# テスト対象
+# Test target
 # ============================================================================
 
 # shellcheck source=../../ai-runner.lib.sh
 . "${DECKRD_LIB_DIR}/ai-runner.lib.sh"
 
 # ============================================================================
-# 内部ヘルパー
+# Internal helpers
 # ============================================================================
 
-# 定数
+# Constants
 
-# _EMPTY_STDOUT - エラー経路で stdout に許される唯一の値。契約そのものを表す。
-# `The output` は ShellSpec が末尾改行を落とすため「無出力」と「空行 1 行」を区別できない。
-# 契約を厳密に固定するので、比較は `The entire output` で行う
+# _EMPTY_STDOUT - the only value allowed on stdout in the error paths. It represents the contract itself.
+# ShellSpec drops the trailing newline in `The output`, so it cannot tell "no output" from "one empty line".
+# The contract is fixed strictly, so compare with `The entire output`
 _EMPTY_STDOUT=''
 
-# _EXIT_INVALID_MODEL - モデルの検証に失敗したときの終了ステータス
+# _EXIT_INVALID_MODEL - exit status when model validation fails
 _EXIT_INVALID_MODEL='1'
 
-# _EXIT_CLI_NOT_FOUND - CLI が見つからないときの終了ステータス
+# _EXIT_CLI_NOT_FOUND - exit status when the CLI is not found
 _EXIT_CLI_NOT_FOUND='2'
 
-# _EXIT_EMPTY_RESPONSE - CLI が exit 0 を返したのに応答が空だったときの終了ステータス
+# _EXIT_EMPTY_RESPONSE - exit status when the CLI returned exit 0 but the response was empty
 _EXIT_EMPTY_RESPONSE='4'
 
-# _EXIT_TIMEOUT - timeout(1) が制限時間の超過を伝えるときの終了ステータス
+# _EXIT_TIMEOUT - exit status when timeout(1) reports that the time limit was exceeded
 _EXIT_TIMEOUT='124'
 
-# _UNKNOWN_MODEL - resolve_ai_cli の case が拾わないモデル識別子。CLI 解決の手前で弾かれる
+# _UNKNOWN_MODEL - model identifier that the case of resolve_ai_cli does not pick up. Rejected before CLI resolution
 _UNKNOWN_MODEL='no-such-model'
 
-# _UNSUPPORTED_MODEL - CLI は copilot に解決できるが _build_ai_command が組み立てを断るモデル識別子
+# _UNSUPPORTED_MODEL - model identifier whose CLI resolves to copilot but _build_ai_command refuses to build
 _UNSUPPORTED_MODEL='github/unknown-model'
 
-# 関数
+# Functions
 
-# _arrange_no_cli - PATH を退避して /nonexistent に差し替え、command -v が CLI を見つけられない前提を作る
+# _arrange_no_cli - move PATH away and replace it with /nonexistent, so command -v cannot find the CLI
 #
-# resolve_ai_cli はシェル関数なので PATH を外してもモデルは解決でき、
-# 失敗する場所を command -v のガードだけに絞れる。
+# resolve_ai_cli is a shell function, so the model still resolves without PATH, and
+# the failure point is narrowed to the command -v guard only.
 #
 # @return 0 always
 _arrange_no_cli() {
@@ -75,7 +75,7 @@ _arrange_no_cli() {
   PATH=/nonexistent
 }
 
-# _restore_path - _arrange_no_cli が退避した PATH を戻し、退避先の変数を消す
+# _restore_path - restore the PATH that _arrange_no_cli moved away and remove the variable holding it
 #
 # @return 0 always
 _restore_path() {
@@ -84,24 +84,24 @@ _restore_path() {
 }
 
 # ============================================================================
-# テスト本体
+# Test body
 # ============================================================================
 
-# ai-runner.lib.sh の run_ai がエラー経路で stdout へ何も書かないことの確認。
-# run_ai の stdout は「AI の応答本文」という 1 つの意味だけを運ぶ経路であり、
-# 失敗の理由と重さは終了ステータスと stderr のメッセージだけが伝える。
-Describe "T-LIB-RASC: ai-runner.lib.sh run_ai の stdout 契約"
+# Confirms that run_ai of ai-runner.lib.sh writes nothing to stdout in the error paths.
+# The stdout of run_ai is a path that carries a single meaning, "the AI response body";
+# the reason and severity of a failure are conveyed only by the exit status and the stderr message.
+Describe "T-LIB-RASC: ai-runner.lib.sh run_ai stdout contract"
 
-  # この分類グループのケースのうち、stdin を与えずに run_ai を直接呼んでいるものは、
-  # 「stdin ガードが既存の検証より後にある」という不変条件の回帰ネットでもある。
-  # ガードより手前で止まるからこそ stdin を渡さずに済んでいるのであり、揃えるつもりで
-  # run_ai_piped へ移し替えてはならない。移すとガードを検証の前へ動かす変異が
-  # どのケースも PASS のまま通り、順序の保護だけが静かに消える。
-  # run_ai_piped を使っているケースが 1 つだけあるのは、そのケースが CLI 起動まで
-  # 到達することを前提にしているためである。
-  Describe "Given: モデル引数が空である"
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-RASC-01: モデル引数が空でも stdout には何も残らない"
+  # Among the cases of this group, those that call run_ai directly without giving stdin
+  # are also the regression net for the invariant "the stdin guard comes after the existing validation".
+  # They can omit stdin because they stop before the guard; do not move them to
+  # run_ai_piped just to make them uniform. If moved, a mutation that moves the guard before validation
+  # would pass every case, and only the protection of the order would silently disappear.
+  # Only one case uses run_ai_piped, because that case
+  # assumes it reaches the CLI start.
+  Describe "Given: the model argument is empty"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-RASC-01: nothing is left on stdout even if the model argument is empty"
         When call run_ai ""
         The status should equal "$_EXIT_INVALID_MODEL"
         The entire output should equal "$_EMPTY_STDOUT"
@@ -110,9 +110,9 @@ Describe "T-LIB-RASC: ai-runner.lib.sh run_ai の stdout 契約"
     End
   End
 
-  Describe "Given: resolve_ai_cli が解決できないモデルを渡す"
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-RASC-02: 未知モデルでも stdout には何も残らない"
+  Describe "Given: a model that resolve_ai_cli cannot resolve is passed"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-RASC-02: nothing is left on stdout even for an unknown model"
         When call run_ai "$_UNKNOWN_MODEL"
         The status should equal "$_EXIT_INVALID_MODEL"
         The entire output should equal "$_EMPTY_STDOUT"
@@ -121,15 +121,15 @@ Describe "T-LIB-RASC: ai-runner.lib.sh run_ai の stdout 契約"
     End
   End
 
-  Describe "Given: CLI は解決できるが _build_ai_command が失敗するモデルを渡す"
+  Describe "Given: a model whose CLI resolves but _build_ai_command fails is passed"
 
-    # copilot - run_ai の command -v ガードを満たすための CLI モック。_build_ai_command の手前で止まるので呼ばれない
+    # copilot - CLI mock to satisfy the command -v guard of run_ai. Not called, because it stops before _build_ai_command
     copilot() {
       return 0
     }
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-RASC-04: 非対応モデルでも stdout には何も残らない"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-RASC-04: nothing is left on stdout even for an unsupported model"
         When call run_ai "$_UNSUPPORTED_MODEL"
         The status should equal "$_EXIT_INVALID_MODEL"
         The entire output should equal "$_EMPTY_STDOUT"
@@ -138,12 +138,12 @@ Describe "T-LIB-RASC: ai-runner.lib.sh run_ai の stdout 契約"
     End
   End
 
-  Describe "Given: CLI が PATH 上に存在しない"
+  Describe "Given: the CLI is not on the PATH"
     Before "_arrange_no_cli"
     After "_restore_path"
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-RASC-03: CLI が見つからなくても stdout には何も残らない"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-RASC-03: nothing is left on stdout even if the CLI is not found"
         When call run_ai "sonnet"
         The status should equal "$_EXIT_CLI_NOT_FOUND"
         The entire output should equal "$_EMPTY_STDOUT"
@@ -152,15 +152,15 @@ Describe "T-LIB-RASC: ai-runner.lib.sh run_ai の stdout 契約"
     End
   End
 
-  Describe "Given: CLI の実行がタイムアウトする"
+  Describe "Given: the CLI run times out"
 
-    # timeout - timeout(1) を差し替えるモック。本文もノイズも出さず制限時間の超過だけを伝える。
-    # run_ai は stdin の読み取りも timeout 配下で行うため、読み取り側（cat）は実物へ素通しし、
-    # 超過を伝えるのは CLI 起動側の呼び出しだけにする。両方で超過させると、
-    # 読み取りの超過経路に吸われて CLI 実行の超過を確かめられなくなる。
-    # ShellSpec は Describe ごとに評価するので、後続の Describe が同名で別のモックを
-    # 置いてもこの定義はこのグループ内で生きている。SC2329 はその再定義を
-    # 「一度も呼ばれない」と読むので、ここだけ黙らせる
+    # timeout - mock replacing timeout(1). Writes neither body nor noise and only reports that the time limit was exceeded.
+    # run_ai also reads stdin under timeout, so the read side (cat) passes through to the real one,
+    # and only the call that starts the CLI reports the excess. If both exceeded,
+    # the excess would be absorbed by the read path and the CLI run excess could not be checked.
+    # ShellSpec evaluates each Describe, so even if a later Describe places a different mock
+    # of the same name, this definition stays alive within this group. SC2329 reads that redefinition as
+    # "never called", so it is silenced only here
     # shellcheck disable=SC2329
     timeout() {
       shift
@@ -172,13 +172,13 @@ Describe "T-LIB-RASC: ai-runner.lib.sh run_ai の stdout 契約"
       return "$_EXIT_TIMEOUT"
     }
 
-    # claude - run_ai の command -v ガードを満たすための CLI モック。timeout モックが起動しないので呼ばれない
+    # claude - CLI mock to satisfy the command -v guard of run_ai. Not called, because the timeout mock does not start it
     claude() {
       return 0
     }
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-RASC-05: タイムアウトしても stdout には何も残らない"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-RASC-05: nothing is left on stdout even on timeout"
         When call run_ai_piped "sonnet"
         The status should equal "$_EXIT_TIMEOUT"
         The entire output should equal "$_EMPTY_STDOUT"
@@ -187,24 +187,24 @@ Describe "T-LIB-RASC: ai-runner.lib.sh run_ai の stdout 契約"
     End
   End
 
-  Describe "Given: CLI が exit 0 を返しながら応答を返さない"
+  Describe "Given: the CLI exits 0 but returns no response"
 
-    # timeout - timeout(1) を差し替えるモック。制限時間は判定せず素通しで実行する。
-    # 実物の timeout(1) は外部コマンドしか起動できず、シェル関数で差し替えた CLI へは
-    # 届かない。この経路は CLI の終了ステータスと stdout を見るので、素通しが要る
+    # timeout - mock replacing timeout(1). Does not judge the time limit and runs through as is.
+    # The real timeout(1) can start only external commands and does not reach a CLI replaced by
+    # a shell function. This path looks at the CLI exit status and stdout, so pass-through is needed
     timeout() {
       shift
       "$@"
     }
 
-    # codex - 起動拒否を exit 0 + 空 stdout で伝える CLI モック。
-    # codex-cli 0.157 系が `Not inside a trusted directory ...` を返すときの形である
+    # codex - CLI mock that reports a refusal to start as exit 0 + empty stdout.
+    # This is the form codex-cli 0.157 takes when it returns `Not inside a trusted directory ...`
     codex() {
       return 0
     }
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-LIB-RASC-06: 応答が空でも stdout には何も残らない"
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-RASC-06: nothing is left on stdout even if the response is empty"
         When call run_ai_piped "gpt-4o"
         The status should equal "$_EXIT_EMPTY_RESPONSE"
         The entire output should equal "$_EMPTY_STDOUT"

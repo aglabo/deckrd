@@ -191,7 +191,7 @@ Describe "T-CLI-WPJ: init.sh: write_project"
   After "_teardown_project"
 
   # Successful creation and regeneration of .project.json
-  Describe "When: 正常系"
+  Describe "When: normal cases"
     It "[Normal] T-CLI-WPJ-01: new file -> exact keys, option values, created_at == updated_at (ISO), no tmp left"
       When call write_project
       The status should equal 0
@@ -236,7 +236,7 @@ Describe "T-CLI-WPJ: init.sh: write_project"
   End
 
   # Unusual existing files and values
-  Describe "When: エッジケース"
+  Describe "When: edge cases"
     It "[Edge] T-CLI-WPJ-05: existing JSON without created_at -> created_at set to updated_at (not empty)"
       _write_project_fixture "$_PROJECT_NO_CREATED_AT"
       When call write_project
@@ -274,7 +274,7 @@ Describe "T-CLI-WPJ: init.sh: write_project"
   End
 
   # Write failures (new and existing .project.json)
-  Describe "When: 異常系"
+  Describe "When: error cases"
     It "[Error] T-CLI-WPJ-08: new file, jq fails on the write -> 1, Error:, no 'Project written', no file, no tmp left"
       _mock_jq_read_fail_on "-n"
       When call write_project

@@ -7,7 +7,7 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 
-# cspell:words Unsets cksum
+# cspell:words cksum
 
 # shellcheck disable=SC1090
 
@@ -25,7 +25,7 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 # ---- internal helpers ----
 
-# 定数
+# Constants
 
 # _E2E_OVERRIDE_VARS - Path overrides that would redirect the scripts away from PROJECT_ROOT
 #
@@ -78,11 +78,11 @@ _DECOY_OVERRIDES=(
   DECKRD_SCRIPTS_DIR=/nonexistent/decoy/scripts
 )
 
-# 関数
+# Functions
 
 # _setup_e2e_project - Create an empty non-git project directory and point PROJECT_ROOT at it
 #
-# Unsets every _E2E_OVERRIDE_VARS entry so that the scripts derive all paths from PROJECT_ROOT.
+# Clears every _E2E_OVERRIDE_VARS entry so that the scripts derive all paths from PROJECT_ROOT.
 # The previous PROJECT_ROOT is saved for _teardown_e2e_project.
 #
 # @set E2E_PROJECT_DIR The created project directory
@@ -97,7 +97,7 @@ _setup_e2e_project() {
 
 # _teardown_e2e_project - Remove the project directory and undo _setup_e2e_project
 #
-# Restores the saved PROJECT_ROOT (or unsets it when there was none) and unsets every
+# Restores the saved PROJECT_ROOT (or clears it when there was none) and clears every
 # _E2E_OVERRIDE_VARS entry again, so no e2e path leaks into later examples.
 _teardown_e2e_project() {
   [[ -n "${E2E_PROJECT_DIR:-}" && -d "$E2E_PROJECT_DIR" ]] && rm -rf "$E2E_PROJECT_DIR"
@@ -267,7 +267,7 @@ _e2e_symlink_unsupported() {
 # Copies the real inits/ into a new temp directory, exports INITS_DIR at the copy, and links
 # `docs/.deckrd/rules` to the copy's `docs/rules`, so a self-deploy can only damage the copy
 # (never the repository's asset tree). Fails instead of falling back to a copy when no link
-# is created. Runs after _setup_e2e_project, which unsets INITS_DIR.
+# is created. Runs after _setup_e2e_project, which clears INITS_DIR.
 #
 # @set _E2E_ASSET_COPY_DIR The temp directory holding the asset copy
 # @set INITS_DIR Exported as `${_E2E_ASSET_COPY_DIR}/inits`
@@ -344,7 +344,7 @@ Describe "init.sh / update.sh asset deploy (e2e)"
     Before "_setup_e2e_project"
     After "_teardown_e2e_project"
 
-    Describe "When: 正常系"
+    Describe "When: normal cases"
       It "[Normal] T-CLI-DEPE-01: Should: fail git rev-parse inside PROJECT_ROOT (not a git repository)"
         When run git -C "$PROJECT_ROOT" rev-parse --show-toplevel
         The status should be failure
@@ -456,7 +456,7 @@ Describe "init.sh / update.sh asset deploy (e2e)"
       End
     End
 
-    Describe "When: エッジケース"
+    Describe "When: edge cases"
       Describe "Given: a project initialized by init.sh"
         Before "_init_project"
 
@@ -498,7 +498,7 @@ Describe "init.sh / update.sh asset deploy (e2e)"
       End
     End
 
-    Describe "When: 異常系"
+    Describe "When: error cases"
       It "[Error] T-CLI-DEPE-10: Should: exit 1 with session not found when update.sh runs before init"
         When run _run_in_project "$UPDATE_SCRIPT" --update
         The status should equal 1

@@ -179,7 +179,7 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     It "[Normal] T-CLI-MAINI-55: Should: create every ASSET_TARGETS destination directory"
       # Runs init.sh, then checks each dest of the shared asset target list.
       # Prints the first missing dest so a failure names it.
-      _init_and_check_asset_dests() {
+      _init_and_check_asset_destinations() {
         bash "$SCRIPT" myapp webapp 2>/dev/null || return 1
         # shellcheck disable=SC1091
         . "${DECKRD_LIB_DIR}/asset-diff.lib.sh"
@@ -193,7 +193,7 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
           }
         done
       }
-      When call _init_and_check_asset_dests
+      When call _init_and_check_asset_destinations
       The status should be success
       The output should be blank
     End
@@ -234,7 +234,7 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
       The contents of file "${DECKRD_LOCAL_DATA}/.gitignore" should include "*kv"
     End
 
-    It "[Normal] T-CLI-MAINI-11: .gitignore が fixture と一致"
+    It "[Normal] T-CLI-MAINI-11: .gitignore matches the fixture"
       When run bash "$SCRIPT" myapp webapp
       The status should equal 0
       The stderr should include "Init complete"

@@ -2,15 +2,15 @@
 # generate-doc-resolve-doc-paths.unit.spec.sh - ShellSpec tests for resolve_doc_paths in generate-doc.sh
 #
 # Unit test design:
-#   - DECKRD_ASSETS_DIR は bootstrap.lib.sh が解決した実値をそのまま使う。
-#     スペック側で設定してはならない。フィクスチャで上書きすると、
-#     generate-doc.sh 側の解決不良を素通りさせてしまう。
-#   - 期待値は検査対象と独立したオラクルから組む。ヘルパの ASSETS_DIR は
-#     SHELLSPEC_PROJECT_ROOT から導出され bootstrap を経由しないため、
-#     これを期待値に使う。DECKRD_ASSETS_DIR から期待値を組むと、
-#     「存在するが誤ったパス」を検出できない自己参照になる。
-#   - T-SUB-GDAV は generate-doc.sh のソーステキストを静的に検査し、
-#     削除済みの自前定義と抑止ディレクティブが復活したら失敗させる。
+#   - DECKRD_ASSETS_DIR uses the real value resolved by bootstrap.lib.sh as is.
+#     The spec must not set it. Overriding it with a fixture would
+#     let a resolution failure in generate-doc.sh slip through.
+#   - Expected values are built from an oracle independent of the code under test. The helper's ASSETS_DIR
+#     is derived from SHELLSPEC_PROJECT_ROOT and does not go through bootstrap,
+#     so it is used for expectations. Building them from DECKRD_ASSETS_DIR
+#     would be self-referential and could not detect an "existing but wrong path".
+#   - T-SUB-GDAV statically inspects the source text of generate-doc.sh
+#     and fails if the removed own definition or the suppress directive comes back.
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -29,19 +29,19 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 . "${SUBCOMMANDS_DIR}/generate-doc.sh"
 
 # ============================================================================
-# 内部ヘルパー
+# Internal helpers
 # ============================================================================
 
-# 関数
+# Functions
 
-# _all_lines_are_existing_files - stdin の各行が実在するファイルかを検査する
+# _all_lines_are_existing_files - check that every stdin line is an existing file
 #
-# resolve_doc_paths の出力 (1 行 1 パス) を受け取り、各行に -f を掛ける。
-# 1 行も無い場合は失敗とする (空出力を「全行が実在」と誤判定させない)。
-# 末尾に改行が無い最終行も取りこぼさない。
+# Takes the output of resolve_doc_paths (one path per line) and applies -f to each line.
+# Fails when there are no lines (empty output must not count as "all lines exist").
+# Also handles a last line without a trailing newline.
 #
-# @stdin  1 行 1 パスのテキスト
-# @return 0 全行が実在するファイル、1 欠けている行がある / 1 行も無い
+# @stdin  text with one path per line
+# @return 0 every line is an existing file, 1 some line is missing / there are no lines
 _all_lines_are_existing_files() {
   local _path
   local _count=0
@@ -52,13 +52,13 @@ _all_lines_are_existing_files() {
   [[ "$_count" -gt 0 ]]
 }
 
-# _source_has_pattern - generate-doc.sh のソースに正規表現が現れるかを判定する
+# _source_has_pattern - check whether a regex appears in the generate-doc.sh source
 #
-# 2 つの静的検査でファイル読み出しを共通化する。
-# パスは SUBCOMMANDS_DIR 基準に統一する。
+# Shares the file read between the two static checks.
+# The path is relative to SUBCOMMANDS_DIR.
 #
-# @arg $1 string pattern  grep -E に渡す正規表現
-# @stdout 見つかれば "found"、見つからなければ "absent"
+# @arg $1 string pattern  regex passed to grep -E
+# @stdout "found" if present, "absent" otherwise
 # @return 0 always
 _source_has_pattern() {
   local _pattern="$1"
@@ -70,7 +70,7 @@ _source_has_pattern() {
 }
 
 # ============================================================================
-# テスト本体
+# Tests
 # ============================================================================
 
 Describe "T-SUB-RDP: generate-doc.sh resolve_doc_paths"
@@ -78,9 +78,9 @@ Describe "T-SUB-RDP: generate-doc.sh resolve_doc_paths"
   Before "setup_deckrd_tmpdir"
   After "teardown_deckrd_tmpdir"
 
-  Describe "Given: bootstrap が解決した実アセットツリー"
-    Describe "When: 正常系"
-      It "Then: [Normal] T-SUB-RDP-01: requirements → exit 0、実在する prompt/template パスを返す"
+  Describe "Given: the real asset tree resolved by bootstrap"
+    Describe "When: normal case"
+      It "Then: [Normal] T-SUB-RDP-01: requirements -> exit 0, returns existing prompt/template paths"
         When call resolve_doc_paths "requirements"
         The status should equal 0
         The lines of output should equal 2
@@ -91,8 +91,8 @@ Describe "T-SUB-RDP: generate-doc.sh resolve_doc_paths"
       End
     End
 
-    Describe "When: 異常系"
-      It "Then: [Error] T-SUB-RDP-02: bogus → exit 1、stderr に Prompt file not found を出し stdout は空"
+    Describe "When: error case"
+      It "Then: [Error] T-SUB-RDP-02: bogus -> exit 1, stderr has Prompt file not found and stdout is empty"
         When call resolve_doc_paths "bogus"
         The status should equal 1
         The output should be blank
@@ -100,8 +100,8 @@ Describe "T-SUB-RDP: generate-doc.sh resolve_doc_paths"
       End
     End
 
-    Describe "When: エッジケース"
-      It "Then: [Edge] T-SUB-RDP-03: 空文字 → exit 1、stderr に Prompt file not found を出し stdout は空"
+    Describe "When: edge case"
+      It "Then: [Edge] T-SUB-RDP-03: empty string -> exit 1, stderr has Prompt file not found and stdout is empty"
         When call resolve_doc_paths ""
         The status should equal 1
         The output should be blank
@@ -111,16 +111,16 @@ Describe "T-SUB-RDP: generate-doc.sh resolve_doc_paths"
   End
 End
 
-Describe "T-SUB-GDAV: generate-doc.sh の DECKRD_ASSETS_DIR 自前定義の除去"
+Describe "T-SUB-GDAV: removal of the own DECKRD_ASSETS_DIR definition in generate-doc.sh"
 
-  Describe "Given: 修正後の generate-doc.sh のソーステキスト"
-    Describe "When: 静的検査する"
-      It "Then: [Normal] T-SUB-GDAV-01: generate-doc.sh は DECKRD_ASSETS_DIR を自前定義しない"
+  Describe "Given: the source text of the fixed generate-doc.sh"
+    Describe "When: statically inspected"
+      It "Then: [Normal] T-SUB-GDAV-01: generate-doc.sh does not define DECKRD_ASSETS_DIR itself"
         When call _source_has_pattern '^DECKRD_ASSETS_DIR='
         The output should equal "absent"
       End
 
-      It "Then: [Normal] T-SUB-GDAV-02: generate-doc.sh は SC2153 の抑止を持たない"
+      It "Then: [Normal] T-SUB-GDAV-02: generate-doc.sh has no SC2153 suppression"
         When call _source_has_pattern 'disable=SC2153'
         The output should equal "absent"
       End

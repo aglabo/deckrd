@@ -2,20 +2,20 @@
 # generate-doc-main.system.spec.sh - ShellSpec system tests for main in generate-doc.sh
 #
 # System test design:
-#   - TK-G3 / TK-G4（docs/.deckrd/deckrd/libs/workspaces/205-208-tasks.md）の
-#     手動 system テストを自動化したもの。手動の実測値は同ファイルの Evidence に残す。
-#   - generate-doc-main.functional.spec.sh と起動経路は同じだが、AI CLI の stub を
-#     置かない。実機の AI CLI と実機の jq / jaq をそのまま使うことがこのファイルの目的であり、
-#     それが system（実行環境を含めた全体）と functional を分ける点である。
-#   - 既定の SKIP_INTEGRATION_TESTS=1 では全ケースを skip する。
-#     `pnpm run test:sh system` が 0 を立てるので、そのときだけ実行される。
-#     spec ファイルを直接指定するときは `--integration` を付ける。
-#   - 書き込み先はすべて tmpdir に閉じ込める。実 AI が本当に応答を返すので、
-#     DECKRD_DOCS を tmpdir へ向けないとリポジトリ本体の docs/.deckrd を汚す。
-#   - stdin は /dev/null から与える。main の `elif [[ ! -t 0 ]]` 分岐が
-#     `config_set "context_input" "$(cat)"` でハングするのを防ぐ。
-#   - CLAUDECODE は unset して起動する。Claude Code の中から claude CLI を
-#     入れ子で起動すると挙動が変わるため（ai-runner.system.spec.sh と同じ扱い）。
+#   - Automates the manual system tests TK-G3 / TK-G4 (docs/.deckrd/deckrd/libs/workspaces/205-208-tasks.md).
+#     The measured values from the manual runs stay in the Evidence section of that file.
+#   - The start path is the same as generate-doc-main.functional.spec.sh, but no AI CLI stub
+#     is put in place. The point of this file is to use the real AI CLI and the real jq / jaq as they are,
+#     and that is what separates system (the whole, including the runtime environment) from functional.
+#   - With the default SKIP_INTEGRATION_TESTS=1 every case is skipped.
+#     `pnpm run test:sh system` sets it to 0, and only then do the cases run.
+#     When naming the spec file directly, add `--integration`.
+#   - All write targets are confined to a tmpdir. The real AI really responds,
+#     so without pointing DECKRD_DOCS at the tmpdir the repository's own docs/.deckrd would be polluted.
+#   - stdin comes from /dev/null. This keeps the `elif [[ ! -t 0 ]]` branch of main from
+#     hanging on `config_set "context_input" "$(cat)"`.
+#   - CLAUDECODE is unset before starting. Starting the claude CLI nested inside
+#     Claude Code changes its behavior (same handling as ai-runner.system.spec.sh).
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -30,86 +30,86 @@ unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
-# テスト対象は ${SUBCOMMANDS_DIR}/generate-doc.sh をサブプロセスとして起動する。
-# main はガードの内側なので source による取り込みはしない。
+# The code under test starts ${SUBCOMMANDS_DIR}/generate-doc.sh as a subprocess.
+# main is inside the guard, so it is not loaded by source.
 
 # ============================================================================
-# 内部ヘルパー
+# Internal helpers
 # ============================================================================
 
-# 定数
+# Constants
 
-# _AI_TIMEOUT_SEC - run_ai に渡すタイムアウト秒数
+# _AI_TIMEOUT_SEC - timeout in seconds passed to run_ai
 #
-# resolve_ai_timeout の既定は 300 秒だが、@requirements（sonnet）の実測は
-# 成功時 150 秒・jaq 経由 255 秒で、既定値のまま exit 124 になった実測もある
-# （205-208-tasks.md「本 issue の範囲外」）。実測幅に対して既定値が狭く、
-# そのまま使うと flaky になるので、このファイルでは明示的に広げる。
+# The default of resolve_ai_timeout is 300 seconds, but measured runs of @requirements (sonnet) take
+# 150 seconds on success and 255 seconds via jaq, and one run ended with exit 124 at the default
+# (205-208-tasks.md, "out of scope of this issue"). The default is too narrow for the measured range
+# and would make the test flaky, so this file widens it explicitly.
 readonly _AI_TIMEOUT_SEC=600
 
-# _SESSION_ACTIVE - session.json の active。deckrd_base の導出元になる
+# _SESSION_ACTIVE - active in session.json. The source of deckrd_base
 #
-# config_init は deckrd_base を "${DECKRD_DOCS}/${active}" として組み立てる。
-# DECKRD_DOCS は tmpdir を指すので、この値は tmpdir の中にしか広がらない。
+# config_init builds deckrd_base as "${DECKRD_DOCS}/${active}".
+# DECKRD_DOCS points at the tmpdir, so this value only expands inside the tmpdir.
 readonly _SESSION_ACTIVE='deckrd/skill-runners'
 
-# _SESSION_AI_MODEL - session.json の ai_model。設定ダンプでの突き合わせに使う
+# _SESSION_AI_MODEL - ai_model in session.json. Used to match against the settings dump
 readonly _SESSION_AI_MODEL='sonnet'
 
-# _SESSION_JSON - 注入する session.json の本文
+# _SESSION_JSON - body of the session.json to inject
 readonly _SESSION_JSON="{ \"active\": \"${_SESSION_ACTIVE}\", \"ai_model\": \"${_SESSION_AI_MODEL}\", \"lang\": \"en\" }"
 
-# _CONFIG_DUMP_MARKER - 設定ダンプが走ったことを示す印
+# _CONFIG_DUMP_MARKER - mark showing that the settings dump ran
 #
-# kv_init がスキーマの全キーを積むため、config_all は bash のハッシュ順に依らず
-# 必ずこのキーを出す。他の stderr 出力（generate-doc.sh の `Output written to:`）は
-# この印を含まない。stderr が空であることを期待してはならない。
+# kv_init pushes every schema key, so config_all always prints this key
+# regardless of bash hash order. Other stderr output (generate-doc.sh's `Output written to:`)
+# does not contain this mark. Do not expect stderr to be empty.
 readonly _CONFIG_DUMP_MARKER='prompt_mode='
 
-# _CONTEXT_INPUT - @requirements に渡すユーザー入力
+# _CONTEXT_INPUT - user input passed to @requirements
 readonly _CONTEXT_INPUT='system test input'
 
-# _OUTPUT_RELATIVE_PATH - --output に渡す DECKRD_BASE 相対パス
+# _OUTPUT_RELATIVE_PATH - DECKRD_BASE-relative path passed to --output
 readonly _OUTPUT_RELATIVE_PATH='requirements/requirements.md'
 
-# _VALIDATE_ENV_ERROR - jq も jaq も無いときに validate_env が出す唯一のメッセージ
+# _VALIDATE_ENV_ERROR - the only message validate_env prints when neither jq nor jaq exists
 readonly _VALIDATE_ENV_ERROR='Error: jq or jaq is required but not installed.'
 
-# _STDERR_MARKER - AI CLI の stderr へ注入する目印。本文への漏れ検出に使う
+# _STDERR_MARKER - mark injected into the stderr of the AI CLI. Used to detect leaks into the body
 #
-# 形は意図的に「雑音カウンタが拾えないもの」にしてある。`Error:` で始まらず、
-# 数字だけの行でもないので _count_body_noise_lines の grep は決してこれを数えない。
-# 実機 CLI が出す banner や progress と同じ側に属する形であり、これが本文へ現れたら
-# 「任意の stderr が本文へ流れ込む」回帰（issue #205）が戻ったことを意味する。
+# The form is deliberately one the noise counter cannot catch. It does not start with `Error:` and
+# is not a digits-only line, so the grep in _count_body_noise_lines never counts it.
+# It belongs with the banners and progress output a real CLI prints, and if it shows up in the body
+# the regression where "any stderr flows into the body" (issue #205) has come back.
 readonly _STDERR_MARKER='deckrd-spec-stderr-marker[7f3c1a9e] injected banner line'
 
-# _LEAK_VERDICT_CLEAN - 漏れ検査が何も見つけなかったときの唯一の正常値
+# _LEAK_VERDICT_CLEAN - the only normal value when the leak check found nothing
 readonly _LEAK_VERDICT_CLEAN='clean'
 
-# 関数
+# Functions
 
-# _write_session - session.json を tmpdir に書き出し、そのパスを返す
+# _write_session - write session.json into the tmpdir and return its path
 #
-# 置き場所は setup_deckrd_tmpdir が用意した DECKRD_LOCAL 配下とする。
+# The location is under DECKRD_LOCAL prepared by setup_deckrd_tmpdir.
 #
 # @return 0 always
-# @stdout 書き出した session.json の絶対パス
+# @stdout absolute path of the written session.json
 _write_session() {
   local _path="${DECKRD_LOCAL}/session.json"
   printf '%s\n' "$_SESSION_JSON" >"$_path"
   printf '%s' "$_path"
 }
 
-# _mirror_dir_hiding - 1 つのディレクトリを tmpdir に張り直し、指定名だけを除く
+# _mirror_dir_hiding - re-create one directory in the tmpdir, leaving out the given names
 #
-# 相対パスを渡してはならない。`ln -s` が相対リンクを作り、ミラーの中から
-# 解決できないリンクになる（リンク先が「ミラーからの相対」と解釈される）。
-# 呼び出し側は readlink -f で解決したパスを渡す。
+# Do not pass a relative path. `ln -s` would create relative links that
+# cannot be resolved from inside the mirror (the link target is read as relative to the mirror).
+# The caller passes a path resolved with readlink -f.
 #
-# @arg $1 string 元のディレクトリ（絶対パス）
-# @arg $@ string 除く実行ファイル名
+# @arg $1 string original directory (absolute path)
+# @arg $@ string names of executables to leave out
 # @return 0 on success, 1 if the mirror could not be built
-# @stdout 作ったミラーディレクトリの絶対パス
+# @stdout absolute path of the mirror directory created
 _mirror_dir_hiding() {
   local _src="$1"
   shift
@@ -137,30 +137,30 @@ _mirror_dir_hiding() {
   printf '%s' "$_dst"
 }
 
-# _path_hiding - 指定した実行ファイルが見つからない PATH を組み立てて返す
+# _path_hiding - build and return a PATH in which the given executables cannot be found
 #
-# 素朴に「その実行ファイルを含むディレクトリを PATH から外す」方式は使えない。
-# Debian 系では jq が dirname や git と同じ /usr/bin に居るため、ディレクトリごと
-# 落とすと generate-doc.sh が validate_env より手前で別の理由で落ちる。
-# さらに /bin は /usr/bin へのシンボリックリンクなので、PATH から 1 つ外しても
-# もう一方の名前で同じ実体に届いてしまう。
+# The naive approach of "dropping the directory that holds the executable from PATH" does not work.
+# On Debian-like systems jq lives in /usr/bin together with dirname and git, so dropping
+# the whole directory makes generate-doc.sh fail for another reason before validate_env.
+# Also /bin is a symlink to /usr/bin, so removing one from PATH
+# still reaches the same files through the other name.
 #
-# そこで、隠す対象を実際に含むディレクトリだけをミラーに差し替える。対象を含まない
-# ディレクトリは元のまま残すので、volta shim のように自分の置き場所に依存する
-# コマンド（claude）は素通りする。ミラーは解決後のパスで共有し、
-# /bin と /usr/bin が二重に張られるのを防ぐ。
+# So only the directories that actually hold the hidden target are replaced with a mirror. Directories
+# without the target are left as they are, so commands that depend on their own location
+# (claude, like a volta shim) pass through. The mirror is shared by resolved path,
+# which keeps /bin and /usr/bin from being mirrored twice.
 #
-# @arg $@ string 隠す実行ファイル名（1 個以上）
+# @arg $@ string names of executables to hide (one or more)
 # @return 0 always
-# @stdout 組み立てた PATH
+# @stdout the PATH built
 _path_hiding() {
   local -a _hidden=("$@")
   local -a _entries=()
   local -a _result=()
   local -A _mirrors=()
 
-  # `IFS=':' read -ra` は末尾の空フィールドを落とす。PATH の末尾の `:` は
-  # 「カレントディレクトリも探す」を意味する有効な要素なので、手で分解する。
+  # `IFS=':' read -ra` drops a trailing empty field. A trailing `:` in PATH is a valid element
+  # meaning "also search the current directory", so split by hand.
   local _rest="$PATH"
   while true; do
     _entries+=("${_rest%%:*}")
@@ -170,7 +170,7 @@ _path_hiding() {
 
   local _entry _probe _resolved _hide _found
   for _entry in "${_entries[@]}"; do
-    # 空の要素はカレントディレクトリを指す。隠す対象がそこに居れば見逃せない
+    # An empty element means the current directory. If the target is there, it must not be missed
     _probe="${_entry:-.}"
     if [[ ! -d "$_probe" ]]; then
       _result+=("$_entry")
@@ -189,8 +189,8 @@ _path_hiding() {
       continue
     fi
 
-    # ミラーの共有キーも、ミラーに渡すパスも解決後のものを使う。
-    # 未解決のまま渡すと相対リンクができ、ミラーの中から解決できなくなる
+    # Use resolved paths for both the mirror's share key and the path passed to the mirror.
+    # Passing an unresolved path would create relative links that cannot be resolved from inside the mirror
     _resolved="$(readlink -f "$_probe")" || return 1
     if [[ -z "${_mirrors[$_resolved]:-}" ]]; then
       _mirrors[$_resolved]="$(_mirror_dir_hiding "$_resolved" "${_hidden[@]}")" || return 1
@@ -203,16 +203,16 @@ _path_hiding() {
   printf '%s' "${_joined%:}"
 }
 
-# _run_generate_doc_with_path - PATH を指定して main をサブプロセスで起動する
+# _run_generate_doc_with_path - start main as a subprocess with the given PATH
 #
-# 前提: setup_deckrd_tmpdir が済んでいること（DECKRD_TMPDIR / DECKRD_LOCAL /
-#       DECKRD_DOCS_DIR が tmpdir を指していること）。
+# Precondition: setup_deckrd_tmpdir has run (DECKRD_TMPDIR / DECKRD_LOCAL /
+#       DECKRD_DOCS_DIR point at the tmpdir).
 #
-# @arg $1 string 起動時に使う PATH
-# @arg $@ string generate-doc.sh へ追加で渡す引数（省略可）
-# @return generate-doc.sh の終了ステータス
-# @stdout generate-doc.sh の標準出力
-# @stderr generate-doc.sh の標準エラー出力
+# @arg $1 string PATH to use at start
+# @arg $@ string extra arguments passed to generate-doc.sh (optional)
+# @return exit status of generate-doc.sh
+# @stdout stdout of generate-doc.sh
+# @stderr stderr of generate-doc.sh
 _run_generate_doc_with_path() {
   local _path="$1"
   shift
@@ -229,39 +229,39 @@ _run_generate_doc_with_path() {
     --output "$_OUTPUT_RELATIVE_PATH" "$@" </dev/null
 }
 
-# _run_generate_doc - 実行環境の PATH のまま main をサブプロセスで起動する
+# _run_generate_doc - start main as a subprocess with the runtime PATH as is
 #
-# @arg $@ string generate-doc.sh へ追加で渡す引数（省略可）
-# @return generate-doc.sh の終了ステータス
-# @stdout generate-doc.sh の標準出力
-# @stderr generate-doc.sh の標準エラー出力
+# @arg $@ string extra arguments passed to generate-doc.sh (optional)
+# @return exit status of generate-doc.sh
+# @stdout stdout of generate-doc.sh
+# @stderr stderr of generate-doc.sh
 #
-# SC2120 抑止: 引数を渡す呼び出しは `When run _run_generate_doc --verbose` の形でしかなく、
-# ShellSpec の DSL 行は静的解析から関数呼び出しに見えないため検出されない。
+# SC2120 suppressed: calls that pass arguments exist only in the form `When run _run_generate_doc --verbose`,
+# and ShellSpec DSL lines do not look like function calls to static analysis, so it is not detected.
 # shellcheck disable=SC2120
 _run_generate_doc() {
   _run_generate_doc_with_path "$PATH" "$@"
 }
 
-# _expected_deckrd_base - 設定ダンプに現れるはずの deckrd_base 行
+# _expected_deckrd_base - the deckrd_base line expected in the settings dump
 #
 # @return 0 always
-# @stdout "deckrd_base=<解決後のパス>"
+# @stdout "deckrd_base=<resolved path>"
 _expected_deckrd_base() {
   printf 'deckrd_base=%s/%s' "$DECKRD_DOCS_DIR" "$_SESSION_ACTIVE"
 }
 
-# _count_body_noise_lines - 生成された本文に混ざってはならない行を数える
+# _count_body_noise_lines - count lines that must not be mixed into the generated body
 #
-# issue #205 の核心は「AI CLI の出力や終了コードが本文へ流れ込む」ことだった。
-# `Error:` で始まる行と、数字だけの行（終了コードがそのまま落ちた形）を数える。
-# 「雑音が 0 行」は、本文が実際に書かれて初めて意味を持つ。実行が失敗した場合や
-# 本文が空の場合に 0 を返すと「書かれていないのに通る」テストになるので、
-# それぞれ数値にならない文字列を返して呼び出し側で落とす。返す文字列は
-# 失敗の原因をそのまま示すので、失敗メッセージだけで切り分けられる。
+# The core of issue #205 was that "AI CLI output and exit codes flow into the body".
+# Counts lines starting with `Error:` and digits-only lines (an exit code dropped in as is).
+# "0 noise lines" is only meaningful once the body was actually written. Returning 0 when the run failed or
+# the body is empty would make a test that passes "without anything written",
+# so each of those returns a non-numeric string and the caller fails on it. The string returned
+# names the cause of the failure, so the failure message alone is enough to tell them apart.
 #
 # @return 0 always
-# @stdout 見つかった行数、または失敗の原因を示す文字列
+# @stdout number of lines found, or a string naming the cause of failure
 _count_body_noise_lines() {
   if ! _run_generate_doc >/dev/null 2>&1; then
     printf 'run-failed'
@@ -281,22 +281,22 @@ _count_body_noise_lines() {
   grep -cE '^(Error:|[0-9]+$)' "$_path" || true
 }
 
-# _shim_dir_injecting_stderr - AI CLI を包む shim を作り、その置き場所を返す
+# _shim_dir_injecting_stderr - create a shim that wraps the AI CLI and return its location
 #
-# shim は実機 CLI をそのまま exec する。応答本文は実機のものであり、
-# stderr に _STDERR_MARKER の 1 行だけを足す。stub とは違い CLI の挙動は変えないので、
-# 「実機の AI CLI を使う」という system 層の前提は保たれる。
+# The shim execs the real CLI as is. The response body is the real one, and
+# only one _STDERR_MARKER line is added to stderr. Unlike a stub it does not change CLI behavior,
+# so the system-layer premise of "using the real AI CLI" holds.
 #
-# 実機 CLI のパスは PATH を触る前に解決しておく。shim 自身が PATH 越しに CLI を
-# 引くと、shim が自分を呼び直して無限に入れ子になる。
-# mise / volta の shim は argv[0] の basename で対象を決めるため、絶対パスで
-# exec しても basename が `claude` であるかぎり素通りする。
+# Resolve the real CLI path before touching PATH. If the shim looked up the CLI through PATH itself,
+# it would call itself again and nest forever.
+# mise / volta shims pick the target by the basename of argv[0], so even
+# exec through an absolute path passes as long as the basename is `claude`.
 #
-# 前提: setup_deckrd_tmpdir が済んでいること（DECKRD_TMPDIR が tmpdir を指すこと）。
+# Precondition: setup_deckrd_tmpdir has run (DECKRD_TMPDIR points at the tmpdir).
 #
-# @arg $1 string 包む CLI の名前
+# @arg $1 string name of the CLI to wrap
 # @return 0 on success, 1 if the CLI is absent or the shim could not be built
-# @stdout 作った shim ディレクトリの絶対パス
+# @stdout absolute path of the shim directory created
 _shim_dir_injecting_stderr() {
   local _name="$1"
 
@@ -306,11 +306,11 @@ _shim_dir_injecting_stderr() {
   local _dst
   _dst="$(mktemp -d "${DECKRD_TMPDIR}/ai-shim.XXXXXX")" || return 1
 
-  # marker と実機パスは printf %q で shim 自身に焼き込む。この関数は
-  # `$(...)` から呼ばれるので、export した環境変数はサブシェルと共に消え、
-  # shim には届かない（`exec "" "$@"` で exit 127 になる）。
-  # %q が値をシェルの構文として安全な形に直すので、marker の `[` `]` のような
-  # 文字で展開が壊れることもない。
+  # The marker and the real path are baked into the shim with printf %q. This function is
+  # called from `$(...)`, so exported env vars vanish with the subshell
+  # and never reach the shim (`exec "" "$@"` would exit 127).
+  # %q turns the value into a shell-safe form, so characters like `[` `]` in the marker
+  # cannot break the expansion either.
   {
     printf '#!/usr/bin/env bash\n'
     printf '_marker=%q\n' "$_STDERR_MARKER"
@@ -325,27 +325,27 @@ SHIM
   printf '%s' "$_dst"
 }
 
-# _body_stderr_leak_verdict - CLI の stderr が本文へ流れ込んでいないかを判定する
+# _body_stderr_leak_verdict - decide whether the CLI's stderr leaked into the body
 #
-# _count_body_noise_lines は `Error:` 行と数字だけの行しか数えない。実機 CLI は
-# banner・progress・warning を別の形で出すので、`2>&1` を戻す回帰が入っても
-# 雑音カウントは 0 のまま緑になりうる。そこで本文の側ではなく stderr の実体を基準にする。
+# _count_body_noise_lines counts only `Error:` lines and digits-only lines. A real CLI prints
+# banners, progress, and warnings in other forms, so even if a regression restores `2>&1`
+# the noise count can stay at 0 and green. So the baseline is the actual stderr, not the body side.
 #
-# 判定は 2 本立てとする。注入した marker が本文に無いこと（回帰があれば必ず現れる）と、
-# 実際に観測した stderr の各行が本文に完全一致行として現れないこと。部分一致で見ると
-# 本文中の語に偶然含まれて誤検知するため、行全体で突き合わせる。
+# The decision has two parts. The injected marker is not in the body (it always appears if there is a regression), and
+# no line of the stderr actually observed appears in the body as a whole-line match. A partial match
+# would give false positives when a word in the body happens to contain it, so match whole lines.
 #
-# marker が stderr に出たことを先に確かめる。ここを省くと、shim が働かなかった場合に
-# 「何も漏れていない」と「何も注入できていない」が区別できず、空振りのまま緑になる。
+# First confirm that the marker reached stderr. Without this, if the shim did not work
+# "nothing leaked" and "nothing was injected" cannot be told apart, and the test stays green while checking nothing.
 #
-# 起動が失敗したときは終了ステータスと捕らえた stderr を返す。`run-failed` だけでは
-# shim 自身が壊れている場合に原因が分からず、切り分けに実行の再現が要る。
-# 状態の取得に `|| _status=$?` を使うのは、呼び出し側の errexit を踏まないためである。
+# When the start fails, return the exit status and the captured stderr. `run-failed` alone
+# gives no cause if the shim itself is broken, and finding it would require reproducing the run.
+# `|| _status=$?` is used to get the status so the caller's errexit is not triggered.
 #
-# 前提: setup_deckrd_tmpdir が済んでいること。
+# Precondition: setup_deckrd_tmpdir has run.
 #
 # @return 0 always
-# @stdout _LEAK_VERDICT_CLEAN、または失敗の原因を示す文字列
+# @stdout _LEAK_VERDICT_CLEAN, or a string naming the cause of failure
 _body_stderr_leak_verdict() {
   local _shim
   _shim="$(_shim_dir_injecting_stderr claude)" || {
@@ -367,7 +367,7 @@ _body_stderr_leak_verdict() {
     return 0
   fi
 
-  # shim が実際に働いたことの確認。これが無いと以降の検査が空振りになる
+  # Confirm that the shim actually worked. Without this the later checks would pass while checking nothing
   if ! grep -Fqx -- "$_STDERR_MARKER" "$_stderr"; then
     printf 'marker-missing-from-stderr'
     return 0
@@ -378,7 +378,7 @@ _body_stderr_leak_verdict() {
     return 0
   fi
 
-  # 観測した stderr をそのまま突き合わせる。空行は本文の空行に必ず当たるので除く
+  # Match the observed stderr as is. Empty lines are dropped because they always match an empty line in the body
   local _line
   while IFS= read -r _line; do
     [[ -n "$_line" ]] || continue
@@ -391,16 +391,16 @@ _body_stderr_leak_verdict() {
   printf '%s' "$_LEAK_VERDICT_CLEAN"
 }
 
-# _run_generate_doc_jaq_only - jq を隠し jaq だけを残した PATH で main を起動する
+# _run_generate_doc_jaq_only - start main with a PATH that hides jq and leaves only jaq
 #
-# 組み立てた PATH が狙いどおりになっているかを先に確かめる。ここを確かめないと、
-# 「jq が隠せていなかったので通った」ケースと本物の成功を区別できない。
-# 前提が崩れていたら実行せず、原因を stderr に出して失敗させる。
+# First confirm the PATH built is what was intended. Without this check,
+# a case that "passed because jq was not hidden" cannot be told apart from a real success.
+# If the precondition is broken, do not run; print the cause to stderr and fail.
 #
-# @arg $@ string generate-doc.sh へ追加で渡す引数（省略可）
-# @return generate-doc.sh の終了ステータス、前提が崩れていれば 1
-# @stdout generate-doc.sh の標準出力
-# @stderr generate-doc.sh の標準エラー出力、または前提が崩れた理由
+# @arg $@ string extra arguments passed to generate-doc.sh (optional)
+# @return exit status of generate-doc.sh, or 1 if the precondition is broken
+# @stdout stdout of generate-doc.sh
+# @stderr stderr of generate-doc.sh, or the reason the precondition is broken
 _run_generate_doc_jaq_only() {
   local _path
   _path="$(_path_hiding jq)" || return 1
@@ -418,7 +418,7 @@ _run_generate_doc_jaq_only() {
 }
 
 # ============================================================================
-# テスト本体
+# Tests
 # ============================================================================
 
 Describe "T-SUB-MAINS: generate-doc.sh main"
@@ -428,56 +428,56 @@ Describe "T-SUB-MAINS: generate-doc.sh main"
   Before "setup_deckrd_tmpdir"
   After "teardown_deckrd_tmpdir"
 
-  Describe "Given: 実機の AI CLI と実機の jq でのサブプロセス実行"
+  Describe "Given: a subprocess run with the real AI CLI and the real jq"
     Skip if "claude is not installed" command_missing claude
 
-    Describe "When: 正常系"
-      It "Then: [Normal] T-SUB-MAINS-01: --verbose 有り → 設定ダンプが session の active と ai_model を反映する"
+    Describe "When: normal case"
+      It "Then: [Normal] T-SUB-MAINS-01: with --verbose -> the settings dump reflects the session active and ai_model"
         When run _run_generate_doc --verbose
         The status should equal 0
         The stderr should include "$(_expected_deckrd_base)"
         The stderr should include "ai_model=${_SESSION_AI_MODEL}"
       End
 
-      It "Then: [Normal] T-SUB-MAINS-02: --verbose 無し → stderr に設定ダンプを出さない"
+      It "Then: [Normal] T-SUB-MAINS-02: without --verbose -> no settings dump on stderr"
         When run _run_generate_doc
         The status should equal 0
         The stderr should not include "$_CONFIG_DUMP_MARKER"
       End
 
-      It "Then: [Normal] T-SUB-MAINS-03: 生成本文に AI CLI の出力と終了コードを混ぜない"
+      It "Then: [Normal] T-SUB-MAINS-03: the generated body has no AI CLI output or exit code mixed in"
         When call _count_body_noise_lines
         The output should equal "0"
       End
 
-      It "Then: [Normal] T-SUB-MAINS-06: 生成本文に AI CLI の stderr を 1 行も混ぜない"
-        # T-SUB-MAINS-03 の雑音カウンタは `Error:` 行と数字だけの行しか見ないため、
-        # banner 形の stderr が本文へ流れ込む回帰を取り逃がす。ここでは観測した
-        # stderr の実体そのものを基準に突き合わせる
+      It "Then: [Normal] T-SUB-MAINS-06: the generated body has no line of the AI CLI stderr mixed in"
+        # The noise counter of T-SUB-MAINS-03 sees only `Error:` lines and digits-only lines,
+        # so it would miss a regression where banner-like stderr flows into the body. Here the baseline is
+        # the actual stderr observed
         When call _body_stderr_leak_verdict
         The output should equal "$_LEAK_VERDICT_CLEAN"
       End
     End
   End
 
-  Describe "Given: jq を隠し jaq だけを残した PATH でのサブプロセス実行"
+  Describe "Given: a subprocess run with a PATH that hides jq and leaves only jaq"
     Skip if "claude is not installed" command_missing claude
     Skip if "jaq is not installed" command_missing jaq
 
-    Describe "When: 正常系"
-      It "Then: [Normal] T-SUB-MAINS-04: jq が無くても jaq 経由でセッションを読んで完走する"
+    Describe "When: normal case"
+      It "Then: [Normal] T-SUB-MAINS-04: without jq, reads the session through jaq and runs to completion"
         When run _run_generate_doc_jaq_only --verbose
         The status should equal 0
-        # 設定ダンプの deckrd_base は session.json の active から組み立てられる。
-        # この行が出ていることが「jaq がセッションを実際に読んだ」ことの証拠になる
+        # deckrd_base in the settings dump is built from active in session.json.
+        # This line appearing is the proof that "jaq actually read the session"
         The stderr should include "$(_expected_deckrd_base)"
       End
     End
   End
 
-  Describe "Given: jq と jaq の両方を隠した PATH でのサブプロセス実行"
-    Describe "When: 異常系"
-      It "Then: [Error] T-SUB-MAINS-05: validate_env が原因だけを stderr に出して停止する"
+  Describe "Given: a subprocess run with a PATH that hides both jq and jaq"
+    Describe "When: error case"
+      It "Then: [Error] T-SUB-MAINS-05: validate_env stops with only the cause on stderr"
         When run _run_generate_doc_with_path "$(_path_hiding jq jaq)"
         The status should equal 1
         The stderr should equal "$_VALIDATE_ENV_ERROR"

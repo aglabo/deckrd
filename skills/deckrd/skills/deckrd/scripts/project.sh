@@ -89,7 +89,7 @@ Project file:
 
 Example:
   project.sh --project myapp --prog go
-  project.sh --project voift --project-type webapp --prog typescript --ai-model sonnet
+  project.sh --project demoapp --project-type webapp --prog typescript --ai-model sonnet
 EOF
 }
 
