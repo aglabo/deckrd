@@ -34,12 +34,12 @@
     "lint:text": "cross-env MSYS='NOGLOB' bash runners/run-textlint.sh ",
     "lint:markdown": "cross-env MSYS='NOGLOB' bash runners/run-markdownlint.sh ",
     "site:dev": "pnpm --dir aglabo.github.io run docs:dev",
-    "build:site": "pnpm --dir aglabo.github.io run docs:build"
+    "site:build": "pnpm --dir aglabo.github.io run docs:build"
   },
   "devDependencies": {
-    "@commitlint/config-conventional": "^21.2.4"
+    "@commitlint/config-conventional": "^21.3.0"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.25.1",
   "engines": {
     "pnpm": ">=12"
   },
