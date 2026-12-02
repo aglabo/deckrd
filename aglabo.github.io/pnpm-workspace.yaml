@@ -25,6 +25,14 @@ overrides:
   # Dependabot #6 (GHSA-r3h5-4585-7x3w): blume が ^11 で引くため、修正版の 11.1.12 以降に上げる。
   # 11.1.13 は minimumReleaseAge 未満の可能性があるため、下限を 11.1.12 とする。
   "@astrojs/node@<=11.1.11": ^11.1.12
+  # Dependabot (tar 系 GHSA 多数): @mapbox/node-pre-gyp 経由の tar 7 系が脆弱。修正版の 8.0.2 以降に上げる。
+  tar@<8.0.2: ^8.0.2
+  # Dependabot #11: cross-spawn の Windows 上のコマンドインジェクション。7.1.0 で修正。
+  cross-spawn@<7.1.0: ^7.1.0
+  # Dependabot #9, #12: minimatch 11 系の ReDoS・escape 不具合。11.0.8 で修正。
+  minimatch@>=11.0.0 <11.0.8: ^11.0.8
+  # Dependabot #8: glob の ignore パターンに braceExpandMax 制限がない。14.0.6 で修正。
+  glob@>=13.0.0 <14.0.6: ^14.0.6
 
 permissions:
   blume:
