@@ -5,6 +5,7 @@ blume
 clippy
 deckrd
 envrc
+EPIPE
 euo
 gofmt
 goimports
@@ -19,6 +20,7 @@ markdownlintrc
 MECE
 mtimes
 mypy
+nogit
 noqa
 pnpx
 pylint
@@ -28,7 +30,9 @@ rcfile
 Retarget
 rumdl
 shdoc
+shuf
 Tera
+TMPBASE
 TOCTOU
 topo
 unmatch
