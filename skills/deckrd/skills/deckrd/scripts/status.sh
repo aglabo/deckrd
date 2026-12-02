@@ -53,7 +53,7 @@ init_vars() {
 
 # Check if session file exists
 check_session() {
-  if [[ ! -f $SESSION_FILE   ]]; then
+  if [[ ! -f $SESSION_FILE ]]; then
     echo "Error: No session file found." >&2
     echo "  Expected: ${SESSION_FILE}" >&2
     echo "" >&2
@@ -71,7 +71,7 @@ display_progress() {
   for step in "${WORKFLOW_STEPS[@]}"; do
     if echo "$completed" | grep -qE "(^|, )${step}(,|$)"; then
       echo "  [✓] $step"
-    elif [[ $step == "$current_step"   ]]; then
+    elif [[ $step == "$current_step" ]]; then
       echo "  [•] $step"
     else
       echo "  [ ] $step"
@@ -86,7 +86,7 @@ main() {
   local active prog lang ai_model created updated current_step completed
 
   active=$(jq_read -r '.active // empty' "$SESSION_FILE")
-  if [[ -z $active   ]]; then
+  if [[ -z $active ]]; then
     echo "Error: No active module set in session." >&2
     echo "" >&2
     echo "Run 'deckrd module <namespace>/<module>' to set active module." >&2
@@ -127,4 +127,4 @@ main() {
 # Entry Point
 # ============================================================================
 
-if [[ ${BASH_SOURCE[0]} == "$0"   ]]; then main "$@"; fi
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

@@ -18,7 +18,7 @@ The chain runs in the opposite direction of the standard flow: code → impl →
 
 ## Usage
 
-```bash
+```text
 /deckrd rev [--to req|spec|impl] [--path <path>]...
 ```
 
@@ -256,6 +256,7 @@ Execute based on `--to` value:
 
 **`--to impl`**:
 
+<!-- dprint-ignore -->
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev \
   --lang <DOC_LANG> \
@@ -270,6 +271,7 @@ DECKRD_CONTEXT
 
 **`--to spec`**:
 
+<!-- dprint-ignore -->
 ```bash
 SRC="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" implementation)" || exit 1
 {
@@ -288,6 +290,7 @@ DECKRD_CONTEXT
 
 **`--to req`**:
 
+<!-- dprint-ignore -->
 ```bash
 SRC="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" specifications)" || exit 1
 {
@@ -391,7 +394,7 @@ Depends on `--to` value:
 
 ## Prompt & Documents
 
-```bash
+```text
 deckrd/assets/
        ├── prompts/rev.prompt.md          # evidence rules (all modes)
        └── templates/

@@ -15,7 +15,7 @@ from specifications through an interactive discussion workflow.
 
 ## Usage
 
-```bash
+```text
 /deckrd impl [<spec-path>]
 ```
 
@@ -345,6 +345,20 @@ The last item names the file of this run and its assigned phases. Use the same f
 In the generated file, `based-on` MUST read `specifications.md v<SPEC VERSION>` —
 replace the `{{SPEC_VERSION}}` placeholder. Never leave it literal.
 
+Execute:
+
+<!-- dprint-ignore -->
+```bash
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation \
+  @specifications/specifications.md \
+  --lang <DOC_LANG> \
+  --output "implementation/implementation.md"
+# When split: use implementation-1.md, implementation-2.md, ...
+```
+
+Pass all accumulated context so the AI can produce an implementation plan
+grounded in the actual codebase and confirmed decisions.
+
 ---
 
 ### Phase H: Version Bump
@@ -383,8 +397,8 @@ See docs/.deckrd/rules/deckrd-rule-document-versioning.md.
 Read the specification files recorded in `session.json` for the active module,
 selected by the rule in [session.md](../session.md#module-documents):
 
-```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" specifications
+```text
+docs/.deckrd/<namespace>/<module>/specifications/specifications.md
 ```
 
 The `@` prefix indicates file reference:
@@ -395,7 +409,7 @@ The `@` prefix indicates file reference:
 
 To use only one file of split specifications, name it:
 
-```bash
+```text
 /deckrd impl @specifications/specifications-<area>.md
 ```
 
@@ -414,7 +428,7 @@ Use prompt and template for writing implementation plan.
 > Implementation plan defines **phase and commit decomposition**.
 > It bridges specifications to executable tasks.
 
-```bash
+```text
 deckrd/assets/
        ├── prompts/implementation.prompt.md
        └── templates/implementation.template.md
@@ -424,7 +438,13 @@ deckrd/assets/
 
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
-Run it as shown in [Step G-2](#step-g-2-generate-document), with the combined context on stdin.
+<!-- dprint-ignore -->
+```bash
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation @specifications/specifications.md --lang <DOC_LANG> --output "implementation/implementation.md"
+```
+
+> **Note**: The `@` prefix resolves to the active module's document path:
+> `docs/.deckrd/<namespace>/<module>/specifications/specifications.md`
 
 ## Session Update
 

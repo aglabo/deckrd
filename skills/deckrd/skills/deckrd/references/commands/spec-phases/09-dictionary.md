@@ -34,7 +34,7 @@ For the dictionary structure, UD-ID numbering, versions, and consistency checks,
 
 Put the dictionary directly under the module directory.
 
-```bash
+```text
 docs/.deckrd/<namespace>/<module>/universal-dictionary.md
 ```
 
@@ -68,12 +68,12 @@ Then classify it as one of the following.
 
 Do not extract:
 
-- General words that matter only inside one document
-- Implementation identifiers such as function names, type names, and file paths
+- 1 つの文書の中だけで完結する一般語
+- 関数名・型名・ファイルパスなど実装の識別子
 
-For a candidate with a changed meaning, list the references and note the affected documents.
-(`<章コード>` is the chapter code.)
+意味変更の候補は、参照元を列挙して影響を受ける文書を控える。
 
+<!-- dprint-ignore -->
 ```bash
 MODULE_DOCS_DIR="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" --dir)" || exit 1
 grep -rn "UD-<章コード>-<NNN>" --include=*.md "$MODULE_DOCS_DIR/"
@@ -115,6 +115,7 @@ Both the input and the output resolve from it.
 Read every document before the pipeline starts.
 A missing file then stops the run before any overwrite:
 
+<!-- dprint-ignore -->
 ```bash
 DOCS="<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh"
 DICT="$(bash "$DOCS" universal-dictionary)" || exit 1
@@ -151,6 +152,7 @@ and deprecation records from the existing dictionary that you passed as context.
 
 Detect duplicate UD-IDs. The output MUST be empty.
 
+<!-- dprint-ignore -->
 ```bash
 MODULE_DOCS_DIR="$(bash "<DECKRD_SKILL_DIR>/scripts/subcommands/module-docs.sh" --dir)" || exit 1
 [[ -f "$MODULE_DOCS_DIR/universal-dictionary.md" ]] || exit 1

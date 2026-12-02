@@ -57,7 +57,7 @@ setup_deckrd_tmpdir() {
 #
 # Pairs with setup_deckrd_tmpdir. Unsets every variable it overrode.
 teardown_deckrd_tmpdir() {
-  [[ -n ${DECKRD_TMPDIR:-} && -d $DECKRD_TMPDIR     ]] && rm -rf "$DECKRD_TMPDIR"
+  [[ -n ${DECKRD_TMPDIR:-} && -d $DECKRD_TMPDIR ]] && rm -rf "$DECKRD_TMPDIR"
   unset_sandbox_local_dirs
   unset DECKRD_TMPDIR DECKRD_DOCS_DIR DECKRD_LOCAL \
     CLAUDE_RULES_DIR CLAUDE_RULES_INDEX_DIR
@@ -87,7 +87,7 @@ command_missing() {
 # @arg $1 string Path to check
 # @return 0 if the path is absolute and outside SHELLSPEC_PROJECT_ROOT, 1 otherwise
 path_outside_repo() {
-  [[ $1 == /* && $1 != "${SHELLSPEC_PROJECT_ROOT}"/*     ]]
+  [[ $1 == /* && $1 != "${SHELLSPEC_PROJECT_ROOT}"/* ]]
 }
 
 # Assets directory (source of truth for generated files)
@@ -96,12 +96,12 @@ export ASSETS_DIR
 
 # Helper: return the path to an asset file
 asset_path() {
-               echo "${ASSETS_DIR}/${1}"
+  echo "${ASSETS_DIR}/${1}"
 }
 
 # Helper: return the contents of an asset file
 load_asset() {
-               cat "${ASSETS_DIR}/${1}"
+  cat "${ASSETS_DIR}/${1}"
 }
 
 # ---- Model names for live tests ----
