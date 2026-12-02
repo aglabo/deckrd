@@ -55,6 +55,7 @@ Do not run a phase from memory.
 - Range (`T01-01..03`) or `T01-*`: [multi-task-run.md](references/phases/multi-task-run.md)
 - Writing the session entry, or `--resume`: [session-resume.md](references/session-resume.md).
   Do not write `session.json` from memory.
+- Checklist path, `<scope>`, and what a rebuild discards: [checklist-path.md](references/checklist-path.md)
 
 ## Spawning a Role
 

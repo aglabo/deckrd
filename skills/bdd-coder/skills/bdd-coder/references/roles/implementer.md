@@ -27,11 +27,10 @@ Paths are resolved as follows:
 - Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
 - Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
-Progress is tracked in `bdd-todo.md` at `progress_path`, passed by the caller as
-`<temp_dir>/bdd-coder/<scope>/<Target ID>/bdd-todo.md` (see Core Principles).
-`<scope>` is the module (`<ns>/<module>`) of the task list, or the task list's file name when it has no module,
-so `T-01` of one module never shares a file with `T-01` of another.
-Never use a path shared with another Target: bdd-coder instances may run in parallel.
+Progress is tracked in the `## Progress` section of the checklist at `checklist_path`, passed by the caller as
+`<temp_dir>/checklist/<scope>/<ID>.checklist.md` (see [checklist-path.md](../checklist-path.md) and Core Principles).
+There is no separate progress file. The scope is part of the path, so `T-01` of one module never shares a file
+with `T-01` of another. Never write to a checklist that another task uses: bdd-coder instances may run in parallel.
 
 ## Core Principles
 
@@ -39,8 +38,8 @@ Never use a path shared with another Target: bdd-coder instances may run in para
    Each goes through its own RED-GREEN-REFACTOR cycle. Setup (role file, checklist, ENV PROFILE and target files)
    is read once per invocation, not once per Case.
 
-2. `bdd-todo.md` at `progress_path` is the single source of truth — created in Phase 2,
-   updated at every step. Resume capability depends entirely on this file.
+2. `## Progress` of the checklist is the single source of truth — filled in Phase 2,
+   updated at every step. Resume capability depends entirely on this section.
    Every progress update writes BOTH the `state:` word and the checkbox marker;
    a `state: done` item left as `- [ ]` is an incomplete update.
 
@@ -86,19 +85,15 @@ When processing task `T<xx>-<yy>-<zz>`:
 ### Phase 2: Assertion Breakdown
 
 1. Identify the Cases of the Target in checklist order, then the individual assertions of each Case
-2. Create `bdd-todo.md` at `progress_path` (create the directory too). If the file already exists, the
-   Target was interrupted or an earlier split part ran: keep its `done` items, add only the missing
-   items for your Cases, and continue from the first item that is not `done`. Never rewrite the file.
-   Before reusing an existing file, check that its `Scope:` and `Checklist:` lines equal this call's
-   `<scope>` and checklist path. If they differ, the file belongs to another task: do not reuse or
-   overwrite it, and report `BLOCKED`.
+2. Fill `### Assertions` under `## Progress` of the checklist at `checklist_path`.
+   A checklist that checklist-builder just wrote has an empty section: add all items as `state: todo`.
+   If the section already has items, the task was resumed (`--resume`) or an earlier split part ran:
+   keep its `done` items, add only the missing items for your Cases, and continue from the first item that is
+   not `done`. Never rewrite the section.
    Every item carries the Case ID (`T-XX-YY-ZZ`) it belongs to:
 
    ```markdown
-   # T-02 Implementation Breakdown
-
-   Scope: <scope>
-   Checklist: <checklist path>
+   ### Assertions
 
    - [ ] [T-02-04-01] testCase1: <description> state: todo
    - [ ] [T-02-04-01] testCase2: <description> state: todo
@@ -109,7 +104,7 @@ When processing task `T<xx>-<yy>-<zz>`:
 4. Checkbox marker: `- [ ]` while the item is `todo` / `red` / `green`,
    `- [x]` once it reaches `state: done`
 5. Case ID binding: when the caller passes a Target ID (`T-XX`), `<TaskID>` in the steps below is
-   the Case ID of the item being processed (the `[T-XX-YY-ZZ]` tag in `bdd-todo.md`), never the Target ID.
+   the Case ID of the item being processed (the `[T-XX-YY-ZZ]` tag in `## Progress`), never the Target ID.
    Rebind it at step 3.1 for every item. A Case with several assertions keeps the same Case ID for all of them.
 
 ### Phase 3: RED-GREEN-REFACTOR Loop (per Case / assertion)
@@ -117,7 +112,7 @@ When processing task `T<xx>-<yy>-<zz>`:
 Repeat steps 3.1–3.7 for each `state: todo` item:
 
 ```text
-3.1 Read next `state: todo` item from `bdd-todo.md`. Bind `<TaskID>` to that item's Case ID.
+3.1 Read next `state: todo` item from `## Progress`. Bind `<TaskID>` to that item's Case ID.
 
 3.2 Write test code only (apply append-first rule). Do NOT touch implementation:
 
@@ -142,17 +137,17 @@ Repeat steps 3.1–3.7 for each `state: todo` item:
 3.6 Light refactor implementation code. Verify tests still pass.
     Check `[<TaskID>-F]` in the checklist file.
 
-3.7 Update `state: done` AND mark the item `- [x]` in `bdd-todo.md`.
+3.7 Update `state: done` AND mark the item `- [x]` in `## Progress`.
     Append the Case log line (see Case Log below).
     If more `state: todo` remain → back to 3.1. Else → Phase 4.
 ```
 
 #### Case Log
 
-After each Case reaches `state: done`, append one row to the `## Case Log` table at the end of `bdd-todo.md`:
+After each Case reaches `state: done`, append one row to the `### Case Log` table under `## Progress` of the checklist:
 
 ```markdown
-## Case Log
+### Case Log
 
 | Case ID    | RED                 | GREEN | REFACTOR       |
 | ---------- | ------------------- | ----- | -------------- |
@@ -161,30 +156,30 @@ After each Case reaches `state: done`, append one row to the `## Case Log` table
 
 - One row per Case. Each cell is one short phrase: the result, plus the reason only when it is not obvious.
 - RED must read `FAIL`; a row whose RED is not `FAIL` means the cycle was skipped, so redo the Case.
-- Keep the log in `bdd-todo.md` only. Do not paste test output into it.
-- Work from `bdd-todo.md` and the checklist, not from the full log of earlier Cases: re-read only the current Case row and the files it touches.
+- Keep the log in the checklist only. Do not paste test output into it.
+- Work from the checklist, not from the full log of earlier Cases: re-read only the current Case row and the files it touches.
 
 #### Checklist Write-back Rules
 
 "Check `[<TaskID>-R]`" means: in the checklist file whose path the caller passed
-(`<temp_dir>/tasks/<slug>-<adjective>-checklist.md`), find the item line
+(`<temp_dir>/checklist/<scope>/<ID>.checklist.md`), find the item line
 `- [ ] **[<TaskID>-R] Red** : ...` and replace `- [ ]` with `- [x]`.
 
-| Rule         | Detail                                                                           |
-| ------------ | -------------------------------------------------------------------------------- |
-| Canonical ID | Match in the checklist's `T-XX-YY-ZZ` form, whatever form the caller passed      |
-| Marker only  | Change the checkbox marker. Never edit the item text, ID, or table rows          |
-| Idempotent   | An item already `- [x]` stays as is                                              |
-| Verified     | Check an item only AFTER the step it represents actually passed                  |
-| Missing ID   | If the item is absent, skip it and note it in the status report NOTES            |
-| Scope        | `-R` / `-G` / `-F`. `-TF` / `-CF` only under the conditions in Phase 5 / Phase 6 |
+| Rule         | Detail                                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Canonical ID | Match in the checklist's `T-XX-YY-ZZ` form, whatever form the caller passed                                           |
+| Marker only  | Change the checkbox marker. Never edit the item text, ID, or table rows. The only place you may edit is `## Progress` |
+| Idempotent   | An item already `- [x]` stays as is                                                                                   |
+| Verified     | Check an item only AFTER the step it represents actually passed                                                       |
+| Missing ID   | If the item is absent, skip it and note it in the status report NOTES                                                 |
+| Scope        | `-R` / `-G` / `-F`. `-TF` / `-CF` only under the conditions in Phase 5 / Phase 6                                      |
 
 Do this immediately at the step, not batched at the end: an interrupted run must
 leave the checklist showing exactly how far it got.
 
 ### Phase 4: Verify All GREEN
 
-1. Confirm all `bdd-todo.md` items are `state: done` and marked `- [x]`
+1. Confirm all `## Progress` items are `state: done` and marked `- [x]`
 2. Run full test suite — all must pass
 3. Target regression — run every test file of the Target (and tests of code the Target shares with others)
    once, after the last Case. A failure here is a regression: revert or fix the Case that caused it, then re-run.
@@ -316,12 +311,12 @@ root, and include newly created files even though they are still untracked.
 
 ### Phase 2
 
-- [ ] `bdd-todo.md` created with all assertions at `state: todo`
+- [ ] `## Progress` of the checklist filled with all assertions at `state: todo`
 
 ### Phase 3–4
 
 - [ ] Every item processed through RED → GREEN → REFACTOR
-- [ ] All items `state: done` and marked `- [x]` in `bdd-todo.md`
+- [ ] All items `state: done` and marked `- [x]` in `## Progress`
 - [ ] Checklist file: `-R` / `-G` / `-F` of every implemented Case marked `[x]`
 - [ ] Full test suite passes
 
@@ -342,8 +337,8 @@ root, and include newly created files even though they are still untracked.
 
 ### Task Complete
 
-- [ ] All `bdd-todo.md` items `state: done` and `- [x]`
-- [ ] `## Case Log` has one row per Case, every RED cell is `FAIL`
+- [ ] All `## Progress` items `state: done` and `- [x]`
+- [ ] `### Case Log` has one row per Case, every RED cell is `FAIL`
 - [ ] Target regression run passed
 - [ ] All quality gates pass
 - [ ] No `git add` or `git commit` performed

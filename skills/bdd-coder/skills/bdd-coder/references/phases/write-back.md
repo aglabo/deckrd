@@ -8,7 +8,8 @@ Start only when every bdd-coder reported `DONE` / `DONE_WITH_CONCERNS` and Phase
 ## Step 1: Completion per Case
 
 The source of truth is the **Phase 3 status report**, not any file's checkbox state:
-nothing updates `tasks.md` before this phase, and a checklist can lag behind an interrupted run.
+nothing completes a Case in `tasks.md` before this phase (Phase 1b only unchecks Cases of a rebuilt task),
+and a checklist can lag behind an interrupted run.
 
 | Phase 3 status                 | Case result                 |
 | ------------------------------ | --------------------------- |

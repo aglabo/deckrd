@@ -51,9 +51,17 @@ or bdd-coder: it lists other tasks, which breaks "1 delegation = 1 task"
 
 ## Phase 1b: Checklist Build
 
-Spawn **checklist-builder** ([Role](../roles/checklist-builder.md)) with `skill_dir`, `local_dir`, `temp_dir`,
+Decide `<scope>` by [checklist-path.md](../checklist-path.md). Then spawn **checklist-builder**
+([Role](../roles/checklist-builder.md)) with `skill_dir`, `local_dir`, `temp_dir`, `scope`,
 the routed input, `tasks_md` for a Task ID, and `directory` (repository root).
-It writes `<temp_dir>/tasks/<slug>-<adjective>-checklist.md`.
+It writes `<temp_dir>/checklist/<scope>/<ID>.checklist.md`, and always builds it again with every Case unchecked.
+
+Before you spawn it, check the checklist that already exists at that path (a Task ID input):
+
+1. If it has a checked item or a `state:` other than `todo`, tell the user that its progress is discarded,
+   and that `/bdd-coder:bdd-coder --resume` continues it instead. Do not ask; the rebuild is the rule.
+2. After the rebuild, uncheck the Cases of this Scenario in `tasks.md`, and recalculate the Status of the Target
+   as in [write-back.md](write-back.md) Step 3. A `done` Target becomes `in progress`.
 
 When the path is returned (or given by `--checklist`), keep it as **CHECKLIST PATH**
 and write the [session entry](../session-resume.md#session-entry).
