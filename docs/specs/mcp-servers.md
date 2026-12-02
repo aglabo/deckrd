@@ -147,6 +147,7 @@ Used by `/deckrd:deckrd-review` and by the `code-reviewer` agent of `bdd-coder`.
 
 Starts a Codex session and runs it to completion without a TTY.
 
+<!-- dprint-ignore -->
 ```bash
 codex exec -s read-only --color never -o <out-file> - <<'PROMPT'
 <prompt text>
@@ -212,6 +213,7 @@ in the prompt instead.
 
 Continues an existing Codex conversation.
 
+<!-- dprint-ignore -->
 ```bash
 codex exec resume --last -o <out-file> - <<'PROMPT'
 <follow-up text>
@@ -246,6 +248,7 @@ mcp__plugin_deckrd_cocoindex-code__search
 
 ### Independent review of a change
 
+<!-- dprint-ignore -->
 ```bash
 codex exec -s read-only --color never -o review.out - <<'PROMPT'
 Review the following implementation for correctness and test quality: ...

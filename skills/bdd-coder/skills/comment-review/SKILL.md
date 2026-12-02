@@ -52,7 +52,7 @@ or edit any file.
 
 ## Usage
 
-```bash
+```text
 /bdd-coder:comment-review [--branch [<base>] | <paths...>]
 ```
 

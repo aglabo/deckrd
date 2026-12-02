@@ -8,7 +8,7 @@
 # https://opensource.org/licenses/MIT
 
 # Guard against double sourcing
-[[ -n ${_WSL_LIB_SH:-}   ]] && return 0
+[[ -n ${_WSL_LIB_SH:-} ]] && return 0
 readonly _WSL_LIB_SH=1
 
 #

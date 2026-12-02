@@ -25,7 +25,7 @@ setup_tmpdir() {
 
 # Helper: clean up temp directory
 teardown_tmpdir() {
-  [[ -n ${NAMING_TMPDIR:-} && -d $NAMING_TMPDIR     ]] && rm -rf "$NAMING_TMPDIR"
+  [[ -n ${NAMING_TMPDIR:-} && -d $NAMING_TMPDIR ]] && rm -rf "$NAMING_TMPDIR"
   unset NAMING_TMPDIR
 }
 
@@ -47,7 +47,7 @@ setup_naming_cache() {
 #
 # Mirrors the variables overridden by setup_naming_cache and unsets all of them.
 teardown_naming_cache() {
-  [[ -n ${NAMING_TMPDIR:-} && -d $NAMING_TMPDIR     ]] && rm -rf "$NAMING_TMPDIR"
+  [[ -n ${NAMING_TMPDIR:-} && -d $NAMING_TMPDIR ]] && rm -rf "$NAMING_TMPDIR"
   unset_sandbox_local_dirs
   unset NAMING_TMPDIR _FILENAME_CACHE_DIR
 }
@@ -59,7 +59,7 @@ setup_no_git_path() {
   _SAVED_PATH="$PATH"
   local git_dir
   git_dir="$(dirname "$(command -v git 2> /dev/null)" 2> /dev/null || true)"
-  if [[ -n $git_dir   ]]; then
+  if [[ -n $git_dir ]]; then
     PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v "^${git_dir}$" | tr '\n' ':')"
     PATH="${PATH%:}"
   fi
@@ -67,7 +67,7 @@ setup_no_git_path() {
 }
 
 teardown_no_git_path() {
-  [[ -n ${_SAVED_PATH:-}   ]] && export PATH="$_SAVED_PATH"
+  [[ -n ${_SAVED_PATH:-} ]] && export PATH="$_SAVED_PATH"
   unset _SAVED_PATH
 }
 
@@ -78,7 +78,7 @@ setup_nongit_tmpdir() {
 }
 
 teardown_nongit_tmpdir() {
-  [[ -n ${_NONGIT_TMPDIR:-} && -d $_NONGIT_TMPDIR     ]] && rm -rf "$_NONGIT_TMPDIR"
+  [[ -n ${_NONGIT_TMPDIR:-} && -d $_NONGIT_TMPDIR ]] && rm -rf "$_NONGIT_TMPDIR"
   unset _NONGIT_TMPDIR
 }
 
@@ -105,7 +105,7 @@ setup_coder_tmpscript() {
 #
 # Removes the whole parent tree. Removing only the file leaves the created directories behind.
 teardown_coder_tmpscript() {
-  [[ -n ${_CODER_TMPROOT:-} && -d $_CODER_TMPROOT     ]] && rm -rf "$_CODER_TMPROOT"
+  [[ -n ${_CODER_TMPROOT:-} && -d $_CODER_TMPROOT ]] && rm -rf "$_CODER_TMPROOT"
   unset _CODER_TMPSCRIPT _CODER_TMPDIR _CODER_TMPROOT
 }
 
@@ -119,7 +119,7 @@ run_coder_tmpscript() {
   {
     printf 'unset DECKRD_ROOT\n'
     printf 'unset %s\n' "$var_name"
-    [[ -n $extra_setup   ]] && printf 'export %s\n' "$extra_setup"
+    [[ -n $extra_setup ]] && printf 'export %s\n' "$extra_setup"
     printf '. "%s" && echo "$%s"\n' "$SCRIPT" "$var_name"
   } > "$_CODER_TMPSCRIPT"
 

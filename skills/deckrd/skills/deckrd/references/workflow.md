@@ -88,7 +88,7 @@ Derive executable BDD-style implementation tasks.
 
 ## Directory Structure
 
-```bash
+```text
 .local/deckrd/
 ├── .project.json                     # Project configuration
 └── session.json                     # Session state
@@ -173,9 +173,9 @@ The order is the opposite of the standard flow: code → impl → spec → req.
 /deckrd module my-project/legacy-module
 
 # Reverse-engineer step by step
-/deckrd rev --to impl   # code → implementation.md (narrow with --path <path>)
-/deckrd rev --to spec   # implementation.md → specifications.md
-/deckrd rev --to req    # specifications.md → requirements.md
+/deckrd rev --to impl # code → implementation.md (narrow with --path <path>)
+/deckrd rev --to spec # implementation.md → specifications.md
+/deckrd rev --to req  # specifications.md → requirements.md
 ```
 
 Each step needs the document of the previous step. You can stop at any step.

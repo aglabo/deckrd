@@ -52,13 +52,13 @@ Structure:
 
 ```bash
 temp/idd/
-├── issues/              # Issue drafts
-│   ├── issue_draft_*.md
-│   └── .last-issue
-├── pr/                  # PR drafts
-│   ├── pr_current_draft.md
-│   └── .last-draft
-└── todo.md             # BDD task tracking
+├── issues/ # Issue drafts
+│ ├── issue_draft_*.md
+│ └── .last-issue
+├── pr/ # PR drafts
+│ ├── pr_current_draft.md
+│ └── .last-draft
+└── todo.md # BDD task tracking
 ```
 
 ## Issue Management Commands

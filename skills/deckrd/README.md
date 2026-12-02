@@ -126,7 +126,7 @@ deckrd works well for:
 After completing the deckrd workflow and generating `tasks.md`, you can use the optional **bdd-coder** plugin to implement each task automatically using a strict BDD (Red-Green-Refactor) process:
 
 ```bash
-/bdd-coder:bdd-coder T01-02    # Implement task T01-02
+/bdd-coder:bdd-coder T01-02 # Implement task T01-02
 ```
 
 See the [bdd-coder plugin](../bdd-coder/skills/bdd-coder/README.md) for details.

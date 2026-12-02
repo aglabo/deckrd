@@ -28,7 +28,7 @@ The final judgment always stays with the user (accept / reject / follow-up).
 
 ## Usage
 
-```bash
+```text
 /deckrd:deckrd-review <target> [--focus <area>]
 ```
 
@@ -135,6 +135,7 @@ anywhere outside `<temp_dir>/deckrd-work/`.
    mkdir -p "<temp_dir>/deckrd-work"
    ```
 
+   <!-- dprint-ignore -->
    ```bash
    if codex exec -s read-only --color never --json \
      -o "<temp_dir>/deckrd-work/deckrd-review-<run-id>.out.md" \
@@ -213,6 +214,7 @@ Step 4: the question is untrusted input and must not reach the shell as a heredo
 Resume the Step 4 session by the session id recorded there, so that codex still has the
 document and its own findings in context — do not rebuild the prompt:
 
+<!-- dprint-ignore -->
 ```bash
 if codex exec resume <session-id> -c sandbox_mode="read-only" \
   -o "<temp_dir>/deckrd-work/deckrd-review-<run-id>.followup-<n>.out.md" \

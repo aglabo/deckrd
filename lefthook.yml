@@ -38,9 +38,7 @@ pre-push:
     # `files` must list an existing file: with an empty list the scan is silently skipped.
     betterleaks:
       files: echo configs/betterleaks.toml
-      run: >-
-        betterleaks git --config={files} --no-banner --redact --verbose
-        --log-opts="--diff-merges=first-parent HEAD --branches --tags --not --remotes={1}"
+      run: bash runners/run-betterleaks.sh --outgoing "{1}" {all_files}
 
     actionslock:
       glob:

@@ -18,8 +18,8 @@ This file is an index. It does not contain the steps of the phases. The steps ar
 ## Usage
 
 ```bash
-/deckrd spec                          # Run all phases in order, starting at Phase 1
-/deckrd spec --phase design-draft     # Re-run a single phase only
+/deckrd spec                      # 全フェーズを Phase 1 から順に実行
+/deckrd spec --phase design-draft # 単一フェーズだけ再実行
 ```
 
 Pass a slug from the table below to `--phase`. A single phase is also re-run after `spec` is completed.
@@ -56,7 +56,7 @@ Therefore it is exempt from the order gate.
 
 Record the named blocks that pass between phases in the following file.
 
-```bash
+```text
 <temp_dir>/deckrd-work/<namespace>/<module>/spec-context.md
 ```
 
@@ -86,7 +86,7 @@ Read the required blocks from this file. If a block is not in the ledger, first 
 
 Read requirements document from session's active module:
 
-```bash
+```text
 docs/.deckrd/<namespace>/<module>/requirements/requirements.md
 ```
 
@@ -100,25 +100,25 @@ specifications @requirements/requirements.md
 
 **Single file** (≤ 7 FRs):
 
-```bash
+```text
 docs/.deckrd/<namespace>/<module>/specifications/specifications.md
 ```
 
 **Split files** (≥ 8 FRs or user choice):
 
-```bash
+```text
 docs/.deckrd/<namespace>/<module>/specifications/specifications-<area>.md
 ```
 
 An index file is always created when split:
 
-```bash
+```text
 docs/.deckrd/<namespace>/<module>/specifications/specifications-index.md
 ```
 
 **Universal dictionary** (Phase 9, created by default; not created when the user skips):
 
-```bash
+```text
 docs/.deckrd/<namespace>/<module>/universal-dictionary.md
 ```
 
@@ -130,7 +130,7 @@ Use prompt and template for writing specifications.md
 > Specifications define **technical behavioral contracts**.
 > They bridge requirements to implementation planning, without prescribing code structure.
 
-```bash
+```text
 deckrd/assets/
        ├── prompts/specifications.prompt.md
        ├── prompts/universal-dictionary.prompt.md
@@ -142,7 +142,11 @@ deckrd/assets/
 
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
-Pass the context on stdin, as shown in each phase:
+<!-- dprint-ignore -->
+```bash
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications @requirements/requirements.md --lang <DOC_LANG> --output "specifications/specifications.md"
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @universal-dictionary @requirements/requirements.md --lang <DOC_LANG> --output "universal-dictionary.md"
+```
 
 - Specifications: [Phase 10: Document Generation](spec-phases/10-generate.md)
 - Universal dictionary: [Phase 9: Universal Dictionary](spec-phases/09-dictionary.md)

@@ -33,13 +33,13 @@ deckrd は **Goals → Requirements → Specifications → Implementation → Ta
 ## 典型的なワークフロー
 
 ```bash
-/deckrd init        # プロジェクト初期化
-/deckrd module      # モジュール作成
-/deckrd req         # 要件導出
-/deckrd spec        # 仕様導出
-/deckrd impl        # 実装計画
-/deckrd tasks       # タスクリスト生成
-/bdd-coder:bdd-coder T01   # BDD 実装
+/deckrd init             # プロジェクト初期化
+/deckrd module           # モジュール作成
+/deckrd req              # 要件導出
+/deckrd spec             # 仕様導出
+/deckrd impl             # 実装計画
+/deckrd tasks            # タスクリスト生成
+/bdd-coder:bdd-coder T01 # BDD 実装
 ```
 
 ---
@@ -271,8 +271,8 @@ bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder 
 ### ドキュメントレビュー
 
 ```bash
-/deckrd review req              # 要件レビュー（explore フェーズ）
-/deckrd review spec --phase harden  # 仕様レビュー（harden フェーズ）
+/deckrd review req                 # 要件レビュー（explore フェーズ）
+/deckrd review spec --phase harden # 仕様レビュー（harden フェーズ）
 ```
 
 | フェーズ  | 目的                        |
@@ -296,9 +296,9 @@ req/spec/impl/tasks いずれのステップ中でも実行できます。
 既存コードからドキュメントを生成します。
 
 ```bash
-/deckrd rev --to impl    # コード → impl
-/deckrd rev --to spec    # impl → spec
-/deckrd rev --to req     # spec → req
+/deckrd rev --to impl # コード → impl
+/deckrd rev --to spec # impl → spec
+/deckrd rev --to req  # spec → req
 ```
 
 ---

@@ -100,7 +100,7 @@ EOF
 validate_language() {
   local lang="$1" supported
   for supported in "${SUPPORTED_LANGUAGES[@]}"; do
-    if [[ $lang == "$supported"   ]]; then
+    if [[ $lang == "$supported" ]]; then
       return 0
     fi
   done
@@ -125,16 +125,16 @@ normalize_language() {
 # @return 0 if valid, 1 if missing or invalid (prints error to stderr)
 validate_required_params() {
   local project="${OPTIONS[project]}" project_type="${OPTIONS[project_type]}"
-  if [[ -z $project   ]]; then
+  if [[ -z $project ]]; then
     echo "Error: --project is required" >&2
     return 1
   fi
-  if [[ ! $project =~ ^${SYMBOL}$   ]]; then
+  if [[ ! $project =~ ^${SYMBOL}$ ]]; then
     echo "Error: project name '${project}' contains invalid characters" >&2
     echo "  Allowed: a-z, hyphen (-), underscore (_)" >&2
     return 1
   fi
-  if [[ -n $project_type && ! $project_type =~ ^${SYMBOL}$     ]]; then
+  if [[ -n $project_type && ! $project_type =~ ^${SYMBOL}$ ]]; then
     echo "Error: project type '${project_type}' contains invalid characters" >&2
     echo "  Allowed: a-z, hyphen (-), underscore (_)" >&2
     return 1
@@ -162,13 +162,13 @@ write_project() {
   timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
   local created_at existing_type existing_model
-  if [[ -f $PROJECT_FILE   ]]; then
+  if [[ -f $PROJECT_FILE ]]; then
     # Update: preserve created_at, merge existing fields for omitted options
     created_at=$(jq_read -r '.created_at // empty' "$PROJECT_FILE" 2> /dev/null || echo "$timestamp")
     existing_type=$(jq_read -r '.project_type // empty' "$PROJECT_FILE" 2> /dev/null || true)
     existing_model=$(jq_read -r '.ai_model // empty' "$PROJECT_FILE" 2> /dev/null || true)
-    [[ -z ${OPTIONS[project_type]}   ]] && OPTIONS[project_type]="$existing_type"
-    [[ ${OPTIONS_SET[ai_model]:-false} != true   ]] && [[ -n $existing_model   ]] && OPTIONS[ai_model]="$existing_model"
+    [[ -z ${OPTIONS[project_type]} ]] && OPTIONS[project_type]="$existing_type"
+    [[ ${OPTIONS_SET[ai_model]:-false} != true ]] && [[ -n $existing_model ]] && OPTIONS[ai_model]="$existing_model"
   else
     created_at="$timestamp"
   fi
@@ -189,9 +189,9 @@ write_project() {
       created_at:   $created_at,
       updated_at:   $updated_at
     }' || {
-    echo "Error: write_project: failed to write: ${PROJECT_FILE}" >&2
-    return 1
-  }
+      echo "Error: write_project: failed to write: ${PROJECT_FILE}" >&2
+      return 1
+    }
 }
 
 ##
@@ -234,7 +234,7 @@ main() {
     exit 1
   }
 
-  if [[ ${OPTIONS[SHOW_HELP]} == true   ]]; then
+  if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
     show_usage
     exit 0
   fi
@@ -254,6 +254,6 @@ main() {
 # Main Execution
 # ============================================================================
 
-if [[ ${BASH_SOURCE[0]} == "$0"   ]]; then
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   main "$@"
 fi

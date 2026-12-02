@@ -14,31 +14,31 @@ set -euo pipefail
 # @return 0 If CI environment detected
 # @return 1 If not in CI environment
 is_ci_environment() {
-  [[ -n ${CI:-}   ]] \
-                     ||
+  [[ -n ${CI:-} ]] \
+    ||
     # Generic CI
-    [[ -n ${GITHUB_ACTIONS:-}   ]] \
-                                   ||
+    [[ -n ${GITHUB_ACTIONS:-} ]] \
+    ||
     # GitHub Actions
-    [[ -n ${GITLAB_CI:-}   ]] \
-                              ||
+    [[ -n ${GITLAB_CI:-} ]] \
+    ||
     # GitLab CI
-    [[ -n ${CIRCLECI:-}   ]] \
-                             ||
+    [[ -n ${CIRCLECI:-} ]] \
+    ||
     # CircleCI
-    [[ -n ${JENKINS_HOME:-}   ]] \
-                                 ||
+    [[ -n ${JENKINS_HOME:-} ]] \
+    ||
     # Jenkins
-    [[ -n ${TRAVIS:-}   ]] \
-                           ||
+    [[ -n ${TRAVIS:-} ]] \
+    ||
     # Travis CI
-    [[ -n ${BUILDKITE:-}   ]] \
-                              ||
+    [[ -n ${BUILDKITE:-} ]] \
+    ||
     # Buildkite
-    [[ -n ${DRONE:-}   ]] \
-                          ||
+    [[ -n ${DRONE:-} ]] \
+    ||
     # Drone CI
-    [[ -n ${TF_BUILD:-}   ]]          # Azure Pipelines
+    [[ -n ${TF_BUILD:-} ]] # Azure Pipelines
 }
 
 ##
@@ -119,7 +119,7 @@ setup_shellspec() {
   fi
 
   echo "Error: shellspec installation failed" >&2
-  if [[ -d $install_dir   ]]; then
+  if [[ -d $install_dir ]]; then
     echo "Hint: $install_dir already exists but is incomplete. Remove it and retry." >&2
   fi
   return 1
@@ -152,7 +152,7 @@ _clone_agla_tool() {
   fi
 
   echo "Error: $repo installation failed" >&2
-  if [[ -d $install_dir   ]]; then
+  if [[ -d $install_dir ]]; then
     echo "Hint: $install_dir already exists but is incomplete. Remove it and retry." >&2
   fi
   return 1
@@ -222,7 +222,7 @@ main() {
 }
 
 # Skip execution when this script is sourced
-if [[ ${BASH_SOURCE[0]} != "$0"   ]]; then
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
   return 0
 fi
 

@@ -14,7 +14,7 @@
 #   1. Asset copy  - copy_assets and the per-file copy
 #   2. Mtime sync  - sync_asset_mtimes
 
-if [[ -n ${_ASSET_COPY_LOADED:-}   ]]; then
+if [[ -n ${_ASSET_COPY_LOADED:-} ]]; then
   return 0
 fi
 readonly _ASSET_COPY_LOADED=1
@@ -65,10 +65,10 @@ copy_assets() {
     printf 'Error: failed to create directory: %s\n' "$dest_dir" >&2
     return 1
   fi
-  [[ -d $src_dir   ]] || return 0
+  [[ -d $src_dir ]] || return 0
   list="$(list_asset_files "${mode_opt[@]}" "$src_dir" "$dest_dir" "${@:3}")"
   _copy_listed_assets "$src_dir" "$dest_dir" "$list" || return 1
-  [[ ${mode_opt[0]:-} == --force   ]] || sync_asset_mtimes "$src_dir" "$dest_dir" "${@:3}" || return 1
+  [[ ${mode_opt[0]:-} == --force ]] || sync_asset_mtimes "$src_dir" "$dest_dir" "${@:3}" || return 1
 }
 
 # --- Per-file copy (internal) -----------------------------------------------
@@ -87,7 +87,7 @@ _copy_listed_assets() {
   local src_dir="$1" dest_dir="$2" src_rel dst_rel dest
   while IFS= read -r src_rel; do
     # an empty list yields one empty line
-    [[ -n $src_rel   ]] || continue
+    [[ -n $src_rel ]] || continue
     dst_rel="${src_rel%.org}"
     dest="${dest_dir}/${dst_rel}"
     if ! copy_asset_file "${src_dir}/${src_rel}" "$dest"; then
@@ -109,7 +109,7 @@ _copy_listed_assets() {
 # @return 0 on success, non-zero on failure (no message)
 copy_asset_file() {
   mkdir -p "$(dirname "$2")" || return
-  if [[ -L $2   ]]; then
+  if [[ -L $2 ]]; then
     rm -f -- "$2" || return
   fi
   cp -p "$1" "$2"
@@ -156,5 +156,5 @@ sync_asset_mtimes() {
 # @return 0 when dest is a regular file (not a symlink), older than src, and identical to it
 # @return 1 otherwise
 _asset_needs_mtime_sync() {
-  [[ ! -L $2 && -f $2 && $1 -nt $2         ]] && cmp -s "$1" "$2"
+  [[ ! -L $2 && -f $2 && $1 -nt $2 ]] && cmp -s "$1" "$2"
 }

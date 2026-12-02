@@ -10,7 +10,7 @@
 # USAGE: source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/libs/config.lib.sh"
 
-if [[ -n ${_CONFIG_LOADED:-}   ]]; then
+if [[ -n ${_CONFIG_LOADED:-} ]]; then
   return 0
 fi
 readonly _CONFIG_LOADED=1
@@ -61,7 +61,7 @@ _config_copy_session_value() {
   # A read failure is propagated instead of being silently treated as "no value".
   local value
   value=$(jq_read -r ".${key} // empty" "$session_file") || return 1
-  if [[ -n $value   ]]; then
+  if [[ -n $value ]]; then
     kv_set "config" "$key" "$value"
   fi
 }
@@ -96,7 +96,7 @@ config_init() {
 
   # No session file to read yet (argument omitted, or first run before the file
   # is created): keep the schema defaults and stay silent.
-  if [[ -z $session_file || ! -f $session_file     ]]; then
+  if [[ -z $session_file || ! -f $session_file ]]; then
     return 0
   fi
 
@@ -129,7 +129,7 @@ config_init() {
   # session without an active module leaves deckrd_base at its default.
   local active
   active=$(jq_read -r '.active // empty' "$session_file") || return 1
-  if [[ -n $active   ]]; then
+  if [[ -n $active ]]; then
     # DECKRD_DOCS is a backward-compatible override; bootstrap exports DECKRD_DOCS_DIR.
     local deckrd_docs="${DECKRD_DOCS:-${DECKRD_DOCS_DIR:-$(git rev-parse --show-toplevel 2> /dev/null || pwd)/docs/.deckrd}}"
     kv_set "config" "deckrd_base" "${deckrd_docs}/${active}"

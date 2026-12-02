@@ -11,7 +11,7 @@ Configure project settings (project name and programming language).
 
 ## Usage
 
-```bash
+```text
 /deckrd project --project <name> [--project-type <type>] [--prog <lang>] [--ai-model <model>]
 ```
 

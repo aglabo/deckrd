@@ -109,12 +109,12 @@ falling back to the git repository root directory name
 
 ```bash
 /deckrd module my-project/authentication
-/deckrd module authentication   # same, when project = my-project
+/deckrd module authentication # same, when project = my-project
 ```
 
 Creates:
 
-```bash
+```text
 docs/.deckrd/my-project/authentication/
 ├── requirements/
 ├── specifications/
@@ -204,7 +204,7 @@ docs/.deckrd/my-project/authentication/
 
 **Example Output**:
 
-```bash
+```text
 DECKRD Status
 =============
 

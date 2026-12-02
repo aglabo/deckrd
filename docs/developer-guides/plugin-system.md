@@ -395,9 +395,9 @@ claude plugin install bdd-coder@deckrd
 **Command Invocation**:
 
 ```bash
-/deckrd init        # deckrd skill
-/bdd-coder:bdd-coder T01-01   # bdd-coder skill
-/deckrd:deckrd-review req     # deckrd-review skill
+/deckrd init                # deckrd skill
+/bdd-coder:bdd-coder T01-01 # bdd-coder skill
+/deckrd:deckrd-review req   # deckrd-review skill
 ```
 
 ### With MCP Servers
@@ -495,6 +495,7 @@ Add to `.claude-plugin/marketplace.json`:
 
 #### 3. Error Handling
 
+<!-- dprint-ignore -->
 ```bash
 set -eo pipefail  # -u is intentionally not used (see #276)
 
@@ -525,9 +526,9 @@ log_error() {
 Always use `pnpm run` scripts — never invoke runners directly:
 
 ```bash
-pnpm run test:sh        # ShellSpec tests
-pnpm run lint:markdown  # Markdown lint
-dprint check            # Format check
+pnpm run test:sh       # ShellSpec tests
+pnpm run lint:markdown # Markdown lint
+dprint check           # Format check
 ```
 
 ### Test Structure

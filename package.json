@@ -22,8 +22,6 @@
     "check:dprint:diff": "dprint check",
     "check:skills": "gh skill publish skills --dry-run",
     "format:dprint": "dprint fmt",
-    "check:sh": "cross-env MSYS=NOGLOB bash runners/run-shfmt.sh --list ",
-    "format:sh": "cross-env MSYS=NOGLOB bash runners/run-shfmt.sh --format ",
     "lint:sh": "cross-env MSYS=NOGLOB bash runners/run-shellcheck.sh ",
     "test:sh": "bash runners/run-shellspec.sh ",
     "test:sh:all": "bash runners/run-shellspec.sh all",
@@ -37,9 +35,9 @@
     "build:site": "pnpm --dir aglabo.github.io run docs:build"
   },
   "devDependencies": {
-    "@commitlint/config-conventional": "^21.2.4"
+    "@commitlint/config-conventional": "^21.3.0"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.25.1",
   "engines": {
     "pnpm": ">=12"
   },

@@ -20,10 +20,10 @@ without changing what was decided.
 ## Usage
 
 ```bash
-/deckrd dr                       # Display help and current module status
-/deckrd dr --add                 # Append a new Decision Record
-/deckrd dr --refine              # Review and rewrite every DR for readability
-/deckrd dr --refine DR-03 DR-05  # Review and rewrite only the given DRs
+/deckrd dr                      # Display help and current module status
+/deckrd dr --add                # Append a new Decision Record
+/deckrd dr --refine             # Review and rewrite every DR for readability
+/deckrd dr --refine DR-03 DR-05 # Review and rewrite only the given DRs
 ```
 
 ## Command Modes
@@ -120,7 +120,7 @@ may and may not change.
 - One or more DR-IDs (`DR-03`, `DR-3`, and `dr-03` are accepted and normalized to `DR-03`) → only those DRs
 - A DR-ID with no `## DR-<number>` heading → error, no file ops:
 
-  ```bash
+  ```text
   Error: DR-07 not found in <modulePath>/decision-records.md
   ```
 
