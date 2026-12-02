@@ -114,12 +114,13 @@ itself consumes, so there is nothing to declare in `.mcp.json`.
 **Setup**: install the Codex CLI and authenticate once.
 
 ```bash
-codex login          # opens the browser; `codex login status` shows the result
-codex --version      # confirm the CLI is on PATH
+codex login     # opens the browser; `codex login status` shows the result
+codex --version # confirm the CLI is on PATH
 ```
 
 **Invocation**: over Bash, not as a tool call.
 
+<!-- dprint-ignore -->
 ```bash
 codex exec -s read-only --color never -o <out-file> - <<'PROMPT'
 <prompt text>
