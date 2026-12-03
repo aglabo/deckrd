@@ -286,7 +286,7 @@ User provides goals, ideas, or problem description in free-form text.
 
 ## Output
 
-Create: `docs/.deckrd/<namespace>/<module>/requirements/requirements.md`
+Create: `<docs_dir>/<namespace>/<module>/requirements/requirements.md`
 
 ## Prompt & Documents
 

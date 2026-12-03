@@ -66,7 +66,7 @@ When the user provides only `<module>` (no `/` separator), YOU (the AI) MUST inf
 
 ### Inference procedure
 
-1. List existing modules: `ls docs/.deckrd/` → collect all `<namespace>/` directories
+1. List existing modules: `ls <docs_dir>/` → collect all `<namespace>/` directories
 2. Read `.local/deckrd/.project.json` → check the `project` field if present
 3. Apply semantic matching rules (see table below)
 4. Confirm with user — present the inferred path and ask for approval before executing
@@ -76,7 +76,7 @@ When the user provides only `<module>` (no `/` separator), YOU (the AI) MUST inf
 | Signal                                                | Action                                      |
 | ----------------------------------------------------- | ------------------------------------------- |
 | Module name matches domain of an existing namespace   | Use that namespace                          |
-| Only one namespace exists in `docs/.deckrd/`          | Use it                                      |
+| Only one namespace exists in `<docs_dir>/`            | Use it                                      |
 | `.project.json` has a `project` field                 | Use that value                              |
 | Module name contains a keyword hinting at a subdomain | Infer from keyword (e.g. `auth-*` → `auth`) |
 | No signal found                                       | Fall back to the git repository root name   |
@@ -85,7 +85,7 @@ When the user provides only `<module>` (no `/` separator), YOU (the AI) MUST inf
 
 ```bash
 User: /deckrd module user-login
-AI scans docs/.deckrd/ → finds: auth/session, auth/token
+AI scans <docs_dir>/ → finds: auth/session, auth/token
 AI infers: "auth" namespace (existing auth-related modules)
 AI: "Inferred namespace: auth/user-login — proceed? (y/n)"
 User: y
@@ -104,7 +104,7 @@ AI runs: bash module.sh auth/user-login
 3. Check characters: both parts must match `a-z`, `-`, `_` (starting with `a-z`). Uppercase is rejected, not converted
 4. If the directory exists and `--force` is not given, switch to it and stop.
    See [Switching to an existing module](#switching-to-an-existing-module)
-5. Create module directory structure under `docs/.deckrd/`
+5. Create module directory structure under `<docs_dir>/`
 6. Update `.local/deckrd/session.json`
 
 ### With `create` subcommand
@@ -115,10 +115,10 @@ AI runs: bash module.sh auth/user-login
    - `<module>` form: auto-resolve namespace from `.local/deckrd/.project.json` (`project`).
      If unavailable, use the git repository root directory name.
 3. Check characters: both parts must match `a-z`, `-`, `_` (starting with `a-z`). Uppercase is rejected, not converted
-4. Create module directory structure under `docs/.deckrd/`:
+4. Create module directory structure under `<docs_dir>/`:
 
    ```bash
-   docs/.deckrd/<namespace>/<module>/
+   <docs_dir>/<namespace>/<module>/
    ├── requirements/
    ├── specifications/
    ├── implementation/

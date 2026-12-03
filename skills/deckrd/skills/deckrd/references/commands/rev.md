@@ -152,8 +152,8 @@ Delegate deep codebase extraction to explore-agent:
 
 1. Use the active module from `<local_dir>/session.json`
 2. Read the source document directly (no explore-agent):
-   `docs/.deckrd/<namespace>/<module>/implementation/implementation.md` for `spec`,
-   `docs/.deckrd/<namespace>/<module>/specifications/specifications.md` for `req`.
+   `<docs_dir>/<namespace>/<module>/implementation/implementation.md` for `spec`,
+   `<docs_dir>/<namespace>/<module>/specifications/specifications.md` for `req`.
    When the document is split, read the index file recorded in `session.json` and every file it lists.
 3. Store the full text as **SOURCE DOCUMENT**
 
@@ -342,11 +342,11 @@ Do not remove the label without evidence.
 
 Depends on `--to` value:
 
-| `--to` | Output Path                                                          |
-| ------ | -------------------------------------------------------------------- |
-| `impl` | `docs/.deckrd/<namespace>/<module>/implementation/implementation.md` |
-| `spec` | `docs/.deckrd/<namespace>/<module>/specifications/specifications.md` |
-| `req`  | `docs/.deckrd/<namespace>/<module>/requirements/requirements.md`     |
+| `--to` | Output Path                                                        |
+| ------ | ------------------------------------------------------------------ |
+| `impl` | `<docs_dir>/<namespace>/<module>/implementation/implementation.md` |
+| `spec` | `<docs_dir>/<namespace>/<module>/specifications/specifications.md` |
+| `req`  | `<docs_dir>/<namespace>/<module>/requirements/requirements.md`     |
 
 ## Prompt & Documents
 

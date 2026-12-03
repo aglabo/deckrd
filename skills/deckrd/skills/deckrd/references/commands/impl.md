@@ -363,7 +363,7 @@ See docs/.deckrd/rules/deckrd-rule-document-versioning.md.
 Read specifications document from session's active module:
 
 ```bash
-docs/.deckrd/<namespace>/<module>/specifications/specifications.md
+<docs_dir>/<namespace>/<module>/specifications/specifications.md
 ```
 
 The `@` prefix indicates file reference:
@@ -380,7 +380,7 @@ When split specifications exist, read all split files:
 
 ## Output
 
-Create: `docs/.deckrd/<namespace>/<module>/implementation/implementation.md`
+Create: `<docs_dir>/<namespace>/<module>/implementation/implementation.md`
 
 When the implementation is explicitly split across multiple files,
 use numbered files: `implementation-1.md`, `implementation-2.md`, ...
@@ -408,7 +408,7 @@ bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation @s
 ```
 
 > **Note**: The `@` prefix resolves to the active module's document path:
-> `docs/.deckrd/<namespace>/<module>/specifications/specifications.md`
+> `<docs_dir>/<namespace>/<module>/specifications/specifications.md`
 
 ## Session Update
 

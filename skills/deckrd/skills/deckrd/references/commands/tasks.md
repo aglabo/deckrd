@@ -44,19 +44,34 @@ Before generating tasks, delegate document reading to explore-agent:
 
 #### Phase 1: Task Generation
 
-Using the explore-agent summary, generate `tasks.md` via the prompt script.
+Using the explore-agent summary, generate `tasks.md` via the prompt script in [Script](#script).
+
+#### Phase 2: Verification Gate
+
+Check the generated `tasks.md` with the [Verification Gate](#verification-gate-required-before-session-update).
+
+#### Phase 3: Session Update
+
+After every check passes, follow [Session Update](#session-update).
+
+#### Phase 4: Detailed Task Lists
+
+After Session Update, follow [Detailed Task Lists](#detailed-task-lists).
 
 ---
 
 ## Input
 
-Read: `docs/.deckrd/<namespace>/<module>/specifications/specifications.md`
+Read: `<docs_dir>/<namespace>/<module>/specifications/specifications.md`
 
 ## Output
 
-| Subcommand | Creates          |
-| ---------- | ---------------- |
-| (none)     | `tasks/tasks.md` |
+| Subcommand | Creates                                                |
+| ---------- | ------------------------------------------------------ |
+| (none)     | `tasks/tasks.md`                                       |
+| (none)     | `<temp_dir>/tasklist/<ns>/<module>/T-XX.tasklist.md` * |
+
+\* Only when the bdd-coder plugin provides the step in [Detailed Task Lists](#detailed-task-lists).
 
 ## Prompt & Template
 
@@ -182,6 +197,16 @@ source: specifications.md
 
 ---
 
+## Script
+
+Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
+
+```bash
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @tasks --lang <DOC_LANG> --output "tasks/tasks.md"
+```
+
+---
+
 ## Verification Gate (REQUIRED before Session Update)
 
 YOU MUST verify `tasks.md` by reading it directly — not from memory.
@@ -219,13 +244,97 @@ After completion, update `<local_dir>/session.json`:
 }
 ```
 
-## Script
+## Detailed Task Lists
 
-Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
+Break each Target of `tasks.md` into a detailed task list.
+Run this step only after every check of the
+[Verification Gate](#verification-gate-required-before-session-update) passes.
+[Session Update](#session-update) must also be done.
 
-```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @tasks --lang <DOC_LANG> --output "tasks/tasks.md"
-```
+### Availability
+
+The agents `id-manager` and `tasklist-builder` belong to the separate bdd-coder plugin.
+Run this step only when both agent types below are available.
+
+- `bdd-coder:id-manager`
+- `bdd-coder:tasklist-builder`
+
+Otherwise, skip the whole step.
+Tell the user to install or update the bdd-coder plugin.
+This covers a missing plugin and an older version without these agents.
+It also covers an environment without subagent support.
+`tasks.md` stays complete without it.
+Do not follow the agents' procedure yourself, and do not build task lists by hand.
+
+### Paths and Execution
+
+Launch these two agent types by name, in this order:
+
+1. `bdd-coder:id-manager`
+2. `bdd-coder:tasklist-builder`
+
+Do not launch the implementer agent `bdd-coder:bdd-coder`.
+
+Pass `local_dir` and `temp_dir` with the same values as in SKILL.md.
+Do not pass `skill_dir`: each agent finds its own skill directory.
+
+### Per-Target Loop
+
+Run these steps for each `## T-XX:` Target of `tasks.md`, in file order.
+Finish both steps before you start the next Target.
+
+1. Spawn `bdd-coder:id-manager` with
+   `local_dir`, `temp_dir`, `operation: resolve`, `input: T-XX`, and `tasks_md`.
+2. After it returns, spawn `bdd-coder:tasklist-builder` with
+   `local_dir`, `temp_dir`, `tasks` (the id-manager output, unchanged), and the same `tasks_md`.
+
+Each invocation handles one Target, so `tasks.md` with `T-01` and `T-02` gives one list per Target.
+Never pass the tasks of two Targets to one invocation.
+
+`tasks_md` is `<docs_dir>/<namespace>/<module>/tasks/tasks.md` of the active module.
+[`<docs_dir>`](../../SKILL.md#document-root-docs_dir) says how to resolve it and how to write the path.
+Use exactly this form: tasklist-builder rejects an existing list whose recorded `tasks_md` differs.
+
+When a task list already exists, tasklist-builder reconciles it and returns `reused` or `updated`.
+Do not delete or recreate the file before the run.
+
+### Results
+
+- id-manager returns these lines. `SCOPE` is `whole` for a Target ID.
+  - `MODULE: <ns>/<module>`
+  - `SCOPE: <whole or partial>`
+  - `TASK: <ID> | <status> | <title>`
+- tasklist-builder writes `<temp_dir>/tasklist/<ns>/<module>/T-XX.tasklist.md`.
+  It returns these lines.
+  - `TASKLIST:`
+  - `STATUS: created | reused | updated`
+  - `ITEMS:`
+  - `NEEDS_SPLIT:` (omitted when none)
+  - `CHANGED:` (`updated` only)
+  - `NEXT:`
+
+Report the task list path and `STATUS` of each Target to the user.
+
+When `NEEDS_SPLIT` is present, also report it.
+Tell the user to split the Case in `tasks.md` via `/deckrd tasks`.
+
+### Failure Statuses
+
+After any failure below, continue with the next Target.
+Do not re-run a failed Role automatically.
+Never edit `tasks.md` or a task list by hand to work around a failure.
+
+| Role             | Returned                | Handling                                                     |
+| ---------------- | ----------------------- | ------------------------------------------------------------ |
+| id-manager       | `STATUS: invalid-input` | Report `DETAIL`. Do not run tasklist-builder for this Target |
+| id-manager       | `STATUS: failed`        | Report `DETAIL`. Do not run tasklist-builder for this Target |
+| tasklist-builder | `STATUS: invalid-input` | Report `DETAIL`                                              |
+
+### Out of Scope
+
+This step does not run the `add-gaps` or `assign` operations.
+It does not build checklists or choose an item.
+It does not write the `bdd_coder` entry of `session.json`. bdd-coder does these.
 
 ## Next Step
 

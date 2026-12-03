@@ -34,7 +34,7 @@ description: Extract the module's terms and concepts and create or update univer
 辞書はモジュール直下に置く。
 
 ```bash
-docs/.deckrd/<namespace>/<module>/universal-dictionary.md
+<docs_dir>/<namespace>/<module>/universal-dictionary.md
 ```
 
 辞書は既定で作成する。ただし置くかどうかはルール上任意であり、Step 9-3 でユーザーがスキップを選べる。
@@ -72,7 +72,7 @@ REQ SUMMARY・CONFIRMED DESIGN・EXTERNAL DESIGN NOTES・API DECISIONS・FUNCTIO
 意味変更の候補は、参照元を列挙して影響を受ける文書を控える。
 
 ```bash
-grep -rn "UD-<章コード>-<NNN>" --include=*.md docs/.deckrd/<namespace>/<module>/
+grep -rn "UD-<章コード>-<NNN>" --include=*.md <docs_dir>/<namespace>/<module>/
 ```
 
 ### Step 9-3: Confirm with the User
@@ -123,7 +123,7 @@ API DECISIONS、FUNCTION DECISIONS、`decision-records.md` を文脈として渡
 UD-ID の重複を検出する。出力は空でなければならない。
 
 ```bash
-grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " docs/.deckrd/<namespace>/<module>/universal-dictionary.md \
+grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " <docs_dir>/<namespace>/<module>/universal-dictionary.md \
   | awk '{print $2}' | sort | uniq -d
 ```
 
