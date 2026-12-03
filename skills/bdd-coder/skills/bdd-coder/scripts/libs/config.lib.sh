@@ -6,7 +6,7 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 #
-# @version 0.1.1
+# @version 0.1.2
 # USAGE: source this file after bootstrap.lib.sh, do NOT execute directly.
 #   bootstrap.lib.sh provides DECKRD_LIB_DIR and resolve_deckrd_docs_dir.
 #   . "$(dirname "${BASH_SOURCE[0]}")/libs/config.lib.sh"
@@ -67,14 +67,75 @@ _config_copy_session_value() {
   fi
 }
 
+# _config_check_session_file - Verify that an existing session file can be read as a JSON object
+#
+# A missing interpreter and an unreadable file are reported separately: they look
+# alike on stdout but call for different fixes.
+#
+# The interpreter is checked first. A missing one also produces no object line on
+# stdout, so without this order a perfectly good session file would be blamed for
+# an absent tool. Absence is read from command -v, not from jq's exit code, which
+# varies by version.
+#
+# A file that does not hold a JSON object is rejected instead of falling back to
+# defaults. The reported type is compared as text because jq's exit code for an
+# empty file depends on its version (1.6 reports success, 1.8 reports failure),
+# while "no object line on stdout" is uniform across versions and also covers a
+# parse error.
+#
+# The messages carry the config_init prefix because that is the public caller.
+#
+# @arg $1 string Session file path (must exist)
+# @stderr Error message naming either the missing interpreter or the unreadable file
+# @return 0 when the file holds a JSON object, 1 when the interpreter is missing or
+#         no JSON object can be read
+_config_check_session_file() {
+  local session_file="$1"
+
+  local jq_cmd="${jqexe:-jq}"
+  if ! command -v "$jq_cmd" > /dev/null 2>&1; then
+    echo "Error: config_init: '${jq_cmd}' is not installed, so '${session_file}' cannot be read. Call validate_env before config_init, or install jq or jaq." >&2
+    return 1
+  fi
+
+  if [[ "$(jq_read -r 'type' "$session_file" 2> /dev/null)" != "object" ]]; then
+    echo "Error: config_init: cannot read '${session_file}' as a JSON object" >&2
+    return 1
+  fi
+}
+
+# _config_apply_session_values - Reflect the session values onto CONFIG
+#
+# Keys whose name matches the config schema (ai_model, lang) are copied as-is;
+# active is mapped to the derived deckrd_base.
+#
+# "// empty" maps a JSON null (and a missing key) to an empty string, so a session
+# without an active module leaves deckrd_base at its default.
+#
+# @arg $1 string Session file path (must hold a JSON object)
+# @return 0 on success, 1 when a value cannot be read or copied
+_config_apply_session_values() {
+  local session_file="$1"
+
+  _config_copy_session_value "$session_file" "ai_model" || return 1
+  _config_copy_session_value "$session_file" "lang" || return 1
+
+  local active
+  active=$(jq_read -r '.active // empty' "$session_file") || return 1
+  if [[ -n $active ]]; then
+    kv_set "config" "deckrd_base" "$(resolve_deckrd_docs_dir)/${active}"
+  fi
+
+  return 0
+}
+
 # config_init - Initialize CONFIG with defaults and optionally load from session file
 #
 # Reads the session file directly with jq. It is NOT a kv-store file: a real
 # session.json carries keys outside the config schema (modules, created_at,
 # updated_at) and a nested modules object, neither of which kv-store can load.
 #
-# Four input states are distinguished. A missing interpreter and an unreadable file
-# are reported separately: they look alike on stdout but call for different fixes.
+# Four input states are distinguished:
 #   - path omitted, or the file does not exist yet (first run):
 #       keep the schema defaults, write nothing to stderr, return 0
 #   - the file exists but neither jq nor jaq is callable:
@@ -95,46 +156,12 @@ config_init() {
 
   kv_init "config" "$_CONFIG_SCHEMA"
 
-  # No session file to read yet (argument omitted, or first run before the file
-  # is created): keep the schema defaults and stay silent.
   if [[ -z $session_file || ! -f $session_file ]]; then
     return 0
   fi
 
-  # A missing interpreter also produces no object line on stdout, so it has to be
-  # ruled out before the shape guard below; otherwise a perfectly good session file
-  # is blamed for an absent tool. Absence is read from command -v, not from jq's
-  # exit code, which varies by version (see the shape guard's note).
-  local jq_cmd="${jqexe:-jq}"
-  if ! command -v "$jq_cmd" > /dev/null 2>&1; then
-    echo "Error: config_init: '${jq_cmd}' is not installed, so '${session_file}' cannot be read. Call validate_env before config_init, or install jq or jaq." >&2
-    return 1
-  fi
-
-  # Reject a file that does not hold a JSON object instead of falling back to
-  # defaults. The reported type is compared as text because jq's exit code for an
-  # empty file depends on its version (1.6 reports success, 1.8 reports failure),
-  # while "no object line on stdout" is uniform across versions and also covers
-  # a parse error. A missing interpreter is already ruled out above.
-  if [[ "$(jq_read -r 'type' "$session_file" 2> /dev/null)" != "object" ]]; then
-    echo "Error: config_init: cannot read '${session_file}' as a JSON object" >&2
-    return 1
-  fi
-
-  # Reflect the session values onto CONFIG. Keys whose name matches the config
-  # schema are copied as-is; active is mapped to the derived deckrd_base.
-  _config_copy_session_value "$session_file" "ai_model" || return 1
-  _config_copy_session_value "$session_file" "lang" || return 1
-
-  # "// empty" maps a JSON null (and a missing key) to an empty string, so a
-  # session without an active module leaves deckrd_base at its default.
-  local active
-  active=$(jq_read -r '.active // empty' "$session_file") || return 1
-  if [[ -n $active ]]; then
-    kv_set "config" "deckrd_base" "$(resolve_deckrd_docs_dir)/${active}"
-  fi
-
-  return 0
+  _config_check_session_file "$session_file" || return 1
+  _config_apply_session_values "$session_file"
 }
 
 # config_get - Get value from CONFIG
