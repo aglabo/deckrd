@@ -43,11 +43,11 @@ _skipped() { printf '  \033[33m–\033[0m %-14s %s\n' "$1" "$2"; }
 # _apply <label> <file> <old> <apply-func>
 _apply() {
   local label="$1" file="$2" old="$3" func="$4"
-  if [[ $old == "$_NEW_VERSION"   ]]; then
+  if [[ $old == "$_NEW_VERSION" ]]; then
     _skipped "$label" "$file"
     return 0
   fi
-  [[ $_DRY_RUN == true   ]] || "$func" "$file" "$_NEW_VERSION"
+  [[ $_DRY_RUN == true ]] || "$func" "$file" "$_NEW_VERSION"
   _updated "${old:-none} → $_NEW_VERSION" "$file"
 }
 
