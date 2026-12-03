@@ -37,12 +37,11 @@ A Target checklist holds these parts of CHECKLIST PATH:
 
 Existing Target checklists:
 
-- On `--resume`, or on a retry after [`BLOCKED`](#blocked), reuse the file of each Target as is.
-  Create a missing one from CHECKLIST PATH, keeping its checkbox marks.
+- Reuse the file of each Target as is. Create a missing one from CHECKLIST PATH, keeping its checkbox marks.
   Ignore a file whose Target is not in CHECKLIST PATH.
-- Otherwise, on the first dispatch of a run without `--resume`, delete the Target checklists of an earlier run,
-  then split again.
-  First, if one has a checked item or a `state:` other than `todo`, tell the user that its progress is discarded.
+- Never delete one here. The files of an earlier run are already
+  [deleted in Phase 1](tasklist-checklist.md#old-target-checklists), so a file found here belongs to this run
+  or to the run being resumed.
 
 ## Splitting a large Target
 

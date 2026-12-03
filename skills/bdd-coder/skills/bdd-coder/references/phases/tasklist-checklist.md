@@ -148,9 +148,20 @@ after it returns the checklist path: on `BLOCKED` or any other early end, unchec
    (`TXX-YY` or `TXX-YY-ZZ`) is `done`, set it to `- [ ]` and `Status: pending`, so the list agrees with `tasks.md`.
    Do not touch other items.
 
-When the path is returned (or given by `--checklist`), keep it as **CHECKLIST PATH**.
+When the path is returned (or given by `--checklist`), keep it as **CHECKLIST PATH**,
+and delete its [old Target checklists](#old-target-checklists).
 Write the [session entry](../session-resume.md#session-entry) after the reopen steps above and [Gaps](#gaps) are done:
 `--resume` skips this Phase once the checklist is recorded, so an earlier write could lose them.
+
+### Old Target checklists
+
+Without `--resume`, delete every [Target checklist](../checklist-path.md#target-checklists) next to CHECKLIST PATH
+as soon as the build returns the path, or `--checklist` gives it, and before you write the session entry.
+A run that stops before Phase 3 would otherwise leave files that `--resume` takes for its own progress.
+
+- For a path given by `--checklist`, first tell the user when one of these files has a checked item
+  or a `state:` other than `todo`: its progress is discarded. For a built path, Step 1 has already done this.
+- On `--resume`, and when the build ends in `BLOCKED`, delete nothing.
 
 ### Gaps
 
