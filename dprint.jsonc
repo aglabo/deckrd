@@ -83,6 +83,13 @@
       "**/*.mdx",
     ],
     "emphasisKind": "asterisks",
+    // Leave shell code blocks as written (shfmt breaks snippets in docs)
+    "tags": {
+      "bash": "txt",
+      "sh": "txt",
+      "shell": "txt",
+      "zsh": "txt",
+    },
   },
   "yaml": {},
 }
