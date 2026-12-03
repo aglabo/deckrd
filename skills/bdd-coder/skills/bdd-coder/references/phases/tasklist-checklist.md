@@ -123,7 +123,8 @@ It writes exactly that file, and always builds it again with every Case unchecke
 For a Task ID input, do these steps around the build. Step 1 comes before you spawn it. Steps 2 and 3 run only
 after it returns the checklist path: on `BLOCKED` or any other early end, uncheck nothing.
 
-1. If a checklist already exists at the path and has a checked item or a `state:` other than `todo`,
+1. If a checklist already exists at the path, and it or one of its
+   [Target checklists](../checklist-path.md#target-checklists) has a checked item or a `state:` other than `todo`,
    tell the user that its progress is discarded,
    and that `/bdd-coder:bdd-coder --resume` continues it instead. Do not ask; the rebuild is the rule.
 2. After the build, uncheck the Cases of this task in `tasks.md` (a Scenario ID: every Case of the Scenario;
