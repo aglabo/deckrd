@@ -6,12 +6,12 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 #
-# @version 0.5.2
+# @version 0.5.4
 # USAGE: source this file. It calls bootstrap_init and bootstrap_finalize
 #   (pass --no-finalize to skip bootstrap_finalize).
 #   . "$(dirname "${BASH_SOURCE[0]}")/bootstrap.lib.sh"
 
-if [[ -n ${_BOOTSTRAP_LOADED:-}   ]]; then
+if [[ -n ${_BOOTSTRAP_LOADED:-} ]]; then
   return 0
 fi
 readonly _BOOTSTRAP_LOADED=1
@@ -28,7 +28,7 @@ readonly _BOOTSTRAP_LOADED=1
 # @stdout Resolved PROJECT_ROOT path
 # @return 0 always
 _resolve_project_root() {
-  if [[ -n ${PROJECT_ROOT:-}   ]]; then
+  if [[ -n ${PROJECT_ROOT:-} ]]; then
     printf '%s' "${PROJECT_ROOT}"
     return 0
   fi
@@ -55,14 +55,97 @@ _resolve_deckrd_root() {
   printf '%s' "${_skills_dir}"
 }
 
+# resolve_deckrd_docs_dir - Resolve the deckrd docs directory
+#
+# The only definition of the resolution order; callers must not repeat it.
+# Priority: DECKRD_DOCS > DECKRD_DOCS_DIR > docs/.deckrd (an empty value counts as unset).
+# A relative value is anchored at PROJECT_ROOT (resolved as in _resolve_project_root
+# when unset). Absolute values are printed as is: POSIX "/...", Windows "C:/..." or "C:\...",
+# and values starting with a backslash (UNC "\\server\share", root-relative "\dir").
+# Reads the variables only; nothing is set or exported.
+#
+# @stdout Docs directory path (no trailing newline)
+# @return 0 always
+resolve_deckrd_docs_dir() {
+  local _docs_dir="${DECKRD_DOCS:-${DECKRD_DOCS_DIR:-docs/.deckrd}}"
+
+  case "${_docs_dir}" in
+    /* | \\* | [A-Za-z]:/* | [A-Za-z]:\\*) printf '%s' "${_docs_dir}" ;;
+    *) printf '%s/%s' "$(_resolve_project_root)" "${_docs_dir}" ;;
+  esac
+}
+
+# _init_skill_root - Set SKILL_ROOT, the root of the skill that sourced this library
+#
+# Always computed from BASH_SOURCE of this file (independent of PROJECT_ROOT and the
+# caller path); relies on the layout <SKILL_ROOT>/scripts/libs/*.lib.sh.
+# Skills share this library through links, so a value inherited from a parent
+# process may belong to another skill: any pre-set value is ignored, and the
+# variable is not exported (export -n also drops an inherited export, and
+# works on readonly variables).
+# A readonly SKILL_ROOT is accepted only when it equals the computed value;
+# a mismatch fails fast (a readonly assignment error would abort the caller's
+# whole command without a usable status, so it is checked up front).
+#
+# @stderr Mismatch message for a readonly SKILL_ROOT
+# @return 0 on success, 1 if a readonly SKILL_ROOT differs from the computed value
+_init_skill_root() {
+  local _skill_root
+  _skill_root="$(_resolve_deckrd_root)"
+  if [[ ${SKILL_ROOT:-} != "${_skill_root}" ]]; then
+    if [[ "$(declare -p SKILL_ROOT 2> /dev/null)" =~ ^declare\ -[a-zA-Z]*r ]]; then
+      printf 'bootstrap.lib.sh: SKILL_ROOT: readonly variable (%s, expected %s)\n' \
+        "${SKILL_ROOT}" "${_skill_root}" >&2
+      return 1
+    fi
+    SKILL_ROOT="${_skill_root}"
+  fi
+  export -n SKILL_ROOT
+}
+
+# _init_deckrd_dirs - Set DECKRD_ROOT and the skill directories under it
+#
+# DECKRD_ROOT is kept for compatibility: when unset (or empty) it takes the computed
+# SKILL_ROOT; a pre-set DECKRD_ROOT flows into DECKRD_SCRIPTS_DIR, DECKRD_ASSETS_DIR
+# and DECKRD_LIB_DIR. Setting DECKRD_ROOT never changes SKILL_ROOT.
+# These four are skill-dependent: computed values are not exported, so a child process
+# that sources another skill's linked copy of this library computes its own.
+# Explicit env overrides are honored and keep their export (no export -n).
+# An empty value is not an override: it is replaced by the default and unexported.
+#
+# @return 0 always
+_init_deckrd_dirs() {
+  if [[ -z ${DECKRD_ROOT:-} ]]; then
+    DECKRD_ROOT="${SKILL_ROOT}"
+    export -n DECKRD_ROOT
+  fi
+
+  if [[ -z ${DECKRD_SCRIPTS_DIR:-} ]]; then
+    DECKRD_SCRIPTS_DIR="${DECKRD_ROOT}/scripts"
+    export -n DECKRD_SCRIPTS_DIR
+  fi
+
+  if [[ -z ${DECKRD_ASSETS_DIR:-} ]]; then
+    DECKRD_ASSETS_DIR="${DECKRD_ROOT}/assets"
+    export -n DECKRD_ASSETS_DIR
+  fi
+
+  if [[ -z ${DECKRD_LIB_DIR:-} ]]; then
+    DECKRD_LIB_DIR="${DECKRD_ROOT}/scripts/libs"
+    export -n DECKRD_LIB_DIR
+  fi
+}
+
 # bootstrap_init - Set all runtime variables (no readonly yet)
 #
 # Sets: PROJECT_ROOT, SKILL_ROOT, DECKRD_ROOT, DECKRD_SCRIPTS_DIR,
 #       DECKRD_ASSETS_DIR, DECKRD_LIB_DIR, DECKRD_DATA_DIR, DECKRD_LOCAL_DATA,
 #       DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR, SYMBOL
 # All variables except SKILL_ROOT and DECKRD_LOCAL_WORKSPACES respect pre-existing
-# values (env var > computed default); SKILL_ROOT is always computed, and
+# values (env var > computed default; DECKRD_DOCS_DIR has the exception below); SKILL_ROOT is always computed, and
 # DECKRD_LOCAL_WORKSPACES is always ${DECKRD_LOCAL_DATA}/workspaces.
+# DECKRD_DOCS_DIR takes the value of resolve_deckrd_docs_dir (see there for the
+# order and the handling of relative paths). DECKRD_DOCS is only read.
 # Exported: PROJECT_ROOT, DECKRD_DATA_DIR, DECKRD_LOCAL_DATA,
 #   DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR, SYMBOL
 #   (project-dependent).
@@ -74,64 +157,13 @@ _resolve_deckrd_root() {
 # @return 0 on success, 1 if a readonly SKILL_ROOT differs from the computed value
 bootstrap_init() {
   # PROJECT_ROOT: env var > git > pwd
-  if [[ -z ${PROJECT_ROOT:-}   ]]; then
+  if [[ -z ${PROJECT_ROOT:-} ]]; then
     PROJECT_ROOT="$(_resolve_project_root)"
   fi
   export PROJECT_ROOT
 
-  # SKILL_ROOT: root of the skill that sourced this library - always computed
-  # Computed from BASH_SOURCE of this file (independent of PROJECT_ROOT and the
-  # caller path); relies on the layout <SKILL_ROOT>/scripts/libs/*.lib.sh.
-  # Skills share this library through links, so a value inherited from a parent
-  # process may belong to another skill: any pre-set value is ignored, and the
-  # variable is not exported (export -n also drops an inherited export, and
-  # works on readonly variables).
-  # A readonly SKILL_ROOT is accepted only when it equals the computed value;
-  # a mismatch fails fast (a readonly assignment error would abort the caller's
-  # whole command without a usable status, so it is checked up front).
-  local _skill_root
-  _skill_root="$(_resolve_deckrd_root)"
-  if [[ ${SKILL_ROOT:-} != "${_skill_root}"   ]]; then
-    if [[ "$(declare -p SKILL_ROOT 2> /dev/null)" =~ ^declare\ -[a-zA-Z]*r ]]; then
-      printf 'bootstrap.lib.sh: SKILL_ROOT: readonly variable (%s, expected %s)\n' \
-        "${SKILL_ROOT}" "${_skill_root}" >&2
-      return 1
-    fi
-    SKILL_ROOT="${_skill_root}"
-  fi
-  export -n SKILL_ROOT
-
-  # DECKRD_ROOT: root of the deckrd skill - env var > SKILL_ROOT
-  # Kept for compatibility: when unset (or empty) it takes the computed
-  # SKILL_ROOT; a pre-set DECKRD_ROOT flows into the DECKRD_* skill directories
-  # below. Setting DECKRD_ROOT never changes SKILL_ROOT.
-  # DECKRD_ROOT, DECKRD_SCRIPTS_DIR, DECKRD_ASSETS_DIR and DECKRD_LIB_DIR are
-  # skill-dependent: computed values are not exported, so a child process that
-  # sources another skill's linked copy of this library computes its own.
-  # Explicit env overrides are honored and keep their export (no export -n).
-  # An empty value is not an override: it is replaced by the default and unexported.
-  if [[ -z ${DECKRD_ROOT:-}   ]]; then
-    DECKRD_ROOT="${SKILL_ROOT}"
-    export -n DECKRD_ROOT
-  fi
-
-  # DECKRD_SCRIPTS_DIR: deckrd scripts directory
-  if [[ -z ${DECKRD_SCRIPTS_DIR:-}   ]]; then
-    DECKRD_SCRIPTS_DIR="${DECKRD_ROOT}/scripts"
-    export -n DECKRD_SCRIPTS_DIR
-  fi
-
-  # DECKRD_ASSETS_DIR: deckrd assets directory
-  if [[ -z ${DECKRD_ASSETS_DIR:-}   ]]; then
-    DECKRD_ASSETS_DIR="${DECKRD_ROOT}/assets"
-    export -n DECKRD_ASSETS_DIR
-  fi
-
-  # DECKRD_LIB_DIR: deckrd library directory
-  if [[ -z ${DECKRD_LIB_DIR:-}   ]]; then
-    DECKRD_LIB_DIR="${DECKRD_ROOT}/scripts/libs"
-    export -n DECKRD_LIB_DIR
-  fi
+  _init_skill_root || return 1
+  _init_deckrd_dirs
 
   # DECKRD_DATA_DIR: user-level deckrd data directory
   DECKRD_DATA_DIR="${DECKRD_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/deckrd}"
@@ -152,13 +184,13 @@ bootstrap_init() {
   export DECKRD_LOCAL_TEMP
 
   # DECKRD_DOCS_DIR: deckrd docs directory
-  DECKRD_DOCS_DIR="${DECKRD_DOCS_DIR:-${PROJECT_ROOT}/docs/.deckrd}"
+  DECKRD_DOCS_DIR="$(resolve_deckrd_docs_dir)"
   export DECKRD_DOCS_DIR
 
   # SYMBOL: valid character pattern for project names, namespaces, and domains
   # Usage: [[ "$value" =~ ^${SYMBOL}$ ]]  or  [[ "$path" =~ ^${SYMBOL}/${SYMBOL}$ ]]
   # Mock support: define SYMBOL before sourcing this file to override.
-  if [[ -z ${SYMBOL:-}   ]]; then
+  if [[ -z ${SYMBOL:-} ]]; then
     SYMBOL='[a-z][a-z_-]*'
   fi
   export SYMBOL
@@ -195,6 +227,6 @@ bootstrap_finalize() {
 #   . bootstrap.lib.sh --no-finalize # init only - variables remain writable
 #   . bootstrap.lib.sh               # init + finalize - variables locked
 bootstrap_init || return 1
-if [[ ${1:-} != "--no-finalize"   ]]; then
+if [[ ${1:-} != "--no-finalize" ]]; then
   bootstrap_finalize
 fi

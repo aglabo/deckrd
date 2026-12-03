@@ -266,6 +266,26 @@ Describe "module.sh"
     End
 
     # --------------------------------------------------------------------------
+    # Given: only DECKRD_DOCS points at the docs directory
+    # --------------------------------------------------------------------------
+
+    # PROJECT_ROOT is sandboxed too: if DECKRD_DOCS were ignored, the default must not hit the repository
+    Describe "Given: only DECKRD_DOCS points at the docs directory"
+      Before "setup_deckrd_tmpdir"
+      After "teardown_deckrd_tmpdir"
+
+      Describe "When: run with 'my-ns/my-mod'"
+        It "[Normal] T-CLI-MOD-17: Should: create the module under DECKRD_DOCS"
+          When run env -u DECKRD_DOCS_DIR PROJECT_ROOT="$DECKRD_TMPDIR" DECKRD_DOCS="${DECKRD_TMPDIR}/custom-docs" bash "$SCRIPT" my-ns/my-mod
+          The status should equal 0
+          The output should include "Session updated"
+          The path "${DECKRD_TMPDIR}/custom-docs/my-ns/my-mod/requirements" should be directory
+          The path "${DECKRD_TMPDIR}/docs/.deckrd/my-ns" should not be exist
+        End
+      End
+    End
+
+    # --------------------------------------------------------------------------
     # Given: module.sh is sourced instead of executed
     # --------------------------------------------------------------------------
 

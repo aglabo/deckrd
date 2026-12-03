@@ -28,7 +28,7 @@
 # @exitcode 1 Error during execution
 #
 # @author atsushifx
-# @version 0.1.0
+# @version 0.1.1
 # @license MIT
 
 # shellcheck disable=SC1091
@@ -70,13 +70,11 @@ SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
 
 ##
 # @description Resolve the deckrd docs base directory (DECKRD_BASE)
-#   Priority: DECKRD_DOCS (backward-compatible override) > DECKRD_DOCS_DIR
-#   (exported by bootstrap.lib.sh) > <repo root>/docs/.deckrd. Same 3-stage
-#   resolution as config.lib.sh; keep both in step.
+#   Delegates to resolve_deckrd_docs_dir (bootstrap.lib.sh), which defines the order.
 # @stdout Resolved deckrd docs base directory path (no trailing newline)
 # @return 0 always
 resolve_deckrd_base() {
-  printf '%s' "${DECKRD_DOCS:-${DECKRD_DOCS_DIR:-$(git rev-parse --show-toplevel 2> /dev/null || pwd)/docs/.deckrd}}"
+  resolve_deckrd_docs_dir
 }
 
 ##
@@ -237,16 +235,16 @@ parse_options() {
 resolve_context() {
   local input="$1"
 
-  if [[ -z $input   ]]; then
+  if [[ -z $input ]]; then
     echo ""
     return 0
   fi
 
-  if [[ $input == @*   ]]; then
+  if [[ $input == @* ]]; then
     local relative_path="${input:1}"
     local filepath="${DECKRD_BASE}/${relative_path}"
 
-    if [[ ! -f $filepath   ]]; then
+    if [[ ! -f $filepath ]]; then
       echo "Error: Context file not found: $filepath" >&2
       echo "  (DECKRD_BASE: ${DECKRD_BASE})" >&2
       return 1
@@ -267,7 +265,7 @@ resolve_context() {
 get_prompt() {
   local arg="$1"
 
-  if [[ $arg == @*   ]]; then
+  if [[ $arg == @* ]]; then
     return 1
   fi
 
@@ -285,7 +283,7 @@ get_prompt() {
 get_prompt_file() {
   local arg="$1"
 
-  if [[ $arg != @*   ]]; then
+  if [[ $arg != @* ]]; then
     echo "Error: argument must start with @" >&2
     return 1
   fi
@@ -312,12 +310,12 @@ resolve_doc_paths() {
   local prompt_path="${DECKRD_ASSETS_DIR}/prompts/${doc_type}.prompt.md"
   local template_path="${DECKRD_ASSETS_DIR}/templates/${template_type}.template.md"
 
-  if [[ ! -f $prompt_path   ]]; then
+  if [[ ! -f $prompt_path ]]; then
     echo "Error: Prompt file not found: $prompt_path" >&2
     return 1
   fi
 
-  if [[ ! -f $template_path   ]]; then
+  if [[ ! -f $template_path ]]; then
     echo "Error: Template file not found: $template_path" >&2
     return 1
   fi
@@ -381,7 +379,7 @@ build_ai_input() {
   echo "LANG: ${lang}"
   echo ""
 
-  if [[ -n $context   ]]; then
+  if [[ -n $context ]]; then
     echo "===== USER INPUT ====="
     echo "$context"
     echo "===== END INPUT ====="
@@ -412,7 +410,7 @@ output_result() {
   local result="$1"
   local output_file="$2"
 
-  if [[ -z $output_file   ]]; then
+  if [[ -z $output_file ]]; then
     echo "$result"
   else
     local full_path="${DECKRD_BASE}/${output_file}"
@@ -437,7 +435,7 @@ main() {
 
   local deckrd_base
   deckrd_base=$(config_get "deckrd_base")
-  if [[ -z $deckrd_base   ]]; then
+  if [[ -z $deckrd_base ]]; then
     deckrd_base="$(resolve_deckrd_base)"
     config_set "deckrd_base" "$deckrd_base"
   fi
@@ -447,14 +445,14 @@ main() {
   doc_type=$(config_get "doc_type")
   prompt_mode=$(config_get "prompt_mode")
 
-  if [[ -z $doc_type   ]]; then
+  if [[ -z $doc_type ]]; then
     echo "Error: prompt or @keyword is required" >&2
     show_usage
     exit 1
   fi
 
   # @keyword モード: prompt/template パスを解決
-  if [[ $prompt_mode -eq 1   ]]; then
+  if [[ $prompt_mode -eq 1 ]]; then
     # 別名 (impl 等) を正本の長名へ正規化してからアセットを解決する
     local asset_type paths
     asset_type=$(get_prompt_file "@${doc_type}") || exit 1
@@ -465,7 +463,7 @@ main() {
 
   local context_input
   context_input=$(config_get "context_input")
-  if [[ -n $context_input   ]]; then
+  if [[ -n $context_input ]]; then
     context_input=$(resolve_context "$context_input") || exit 1
     config_set "context_input" "$context_input"
   elif [[ ! -t 0 ]]; then
@@ -486,7 +484,7 @@ main() {
 
   local prompt_path
   prompt_path=$(config_get "prompt_path")
-  if [[ -z $prompt_path   ]]; then
+  if [[ -z $prompt_path ]]; then
     echo "Error: No prompt file resolved. Use @<type> to specify document type." >&2
     exit 1
   fi
@@ -504,6 +502,6 @@ main() {
   output_result "$result" "$output_file"
 }
 
-if [[ ${BASH_SOURCE[0]} == "$0"   ]]; then
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   main "$@"
 fi

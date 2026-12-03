@@ -48,7 +48,7 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 # _UNSET - marker telling _apply_env to unset that variable. A unique value that never collides with a real path
 _UNSET='<unset>'
 
-# _SENTINEL_DOCS - sentinel put in DECKRD_DOCS. Used to confirm it is returned with top priority
+# _SENTINEL_DOCS - absolute sentinel put in DECKRD_DOCS. Used to confirm it is returned with top priority
 _SENTINEL_DOCS='/deckrd-sentinel/docs-override'
 
 # _SENTINEL_DOCS_DIR - sentinel put in DECKRD_DOCS_DIR. Always differs from _SENTINEL_DOCS
@@ -107,8 +107,8 @@ _restore_env() {
 # ============================================================================
 
 # DECKRD_BASE resolution in generate-doc.sh.
-# Resolved in 3 steps: DECKRD_DOCS (backward-compatible override) -> DECKRD_DOCS_DIR (exported by bootstrap) ->
-# docs/.deckrd under the repository root, with the same priority as config.lib.sh.
+# Delegates to resolve_deckrd_docs_dir: DECKRD_DOCS -> DECKRD_DOCS_DIR -> docs/.deckrd under PROJECT_ROOT,
+# with relative values anchored at PROJECT_ROOT.
 # Each case changes only the env var state and checks which step the returned string came from.
 Describe "T-SUB-RDB: generate-doc.sh resolve_deckrd_base"
 
@@ -161,6 +161,19 @@ Describe "T-SUB-RDB: generate-doc.sh resolve_deckrd_base"
         When call resolve_deckrd_base
         The status should equal 0
         The output should equal "$_SENTINEL_DOCS_DIR"
+        The stderr should be blank
+      End
+    End
+  End
+
+  Describe "Given: DECKRD_DOCS is a relative path"
+    Before "_apply_env 'rel/docs' '$_UNSET'"
+
+    Describe "When: edge case"
+      It "Then: [Edge] T-SUB-RDB-05: returns it anchored at PROJECT_ROOT"
+        When call resolve_deckrd_base
+        The status should equal 0
+        The output should equal "${PROJECT_ROOT}/rel/docs"
         The stderr should be blank
       End
     End

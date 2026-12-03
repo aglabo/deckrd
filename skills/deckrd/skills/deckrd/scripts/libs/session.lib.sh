@@ -10,7 +10,7 @@
 # USAGE: source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/libs/session.lib.sh"
 
-if [[ -n ${_SESSION_LOADED:-}   ]]; then
+if [[ -n ${_SESSION_LOADED:-} ]]; then
   return 0
 fi
 readonly _SESSION_LOADED=1
@@ -48,7 +48,7 @@ session_load() {
   local file="$1"
   local buffer="$2"
 
-  if [[ -z ${_KV_SCHEMA[$buffer]+set}   ]]; then
+  if [[ -z ${_KV_SCHEMA[$buffer]+set} ]]; then
     echo "Error: session_load: schema not registered for buffer '${buffer}'" >&2
     return 1
   fi
@@ -104,7 +104,7 @@ session_set() {
 session_lang_migration_needed() {
   local file="$1"
 
-  if [[ ! -f $file   ]]; then
+  if [[ ! -f $file ]]; then
     echo "Error: session_lang_migration_needed: file not found: ${file}" >&2
     return 2
   fi

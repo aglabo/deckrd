@@ -63,6 +63,21 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     End
   End
 
+  # PROJECT_ROOT is sandboxed too: if DECKRD_DOCS were ignored, the default must not hit the repository
+  Describe "Given: only DECKRD_DOCS points at the docs directory"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    It "[Normal] T-CLI-MAINI-90: Should: create the docs directories under DECKRD_DOCS"
+      When run env -u DECKRD_DOCS_DIR PROJECT_ROOT="$DECKRD_TMPDIR" DECKRD_DOCS="${DECKRD_TMPDIR}/custom-docs" bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Init complete"
+      The path "${DECKRD_TMPDIR}/custom-docs/notes" should be directory
+      The path "${DECKRD_TMPDIR}/custom-docs/temp" should be directory
+      The path "${DECKRD_TMPDIR}/docs/.deckrd/notes" should not be exist
+    End
+  End
+
   Describe "Given: --help option"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"

@@ -1012,8 +1012,8 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BDOCS: DECKRD_DOCS_DIR"
 
-    Describe "Given: PROJECT_ROOT=/tmp/proj, DECKRD_DOCS_DIR unset"
-      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS_DIR; bootstrap_init"
+    Describe "Given: PROJECT_ROOT=/tmp/proj, DECKRD_DOCS and DECKRD_DOCS_DIR unset"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS DECKRD_DOCS_DIR; bootstrap_init"
 
       It "[Normal] T-LIB-BDOCS-01: it is PROJECT_ROOT/docs/.deckrd"
         When call echo "$DECKRD_DOCS_DIR"
@@ -1032,7 +1032,7 @@ Describe "bootstrap.lib.sh"
     End
 
     Describe "Given: DECKRD_DOCS_DIR=/tmp/docs is preset"
-      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_DOCS_DIR=/tmp/docs; bootstrap_init"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS; export DECKRD_DOCS_DIR=/tmp/docs; bootstrap_init"
 
       It "[Normal] T-LIB-BDOCS-04: the preset value is kept"
         When call echo "$DECKRD_DOCS_DIR"
@@ -1040,8 +1040,35 @@ Describe "bootstrap.lib.sh"
       End
     End
 
+    Describe "Given: DECKRD_DOCS=/tmp/override and DECKRD_DOCS_DIR=/tmp/docs are both preset"
+      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_DOCS=/tmp/override DECKRD_DOCS_DIR=/tmp/docs; bootstrap_init"
+
+      It "[Normal] T-LIB-BDOCS-07: DECKRD_DOCS takes precedence"
+        When call echo "$DECKRD_DOCS_DIR"
+        The output should equal "/tmp/override"
+      End
+    End
+
+    Describe "Given: DECKRD_DOCS is empty and DECKRD_DOCS_DIR=/tmp/docs is preset"
+      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_DOCS='' DECKRD_DOCS_DIR=/tmp/docs; bootstrap_init"
+
+      It "[Edge] T-LIB-BDOCS-08: DECKRD_DOCS_DIR is kept"
+        When call echo "$DECKRD_DOCS_DIR"
+        The output should equal "/tmp/docs"
+      End
+    End
+
+    Describe "Given: only DECKRD_DOCS=/tmp/override is preset"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS_DIR; export DECKRD_DOCS=/tmp/override; bootstrap_init"
+
+      It "[Normal] T-LIB-BDOCS-09: it is used and DECKRD_DOCS_DIR is exported with it"
+        When call bash -c 'export -p | grep "^declare -x DECKRD_DOCS_DIR="'
+        The output should equal 'declare -x DECKRD_DOCS_DIR="/tmp/override"'
+      End
+    End
+
     Describe "Given: PROJECT_ROOT is a path with spaces"
-      Before "export PROJECT_ROOT='/tmp/my project'; unset DECKRD_DOCS_DIR; bootstrap_init"
+      Before "export PROJECT_ROOT='/tmp/my project'; unset DECKRD_DOCS DECKRD_DOCS_DIR; bootstrap_init"
 
       It "[Edge] T-LIB-BDOCS-05: the path is joined correctly"
         When call echo "$DECKRD_DOCS_DIR"
@@ -1050,11 +1077,83 @@ Describe "bootstrap.lib.sh"
     End
 
     Describe "Given: DECKRD_ROOT=/tmp/other is set (independent of PROJECT_ROOT)"
-      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/other; unset DECKRD_DOCS_DIR; bootstrap_init"
+      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/other; unset DECKRD_DOCS DECKRD_DOCS_DIR; bootstrap_init"
 
       It "[Edge] T-LIB-BDOCS-06: it is based on PROJECT_ROOT, independent of DECKRD_ROOT"
         When call echo "$DECKRD_DOCS_DIR"
         The output should equal "/tmp/proj/docs/.deckrd"
+      End
+    End
+
+    Describe "Given: DECKRD_DOCS is a relative path"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS_DIR; export DECKRD_DOCS=my/docs; bootstrap_init"
+
+      It "[Normal] T-LIB-BDOCS-10: it is anchored at PROJECT_ROOT"
+        When call echo "$DECKRD_DOCS_DIR"
+        The output should equal "/tmp/proj/my/docs"
+      End
+    End
+
+    Describe "Given: only a relative DECKRD_DOCS_DIR is preset"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS; export DECKRD_DOCS_DIR=other/docs; bootstrap_init"
+
+      It "[Normal] T-LIB-BDOCS-11: it is anchored at PROJECT_ROOT"
+        When call echo "$DECKRD_DOCS_DIR"
+        The output should equal "/tmp/proj/other/docs"
+      End
+    End
+
+    Describe "Given: DECKRD_DOCS is a POSIX absolute path"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS_DIR; export DECKRD_DOCS=/abs/docs; bootstrap_init"
+
+      It "[Edge] T-LIB-BDOCS-12: it is kept as is"
+        When call echo "$DECKRD_DOCS_DIR"
+        The output should equal "/abs/docs"
+      End
+    End
+
+    Describe "Given: DECKRD_DOCS is a Windows path with a forward slash"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS_DIR; export DECKRD_DOCS=C:/abs/docs; bootstrap_init"
+
+      It "[Edge] T-LIB-BDOCS-13: it is kept as is"
+        When call echo "$DECKRD_DOCS_DIR"
+        The output should equal "C:/abs/docs"
+      End
+    End
+
+    Describe "Given: DECKRD_DOCS is a Windows path with a backslash"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS_DIR; export DECKRD_DOCS='C:\abs\docs'; bootstrap_init"
+
+      It "[Edge] T-LIB-BDOCS-14: it is kept as is"
+        When call printf '%s' "$DECKRD_DOCS_DIR"
+        The output should equal 'C:\abs\docs'
+      End
+    End
+
+    Describe "Given: DECKRD_DOCS is a UNC path written with backslashes"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS_DIR; export DECKRD_DOCS='\\server\share\docs'; bootstrap_init"
+
+      It "[Edge] T-LIB-BDOCS-15: it is kept as is"
+        When call printf '%s' "$DECKRD_DOCS_DIR"
+        The output should equal '\server\share\docs'
+      End
+    End
+  End
+
+  # ------------------------------------------------------------------ #
+  #  resolve_deckrd_docs_dir                                            #
+  # ------------------------------------------------------------------ #
+
+  # The single place that holds the docs directory resolution order, callable after sourcing.
+  Describe "T-LIB-BRDD: resolve_deckrd_docs_dir"
+
+    Describe "Given: DECKRD_DOCS is changed after bootstrap_init"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS DECKRD_DOCS_DIR; bootstrap_init; export DECKRD_DOCS=late/docs"
+      After "unset DECKRD_DOCS"
+
+      It "[Normal] T-LIB-BRDD-01: it prints the anchored DECKRD_DOCS"
+        When call resolve_deckrd_docs_dir
+        The output should equal "/tmp/proj/late/docs"
       End
     End
   End

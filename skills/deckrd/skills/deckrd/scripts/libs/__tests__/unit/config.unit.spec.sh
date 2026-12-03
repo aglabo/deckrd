@@ -317,6 +317,21 @@ Describe "config.sh"
       End
     End
 
+    Describe "Given: DECKRD_DOCS is a relative path"
+      Before "setup_deckrd_tmpdir; export DECKRD_DOCS=rel/docs; CONFIG=(); SESSION=()"
+      After "unset DECKRD_DOCS; teardown_deckrd_tmpdir"
+
+      Describe "When: edge cases"
+        It "Then: [Edge] T-LIB-CINI-16: deckrd_base is anchored at PROJECT_ROOT"
+          _write_session_json_minimal
+          config_init "${DECKRD_LOCAL}/session.json"
+          When call config_get "deckrd_base"
+          The status should equal 0
+          The output should equal "${PROJECT_ROOT}/rel/docs/my-project"
+        End
+      End
+    End
+
     Describe "Given: a session.json that cannot be read as a JSON object exists"
       Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
       After "teardown_deckrd_tmpdir"

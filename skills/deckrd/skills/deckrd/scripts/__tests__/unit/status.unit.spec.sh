@@ -262,6 +262,21 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
+  Describe "Given: DECKRD_DOCS is a relative path"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Before "_write_valid_session"
+
+    Describe "When: run status"
+      It "[Edge] T-CLI-ST-11: Should: display Module Path anchored at PROJECT_ROOT"
+        When run env PROJECT_ROOT=/deckrd-sentinel/root DECKRD_DOCS=rel/docs bash "$SCRIPT"
+        The status should equal 0
+        The output should include "$(_expect_module_path /deckrd-sentinel/root/rel/docs)"
+      End
+    End
+  End
+
   Describe "Given: session.json has prog and lang"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
