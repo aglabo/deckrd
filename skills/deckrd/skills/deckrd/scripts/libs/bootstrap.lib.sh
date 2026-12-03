@@ -74,8 +74,7 @@ resolve_deckrd_docs_dir() {
 
   case "${_docs_dir}" in
     '~'*)
-      printf 'Error: the docs directory starts with an unexpanded ~: %s
-' "${_docs_dir}" >&2
+      printf 'Error: the docs directory starts with an unexpanded ~: %s\n' "${_docs_dir}" >&2
       return 1
       ;;
     /* | \\* | [A-Za-z]:/* | [A-Za-z]:\\*) printf '%s' "${_docs_dir}" ;;
