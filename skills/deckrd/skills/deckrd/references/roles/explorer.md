@@ -1,7 +1,7 @@
 ---
 title: "Role: explorer"
 description: "Procedure for read-only codebase investigation for deckrd commands (scopes: codebase-extraction, codebase-survey, prior-art, pattern-detection). Canonical steps for the explore-agent"
-version: 1.0.0
+version: 1.1.0
 ---
 
 ## Role: explorer
@@ -17,7 +17,8 @@ This Role is the **canonical procedure** for investigating the project without f
 Paths are resolved as follows:
 
 - Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the deckrd skill directory passed by the caller.
-- Everything else is relative to the project root and stays under it: project files, `<modulePath>` (`docs/.deckrd/<namespace>/<module>`), and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
+- Everything else is relative to the project root and stays under it: project files, `<modulePath>` (`<docs_dir>/<namespace>/<module>`), and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
+- `<docs_dir>` is defined in [SKILL.md](../../SKILL.md#document-root-docs_dir). An absolute path given by the caller is used as is.
 - Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
 - Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 

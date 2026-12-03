@@ -1,7 +1,7 @@
 ---
 title: "Role: dr-refiner"
 description: "Procedure for reviewing existing Decision Records and rewriting them for readability without changing what was decided. Canonical steps for /deckrd dr --refine"
-version: 1.0.0
+version: 1.1.0
 ---
 
 ## Role: dr-refiner
@@ -19,7 +19,8 @@ This Role is the **canonical procedure** for refining existing Decision Records 
 Paths are resolved as follows:
 
 - Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the deckrd skill directory passed by the caller.
-- Everything else is relative to the project root and stays under it: project files, `<modulePath>` (`docs/.deckrd/<namespace>/<module>`), and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
+- Everything else is relative to the project root and stays under it: project files, `<modulePath>` (`<docs_dir>/<namespace>/<module>`), and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
+- `<docs_dir>` is defined in [SKILL.md](../../SKILL.md#document-root-docs_dir). An absolute path given by the caller is used as is.
 - Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
 - Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
@@ -42,7 +43,7 @@ or decide whether the user approves the result. The caller ([dr command](../comm
 | `temp_dir`    | both         | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                           |
 | `mode`        | both         | `draft` or `apply`                                                                       |
 | `module_id`   | both         | `<namespace>/<module>` (the caller reads it from the session)                            |
-| `module_path` | both         | `docs/.deckrd/<namespace>/<module>` (`session.modules[active].path`)                     |
+| `module_path` | both         | `<docs_dir>/<namespace>/<module>` (`session.modules[active].path`)                       |
 | `targets`     | draft        | DR-IDs to refine (already validated by the caller). Empty = every DR section in the file |
 | `lang`        | draft        | `system` / `en` / `ja` / other. Default: `DOC_LANG`, else language of existing DRs       |
 | `answers`     | draft (redo) | User's answers to the `ask` questions of a previous run, keyed by DR-ID and rule ID      |
