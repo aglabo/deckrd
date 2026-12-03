@@ -258,6 +258,14 @@ A subagent knows neither where its wrapper file sits nor where the project root 
 The orchestrator therefore passes three absolute paths on every delegation.
 The Role and the wrapper resolve every path from these three values and never guess.
 
+One exception exists: `/deckrd tasks`.
+It calls agents of the separate bdd-coder plugin.
+It does not know their skill directory.
+It passes `local_dir` and `temp_dir` only.
+The `id-manager` and `tasklist-builder` wrappers then build `skill_dir` themselves.
+The value is `${CLAUDE_PLUGIN_ROOT}/skills/bdd-coder`.
+A `skill_dir` that a caller passes wins.
+
 | Argument    | Value                                                                                               | Use                                                                                                              |
 | ----------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `skill_dir` | The skill directory (where `SKILL.md` is), as an absolute path                                      | Base of every "path relative to the skill directory". The wrapper reads `<skill_dir>/references/roles/<name>.md` |
@@ -272,6 +280,10 @@ The Role and the wrapper resolve every path from these three values and never gu
   It takes `local_dir` and `temp_dir` from the same variables as `bootstrap.lib.sh`.
 - A Role stays client-neutral. It names the three arguments and never a Claude Code variable.
 - When no subagent is available, the orchestrator follows the Role itself with the same three values.
+  The exception is again `/deckrd tasks`.
+  It cannot locate the bdd-coder Roles.
+  So it skips the step.
+  It tells the user to install or update bdd-coder.
 
 Take care when you override `DECKRD_LOCAL_TEMP`:
 
