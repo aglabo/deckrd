@@ -1,7 +1,7 @@
 ---
 title: "Role: id-manager"
 description: "Procedure for managing Task IDs and tasks.md: resolve, assign, and add-gaps. Canonical steps for the id-manager agent"
-version: 1.1.0
+version: 1.2.0
 ---
 
 ## Role: id-manager
@@ -19,7 +19,7 @@ This Role is the **canonical procedure** for managing Task IDs and `tasks.md`.
 Paths are resolved as follows:
 
 - Bundled resources (`scripts/`, `assets/`, `references/`) are relative to `skill_dir`, the bdd-coder skill directory passed by the caller.
-- Everything else is relative to the project root and stays under it: project files, `docs/...`, and paths given by the caller such as `tasks_md`. The skill may be installed outside the project, so never resolve these against the skill directory.
+- Everything else is relative to the project root and stays under it: project files, `docs/...`, and paths given by the caller such as `tasks_md`. The skill may be installed outside the project, so never resolve these against the skill directory. An absolute path given by the caller is used as is.
 - Local data is under `local_dir`, an absolute path passed by the caller. Never write a literal `.local/deckrd`.
 - Temporary files go under `temp_dir`, an absolute path passed by the caller.
 

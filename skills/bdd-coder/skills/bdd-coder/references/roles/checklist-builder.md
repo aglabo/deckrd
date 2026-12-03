@@ -1,7 +1,7 @@
 ---
 title: "Role: checklist-builder"
 description: "Procedure for translating a natural-language request or a Task ID into a BDD implementation checklist. Canonical steps for the checklist-builder agent"
-version: 1.2.0
+version: 1.4.0
 ---
 
 ## Role: checklist-builder
@@ -170,22 +170,25 @@ After building the checklist draft, cross-check it against the specification to 
 1. Locate the specification:
    Look for a spec document relevant to the implementation target:
 
-   - `docs/.deckrd/<module>/specifications/specifications.md`
+   - `<docs_dir>/<namespace>/<module>/specifications/specifications.md`
+     ([`<docs_dir>`](../../SKILL.md#document-root-docs_dir) is defined in `SKILL.md`)
    - If no spec exists, skip this phase.
 
 2. Extract spec-defined edge cases:
    Read the spec and collect:
 
    - All entries in the **Edge Cases** table (Section 5 or equivalent)
-   - Any `Condition → Outcome` rules in the Decision Rules section that are not yet covered by a checklist item
+   - Any `Condition → Outcome` rules in the Decision Rules section that are not yet covered (judged as in step 3)
 
 3. Gap analysis:
    For each spec-defined case, check whether the checklist already has a corresponding test.
-   For a Case ID input, take only the spec cases of its Scenario,
-   and check them against the Cases of that Scenario in `tasks_md` instead:
+   For a Task ID input (Scenario ID or Case ID), a spec case is covered when any Case of `tasks_md` has it,
+   whichever Target or Scenario that Case is in. The checklist holds only part of `tasks_md`, so do not judge by it alone.
+   For a Case ID input, take only the spec cases of its Scenario.
 
    - Match by: input value, boundary condition, or rule ID (e.g. R-003)
-   - If a spec case has NO matching checklist item → it is a **gap**
+   - Task ID input: if a spec case has NO matching Case in `tasks_md` → it is a **gap**
+   - Natural-language input: if a spec case has NO matching checklist item → it is a **gap**
 
 4. Handle each gap by the input type:
 
@@ -225,16 +228,25 @@ After building the checklist draft, cross-check it against the specification to 
 
    5 カテゴリ基準で、必須カテゴリが 0 件の Target を次の表に従い検出する。
 
-   | カテゴリ         | 必須 | 0 件の場合の対処                         |
+   | カテゴリ         | 必須 | 補う Case の内容                         |
    | ---------------- | ---- | ---------------------------------------- |
-   | `[正常]`         | 必須 | happy path の最小 Case を追加            |
-   | `[異常]`         | 必須 | 最も起こりやすい無効入力 Case を追加     |
-   | `[エッジケース]` | 必須 | 境界値 (空入力 or 最大値) の Case を追加 |
+   | `[正常]`         | 必須 | happy path の最小 Case                   |
+   | `[異常]`         | 必須 | 最も起こりやすい無効入力 Case            |
+   | `[エッジケース]` | 必須 | 境界値 (空入力 or 最大値) の Case        |
    | `[FN確認]`       | 任意 | 実装を破壊したとき RED になるか確認 Case |
-   | `[状態遷移]`     | 任意 | 状態変化を伴う振る舞いの Case を追加     |
+   | `[状態遷移]`     | 任意 | 状態変化を伴う振る舞いの Case            |
 
-   追加する Case は具体的な Input / Expected を持つ (抽象プレースホルダー禁止) 。
-   新しい Case ID は対象 Scenario 内の次の空き番号を割り当てる。
+   欠けたカテゴリの扱いは入力の種類で変わる。いずれも具体的な Input / Expected を持たせる (抽象プレースホルダー禁止) 。
+
+   - 自然言語入力: チェックリストに Case を追加する。新しい Case ID は対象 Scenario 内の次の空き番号を割り当てる。
+   - Scenario ID 入力: チェックリストには追加しない。仕様の gap と同じく `GAPS:` 行にする (origin は Target ID) 。
+
+   Scenario ID 入力の件数は、チェックリストではなく `tasks_md` で、入力の Target 全体について数える。
+
+   - その Target のカテゴリ見出し下にある Case を数える。
+   - この実行の Phase 3.5 で記録した同じカテゴリの仕様 gap も数える。同じ不足を 2 行にしないためである。
+   - `Origin:` がその Target (または配下の Scenario) と同じカテゴリを指す Case も数える。追加済みの gap を再報告しないためである。
+   - 入力の Target の Case が `Origin:` を持つ (gap から作られた Target である) 場合、このチェックを行わない。
 
    1. で統合した Case がある場合は、Task ID Mapping テーブルも更新する。
 
@@ -245,12 +257,12 @@ After building the checklist draft, cross-check it against the specification to 
    - 自然言語の指示から作った Case が 2 行以上 → 入力ごとに Case を分け、次の空き Case ID を振る
    - Task ID 入力の Case が 2 行以上 → 黙って展開しない。チェックリストを書かずに停止し、`BLOCKED` を報告する
 
-   すべての必須カテゴリが揃い、重複がなく、全 Case の入力表が 1 行なら Phase 4 に進む。
+   必須カテゴリの確認が上の規則で済み (自然言語入力は全カテゴリが揃い、Scenario ID 入力は不足を `GAPS:` 行に記録済み) 、重複がなく、全 Case の入力表が 1 行なら Phase 4 に進む。
 
 ### Phase 4: Write Checklist
 
 1. Create the parent directory of `checklist_path` if it does not exist.
-2. Write the filled checklist (including any cases added in Phase 3.5 and 3.6) to exactly `checklist_path`.
+2. Write the filled checklist (for a natural-language input, including the cases added in Phase 3.5 and 3.6) to exactly `checklist_path`.
    Overwrite the file if it exists. Keep the empty `## Progress` section of the template as is.
 3. Report the checklist path to the caller.
 
@@ -270,14 +282,15 @@ After writing the checklist, report to the caller:
 ```bash
 CHECKLIST: <checklist_path>
 TASKS: <count> targets, <count> scenarios, <count> cases
-COVERAGE: spec gaps found=<N>, category gaps added=<N>
+COVERAGE: spec gaps found=<N>, category gaps found=<N>
 GAPS: <Target or Scenario ID> [<category>] <Input> -> <Expected>
 HANDOFF: /bdd-coder --checklist <checklist_path>
 ```
 
-Report one `GAPS:` line per spec gap of Phase 3.5, in addition to the `COVERAGE:` count, in the form that the [`add-gaps`](id-manager.md#operation-add-gaps) operation reads.
+In addition to the `COVERAGE:` count, report one `GAPS:` line per gap: each spec gap of Phase 3.5 and each Scenario ID category gap of Phase 3.6.
+Write it in the form that the [`add-gaps`](id-manager.md#operation-add-gaps) operation reads.
 For example: `GAPS: T-01-02 [異常] "" -> error "empty path"`.
-With no spec gap (the spec is fully covered, or there is no spec), write no `GAPS:` line at all, not even `GAPS: none`.
+With no gap to report, write no `GAPS:` line at all, not even `GAPS: none`.
 
 Write the values so that `add-gaps` reads them as meant:
 
