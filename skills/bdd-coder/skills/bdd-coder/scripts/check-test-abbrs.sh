@@ -159,8 +159,7 @@ deckrd_docs_dir() (
   . "${_SCRIPT_DIR}/libs/bootstrap.lib.sh" --no-finalize
   DECKRD_DOCS="$docs" DECKRD_DOCS_DIR="$docs_dir"
   docs="$(resolve_deckrd_docs_dir)" || exit 1
-  printf '%s
-' "${docs#./}"
+  printf '%s\n' "${docs#./}"
 )
 
 #
