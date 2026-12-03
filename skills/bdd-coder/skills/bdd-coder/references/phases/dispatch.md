@@ -27,16 +27,17 @@ Split only when one of these holds:
 
 ## Context to pass
 
-| Item              | Content                                                                          |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `skill_dir`       | This skill directory (absolute path)                                             |
-| `local_dir`       | `DECKRD_LOCAL_DATA` (absolute path)                                              |
-| `temp_dir`        | The temporary directory defined in `SKILL.md` (absolute path)                    |
-| Target ID         | e.g. `T-01` (plus a Case range when the Target is split)                         |
-| Task description  | Full Given/When/Then of the Target's Cases from the checklist                    |
-| Quality gate cmds | Commands table from ENV PROFILE                                                  |
-| Checklist path    | CHECKLIST PATH (progress is written to its `## Progress`)                        |
-| Prior state       | Split parts only: one-line summary of files changed so far. No earlier Case logs |
+| Item             | Content                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `skill_dir`      | This skill directory (absolute path)                                                 |
+| `local_dir`      | `DECKRD_LOCAL_DATA` (absolute path)                                                  |
+| `temp_dir`       | The temporary directory defined in `SKILL.md` (absolute path)                        |
+| `task_id`        | Task ID of the checklist, e.g. `T-01`, `T-01-02`, or `N-007-01`                      |
+| `checklist_path` | CHECKLIST PATH (progress is written to its `## Progress`)                            |
+| `env_profile`    | `<temp_dir>/deckrd-work/env-profile.md` (holds the quality gate commands of Phase 0) |
+| Task description | Full Given/When/Then of the Target's Cases from the checklist                        |
+| Case range       | Split parts only: the Cases of this part                                             |
+| Prior state      | Split parts only: one-line summary of files changed so far. No earlier Case logs     |
 
 Do NOT pass session-wide context, other Targets' information, Case logs of finished Cases, or session.json.
 "1 delegation = 1 task" (`docs/.deckrd/rules/deckrd-rule-bdd-cycle.md`) holds with the Target as the task:

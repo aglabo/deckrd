@@ -8,8 +8,9 @@ Start only when every bdd-coder reported `DONE` / `DONE_WITH_CONCERNS` and Phase
 ## Step 1: Completion per Case
 
 The source of truth is the **Phase 3 status report**, not any file's checkbox state:
-nothing completes a Case in `tasks.md` before this phase (Phase 1b only unchecks Cases of a rebuilt task),
-and a checklist can lag behind an interrupted run.
+nothing completes a Case in `tasks.md` before this phase, and a checklist can lag behind an interrupted run.
+The only earlier change is that [Phase 1b](tasklist-checklist.md#phase-1b-checklist-build) unchecks the Cases of a task
+whose checklist it has built.
 
 | Phase 3 status                 | Case result                 |
 | ------------------------------ | --------------------------- |
@@ -20,7 +21,10 @@ Checklist items (`[T-XX-YY-ZZ-R]`, `-G`, `-F`) may corroborate but MUST NOT over
 
 ## Step 2: Case checkboxes in tasks.md (Task ID input only)
 
-In `docs/.deckrd/<namespace>/<module>/tasks/tasks.md`:
+A Task ID input includes `--tasklist` and `--resume` runs of a task list with `source: tasks`
+([Resume](../session-resume.md#resume)).
+
+In the `tasks_md` of the run (its form is in [Phase 1a](tasklist-checklist.md#phase-1a-tasklist-build)):
 
 1. Normalize each completed Case ID to `T-XX-YY-ZZ` and find `- [ ] **T-XX-YY-ZZ**: <description>`.
    An invocation-form ID (`T01-02`) names a Scenario: it covers every Case line under `T-01-02`.
@@ -48,6 +52,9 @@ Change nothing else in `tasks.md`.
 2. Check the refactor gates here, not in bdd-coder (a split Target hides parts of a Scenario from each instance):
    - `[T-XX-YY-TF]` when every Case of the Scenario has `-R` / `-G` / `-F` checked
    - `[T-XX-CF]` when every Scenario of the Target has `-TF` checked
+   - For a Task ID input, "every Case" and "every Scenario" are those of `tasks.md`, not only those in the checklist:
+     each gate also needs every Case line under its Scenario or Target to be `- [x]` after Step 2.
+     So a Case ID run leaves `[T-XX-YY-TF]` unchecked until the whole Scenario is complete
    - A gate that does not hold yet stays unchecked; that is not an error
 3. Set the Test Target status: update the per-target status field if the file has one;
    otherwise add `<!-- status: done -->` or `<!-- status: in-progress -->` below the target heading.
@@ -56,8 +63,11 @@ Change nothing else in `tasks.md`.
 
 1. If every Case of this invocation is completed, set the selected item to `- [x]` and `Status: done`.
    Do not touch other items.
-2. Add `NEXT: <next pending item ID> → <Handoff>` (or `NEXT: none`) to the report, with
-   `/bdd-coder:bdd-coder --tasklist <TASKLIST PATH>`.
+2. Add `NEXT: <item ID> → <Handoff>` to the report, for the first `pending` item of the list, with
+   `/bdd-coder:bdd-coder --tasklist <TASKLIST PATH> --item <item ID>`
+   (see [`--tasklist`](tasklist-checklist.md#--tasklist)). With no `pending` item, add only `NEXT: none`.
+   `NEXT` is guidance for the user: never run it yourself.
+   In a multi-task run, the [queue](multi-task-run.md#run-the-queue) alone decides what runs next.
 
 ## Step 4c: Session entry
 
