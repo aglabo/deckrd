@@ -43,7 +43,7 @@ confirmation, or decide whether the user approves the draft. The caller
 | `temp_dir`         | both         | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                                                                     |
 | `mode`             | both         | `draft` or `apply`                                                                                                                 |
 | `module_id`        | both         | `<namespace>/<module>` (the caller reads it from the session)                                                                      |
-| `module_path`      | both         | `<docs_dir>/<namespace>/<module>` (`session.modules[active].path`)                                                                 |
+| `module_path`      | both         | `<docs_dir>/<namespace>/<module>` (`<docs_dir>/<session.active>`)                                                                  |
 | `phase`            | draft        | `req` / `spec` / `impl` / `tasks` (`current_step`)                                                                                 |
 | `lang`             | draft        | `system` / `en` / `ja` / other. Default: `DOC_LANG` from the caller; when unset, language of existing DRs, else `system`           |
 | `decision_context` | draft        | The decision the user stated: what was decided, why, alternatives, related IDs. Never a summary of the whole chat made on your own |
