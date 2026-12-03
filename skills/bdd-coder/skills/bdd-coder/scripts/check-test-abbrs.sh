@@ -9,9 +9,11 @@
 
 set -euo pipefail
 
-# The directory of this script, which holds the libraries
+# The directory of this script, which holds the libraries. It is made absolute, as
+# main changes the current directory before the last library is sourced
 _SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
 [[ $_SCRIPT_DIR != "${BASH_SOURCE[0]}" ]] || _SCRIPT_DIR='.'
+_SCRIPT_DIR="$(CDPATH='' cd -- "$_SCRIPT_DIR" && pwd)"
 
 # shellcheck source=libs/module-decl.lib.sh disable=SC1091
 . "${_SCRIPT_DIR}/libs/module-decl.lib.sh"
@@ -158,6 +160,9 @@ deckrd_docs_dir() (
   # shellcheck source=libs/bootstrap.lib.sh disable=SC1091
   . "${_SCRIPT_DIR}/libs/bootstrap.lib.sh" --no-finalize
   DECKRD_DOCS="$docs" DECKRD_DOCS_DIR="$docs_dir"
+  # The library made PROJECT_ROOT absolute; the printed paths stay relative
+  # shellcheck disable=SC2034
+  PROJECT_ROOT=.
   docs="$(resolve_deckrd_docs_dir)" || exit 1
   printf '%s\n' "${docs#./}"
 )

@@ -1148,6 +1148,66 @@ Describe "bootstrap.lib.sh"
   End
 
   # ------------------------------------------------------------------ #
+  #  PROJECT_ROOT: relative values                                      #
+  # ------------------------------------------------------------------ #
+
+  # bootstrap_init makes a relative PROJECT_ROOT absolute, so callers never prefix it twice.
+  Describe "T-LIB-BPRA: relative PROJECT_ROOT"
+    # @description sources the library in a new shell and prints the resulting PROJECT_ROOT
+    # @arg $1 string PROJECT_ROOT given to the library
+    _print_project_root() {
+      PROJECT_ROOT="$1" bash -c '. "$1" --no-finalize && printf "%s" "$PROJECT_ROOT"' _ "$SCRIPT"
+    }
+
+    # @description _print_project_root run from another directory
+    # @arg $1 string Current directory
+    # @arg $2 string PROJECT_ROOT given to the library
+    _print_project_root_in() {
+      (cd "$1" && _print_project_root "$2")
+    }
+
+    It "[Edge] T-LIB-BPRA-01: a POSIX absolute path -> kept as is"
+      When call _print_project_root '/rdd/proj'
+      The output should equal "/rdd/proj"
+    End
+
+    It "[Edge] T-LIB-BPRA-02: a Windows path with a forward slash -> kept as is"
+      When call _print_project_root 'C:/rdd/proj'
+      The output should equal "C:/rdd/proj"
+    End
+
+    It "[Edge] T-LIB-BPRA-03: a Windows path with a backslash -> kept as is"
+      When call _print_project_root 'C:\rdd\proj'
+      The output should equal "C:\rdd\proj"
+    End
+
+    It "[Edge] T-LIB-BPRA-04: a value starting with a backslash -> kept as is"
+      When call _print_project_root '\\server\share'
+      The output should equal '\\server\share'
+    End
+
+    It "[Normal] T-LIB-BPRA-05: a relative name -> anchored at the current directory"
+      When call _print_project_root 'proj'
+      The output should equal "${PWD}/proj"
+    End
+
+    It "[Normal] T-LIB-BPRA-06: . -> the current directory"
+      When call _print_project_root '.'
+      The output should equal "${PWD}"
+    End
+
+    It "[Edge] T-LIB-BPRA-07: a leading ./ -> dropped"
+      When call _print_project_root './proj'
+      The output should equal "${PWD}/proj"
+    End
+
+    It "[Edge] T-LIB-BPRA-08: a relative name in the filesystem root -> a single leading slash"
+      When call _print_project_root_in / 'proj'
+      The output should equal "/proj"
+    End
+  End
+
+  # ------------------------------------------------------------------ #
   #  resolve_deckrd_docs_dir                                            #
   # ------------------------------------------------------------------ #
 

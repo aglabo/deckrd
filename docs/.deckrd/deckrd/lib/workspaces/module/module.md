@@ -76,6 +76,7 @@ deckrd プラグインの共有シェルライブラリ。bdd-coder は `scripts
 | `BLOCT`   | `DECKRD_LOCAL_TEMP` (bootstrap.lib.sh)                                    |
 | `BLOCW`   | `DECKRD_LOCAL_WORKSPACES` (bootstrap.lib.sh)                              |
 | `BPRF`    | `PROJECT_ROOT`: 事前設定維持 (bootstrap.lib.sh, functional)               |
+| `BPRA`    | `PROJECT_ROOT`: 相対値の絶対化 (bootstrap.lib.sh)                         |
 | `BPRFI`   | `PROJECT_ROOT`: カレントディレクトリ fallback (integration)               |
 | `BPRGI`   | `PROJECT_ROOT`: git 自動検出 (integration)                                |
 | `BROOT`   | `DECKRD_ROOT` (bootstrap.lib.sh)                                          |

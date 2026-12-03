@@ -176,6 +176,18 @@ Describe 'resolve-docs-dir.sh'
         The output should equal '/rdd/proj/docs'
       End
 
+      It '[Edge] T-RDD-PTH-16: PROJECT_ROOT=. and docs outside it -> prints the docs path as is'
+        When run _run_with PROJECT_ROOT=. DECKRD_DOCS=/rdd/docs
+        The status should equal 0
+        The output should equal '/rdd/docs'
+      End
+
+      It '[Edge] T-RDD-PTH-17: PROJECT_ROOT=.. and docs outside it -> prints the docs path as is'
+        When run _run_with PROJECT_ROOT=.. DECKRD_DOCS=/rdd/docs
+        The status should equal 0
+        The output should equal '/rdd/docs'
+      End
+
       It '[Edge] T-RDD-PTH-11: no PROJECT_ROOT outside git -> resolves against the current directory'
         When run _run_outside_git
         The status should equal 0
@@ -199,6 +211,13 @@ Describe 'resolve-docs-dir.sh'
         The output should equal 'Usage: resolve-docs-dir.sh [-h|--help]'
         The stderr should equal ''
       End
+
+      It '[Normal] T-RDD-CLI-03: a relative PROJECT_ROOT -> status 0, prints the relative docs directory once'
+        When run _run_with PROJECT_ROOT=proj
+        The status should equal 0
+        The output should equal 'docs/.deckrd'
+        The stderr should equal ''
+      End
     End
 
     Describe 'When: error cases'
@@ -206,13 +225,6 @@ Describe 'resolve-docs-dir.sh'
         When run bash "$_SCRIPT" extra
         The status should equal 1
         The stderr should equal 'Error: Unexpected argument: extra'
-        The output should equal ''
-      End
-
-      It '[Error] T-RDD-CLI-03: a relative PROJECT_ROOT -> status 1 and no path on stdout'
-        When run _run_with PROJECT_ROOT=proj
-        The status should equal 1
-        The stderr should include 'Error: the docs directory is not an absolute path'
         The output should equal ''
       End
 

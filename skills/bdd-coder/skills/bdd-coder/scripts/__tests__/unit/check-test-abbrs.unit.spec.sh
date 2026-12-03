@@ -194,6 +194,18 @@ _run_check_without_git() {
   cd "${_FIXTURE}/sub" && PATH="${_FIXTURE}/.bin" "$BASH" "$_SCRIPT"
 }
 
+# Runs the checker by a path relative to the skill directory, with TEST_ID_CHECK_ROOT
+# naming the fixture
+_run_check_by_relative_path() {
+  cd "${_SCRIPT%/scripts/*}" && TEST_ID_CHECK_ROOT="$_FIXTURE" bash "scripts/${_SCRIPT##*/}"
+}
+
+# Runs the checker by a relative path while CDPATH names a directory that has another
+# scripts directory
+_run_check_by_relative_path_with_cdpath() {
+  mkdir -p "${_FIXTURE}/decoy/scripts" && CDPATH="${_FIXTURE}/decoy" _run_check_by_relative_path
+}
+
 # Puts a fake find at the front of PATH and runs the checker. $1: body of the fake find
 _run_check_with_find() {
   _write_command find "$1"
@@ -444,6 +456,22 @@ Describe 'T-ABR-ABMN: main()'
       When run _run_help_with_tilde_docs
       The status should be success
       The output should equal "$_USAGE"
+      The stderr should equal ''
+    End
+
+    It 'Then: [Normal] T-ABR-ABMN-11: runs by a relative path from outside the scan root'
+      _write_decls AA
+      When run _run_check_by_relative_path
+      The status should be success
+      The output should equal "$_ONE_EACH"
+      The stderr should equal ''
+    End
+
+    It 'Then: [Normal] T-ABR-ABMN-12: ignores CDPATH when run by a relative path'
+      _write_decls AA
+      When run _run_check_by_relative_path_with_cdpath
+      The status should be success
+      The output should equal "$_ONE_EACH"
       The stderr should equal ''
     End
   End

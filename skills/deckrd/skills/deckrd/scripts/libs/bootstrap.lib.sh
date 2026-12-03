@@ -35,6 +35,25 @@ _resolve_project_root() {
   git rev-parse --show-toplevel 2> /dev/null || pwd
 }
 
+# _absolutize_project_root - Make a relative PROJECT_ROOT absolute against the current directory
+#
+# Callers prefix relative paths with PROJECT_ROOT and compare paths against it, so a
+# relative root would be applied twice or match the wrong paths.
+# Absolute values are kept as is: POSIX "/...", Windows "C:/..." or "C:\...", and values
+# starting with a backslash. "." becomes the current directory and a leading "./" is
+# dropped. ".." is kept in the result (".../cwd/.."): removing it as text could name
+# another directory than the filesystem does when a symlink is involved.
+#
+# @set PROJECT_ROOT The absolute path
+# @return 0 always
+_absolutize_project_root() {
+  case "${PROJECT_ROOT}" in
+    /* | [A-Za-z]:/* | [A-Za-z]:\\* | \\*) ;;
+    .) PROJECT_ROOT="${PWD}" ;;
+    *) PROJECT_ROOT="${PWD%/}/${PROJECT_ROOT#./}" ;;
+  esac
+}
+
 # _resolve_deckrd_root - Resolve the deckrd skill root relative to this file's location
 #
 # Resolves to the root of the skill whose scripts/libs/ holds this file (through a link,
@@ -151,6 +170,7 @@ _init_deckrd_dirs() {
 # All variables except SKILL_ROOT and DECKRD_LOCAL_WORKSPACES respect pre-existing
 # values (env var > computed default; DECKRD_DOCS_DIR has the exception below); SKILL_ROOT is always computed, and
 # DECKRD_LOCAL_WORKSPACES is always ${DECKRD_LOCAL_DATA}/workspaces.
+# A relative PROJECT_ROOT is made absolute (see _absolutize_project_root).
 # DECKRD_DOCS_DIR takes the value of resolve_deckrd_docs_dir (see there for the
 # order and the handling of relative paths). DECKRD_DOCS is only read.
 # Exported: PROJECT_ROOT, DECKRD_DATA_DIR, DECKRD_LOCAL_DATA,
@@ -169,6 +189,7 @@ bootstrap_init() {
   if [[ -z ${PROJECT_ROOT:-} ]]; then
     PROJECT_ROOT="$(_resolve_project_root)"
   fi
+  _absolutize_project_root
   export PROJECT_ROOT
 
   _init_skill_root || return 1
