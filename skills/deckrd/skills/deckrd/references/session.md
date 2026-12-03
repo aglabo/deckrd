@@ -199,11 +199,11 @@ The existing files and `module.md` are kept.
 For the active module, documents are located at:
 
 ```bash
-${DECKRD_DOCS_DIR}/<namespace>/<module>/<document-type>/<filename>
+<docs_dir>/<namespace>/<module>/<document-type>/<filename>
 ```
 
-`DECKRD_DOCS_DIR` is exported by `bootstrap.lib.sh`. `DECKRD_DOCS` remains a
-backward-compatible override. When set and non-empty, it wins over `DECKRD_DOCS_DIR`.
+`DECKRD_DOCS_DIR` is exported by `bootstrap.lib.sh`.
+[Document Root](../SKILL.md#document-root-docs_dir) says how to get `<docs_dir>`.
 
 Default (`DECKRD_DOCS_DIR` = `<repo-root>/docs/.deckrd`):
 
