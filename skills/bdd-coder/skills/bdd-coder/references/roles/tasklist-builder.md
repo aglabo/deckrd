@@ -1,7 +1,7 @@
 ---
 title: "Role: tasklist-builder"
 description: "Procedure for breaking the id-manager `resolve` output, or its `assign` output for a natural-language request, into a task list, one item per checklist. Canonical steps for the tasklist-builder agent"
-version: 2.3.0
+version: 2.4.0
 ---
 
 ## Role: tasklist-builder
@@ -57,6 +57,7 @@ The Role does **not**: build checklists, choose which item to run, write code, r
 | `temp_dir`  | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                             |
 | `tasks`     | The output of id-manager `resolve` (whole or partial), or of `assign` for natural language |
 | `tasks_md`  | Path to `tasks.md`. Required with `resolve` output                                         |
+| `tasklist`  | An old natural-language task list to migrate ([Step 3a](#step-3a-migrate-an-old-list))     |
 
 The `resolve` output is defined in [id-manager.md](id-manager.md#operation-resolve):
 
@@ -171,6 +172,7 @@ The items built in Step 2 show the current `resolve` output. The existing file h
 ### Step 3: Natural language
 
 id-manager has already assigned the `N-` IDs. This step uses only `tasks`.
+With `tasklist`, go to [Step 3a](#step-3a-migrate-an-old-list) instead.
 Take the Targets and Scenarios as given: never split or merge Targets, assign IDs, or run `reserve-n-id.sh`.
 
 Every line indented deeper than a `- Handoff:` line, blank lines included, is Handoff body text, as in [id-manager](id-manager.md#operation-assign).
@@ -207,6 +209,19 @@ A line there such as `- Scenario: x` makes no item.
      With no active module, it is the task list file name without `.tasklist.md` (`add-parser-calm`, giving `<temp_dir>/checklist/add-parser-calm/N-007-01.checklist.md`).
    - Checklist: that path with the Task ID of the item as `<ID>` (`<temp_dir>/checklist/deckrd/libs/N-007-01.checklist.md`).
      Use the ID as printed, also over 999 (`N-1000-01.checklist.md`).
+
+### Step 3a: Migrate an old list
+
+A natural-language list in the old format has items without Task ID, Scope, or Checklist.
+`tasks` is the `assign` output for the hierarchy made from these items. Change `tasklist` in place:
+
+1. Match each item without a Task ID to a Scenario: the Target of the item names the `- N-NNN:` line,
+   and the items of one Target take its Scenarios in list order.
+   If the counts of a Target differ, return `status: invalid-input` and leave the file unchanged.
+2. Add Task ID, Scope, and Checklist by the rules of Step 3, items 2 and 5.
+   Scope comes from the `module` of the frontmatter and the file name of `tasklist`.
+3. Change nothing else: keep the item IDs, checkboxes, Status, Handoff, Depends-on, and frontmatter.
+4. Return `status: updated` with the [summary](#step-5-return-the-summary). Do not run Step 4.
 
 ### Step 4: Write the task list
 
@@ -283,8 +298,8 @@ DETAIL: <what was wrong with the input>
 
 ## Constraints
 
-- Write only to a directory from [Where task lists live](#where-task-lists-live). Never read `tasks.md` to resolve tasks. Never edit `tasks.md` or `session.json`.
+- Write only to a directory from [Where task lists live](#where-task-lists-live), or to the given `tasklist`. Never read `tasks.md` to resolve tasks. Never edit `tasks.md` or `session.json`.
 - Never write code or run tests.
 - One task list per invocation.
-- Change an existing task list only through Step 2a. Never drop an item and never renumber IDs.
+- Change an existing task list only through Step 2a or Step 3a. Never drop an item and never renumber IDs.
 - Do not commit. Git operations belong to the user.

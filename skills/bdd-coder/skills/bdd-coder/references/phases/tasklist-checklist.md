@@ -101,7 +101,8 @@ or bdd-coder: it lists other tasks, which breaks "1 delegation = 1 task"
 
 The `source` field of the task list frontmatter decides the route:
 
-- `source: natural-language`: read the task list yourself. Spawn neither id-manager nor tasklist-builder.
+- `source: natural-language`: read the task list yourself. Spawn neither id-manager nor tasklist-builder,
+  except to [migrate an old list](#migrating-an-old-natural-language-list) first.
 - `source: tasks`: run the three steps above. `input` is the `task_id` of the frontmatter,
   and `tasks_md` is the `tasks_md` of the frontmatter. tasklist-builder reconciles the existing list.
 
@@ -109,6 +110,16 @@ In both routes, take the `--item L-02` item, or the first `pending` item without
 If that `--item` is not `pending`, or no item is `pending`, report it and end the session (Phase 6).
 The exception is the recorded `done` item of a single-task [`--resume`](../session-resume.md#resume).
 Then keep the path as **TASKLIST PATH**, write the session entry, and pass the item's `Handoff` as above.
+
+### Migrating an old natural-language list
+
+A list in the old format has items without a `Task ID` or `Checklist` field. Migrate it before you select the item:
+
+1. Group these items by their `Target`, in list order, into the [hierarchy](#natural-language-input):
+   one Scenario per item, with its title and `Handoff`, and `Depends-on: -`.
+2. Spawn **id-manager** with `operation: assign` and this hierarchy.
+3. Spawn **tasklist-builder** with the `assign` output as `tasks` and the list path as `tasklist`.
+4. Handle the returned status, tell the user the assigned `N-` IDs, and read the list again.
 
 ## Phase 1b: Checklist Build
 
@@ -120,7 +131,7 @@ For a natural-language item, `instruction` is the `Handoff` body, add `task_id` 
 such as `N-007-01`), and pass no `tasks_md`.
 It writes exactly that file, and always builds it again with every Case unchecked.
 
-For a Task ID input, do these steps around the build. Step 1 comes before you spawn it. Steps 2 and 3 run only
+Do Step 1 for every input, before you spawn it. Do Steps 2 and 3 for a Task ID input only, and only
 after it returns the checklist path: on `BLOCKED` or any other early end, uncheck nothing.
 
 1. If a checklist already exists at the path, and it or one of its
@@ -129,7 +140,8 @@ after it returns the checklist path: on `BLOCKED` or any other early end, unchec
    and that `/bdd-coder:bdd-coder --resume` continues it instead. Do not ask; the rebuild is the rule.
 2. After the build, uncheck the Cases of this task in `tasks.md` (a Scenario ID: every Case of the Scenario;
    a Case ID: only that Case line), and recalculate the Status of the Target
-   as in [write-back.md](write-back.md) Step 3. A `done` Target becomes `in progress`.
+   as in [write-back.md](write-back.md) Step 3. A `done` Target always becomes `in progress`,
+   also when no Case stays checked: this overrides the `none` row of that step.
 3. The task list of this task is `<temp_dir>/tasklist/<ns>/<module>/T-XX.tasklist.md`.
    For a Case ID, it is `<Case ID>.tasklist.md` in the same directory.
    If it exists and the item whose `Handoff` is this task
