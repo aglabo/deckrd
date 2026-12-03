@@ -8,7 +8,8 @@ How the orchestrator saves and restores the work in progress.
 ## Session entry
 
 The work in progress is the `bdd_coder` entry of `<local_dir>/session.json`.
-Stored task list and checklist paths start with `<temp_dir>`.
+Task list and checklist paths that the skill builds start with `<temp_dir>`
+(see [checklist-path.md](checklist-path.md)). A path given by `--tasklist` or `--checklist` is stored as is.
 
 ```json
 {
@@ -26,7 +27,7 @@ Stored task list and checklist paths start with `<temp_dir>`.
 
 | Field        | Value                                                                                                          |
 | ------------ | -------------------------------------------------------------------------------------------------------------- |
-| `tasklist`   | TASKLIST PATH, or `null` when Phase 1 used no task list                                                        |
+| `tasklist`   | TASKLIST PATH, or `null` when Phase 1 used no task list (`--checklist`)                                        |
 | `item`       | Item selected in Phase 1a (in a multi-task run, the item being run), or `null` without a task list             |
 | `checklist`  | CHECKLIST PATH, or `null` until Phase 1b returns it                                                            |
 | `queue`      | Multi-task run only: the item IDs to run, in order (`["L-01","L-02","L-03"]`). `null` otherwise                |
@@ -37,7 +38,8 @@ Stored task list and checklist paths start with `<temp_dir>`.
 Rules:
 
 - Only the orchestrator reads or writes `bdd_coder`.
-  tasklist-builder, checklist-builder, and the bdd-coder agent never see it.
+  id-manager, tasklist-builder, checklist-builder, and the bdd-coder agent never see it.
+- A Scenario ID or Case ID run goes through a task list too, so it records `tasklist` and `item`.
 - Replace the `bdd_coder` value as a whole, leave every other key untouched, and write through a temporary file:
 
   ```bash
@@ -62,7 +64,7 @@ Rules:
 | When                                    | Write                                                                                                                                    |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Phase 1a: an item is selected           | `tasklist`, `item`, `checklist: null`, `status: in-progress`                                                                             |
-| Phase 1b: CHECKLIST PATH is returned    | Keep `tasklist` / `item` (or `null`), set `checklist`, `status: in-progress`                                                             |
+| Phase 1b: reopen and gaps are done      | Keep `tasklist` / `item` (or `null`), set `checklist`, `status: in-progress`                                                             |
 | Phase 5 Step 4c: every case is complete | `status: done` (single-task run), or move to the next queue item with `checklist: null` (see [multi-task run](phases/multi-task-run.md)) |
 
 A session that ends early (`BLOCKED`, abort) keeps `status: in-progress`, so it can be resumed.
@@ -78,6 +80,15 @@ A session that ends early (`BLOCKED`, abort) keeps `status: in-progress`, so it 
 | `checklist` set and the file exists                       | Use it as `--checklist`; restore TASKLIST PATH and the item                 |
 | `checklist` is `null`, `tasklist` set and the file exists | Run as `--tasklist <tasklist> --item <item>`                                |
 | A recorded file does not exist                            | Report the missing path and end the session. Do not rebuild it              |
+
+With `queue` not set and `checklist` `null`, run the recorded item even when it is `done`: the interrupted run
+had already chosen it. Treat it as a requested ID: tell the user, and let Phase 1b reopen it after the build.
+
+When `tasklist` is set, read its frontmatter before you continue, also when the recorded checklist is used.
+With `source: tasks`, the resumed run is a Task ID input, and its `tasks_md` is the `tasks_md` of the frontmatter.
+Tell the user both values. So Phase 5 writes back to that `tasks.md`, and Phase 1b runs `add-gaps` on it
+for every checklist it builds, including those of later items in a resumed multi-task run.
+Using a recorded checklist as `--checklist` skips only its build, not the write-back.
 
 A Target ID or `--tasklist` also restores the selected item. After Phase 1a (or after reading `--tasklist`),
 select the recorded item without asking, and tell the user, if all of these hold:
