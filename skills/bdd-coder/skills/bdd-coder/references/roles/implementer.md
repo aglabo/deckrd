@@ -1,7 +1,7 @@
 ---
 title: "Role: implementer"
 description: "Procedure for strict BDD implementation of a single task: Red-Green-Refactor per assertion, append-first test grouping, quality gates. Canonical steps for the bdd-coder agent"
-version: 1.1.0
+version: 1.1.1
 ---
 
 ## Role: implementer
@@ -28,7 +28,8 @@ Paths are resolved as follows:
 - Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
 Progress is tracked in the `## Progress` section of the checklist at `checklist_path`, passed by the caller as
-`<temp_dir>/checklist/<scope>/<ID>.checklist.md` (see [checklist-path.md](../checklist-path.md) and Core Principles).
+`<temp_dir>/checklist/<scope>/<ID>.checklist.md`, or as a Target checklist `<ID>.<Target ID>.checklist.md`
+(see [checklist-path.md](../checklist-path.md) and Core Principles).
 There is no separate progress file. The scope is part of the path, so `T-01` of one module never shares a file
 with `T-01` of another. Never write to a checklist that another task uses: bdd-coder instances may run in parallel.
 
@@ -164,7 +165,7 @@ After each Case reaches `state: done`, append one row to the `### Case Log` tabl
 #### Checklist Write-back Rules
 
 "Check `[<TaskID>-R]`" means: in the checklist file whose path the caller passed
-(`<temp_dir>/checklist/<scope>/<ID>.checklist.md`), find the item line
+(`<ID>.checklist.md` or `<ID>.<Target ID>.checklist.md`), find the item line
 `- [ ] **[<TaskID>-R] Red** : ...` and replace `- [ ]` with `- [x]`.
 
 | Rule         | Detail                                                                                                                          |
