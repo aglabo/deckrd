@@ -8,7 +8,18 @@
 It runs every Case of the Target in order, and each Case keeps its own RED → GREEN → REFACTOR cycle.
 Do not spawn per Case: tokens and time grow with the number of Cases.
 
-Follow the Phase 2 groups. Targets whose write sets do not overlap may run in parallel.
+Follow the Phase 2 groups; only Targets in a parallel group may run in parallel.
+
+## One checklist per Target
+
+The checklist handed to bdd-coder holds one Target only, because bdd-coder never writes to a checklist
+that another task uses ([implementer.md](../roles/implementer.md)).
+A checklist with one Target is passed as is. When CHECKLIST PATH holds several Targets, split it before the first spawn:
+
+- Write one Target checklist per Target next to CHECKLIST PATH, ending in `.<Target ID>.checklist.md`.
+- It holds the common sections, only that Target's Cases, gate items, and mapping rows, and an empty `## Progress`.
+- Its progress stays in the Target checklist. After the Target reports, copy its checkbox marks to CHECKLIST PATH.
+- On `--resume`, reuse an existing Target checklist as is. Without `--resume`, write it again.
 
 ## Splitting a large Target
 
@@ -21,7 +32,8 @@ Split only when one of these holds:
 | Repeated failure | 3 or more quality gate failures caused by the size (`NEEDS_CONTEXT`; if splitting cannot help, it is `BLOCKED`) |
 
 - Split at a Case boundary, Scenario first. Split inside a Scenario only when it is large.
-- Parts change the same files: run them one after another. They share one checklist, and each part appends to its `## Progress`.
+- Parts change the same files: run them one after another.
+  They share one Target checklist, and each part appends to its `## Progress`.
 - Run `-TF` / `-CF` and the Target regression in the last part, or in Phase 5.
 - Each part reports `CASES: <first>..<last>`. Check that no Case is missing.
 
@@ -33,7 +45,7 @@ Split only when one of these holds:
 | `local_dir`      | `DECKRD_LOCAL_DATA` (absolute path)                                                  |
 | `temp_dir`       | The temporary directory defined in `SKILL.md` (absolute path)                        |
 | `task_id`        | Task ID of the checklist, e.g. `T-01`, `T-01-02`, or `N-007-01`                      |
-| `checklist_path` | CHECKLIST PATH (progress is written to its `## Progress`)                            |
+| `checklist_path` | The Target checklist, or CHECKLIST PATH when it holds one Target                     |
 | `env_profile`    | `<temp_dir>/deckrd-work/env-profile.md` (holds the quality gate commands of Phase 0) |
 | Task description | Full Given/When/Then of the Target's Cases from the checklist                        |
 | Case range       | Split parts only: the Cases of this part                                             |
@@ -41,14 +53,14 @@ Split only when one of these holds:
 
 Do NOT pass session-wide context, other Targets' information, Case logs of finished Cases, or session.json.
 "1 delegation = 1 task" (`docs/.deckrd/rules/deckrd-rule-bdd-cycle.md`) holds with the Target as the task:
-the checklist handed over contains that Target only.
+the checklist handed over contains that Target only (see [One checklist per Target](#one-checklist-per-target)).
 
 ## After each Target
 
 - Verify the changed files with `git status --short` / `git diff --stat`, not from the self-report.
 - Record Status, Cases (done/total), `REGRESSION`, `CHANGED_FILES`, and notes.
   Copy `CHANGED_FILES` as reported and never leave it empty: it defines the Phase 4 review scope.
-- Per-Case results stay in the `### Case Log` table of the checklist.
+- Per-Case results stay in the `### Case Log` table of the Target checklist.
 
 ## `DONE_WITH_CONCERNS`
 

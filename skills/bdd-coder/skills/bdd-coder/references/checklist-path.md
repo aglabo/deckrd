@@ -4,7 +4,7 @@
 # Checklist path and scope
 
 One task has one checklist. The checklist holds the items and the progress of the task.
-There is no other progress file.
+There is no other progress file, except for the [Target checklists](#target-checklists) of a checklist with several Targets.
 
 ## Path
 
@@ -30,6 +30,15 @@ There is no other progress file.
 tasklist-builder decides `<scope>` and the checklist path of each item.
 The caller passes the path to checklist-builder.
 
+## Target checklists
+
+A checklist with several Targets is split into one Target checklist per Target before dispatch
+([dispatch.md](phases/dispatch.md#one-checklist-per-target) defines how).
+
+- A Target checklist sits next to the task's checklist and ends in `.<Target ID>.checklist.md`.
+- It holds the progress of its Target. The task's checklist receives only the checkbox marks.
+- The session records the task's checklist only. Target checklists are found by their names.
+
 ## Rebuild and resume
 
 - A run without `--resume` always builds the checklist again at the same path, with every Case unchecked.
@@ -39,5 +48,6 @@ The caller passes the path to checklist-builder.
   A selection from a list cannot pick a `done` item.
 - `--resume` is the only way to continue an interrupted task. It uses the recorded checklist as is.
   Never rebuild it.
-- When a run without `--resume` finds a checklist that already has a checked item or a `state:` other than `todo`,
-  tell the user before it overwrites the file: the progress is discarded, and `--resume` continues it instead.
+- When a run without `--resume` finds a checklist or one of its Target checklists
+  that already has a checked item or a `state:` other than `todo`, tell the user before it overwrites the file:
+  the progress is discarded, and `--resume` continues it instead.

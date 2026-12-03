@@ -81,6 +81,8 @@ id-manager、tasklist-builder、checklist-builder のすべてを飛ばす入力
 1. 各 Target が変更するファイルを特定する。
 2. ファイルかチェックリストを共有する、または前段の出力に依存する Target は直列、それ以外は並列グループにする。
    implementer は進捗を `checklist_path` の `## Progress` に記録するため、同じチェックリストに同時に書くと記録が失われる。
+   チェックリストの共有は、分割後に各 Target へ渡す `checklist_path` で判断する
+   ([dispatch.md](phases/dispatch.md#one-checklist-per-target))。
 3. 同じファイルを変更する Case は並列にしない。Target 内の Case は常に直列とする。
 
 ## Phase 6: セッション終了
