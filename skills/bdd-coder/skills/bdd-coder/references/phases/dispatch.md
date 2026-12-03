@@ -16,10 +16,31 @@ The checklist handed to bdd-coder holds one Target only, because bdd-coder never
 that another task uses ([implementer.md](../roles/implementer.md)).
 A checklist with one Target is passed as is. When CHECKLIST PATH holds several Targets, split it before the first spawn:
 
-- Write one Target checklist per Target next to CHECKLIST PATH, ending in `.<Target ID>.checklist.md`.
-- It holds the common sections, only that Target's Cases, gate items, and mapping rows, and an empty `## Progress`.
+- Write one Target checklist per Target. `<Target ID>` is the canonical form `T-XX`.
+- Its path is CHECKLIST PATH with the ending `.checklist.md` replaced by `.<Target ID>.checklist.md`.
+  For a path with another ending, replace `.md` instead.
 - Its progress stays in the Target checklist. After the Target reports, copy its checkbox marks to CHECKLIST PATH.
-- On `--resume`, reuse an existing Target checklist as is. Without `--resume`, write it again.
+  Only the orchestrator writes there, one Target at a time, also when the Targets ran in parallel.
+- CHECKLIST PATH receives the marks only: no `state:`, Case Log, or other `Progress` entry.
+  To know the progress of a Target, read its Target checklist.
+
+A Target checklist holds these parts of CHECKLIST PATH:
+
+| Part of CHECKLIST PATH       | In the Target checklist             |
+| ---------------------------- | ----------------------------------- |
+| Frontmatter and preamble     | All                                 |
+| `Task Structure`             | Only the lines of the Target        |
+| `Implementation Checklist`   | The heading and the Target's blocks |
+| `Task ID Mapping`            | The header and the Target's rows    |
+| `Progress`                   | The headings and tables, no entries |
+| Any other section or comment | All                                 |
+
+Existing Target checklists:
+
+- On `--resume`, reuse the file of each Target as is. Create a missing one from CHECKLIST PATH, keeping its checkbox marks.
+  Ignore a file whose Target is not in CHECKLIST PATH.
+- Without `--resume`, delete the Target checklists of an earlier run, then split again.
+  First, if one has a checked item or a `state:` other than `todo`, tell the user that its progress is discarded.
 
 ## Splitting a large Target
 

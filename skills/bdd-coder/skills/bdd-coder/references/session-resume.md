@@ -83,6 +83,7 @@ A session that ends early (`BLOCKED`, abort) keeps `status: in-progress`, so it 
 
 The recorded `checklist` is the task's checklist, never a Target checklist.
 Phase 3 finds and reuses the [Target checklists](checklist-path.md#target-checklists) next to it.
+[dispatch.md](phases/dispatch.md#one-checklist-per-target) says what to do with a missing or extra one.
 
 With `queue` not set and `checklist` `null`, run the recorded item even when it is `done`: the interrupted run
 had already chosen it. Treat it as a requested ID: tell the user, and let Phase 1b reopen it after the build.

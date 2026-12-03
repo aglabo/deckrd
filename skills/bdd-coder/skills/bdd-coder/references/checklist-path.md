@@ -36,7 +36,9 @@ A checklist with several Targets is split into one Target checklist per Target b
 ([dispatch.md](phases/dispatch.md#one-checklist-per-target) defines how).
 
 - A Target checklist sits next to the task's checklist and ends in `.<Target ID>.checklist.md`.
-- It holds the progress of its Target. The task's checklist receives only the checkbox marks.
+  `<Target ID>` is the canonical form `T-XX`, never `TXX`.
+- It holds the progress of its Target. The task's checklist receives only the checkbox marks,
+  never `state:` or the Case Log.
 - The session records the task's checklist only. Target checklists are found by their names.
 
 ## Rebuild and resume
