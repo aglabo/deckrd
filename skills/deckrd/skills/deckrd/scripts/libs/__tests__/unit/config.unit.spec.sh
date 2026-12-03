@@ -332,6 +332,21 @@ Describe "config.sh"
       End
     End
 
+    Describe "Given: DECKRD_DOCS starts with an unexpanded ~"
+      Before "setup_deckrd_tmpdir; export DECKRD_DOCS='~/notes'; CONFIG=(); SESSION=()"
+      After "unset DECKRD_DOCS; teardown_deckrd_tmpdir"
+
+      Describe "When: error cases"
+        It "Then: [Error] T-LIB-CINI-21: config_init returns 1 with the error on stderr"
+          _write_session_json_minimal
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should equal "Error: the docs directory starts with an unexpanded ~: ~/notes"
+          The output should equal ""
+        End
+      End
+    End
+
     Describe "Given: a session.json that cannot be read as a JSON object exists"
       Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
       After "teardown_deckrd_tmpdir"

@@ -62,14 +62,22 @@ _resolve_deckrd_root() {
 # A relative value is anchored at PROJECT_ROOT (resolved as in _resolve_project_root
 # when unset). Absolute values are printed as is: POSIX "/...", Windows "C:/..." or "C:\...",
 # and values starting with a backslash (UNC "\\server\share", root-relative "\dir").
+# A value starting with `~` is rejected: the shell did not expand it, so it would name a
+# literal `~` directory. A `~` elsewhere in the value is kept.
 # Reads the variables only; nothing is set or exported.
 #
-# @stdout Docs directory path (no trailing newline)
-# @return 0 always
+# @stdout Docs directory path (no trailing newline); nothing when rejected
+# @stderr The rejected value
+# @return 0 on success, 1 if the value starts with `~`
 resolve_deckrd_docs_dir() {
   local _docs_dir="${DECKRD_DOCS:-${DECKRD_DOCS_DIR:-docs/.deckrd}}"
 
   case "${_docs_dir}" in
+    '~'*)
+      printf 'Error: the docs directory starts with an unexpanded ~: %s
+' "${_docs_dir}" >&2
+      return 1
+      ;;
     /* | \\* | [A-Za-z]:/* | [A-Za-z]:\\*) printf '%s' "${_docs_dir}" ;;
     *) printf '%s/%s' "$(_resolve_project_root)" "${_docs_dir}" ;;
   esac
@@ -154,7 +162,9 @@ _init_deckrd_dirs() {
 #   a non-empty value of these four exported by the caller keeps its export.
 # Does NOT call readonly; call bootstrap_finalize() after to lock variables.
 #
-# @return 0 on success, 1 if a readonly SKILL_ROOT differs from the computed value
+# @stderr The mismatch or the rejected docs directory value
+# @return 0 on success, 1 if a readonly SKILL_ROOT differs from the computed value, or if
+#         resolve_deckrd_docs_dir rejects the docs directory value
 bootstrap_init() {
   # PROJECT_ROOT: env var > git > pwd
   if [[ -z ${PROJECT_ROOT:-} ]]; then
@@ -184,7 +194,7 @@ bootstrap_init() {
   export DECKRD_LOCAL_TEMP
 
   # DECKRD_DOCS_DIR: deckrd docs directory
-  DECKRD_DOCS_DIR="$(resolve_deckrd_docs_dir)"
+  DECKRD_DOCS_DIR="$(resolve_deckrd_docs_dir)" || return 1
   export DECKRD_DOCS_DIR
 
   # SYMBOL: valid character pattern for project names, namespaces, and domains

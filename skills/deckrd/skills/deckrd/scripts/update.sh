@@ -52,7 +52,7 @@ set -o pipefail
 # Load bootstrap (defines PROJECT_ROOT, DECKRD_LOCAL_DATA, DECKRD_LIB_DIR, etc.)
 _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
-. "${_SCRIPT_DIR}/libs/bootstrap.lib.sh"
+. "${_SCRIPT_DIR}/libs/bootstrap.lib.sh" || exit 1
 unset _SCRIPT_DIR
 
 . "${DECKRD_LIB_DIR}/validate-env.lib.sh"

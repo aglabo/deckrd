@@ -104,6 +104,20 @@ _config_check_session_file() {
   fi
 }
 
+# _config_set_deckrd_base - Set deckrd_base to the active module's directory under the docs directory
+#
+# The directory is assigned on its own line so that a rejected value is not lost
+# inside an argument.
+#
+# @arg $1 string Active module path (non-empty)
+# @stderr The docs directory value rejected by resolve_deckrd_docs_dir
+# @return 0 on success, 1 when the docs directory is rejected
+_config_set_deckrd_base() {
+  local docs_dir
+  docs_dir=$(resolve_deckrd_docs_dir) || return 1
+  kv_set "config" "deckrd_base" "${docs_dir}/$1"
+}
+
 # _config_apply_session_values - Reflect the session values onto CONFIG
 #
 # Keys whose name matches the config schema (ai_model, lang) are copied as-is;
@@ -113,7 +127,9 @@ _config_check_session_file() {
 # without an active module leaves deckrd_base at its default.
 #
 # @arg $1 string Session file path (must hold a JSON object)
-# @return 0 on success, 1 when a value cannot be read or copied
+# @stderr The docs directory value rejected by resolve_deckrd_docs_dir
+# @return 0 on success, 1 when a value cannot be read or copied, or the docs directory
+#         is rejected
 _config_apply_session_values() {
   local session_file="$1"
 
@@ -123,10 +139,8 @@ _config_apply_session_values() {
   local active
   active=$(jq_read -r '.active // empty' "$session_file") || return 1
   if [[ -n $active ]]; then
-    kv_set "config" "deckrd_base" "$(resolve_deckrd_docs_dir)/${active}"
+    _config_set_deckrd_base "$active"
   fi
-
-  return 0
 }
 
 # config_init - Initialize CONFIG with defaults and optionally load from session file
@@ -148,9 +162,10 @@ _config_apply_session_values() {
 #       reflect ai_model / lang / active onto CONFIG and return 0
 #
 # @arg $1 string Session file path (optional; a missing file is not an error)
-# @stderr Error message naming either the missing interpreter or the unreadable file
-# @return 0 on defaults-only or successful load, 1 when the interpreter is missing or
-#         no JSON object can be read
+# @stderr Error message naming the missing interpreter, the unreadable file or the
+#         rejected docs directory value
+# @return 0 on defaults-only or successful load, 1 when the interpreter is missing,
+#         no JSON object can be read, or the docs directory is rejected
 config_init() {
   local session_file="${1:-}"
 

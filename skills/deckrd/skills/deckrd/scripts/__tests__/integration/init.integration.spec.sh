@@ -1010,4 +1010,18 @@ EOF
     End
   End
 
+  Describe "Given: DECKRD_DOCS starts with an unexpanded ~"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    It "[Error] T-CLI-MAINI-91: Should: exit 1 with the error on stderr and create nothing"
+      When run env -u DECKRD_DOCS_DIR PROJECT_ROOT="$DECKRD_TMPDIR" DECKRD_DOCS='~/notes' bash "$SCRIPT" myapp webapp
+      The status should equal 1
+      The output should be blank
+      The stderr should equal 'Error: the docs directory starts with an unexpanded ~: ~/notes'
+      The path "${DECKRD_TMPDIR}/~" should not be exist
+      The path "${DECKRD_LOCAL_DATA}/session.json" should not be exist
+    End
+  End
+
 End

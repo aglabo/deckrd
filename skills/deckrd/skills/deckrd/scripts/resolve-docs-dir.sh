@@ -30,14 +30,18 @@
 
 set -euo pipefail
 
-# bootstrap.lib.sh overwrites DECKRD_DOCS_DIR with its resolved value, which loses a
-# trailing newline and a leading ~: keep the value as the caller gave it
+# bootstrap.lib.sh rejects or rewrites the docs variables. This script checks them itself
+# (and --help needs neither), so the library is sourced with them empty
+_RAW_DOCS="${DECKRD_DOCS-}"
 _RAW_DOCS_DIR="${DECKRD_DOCS_DIR-}"
+DECKRD_DOCS='' DECKRD_DOCS_DIR=''
 
 _SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=libs/bootstrap.lib.sh disable=SC1091
-. "${_SCRIPT_DIR}/libs/bootstrap.lib.sh"
+. "${_SCRIPT_DIR}/libs/bootstrap.lib.sh" --no-finalize
 unset _SCRIPT_DIR
+DECKRD_DOCS="${_RAW_DOCS}"
+DECKRD_DOCS_DIR="${_RAW_DOCS_DIR}"
 # shellcheck source=libs/utils.lib.sh disable=SC1091
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 

@@ -65,6 +65,13 @@ Describe "bootstrap.lib.sh"
       The status should equal 0
       The output should equal "ok"
     End
+
+    It "[Error] T-LIB-BLOAD-04: sourcing with an unexpanded ~ in DECKRD_DOCS returns status=1"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_DOCS='~/notes'; . \"$SCRIPT\""
+      The status should equal 1
+      The stderr should equal 'Error: the docs directory starts with an unexpanded ~: ~/notes'
+      The output should equal ""
+    End
   End
 
   # ------------------------------------------------------------------ #
@@ -1154,6 +1161,40 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BRDD-01: it prints the anchored DECKRD_DOCS"
         When call resolve_deckrd_docs_dir
         The output should equal "/tmp/proj/late/docs"
+      End
+    End
+
+    Describe "Given: DECKRD_DOCS starts with an unexpanded ~"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS DECKRD_DOCS_DIR; bootstrap_init; export DECKRD_DOCS='~/notes'"
+      After "unset DECKRD_DOCS"
+
+      It "[Error] T-LIB-BRDD-02: status 1, an error on stderr and nothing on stdout"
+        When call resolve_deckrd_docs_dir
+        The status should equal 1
+        The stderr should equal 'Error: the docs directory starts with an unexpanded ~: ~/notes'
+        The output should equal ""
+      End
+    End
+
+    Describe "Given: only DECKRD_DOCS_DIR starts with an unexpanded ~"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS DECKRD_DOCS_DIR; bootstrap_init; export DECKRD_DOCS_DIR='~/notes'"
+
+      It "[Error] T-LIB-BRDD-03: status 1, an error on stderr and nothing on stdout"
+        When call resolve_deckrd_docs_dir
+        The status should equal 1
+        The stderr should equal 'Error: the docs directory starts with an unexpanded ~: ~/notes'
+        The output should equal ""
+      End
+    End
+
+    Describe "Given: DECKRD_DOCS has a ~ after the first character"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS DECKRD_DOCS_DIR; bootstrap_init; export DECKRD_DOCS='my/~notes~'"
+      After "unset DECKRD_DOCS"
+
+      It "[Edge] T-LIB-BRDD-04: it is accepted and anchored at PROJECT_ROOT"
+        When call resolve_deckrd_docs_dir
+        The status should equal 0
+        The output should equal "/tmp/proj/my/~notes~"
       End
     End
   End

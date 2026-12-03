@@ -72,7 +72,8 @@ SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
 # @description Resolve the deckrd docs base directory (DECKRD_BASE)
 #   Delegates to resolve_deckrd_docs_dir (bootstrap.lib.sh), which defines the order.
 # @stdout Resolved deckrd docs base directory path (no trailing newline)
-# @return 0 always
+# @stderr The docs directory value rejected by resolve_deckrd_docs_dir
+# @return 0 on success, 1 if the docs directory value is rejected
 resolve_deckrd_base() {
   resolve_deckrd_docs_dir
 }

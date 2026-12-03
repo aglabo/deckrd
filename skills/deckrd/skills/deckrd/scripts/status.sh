@@ -44,9 +44,11 @@ validate_env || exit 1
 # ============================================================================
 
 # Initialize configuration variables (mock-friendly)
+# @stderr The docs directory value rejected by resolve_deckrd_docs_dir
+# @return 0 on success, 1 if the docs directory value is rejected
 init_vars() {
   SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
-  DECKRD_DOCS="$(resolve_deckrd_docs_dir)"
+  DECKRD_DOCS="$(resolve_deckrd_docs_dir)" || return 1
   WORKFLOW_STEPS=(module req spec impl tasks)
 }
 

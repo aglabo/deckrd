@@ -322,4 +322,19 @@ Describe "T-CLI-ST: status.sh"
       End
     End
   End
+
+  Describe "Given: DECKRD_DOCS starts with an unexpanded ~"
+    Include "$SCRIPT"
+    Before "_apply_docs_override '~/notes'"
+    After "_restore_docs_override"
+
+    Describe "When: run init_vars"
+      It "[Error] T-CLI-ST-12: Should: return 1 with the error on stderr"
+        When call init_vars
+        The status should equal 1
+        The stderr should equal "Error: the docs directory starts with an unexpanded ~: ~/notes"
+      End
+    End
+  End
+
 End

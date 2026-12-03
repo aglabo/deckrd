@@ -192,6 +192,13 @@ Describe 'resolve-docs-dir.sh'
         The status should equal 0
         The output should equal 'Usage: resolve-docs-dir.sh [-h|--help]'
       End
+
+      It '[Normal] T-RDD-CLI-10: --help with an unexpanded ~ in DECKRD_DOCS -> status 0, prints Usage'
+        When run env 'DECKRD_DOCS=~/docs' bash "$_SCRIPT" --help
+        The status should equal 0
+        The output should equal 'Usage: resolve-docs-dir.sh [-h|--help]'
+        The stderr should equal ''
+      End
     End
 
     Describe 'When: error cases'
@@ -248,6 +255,13 @@ Describe 'resolve-docs-dir.sh'
         When run _run_with PROJECT_ROOT=/rdd/proj 'DECKRD_DOCS_DIR=~/docs'
         The status should equal 1
         The stderr should equal 'Error: the docs directory starts with an unexpanded ~: ~/docs'
+        The output should equal ''
+      End
+
+      It '[Error] T-RDD-CLI-11: a value with both a leading ~ and a newline -> reports the newline'
+        When run _run_with PROJECT_ROOT=/rdd/proj "DECKRD_DOCS=~/a${_NEWLINE}b"
+        The status should equal 1
+        The stderr should equal 'Error: the docs directory contains a CR or newline'
         The output should equal ''
       End
     End
