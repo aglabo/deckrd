@@ -104,8 +104,10 @@ AI runs: bash module.sh auth/user-login
 3. Check characters: both parts must match `a-z`, `-`, `_` (starting with `a-z`). Uppercase is rejected, not converted
 4. If the directory exists and `--force` is not given, switch to it and stop.
    See [Switching to an existing module](#switching-to-an-existing-module)
-5. Create module directory structure under `<docs_dir>/`
-6. Update `.local/deckrd/session.json`
+5. Without `--force`, stop if `session.json` already registers the module.
+   See [Registered module without a directory](#registered-module-without-a-directory)
+6. Create module directory structure under `<docs_dir>/`
+7. Update `.local/deckrd/session.json`
 
 ### With `create` subcommand
 
@@ -129,6 +131,8 @@ AI runs: bash module.sh auth/user-login
    ```
 
    - Without `--force`: if the directory exists, switches to it instead (see below)
+   - Without `--force`: stops if the directory is missing but `session.json` registers the module.
+     See [Registered module without a directory](#registered-module-without-a-directory)
    - With `--force`: recreates directories
      - Existing files are preserved
      - An existing `module.md` keeps its `test_scope`
@@ -152,6 +156,21 @@ Runs when the module directory exists and `--force` is not given.
 - `--test-scope` cannot be combined with switching: it exits 1.
 - It exits 1 when `session.json` does not exist or has no entry for the module.
   Register the module with `--force` (this resets its progress).
+
+### Registered module without a directory
+
+Runs when all of the following hold:
+
+- The module directory does not exist under `<docs_dir>/`.
+- `session.json` has an entry for the module.
+- `--force` is not given.
+
+This happens, for example, when `DECKRD_DOCS` points at another directory.
+
+- Nothing is created or changed: no directory, no `module.md`, and `session.json` stays as it is.
+- It exits 1 and prints the directory it searched.
+- It also exits 1, creating nothing, when `session.json` exists but cannot be read.
+- Check `DECKRD_DOCS`, or re-initialize with `--force` (this resets the module's progress).
 
 ## Session Schema (after module)
 
@@ -182,6 +201,8 @@ Runs when the module directory exists and `--force` is not given.
 | `namespace '...' contains invalid characters` | Invalid chars in namespace               | Use only `a-z`, hyphen `-`, underscore `_` |
 | `no module entry for ... (use --force ...)`   | Directory exists, no session entry       | Add `--force` to register the module       |
 | `session not found ... (use --force ...)`     | Directory exists, no `session.json`      | Run `init`, or add `--force`               |
+| `... is registered ... has no directory`      | Session entry exists, directory missing  | Check `DECKRD_DOCS`, or add `--force`      |
+| `cannot read session`                         | `session.json` cannot be read or parsed  | Fix `session.json`, or add `--force`       |
 | `--test-scope cannot be changed ...`          | `--test-scope` given when switching      | Drop `--test-scope`, or add `--force`      |
 | `Cannot resolve default namespace`            | No `.project.json` and not in a git repo | Run `init`, or pass `<namespace>/<module>` |
 | `Cannot extract repository name`              | Git root directory name is empty         | Pass `<namespace>/<module>` explicitly     |

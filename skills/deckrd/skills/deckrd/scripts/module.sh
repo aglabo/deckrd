@@ -17,6 +17,9 @@
 #     - Allowed characters: lowercase letters (a-z), hyphen (-), underscore (_)
 #     - Case-sensitive: uppercase letters and digits are not allowed
 #
+#   A module registered in session.json but without a directory under the docs
+#   directory is not re-created unless --force is given.
+#
 # @usage
 #   module.sh <namespace>/<module> [--force] [--test-scope <SCOPE>]
 #   module.sh <module> [--force] [--test-scope <SCOPE>]
@@ -97,6 +100,7 @@ Usage: module.sh <namespace>/<module> [--force] [--test-scope <SCOPE>]
 Initialize DECKRD module directory structure and update session.
 If the module directory already exists, switch the active module instead
 (--test-scope cannot be combined with switching; use --force to re-initialize).
+A module registered in the session but without a directory is an error without --force.
 
 Subcommands:
   create    Create module dirs and update session (alias for default behavior)
@@ -107,7 +111,7 @@ Arguments:
                         Allowed: a-z, hyphen, underscore (lowercase only)
 
 Options:
-  --force               Re-initialize an existing module (resets its progress);
+  --force               Re-initialize an existing or registered module (resets its progress);
                         without it, an existing module is switched to (progress is kept)
   --test-scope <SCOPE>  Test ID scope (2-4 uppercase alphanumerics); derived from the module name if omitted
                         Also accepts the inline form --test-scope=<SCOPE>
@@ -368,6 +372,31 @@ resolve_test_scope() {
 }
 
 ##
+# @description Refuse to create a module that session.json already registers
+# @description Called when no switch happens, so that creating cannot reset the entry's progress
+# @arg $1 string Normalized module path (namespace/module)
+# @arg $2 string "true" skips the check (--force re-initialization)
+# @stderr Error message when the module is registered or session.json cannot be read
+# @return 0 if the module may be created (force, no session.json, or no entry), 1 otherwise
+require_unregistered() {
+  local path="$1"
+  local force="$2"
+  local registered
+
+  [[ $force != true && -f $SESSION_FILE ]] || return 0
+  # shellcheck disable=SC2016
+  registered=$(jq_read -r --arg path "$path" '.modules | has($path)' "$SESSION_FILE") || {
+    echo "Error: cannot read session: ${SESSION_FILE}" >&2
+    return 1
+  }
+  [[ $registered == true ]] || return 0
+  printf 'Error: module %s is registered in %s but has no directory: %s\n' \
+    "$path" "$SESSION_FILE" "${DECKRD_DOCS_DIR}/${path}" >&2
+  printf '  Check DECKRD_DOCS, or use --force to re-initialize (resets its progress).\n' >&2
+  return 1
+}
+
+##
 # @description Create module directory structure
 # @arg $1 string Normalized module path (namespace/module)
 # @arg $2 string "true" to re-initialize an existing module directory (default: "false")
@@ -536,13 +565,15 @@ switch_session() {
 # @description Main entry point: parse arguments, then create the module or switch to an existing one
 # @description An existing module directory without --force switches the active module (progress is kept)
 # @description A missing directory, or --force, runs the create flow (re-initialization)
+# @description A missing directory without --force is an error when session.json already registers the module
 # @description Every exit of the script happens here; the other functions only return
 # @arg $@ Command-line arguments
 # @stdout Usage (on --help or argument errors), progress messages, and the session or switch summary
 # @stderr Error message on failure
 # @exitcode 0 Success, or usage shown by --help
 # @exitcode 1 Missing jq/jaq, invalid arguments, a module creation/scope resolution failure, a session.json write failure,
-#           or switch mode with --test-scope, no session.json, or no module entry
+#           switch mode with --test-scope, no session.json, or no module entry,
+#           or, without --force, a registered module with no directory or an unreadable session.json
 main() {
   local normalized scope
 
@@ -595,6 +626,7 @@ main() {
     return 0
   fi
 
+  require_unregistered "$normalized" "${OPTIONS[force]}" || exit 1
   create_module_dirs "$normalized" "${OPTIONS[force]}" || exit 1
 
   # The module's own module.md is the source of truth when no scope is given explicitly
