@@ -68,7 +68,9 @@ The final judgment always stays with the user (accept / reject / follow-up).
    | impl  | implementation/implementation.md |
    | tasks | tasks/tasks.md                   |
 
-4. Full path: `docs/.deckrd/<active>/<file>`
+4. Full path: `<docs_dir>/<active>/<file>` (`<docs_dir>`: see [deckrd SKILL.md](../deckrd/SKILL.md#document-root-docs_dir))
+   In that section, `<DECKRD_SKILL_DIR>` means the sibling `../deckrd` skill directory,
+   not the directory of this `SKILL.md`.
 
 **If `<target>` starts with `@`**: use the path directly (strip `@` prefix).
 
