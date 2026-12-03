@@ -37,9 +37,11 @@ A Target checklist holds these parts of CHECKLIST PATH:
 
 Existing Target checklists:
 
-- On `--resume`, reuse the file of each Target as is. Create a missing one from CHECKLIST PATH, keeping its checkbox marks.
+- On `--resume`, or on a retry after [`BLOCKED`](#blocked), reuse the file of each Target as is.
+  Create a missing one from CHECKLIST PATH, keeping its checkbox marks.
   Ignore a file whose Target is not in CHECKLIST PATH.
-- Without `--resume`, delete the Target checklists of an earlier run, then split again.
+- Otherwise, on the first dispatch of a run without `--resume`, delete the Target checklists of an earlier run,
+  then split again.
   First, if one has a checked item or a `state:` other than `todo`, tell the user that its progress is discarded.
 
 ## Splitting a large Target
@@ -94,6 +96,7 @@ Show the concerns to the user, repeat them after Phase 4, and let the user decid
 3. In a [multi-task run](multi-task-run.md), stop here, keep the session entry, and tell the user to run `--resume`.
    Otherwise wait for the user to choose:
    - Fix and retry: re-run Phases 3 to 6 for the same task with the user's guidance.
+     The [Target checklists](#one-checklist-per-target) are reused, so the progress of finished Targets stays.
    - Skip task: mark it `SKIPPED` and continue with the next task.
    - Abort session: stop and summarize the open blockers.
 
