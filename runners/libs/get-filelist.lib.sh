@@ -8,7 +8,7 @@
 # https://opensource.org/licenses/MIT
 
 # Guard against double sourcing
-[[ -n ${_GET_FILELIST_SH:-}   ]] && return 0
+[[ -n ${_GET_FILELIST_SH:-} ]] && return 0
 readonly _GET_FILELIST_SH=1
 
 #
@@ -53,7 +53,7 @@ normalize_path() {
 #
 is_glob_pattern() {
   local __pattern="$1"
-  [[ $__pattern == *'*'* || $__pattern == *'?'*     ]]
+  [[ $__pattern == *'*'* || $__pattern == *'?'* ]]
 }
 
 #
@@ -88,10 +88,10 @@ get_filelist() {
   # Apply each filter (AND: narrow results; short-circuit on empty)
   local __pat
   for __pat in "${__filters[@]}"; do
-    [[ -z $__result   ]] && break
+    [[ -z $__result ]] && break
     __result=$(printf '%s\n' "$__result" | rg "$__pat" 2> /dev/null || true)
   done
 
-  [[ -z $__result   ]] && return 0
+  [[ -z $__result ]] && return 0
   printf '%s\n' "$__result"
 }

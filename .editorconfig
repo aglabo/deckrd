@@ -24,18 +24,18 @@ tab_width = 2
 # ─────────────────────────────
 [**/temp/**]
 ignore = true
+
 [**/node_modules/*]
 ignore = true
 
 [**/.tools/*]
 ignore = true
 
-[.local/*]
+[**/.local/*]
 ignore = true
 
 [**/*.spec.sh]
 ignore = true
-
 
 # ─────────────────────────────
 # Shell Scripts
