@@ -54,11 +54,11 @@ _OUTSIDE_GIT=(
 )
 
 # Functions
-# Creates an empty fixture directory outside git and clears the scan root and declaration location overrides.
+# Creates an empty fixture directory outside git and clears the scan root and declaration location variables.
 # Also clears git environment variables so the caller's repository is not read
 _setup_fixture() {
   _FIXTURE="$(mktemp -d)"
-  unset TEST_ID_CHECK_ROOT MODULE_DOCS_SUBDIR GIT_DIR GIT_WORK_TREE
+  unset TEST_ID_CHECK_ROOT MODULE_DOCS_SUBDIR DECKRD_DOCS DECKRD_DOCS_DIR GIT_DIR GIT_WORK_TREE
 }
 
 # Removes the fixture directory
@@ -142,6 +142,22 @@ _run_check_with_docs_subdir() {
   MODULE_DOCS_SUBDIR=meta _run_check
 }
 
+# Runs the checker with the fixture root as cwd and extra variables. $@: NAME=value
+_run_check_with_env() {
+  cd "$_FIXTURE" && env "$@" bash "$_SCRIPT"
+}
+
+# Runs the checker from a subdirectory with a relative DECKRD_DOCS, TEST_ID_CHECK_ROOT
+# naming the fixture and PROJECT_ROOT naming another directory
+_run_check_anchored_at_root() {
+  DECKRD_DOCS=meta PROJECT_ROOT="${_FIXTURE}/sub" _run_check_with_root
+}
+
+# Runs the checker with --help while DECKRD_DOCS starts with ~
+_run_help_with_tilde_docs() {
+  DECKRD_DOCS='~/docs' _run_check --help
+}
+
 # Creates a command in the fixture .bin/. $1: command name, $2 and later: lines of the bash script
 _write_command() {
   local name="$1"
@@ -172,7 +188,7 @@ _run_check_outside_git() {
 # .bin/ holds only scripts that call the commands the checker uses
 _run_check_without_git() {
   local name
-  for name in find sort; do
+  for name in find sort dirname; do
     _write_command "$name" "exec '$(command -v "$name")' \"\$@\""
   done
   cd "${_FIXTURE}/sub" && PATH="${_FIXTURE}/.bin" "$BASH" "$_SCRIPT"
@@ -377,6 +393,7 @@ Describe 'T-ABR-ABMN: main()'
         '01' 'the git toplevel from a subdirectory' _run_check_in_git_subdir "$_P1"
         '02' 'TEST_ID_CHECK_ROOT' _run_check_with_root "$_P1"
         '03' 'MODULE_DOCS_SUBDIR' _run_check_with_docs_subdir meta/a/m/workspaces/module/module.md
+        '04' 'a relative DECKRD_DOCS of the scan root, not of PROJECT_ROOT' _run_check_anchored_at_root meta/a/m/workspaces/module/module.md
       End
 
       It "Then: [Normal] T-ABR-ABMN-02-$1: reads the declarations under $2"
@@ -385,6 +402,49 @@ Describe 'T-ABR-ABMN: main()'
         The status should be success
         The output should equal "$_ONE_EACH"
       End
+    End
+
+    Describe 'the docs directory variables'
+      # Branch number, description, declaration path, variables
+      Parameters
+        '01' 'DECKRD_DOCS' meta/a/m/workspaces/module/module.md DECKRD_DOCS=meta
+        '02' 'DECKRD_DOCS_DIR' meta/a/m/workspaces/module/module.md DECKRD_DOCS_DIR=meta
+        '03' 'DECKRD_DOCS before DECKRD_DOCS_DIR' meta/a/m/workspaces/module/module.md DECKRD_DOCS=meta DECKRD_DOCS_DIR=other
+        '04' 'DECKRD_DOCS_DIR when DECKRD_DOCS is empty' meta/a/m/workspaces/module/module.md DECKRD_DOCS= DECKRD_DOCS_DIR=meta
+        '05' 'docs/.deckrd when both are empty' "$_P1" DECKRD_DOCS= DECKRD_DOCS_DIR=
+      End
+
+      It "Then: [Normal] T-ABR-ABMN-06-$1: reads the declarations under $2"
+        _write_decl "$3" AA
+        When run _run_check_with_env "${@:4}"
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+      End
+    End
+
+    It 'Then: [Normal] T-ABR-ABMN-08: uses an absolute DECKRD_DOCS as is'
+      _write_decl meta/a/m/workspaces/module/module.md AA
+      mkdir "${_FIXTURE}/sub"
+      When run _run_check_with_env "TEST_ID_CHECK_ROOT=${_FIXTURE}/sub" "DECKRD_DOCS=${_FIXTURE}/meta"
+      The status should be success
+      The output should equal "$_ONE_EACH"
+      The stderr should equal ''
+    End
+
+    It 'Then: [Normal] T-ABR-ABMN-09: reads MODULE_DOCS_SUBDIR before the other variables, even with ~'
+      _write_decl meta/a/m/workspaces/module/module.md AA
+      When run _run_check_with_env MODULE_DOCS_SUBDIR=meta 'DECKRD_DOCS=~/docs' 'DECKRD_DOCS_DIR=~/docs'
+      The status should be success
+      The output should equal "$_ONE_EACH"
+      The stderr should equal ''
+    End
+
+    It 'Then: [Normal] T-ABR-ABMN-10: prints the usage even with a rejected docs directory'
+      When run _run_help_with_tilde_docs
+      The status should be success
+      The output should equal "$_USAGE"
+      The stderr should equal ''
     End
   End
 
@@ -395,6 +455,22 @@ Describe 'T-ABR-ABMN: main()'
       The status should be failure
       The output should equal ''
       The stderr should equal 'Error: Unexpected argument: extra'
+    End
+
+    Describe 'a docs directory starting with ~'
+      # Branch number, variable
+      Parameters
+        '01' DECKRD_DOCS
+        '02' DECKRD_DOCS_DIR
+      End
+
+      It "Then: [Error] T-ABR-ABMN-07-$1: rejects it in $2 and runs no check"
+        _write_decls AA
+        When run _run_check_with_env "$2=~/docs"
+        The status should equal 1
+        The output should equal ''
+        The stderr should equal 'Error: the docs directory starts with an unexpanded ~: ~/docs'
+      End
     End
 
     Describe 'a git failure'
