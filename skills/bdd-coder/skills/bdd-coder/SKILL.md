@@ -72,9 +72,11 @@ bdd-coder (orchestrator) -> tasklist-builder (decompose) -> id-manager -> taskli
 
 Only two inputs skip all of id-manager, tasklist-builder, and checklist-builder:
 `--checklist <path>`, and `--resume` with a recorded checklist.
+An `N-` ID skips id-manager and tasklist-builder: its task list already exists
+([`N-` ID input](references/phases/tasklist-checklist.md#n--id-input)).
 Other routes are in [Input routing](references/phases/tasklist-checklist.md#input-routing).
 
-- Range (`T01-01..03`) or `T01-*`: [multi-task-run.md](references/phases/multi-task-run.md)
+- Range (`T01-01..03`, `N-007-01..03`) or all (`T01-*`, `N-007-*`): [multi-task-run.md](references/phases/multi-task-run.md)
 - Writing the session entry, or `--resume`: [session-resume.md](references/session-resume.md).
   Do not write `session.json` from memory.
 - Checklist path, `<scope>`, and what a rebuild discards: [checklist-path.md](references/checklist-path.md)

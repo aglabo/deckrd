@@ -12,6 +12,7 @@ before you write the session entry, handle `--resume`, or restore a selected ite
 | Input                                           | Phase 1a: id-manager | Phase 1a: tasklist-builder | Phase 1b: checklist-builder input                                    |
 | ----------------------------------------------- | -------------------- | -------------------------- | -------------------------------------------------------------------- |
 | Natural-language                                | `assign`             | Run (twice)                | None: [print the list and stop](#print-the-list-and-stop)            |
+| `N-` ID (`N-007-02`, `N-007`, ranges, `*`)      | Skip                 | Skip                       | [`N-` ID input](#n--id-input)                                        |
 | Target ID (`T01`)                               | `resolve`            | Run                        | `Handoff` of the selected item (`T01-02`)                            |
 | Range (`T01-01..03`)                            | `resolve`            | Run                        | `Handoff` of each item in the range, in order                        |
 | All under a Target (`T01-*`)                    | `resolve`            | Run                        | `Handoff` of each `pending` item, in order                           |
@@ -23,6 +24,7 @@ before you write the session entry, handle `--resume`, or restore a selected ite
 | `--resume`                                      | As restored          | As restored                | Restored from `session.json` ([Resume](../session-resume.md#resume)) |
 
 For a range or `T01-*`, follow [multi-task-run.md](multi-task-run.md).
+A Task ID input means a `T-` ID. An `N-` ID follows [`N-` ID input](#n--id-input).
 
 ## Phase 1a: Tasklist Build
 
@@ -162,6 +164,60 @@ A list in the old format has items without a `Task ID` or `Checklist` field. Mig
 2. Spawn **id-manager** with `operation: assign` and this hierarchy.
 3. Spawn **tasklist-builder** with the `assign` output as `tasks` and the list path as `tasklist`.
 4. Handle the returned status, tell the user the assigned `N-` IDs, and read the list again.
+
+## `N-` ID input
+
+An `N-` ID runs Scenarios of a task list that a natural-language input has already written.
+Spawn neither id-manager nor tasklist-builder, and never build a list here.
+
+| Form     | Pattern                              | Selects                                              |
+| -------- | ------------------------------------ | ---------------------------------------------------- |
+| Scenario | `^N-[0-9]{3,}-[0-9]{2}$`             | That Scenario                                        |
+| Range    | `^N-[0-9]{3,}-[0-9]{2}\.\.[0-9]{2}$` | Scenarios `YY` to `ZZ` of the Target, both included  |
+| All      | `^N-[0-9]{3,}-\*$`                   | Every `pending` Scenario of the Target               |
+| Target   | `^N-[0-9]{3,}$`                      | One `pending` Scenario of the Target, picked by user |
+
+Any other `N-` form, such as a Case ID (`N-007-01-01`), is invalid: report it and end the session (Phase 6).
+Quote `N-007-*` in a shell so that it is not expanded as a glob.
+
+### Find the task list
+
+Run this with the Scenario ID for the Scenario form, and with the Target ID (`N-007`) for the other forms:
+
+```bash
+bash "<skill_dir>/scripts/find-n-tasklist.sh" "<temp_dir>" <ID>
+```
+
+| Exit code | Handling                                                                            |
+| --------- | ----------------------------------------------------------------------------------- |
+| 0         | The printed path is **TASKLIST PATH**                                               |
+| 1         | Report the error                                                                    |
+| 2         | Tell the user that the ID is not found, and to give the request again to break down |
+| 3         | Report the listed files. Do not pick one                                            |
+| 4         | Report the error as is. Do not treat the ID as not found                            |
+
+On any code other than 0, end the session (Phase 6).
+
+### Select the items
+
+Read the task list yourself, and match items by their `Task ID`.
+A Scenario or a range end that the list does not have, or a reversed range, ends the session (Phase 6).
+
+- Scenario: that item. It runs even when it is `done`: tell the user first.
+- Range and `N-007-*`: drop the items that are not `pending`, and tell the user which ones were skipped.
+  With no item left, report "nothing to run" and end the session (Phase 6).
+- `N-007`: select among the `pending` items of the Target by [Item selection](#item-selection).
+
+Run several items in the order of the task list (`L-` order), which puts dependencies first.
+
+### Dependencies
+
+Before any code is written, check the `Depends-on` items of every selected item.
+Each must be `done`, or be selected and run earlier.
+Otherwise run nothing: report the `Task ID`s to run first, and end the session (Phase 6).
+
+Then write the [session entry](../session-resume.md#session-entry) and pass the item's `Handoff` to Phase 1b.
+For the range form and `N-007-*`, follow [multi-task-run.md](multi-task-run.md) instead.
 
 ## Phase 1b: Checklist Build
 
