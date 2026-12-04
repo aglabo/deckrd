@@ -130,11 +130,24 @@ The `source` field of the task list frontmatter decides the route:
   except to [migrate an old list](#migrating-an-old-natural-language-list) first.
 - `source: tasks`: run the three steps above. `input` is the `task_id` of the frontmatter,
   and `tasks_md` is the `tasks_md` of the frontmatter. tasklist-builder reconciles the existing list.
+  [Check the path](#derived-list-path) before you spawn either Role.
 
 In both routes, take the `--item L-02` item, or the first `pending` item without `--item`.
 If that `--item` is not `pending`, or no item is `pending`, report it and end the session (Phase 6).
 The exception is the recorded `done` item of a single-task [`--resume`](../session-resume.md#resume).
 Then keep the path as **TASKLIST PATH**, write the session entry, and pass the item's `Handoff` as above.
+
+### Derived list path
+
+For `source: tasks`, tasklist-builder does not take the given path: it writes the list at the path that it derives,
+`<temp_dir>/tasklist/<ns>/<module>/<task_id>.tasklist.md`. `task_id` is that of the list frontmatter,
+and `<ns>/<module>` is the `module` of the `tasks_md` frontmatter.
+
+If the given file is not this file (such as a renamed or copied list), or the `module` of the list differs,
+report both paths and end the session (Phase 6). Spawn no Role and change no file:
+the `L-` IDs of another list can name other tasks.
+
+After tasklist-builder returns, the returned path must be the given file. Otherwise end the session the same way.
 
 ### Migrating an old natural-language list
 
