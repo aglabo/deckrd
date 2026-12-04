@@ -496,7 +496,12 @@ session.json 更新 (current_step: "impl")
 
 ```bash
 /deckrd tasks
+/deckrd tasks --force   # 既存の tasks.md を作り直す
 ```
+
+`tasks.md` がある場合、作り直しには `--force` が必要です。
+全体を上書きし、アクティブモジュールのタスクリストとチェックリスト (`T-*`) も削除します。
+bdd-coder は最初からやり直しになります。
 
 ### 実行フロー
 
