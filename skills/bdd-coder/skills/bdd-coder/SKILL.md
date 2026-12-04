@@ -33,9 +33,9 @@ No announcement = violation. Restart with announcement.
 Before Phase 0, ask all questions in one message if any of these are unclear:
 task scope or acceptance criteria, specs, implementation approach, or dependencies.
 
-A natural-language instruction is yours to handle: interpret it, ask the user about anything unclear,
-and split it into Targets and their Scenarios
-([format](references/phases/tasklist-checklist.md#natural-language-input)). No Role does this for you.
+A natural-language instruction is broken down into a task list, and the run stops there.
+tasklist-builder splits it and returns any questions, which you ask the user
+([flow](references/phases/tasklist-checklist.md#natural-language-input)).
 
 Once Phase 1 starts, stop asking scope questions.
 The exception is a checklist-builder `BLOCKED` for an ambiguous instruction ([Phase 1b](references/phases/tasklist-checklist.md#blocked)).
@@ -44,6 +44,7 @@ Choosing which task-list item to run is not a scope question and is asked in Pha
 ## Execution Flow
 
 Phases run in this order. No skipping.
+The one exception: a natural-language input skips Phases 2 to 5 after its task list is printed.
 Read [workflow.md](references/workflow.md) first, then **Read a phase's file before you enter it**.
 Do not run a phase from memory.
 
@@ -57,10 +58,16 @@ Do not run a phase from memory.
 | 5     | Done Check + Write-back            | (this skill)                                      | [write-back.md](references/phases/write-back.md)                 |
 | 6     | Session End                        | (this skill)                                      | [workflow.md](references/workflow.md)                            |
 
-A natural-language input or a Task ID input passes through these in order:
+A Task ID input passes through these in order:
 
 ```text
 bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder -> bdd-coder agent
+```
+
+A natural-language input passes through these, and stops:
+
+```text
+bdd-coder (orchestrator) -> tasklist-builder (decompose) -> id-manager -> tasklist-builder -> print and stop
 ```
 
 Only two inputs skip all of id-manager, tasklist-builder, and checklist-builder:

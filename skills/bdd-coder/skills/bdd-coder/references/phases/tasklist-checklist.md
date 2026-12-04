@@ -11,7 +11,7 @@ before you write the session entry, handle `--resume`, or restore a selected ite
 
 | Input                                           | Phase 1a: id-manager | Phase 1a: tasklist-builder | Phase 1b: checklist-builder input                                    |
 | ----------------------------------------------- | -------------------- | -------------------------- | -------------------------------------------------------------------- |
-| Natural-language                                | `assign`             | Run                        | `Handoff` of the selected item                                       |
+| Natural-language                                | `assign`             | Run (twice)                | None: [print the list and stop](#print-the-list-and-stop)            |
 | Target ID (`T01`)                               | `resolve`            | Run                        | `Handoff` of the selected item (`T01-02`)                            |
 | Range (`T01-01..03`)                            | `resolve`            | Run                        | `Handoff` of each item in the range, in order                        |
 | All under a Target (`T01-*`)                    | `resolve`            | Run                        | `Handoff` of each `pending` item, in order                           |
@@ -40,8 +40,17 @@ or to give a natural-language instruction, and end the session (Phase 6).
 
 ### Natural-language input
 
-Before step 1, interpret the instruction yourself and ask the user about anything unclear.
-Then split it into this hierarchy of Targets and their Scenarios, without IDs:
+A natural-language input is **broken down only**: it writes the task list, prints it, and stops. No code is changed.
+
+1. Spawn **tasklist-builder** to [decompose](../roles/tasklist-builder.md#operation-decompose) the request,
+   with `skill_dir`, `local_dir`, `temp_dir`, and `instruction` (the request as given). No `tasks`.
+   On `STATUS: questions`, ask the user those questions, and spawn it again with the same `instruction` and `answers`.
+2. Tell the user the `OMITTED:` lines, if any.
+3. Spawn **id-manager** with `operation: assign`, and `tasks` (the hierarchy). No `input`, no `tasks_md`.
+4. Spawn **tasklist-builder** with `tasks` (the `assign` output, unchanged). No `tasks_md`.
+5. [Print the list and stop](#print-the-list-and-stop).
+
+The hierarchy that `decompose` returns, and `assign` takes, has this form, without IDs:
 
 ```text
 - Target: <name>
@@ -53,35 +62,27 @@ Then split it into this hierarchy of Targets and their Scenarios, without IDs:
     - Depends-on: <title of another Scenario, or ->
 ```
 
-Give each Target Scenarios of all three categories, and start each title with its label:
+### Print the list and stop
 
-| Label            | Category | Covers                                |
-| ---------------- | -------- | ------------------------------------- |
-| `[正常]`         | Normal   | Valid input, the expected behavior    |
-| `[異常]`         | Error    | Invalid input and error states        |
-| `[エッジケース]` | Edge     | Boundary values, empty or large input |
+Read the written task list, and print its items grouped by Target, then by category label, in Task ID order:
 
-- Make at least one Scenario per category, and one per distinct behavior when a category has several.
-- Derive the Error and Edge Scenarios even when the request names only the normal behavior.
-  Ask the user when the expected outcome of one is unclear.
-- Omit a category only when it cannot apply to the Target, and tell the user why.
-- An Error or Edge Scenario depends on the Normal Scenario that creates the code it tests.
+```text
+N-007: parseConfig
+  [正常]
+    N-007-01  reads a valid TOML file               pending
+  [異常]
+    N-007-02  error when the file does not exist    pending
+    N-007-03  error on a broken TOML file           pending  (derived)
 
-A `Handoff` is all that checklist-builder sees of the request, so write each one to stand alone:
+TASKLIST: <path>
+Next: /bdd-coder:bdd-coder N-007-*
+```
 
-- Write it for its own Scenario only. Do not mention the content of other Scenarios.
-- Include every behavior and constraint of the request that applies to the Scenario.
-  Repeat a shared constraint (such as "never throws") in every `Handoff` that it applies to.
-- Do not refer to another `Handoff` or item (such as "as above" or "same as `parseConfig`").
-
-Before step 1, check the 100% rule: every Target, behavior, and constraint of the request,
-including the user's answers and the derived Scenarios,
-is in at least one `Handoff`, and no two Scenarios cover the same behavior.
-
-The steps are the same, with these values:
-
-1. id-manager: `operation: assign`, and `tasks` (the hierarchy). No `input`, no `tasks_md`.
-2. tasklist-builder: `tasks` (the `assign` output, unchanged). No `tasks_md`.
+- The label of a title becomes the group heading. A `(derived)` suffix is printed after the status.
+- Write one `Next:` line per Target.
+- Do not select an item, and do not write the [session entry](../session-resume.md#session-entry):
+  it may hold an interrupted run that `--resume` still needs.
+- Skip Phases 2 to 5, and end the session (Phase 6). Also stop when the list has a single item.
 
 ### Returned status
 
@@ -90,10 +91,13 @@ The steps are the same, with these values:
 | id-manager       | `STATUS: invalid-input`          | Report `DETAIL` to the user and end the session (Phase 6). Do not spawn tasklist-builder              |
 | id-manager       | `STATUS: failed`                 | Report `DETAIL` and end the session (Phase 6). Do not make up IDs, and do not re-run it automatically |
 | tasklist-builder | `STATUS: invalid-input`          | Report `DETAIL` to the user and end the session (Phase 6)                                             |
+| tasklist-builder | `STATUS: questions`              | `decompose` only: ask the user, and spawn it again with `answers`                                     |
+| tasklist-builder | `STATUS: decomposed`             | `decompose` only: pass the hierarchy to id-manager `assign`                                           |
 | tasklist-builder | `created` / `reused` / `updated` | Select one item, and keep the returned path as **TASKLIST PATH**                                      |
 
 ### Item selection
 
+A natural-language input selects nothing ([print the list and stop](#print-the-list-and-stop)).
 For a range or `T01-*`, [multi-task-run.md](multi-task-run.md) picks the items instead.
 On `updated`, show the `CHANGED` line before selecting.
 
@@ -107,7 +111,7 @@ checklist-builder reports `BLOCKED` for it, and the session ends.
 If the requested item is `needs-split`, do not spawn checklist-builder: tell the user to split the Case
 via `/deckrd tasks --force`, and end the session (Phase 6).
 
-For a Target ID or natural-language input, select from the list:
+For a Target ID input, select from the list:
 
 - Exactly one `pending` item: use it without asking.
 - Two or more `pending` items: show the list (ID / Title / Status) and ask which one to run.

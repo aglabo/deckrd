@@ -57,7 +57,8 @@ description: bdd-coder の Phase ごとの実行内容、遷移条件、参照�
 
 ## Phase 1: Role の順序
 
-自然言語と Task ID の入力は、orchestrator が id-manager、tasklist-builder、checklist-builder の順に起動する。
+Task ID の入力は、orchestrator が id-manager、tasklist-builder、checklist-builder の順に起動する。
+自然言語の入力は、tasklist-builder (`decompose`)、id-manager、tasklist-builder の順に起動し、タスク一覧を表示して停止する。
 
 id-manager の operation は 3 つある。
 
@@ -67,6 +68,7 @@ id-manager の operation は 3 つある。
 | `assign`   | Phase 1a: 自然言語の入力、tasklist-builder の前  | `DETAIL` を報告して Phase 6                                          |
 | `add-gaps` | Phase 1b: Task ID の checklist に `GAPS:` がある | `DETAIL` を報告して続行。`tasks.md` を復元できなかった場合は Phase 6 |
 
+tasklist-builder の `STATUS: questions` は、利用者に質問して `decompose` を再実行する。
 曖昧な指示の `BLOCKED` は、利用者に質問して checklist-builder を再実行する。
 
 id-manager、tasklist-builder、checklist-builder のすべてを飛ばす入力は、次の 2 つだけ。
