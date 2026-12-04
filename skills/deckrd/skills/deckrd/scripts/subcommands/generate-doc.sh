@@ -14,6 +14,10 @@
 #   Runs an AI prompt with auto-loaded prompt and template files.
 #   Supports multiple AI providers (OpenAI, Anthropic, OpenCode).
 #
+#   An existing --output file is overwritten, except for tasks, which needs --force.
+#   After tasks is written with --force and --output, the bdd-coder progress of the active module
+#   (T- task lists, T- checklists, and the bdd_coder session entry pointing at them) is deleted.
+#
 #   Execution flow:
 #     cat <prompt> <template> <lang> <context> | <ai command>
 #
@@ -25,10 +29,12 @@
 #   generate-doc.sh @specifications @docs/input.md --ai-model claude-sonnet-4-5 --lang en
 #
 # @exitcode 0 Success
-# @exitcode 1 Error during execution
+# @exitcode 1 Error during execution; for tasks, also when the --output file exists without --force
+#   (checked before the AI runs) or the AI result is empty or whitespace only (even with --force),
+#   or the old bdd-coder progress cannot be cleared (tasks.md is already written)
 #
 # @author atsushifx
-# @version 0.1.0
+# @version 0.1.2
 # @license MIT
 
 # shellcheck disable=SC1091
@@ -70,13 +76,12 @@ SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
 
 ##
 # @description Resolve the deckrd docs base directory (DECKRD_BASE)
-#   Priority: DECKRD_DOCS (backward-compatible override) > DECKRD_DOCS_DIR
-#   (exported by bootstrap.lib.sh) > <repo root>/docs/.deckrd. Same 3-stage
-#   resolution as config.lib.sh; keep both in step.
+#   Delegates to resolve_deckrd_docs_dir (bootstrap.lib.sh), which defines the order.
 # @stdout Resolved deckrd docs base directory path (no trailing newline)
-# @return 0 always
+# @stderr The docs directory value rejected by resolve_deckrd_docs_dir
+# @return 0 on success, 1 if the docs directory value is rejected
 resolve_deckrd_base() {
-  printf '%s' "${DECKRD_DOCS:-${DECKRD_DOCS_DIR:-$(git rev-parse --show-toplevel 2> /dev/null || pwd)/docs/.deckrd}}"
+  resolve_deckrd_docs_dir
 }
 
 ##
@@ -113,6 +118,9 @@ Options:
   --output <file>     Output file path relative to DECKRD_BASE (default: stdout)
                       Example: --output requirements/requirements.md
                       → writes to \${DECKRD_BASE}/requirements/requirements.md
+  --force             Overwrite an existing --output file (needed for tasks only)
+                      For tasks with --output, also deletes the active module's T- bdd-coder
+                      task lists, checklists and session entry, so bdd-coder starts over
   --verbose           Dump the resolved configuration to stderr
   -h, --help          Show this help message
 
@@ -197,6 +205,10 @@ parse_options() {
         config_set "output_file" "${1#*=}"
         shift
         ;;
+      --force)
+        config_set "force" "1"
+        shift
+        ;;
       --verbose)
         config_set "verbose" "1"
         shift
@@ -237,16 +249,16 @@ parse_options() {
 resolve_context() {
   local input="$1"
 
-  if [[ -z $input   ]]; then
+  if [[ -z $input ]]; then
     echo ""
     return 0
   fi
 
-  if [[ $input == @*   ]]; then
+  if [[ $input == @* ]]; then
     local relative_path="${input:1}"
     local filepath="${DECKRD_BASE}/${relative_path}"
 
-    if [[ ! -f $filepath   ]]; then
+    if [[ ! -f $filepath ]]; then
       echo "Error: Context file not found: $filepath" >&2
       echo "  (DECKRD_BASE: ${DECKRD_BASE})" >&2
       return 1
@@ -267,7 +279,7 @@ resolve_context() {
 get_prompt() {
   local arg="$1"
 
-  if [[ $arg == @*   ]]; then
+  if [[ $arg == @* ]]; then
     return 1
   fi
 
@@ -285,7 +297,7 @@ get_prompt() {
 get_prompt_file() {
   local arg="$1"
 
-  if [[ $arg != @*   ]]; then
+  if [[ $arg != @* ]]; then
     echo "Error: argument must start with @" >&2
     return 1
   fi
@@ -312,12 +324,12 @@ resolve_doc_paths() {
   local prompt_path="${DECKRD_ASSETS_DIR}/prompts/${doc_type}.prompt.md"
   local template_path="${DECKRD_ASSETS_DIR}/templates/${template_type}.template.md"
 
-  if [[ ! -f $prompt_path   ]]; then
+  if [[ ! -f $prompt_path ]]; then
     echo "Error: Prompt file not found: $prompt_path" >&2
     return 1
   fi
 
-  if [[ ! -f $template_path   ]]; then
+  if [[ ! -f $template_path ]]; then
     echo "Error: Template file not found: $template_path" >&2
     return 1
   fi
@@ -381,7 +393,7 @@ build_ai_input() {
   echo "LANG: ${lang}"
   echo ""
 
-  if [[ -n $context   ]]; then
+  if [[ -n $context ]]; then
     echo "===== USER INPUT ====="
     echo "$context"
     echo "===== END INPUT ====="
@@ -405,6 +417,102 @@ execute_prompt() {
 }
 
 ##
+# @description Delete the T- progress files of one kind directly in a directory
+# @arg $1 string Directory (a missing directory has nothing to delete)
+# @arg $2 string Kind: tasklist or checklist
+# @stderr One "Removed:" line per deleted file
+remove_progress_files() {
+  local file
+  for file in "$1"/T-*."$2".md; do
+    [[ -f $file ]] || continue
+    if ! rm -f -- "$file"; then
+      echo "Error: failed to delete: $file" >&2
+      return 1
+    fi
+    echo "Removed: $file" >&2
+  done
+}
+
+##
+# @description Anchor a relative path at PROJECT_ROOT
+# @arg $1 string Path
+# @stdout Absolute path
+anchor_at_project_root() {
+  case "$1" in
+    /* | \\* | [A-Za-z]:/* | [A-Za-z]:\\*) printf "%s\n" "$1" ;;
+    *) printf "%s/%s\n" "$PROJECT_ROOT" "$1" ;;
+  esac
+}
+
+##
+# @description Tell whether a recorded path is a T- progress file of one kind directly in a directory
+# @arg $1 string Recorded path (may be empty)
+# @arg $2 string Directory
+# @arg $3 string Kind: tasklist or checklist
+# @return 0 if it is, 1 otherwise
+is_progress_path() {
+  local path
+  path=$(anchor_at_project_root "$(normalize_dir_path "$1")")
+  # -ef matches other spellings of one directory (/c/... and C:/... on Windows)
+  [[ ${path##*/} == T-*."$3".md ]] \
+    && [[ ${path%/*} == "$(normalize_dir_path "$2")" || ${path%/*} -ef $2 ]]
+}
+
+##
+# @description Tell whether a module name stays inside the progress directories
+# @arg $1 string Module name (session .active)
+# @return 0 if safe; 1 if empty, absolute, or holding a `..` segment
+is_safe_module() {
+  case "$1" in
+    '' | /* | \\* | [A-Za-z]:*) return 1 ;;
+  esac
+  [[ "/${1//\\//}/" != */../* ]]
+}
+
+##
+# @description Remove the bdd_coder session entry when it records progress of the module
+#   Other session keys are kept. The session is not rewritten when the entry is not removed.
+# @arg $1 string Temporary directory (absolute)
+# @arg $2 string Module name
+# @stderr Error message when the session cannot be updated
+# @return 0 on success, 1 if the session cannot be read or written
+clear_bdd_session() {
+  local tasklist checklist
+  tasklist=$(jq_read -r '.bdd_coder.tasklist // empty' "$SESSION_FILE") || return 1
+  checklist=$(jq_read -r '.bdd_coder.checklist // empty' "$SESSION_FILE") || return 1
+
+  is_progress_path "$tasklist" "$1/tasklist/$2" tasklist \
+    || is_progress_path "$checklist" "$1/checklist/$2" checklist \
+    || return 0
+
+  if ! write_json_file "$SESSION_FILE" 'del(.bdd_coder)' "$SESSION_FILE"; then
+    echo "Error: failed to update the session: $SESSION_FILE" >&2
+    return 1
+  fi
+}
+
+##
+# @description Discard the bdd-coder progress of the active module
+#   Deletes the T- task lists and checklists of the module under DECKRD_LOCAL_TEMP
+#   (a relative value starts at PROJECT_ROOT, as in bdd-coder), then clears the session entry.
+#   N- files, other modules and subdirectories are kept.
+# @stderr Deleted files, the warning for an unusable module, or error messages
+# @return 0 on success or when the module is unusable, 1 if a read, deletion or update fails
+reset_tasks_progress() {
+  local module temp_dir
+  module=$(jq_read -r '.active // empty' "$SESSION_FILE") || return 1
+  if ! is_safe_module "$module"; then
+    echo "Warning: bdd-coder progress not cleared: no usable active module: ${module}" >&2
+    return 0
+  fi
+
+  temp_dir=$(anchor_at_project_root "$DECKRD_LOCAL_TEMP")
+  remove_progress_files "${temp_dir}/tasklist/${module}" tasklist || return 1
+  remove_progress_files "${temp_dir}/checklist/${module}" checklist || return 1
+  clear_bdd_session "$temp_dir" "$module"
+}
+
+##
 # @description Output result to stdout or file
 # @arg $1 string Result
 # @arg $2 string Output file (relative to DECKRD_BASE)
@@ -412,7 +520,7 @@ output_result() {
   local result="$1"
   local output_file="$2"
 
-  if [[ -z $output_file   ]]; then
+  if [[ -z $output_file ]]; then
     echo "$result"
   else
     local full_path="${DECKRD_BASE}/${output_file}"
@@ -437,7 +545,7 @@ main() {
 
   local deckrd_base
   deckrd_base=$(config_get "deckrd_base")
-  if [[ -z $deckrd_base   ]]; then
+  if [[ -z $deckrd_base ]]; then
     deckrd_base="$(resolve_deckrd_base)"
     config_set "deckrd_base" "$deckrd_base"
   fi
@@ -447,14 +555,14 @@ main() {
   doc_type=$(config_get "doc_type")
   prompt_mode=$(config_get "prompt_mode")
 
-  if [[ -z $doc_type   ]]; then
+  if [[ -z $doc_type ]]; then
     echo "Error: prompt or @keyword is required" >&2
     show_usage
     exit 1
   fi
 
   # @keyword モード: prompt/template パスを解決
-  if [[ $prompt_mode -eq 1   ]]; then
+  if [[ $prompt_mode -eq 1 ]]; then
     # 別名 (impl 等) を正本の長名へ正規化してからアセットを解決する
     local asset_type paths
     asset_type=$(get_prompt_file "@${doc_type}") || exit 1
@@ -465,7 +573,7 @@ main() {
 
   local context_input
   context_input=$(config_get "context_input")
-  if [[ -n $context_input   ]]; then
+  if [[ -n $context_input ]]; then
     context_input=$(resolve_context "$context_input") || exit 1
     config_set "context_input" "$context_input"
   elif [[ ! -t 0 ]]; then
@@ -486,7 +594,7 @@ main() {
 
   local prompt_path
   prompt_path=$(config_get "prompt_path")
-  if [[ -z $prompt_path   ]]; then
+  if [[ -z $prompt_path ]]; then
     echo "Error: No prompt file resolved. Use @<type> to specify document type." >&2
     exit 1
   fi
@@ -496,14 +604,31 @@ main() {
   lang=$(config_get "lang")
   context=$(config_get "context_input")
 
+  local output_file
+  output_file=$(config_get "output_file")
+  if [[ ${asset_type:-} == tasks && "$(config_get "force")" != "1" && -n $output_file && -e ${DECKRD_BASE}/${output_file} ]]; then
+    echo "Error: output file already exists: ${DECKRD_BASE}/${output_file} (use --force to overwrite)" >&2
+    exit 1
+  fi
+
   local result
   result=$(execute_prompt "$prompt_path" "$template_path" "$lang" "$context")
 
-  local output_file
-  output_file=$(config_get "output_file")
+  if [[ ${asset_type:-} == tasks && ! $result =~ [^[:space:]] ]]; then
+    echo "Error: AI returned an empty result; nothing was written" >&2
+    exit 1
+  fi
+
   output_result "$result" "$output_file"
+
+  if [[ ${asset_type:-} == tasks && "$(config_get "force")" == "1" && -n $output_file ]]; then
+    if ! reset_tasks_progress; then
+      echo "Error: tasks.md was written, but the old bdd-coder progress was not fully cleared" >&2
+      exit 1
+    fi
+  fi
 }
 
-if [[ ${BASH_SOURCE[0]} == "$0"   ]]; then
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   main "$@"
 fi

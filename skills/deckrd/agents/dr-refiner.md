@@ -32,7 +32,7 @@ The Role holds the full procedure, inputs, outputs, and failure handling. This f
 | `temp_dir`    | both         | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`) |
 | `mode`        | both         | `draft` / `apply`                                              |
 | `module_id`   | both         | `<namespace>/<module>`                                         |
-| `module_path` | both         | `docs/.deckrd/<namespace>/<module>`                            |
+| `module_path` | both         | `<docs_dir>/<namespace>/<module>`                              |
 | `targets`     | draft        | DR-IDs to refine. Empty = all DRs                              |
 | `lang`        | draft        | `system` / `en` / `ja` / other                                 |
 | `answers`     | draft (redo) | Answers to the previous `ask` questions                        |

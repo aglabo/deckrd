@@ -10,7 +10,7 @@
 # USAGE: source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/libs/validate-env.lib.sh"
 
-if [[ -n ${_VALIDATE_ENV_LOADED:-}   ]]; then
+if [[ -n ${_VALIDATE_ENV_LOADED:-} ]]; then
   return 0
 fi
 readonly _VALIDATE_ENV_LOADED=1

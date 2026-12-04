@@ -257,6 +257,19 @@ _has_sandbox_anchor_file() {
   ((overriding >= 1))
 }
 
+# _docs_override_after_include - Print DECKRD_DOCS as seen after a shell that inherited it
+#     sources the harness
+#
+# A child bash is used because this spec has already included the harness, which
+# leaves nothing inherited to observe here.
+#
+# @stdout Value of DECKRD_DOCS, or `<unset>`
+# @return Exit status of the child bash
+# shellcheck disable=SC2329
+_docs_override_after_include() {
+  DECKRD_DOCS='/deckrd-sentinel/inherited-docs' SHELLSPEC_PROJECT_ROOT="$SHELLSPEC_PROJECT_ROOT"     bash -c '. "$1" && printf "%s" "${DECKRD_DOCS-<unset>}"' _ "${_SPEC_HELPER_SCAN_DIR}/__tests__/spec_helper.sh"
+}
+
 # ============================================================================
 # Test body
 # ============================================================================
@@ -299,6 +312,12 @@ Describe "T-CLI-SHTD: spec_helper.sh: setup_deckrd_tmpdir"
     When call teardown_deckrd_tmpdir
     The variable DECKRD_LOCAL_TEMP should be undefined
     The variable DECKRD_LOCAL_WORKSPACES should be undefined
+  End
+
+  It '[Normal] T-CLI-SHTD-07: Should: drop an inherited DECKRD_DOCS on Include'
+    When call _docs_override_after_include
+    The status should be success
+    The output should equal '<unset>'
   End
 End
 

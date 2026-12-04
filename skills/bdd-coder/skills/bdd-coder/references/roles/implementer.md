@@ -1,7 +1,7 @@
 ---
 title: "Role: implementer"
 description: "Procedure for strict BDD implementation of a single task: Red-Green-Refactor per assertion, append-first test grouping, quality gates. Canonical steps for the bdd-coder agent"
-version: 1.0.0
+version: 1.1.1
 ---
 
 ## Role: implementer
@@ -28,7 +28,8 @@ Paths are resolved as follows:
 - Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
 Progress is tracked in the `## Progress` section of the checklist at `checklist_path`, passed by the caller as
-`<temp_dir>/checklist/<scope>/<ID>.checklist.md` (see [checklist-path.md](../checklist-path.md) and Core Principles).
+`<temp_dir>/checklist/<scope>/<ID>.checklist.md`, or as a Target checklist `<ID>.<Target ID>.checklist.md`
+(see [checklist-path.md](../checklist-path.md) and Core Principles).
 There is no separate progress file. The scope is part of the path, so `T-01` of one module never shares a file
 with `T-01` of another. Never write to a checklist that another task uses: bdd-coder instances may run in parallel.
 
@@ -60,7 +61,7 @@ with `T-01` of another. Never write to a checklist that another task uses: bdd-c
 
 When processing task `T<xx>-<yy>-<zz>`:
 
-1. Extract Given, When, Then from tasks.md
+1. Extract Given, When, Then from tasks.md (for an `N-` task ID, from the passed task description)
 2. Find or create `describe('Given: <Given>')`
 3. Find or create `describe('When: <When>')` under Given
 4. Find or create `describe('Then: Task T<xx>-<yy> - <title>')` under When
@@ -72,14 +73,16 @@ When processing task `T<xx>-<yy>-<zz>`:
 
 1. Verify inputs: task ID + Given/When/Then content + checklist path from the caller
 2. Auto-detect: test framework, language, build tools
-3. Locate tasks.md; extract Given/When/Then for target task
+3. Locate tasks.md; extract Given/When/Then for target task.
+   An `N-` task ID (`N-007-01`) is never in tasks.md: do not look for it there or ask about it.
+   Use the task description passed by the caller.
 4. Scan existing test file to map current Given/When structure
 
 | Failure                   | Action                             |
 | ------------------------- | ---------------------------------- |
 | Framework unclear         | Ask caller or mimic existing tests |
-| tasks.md not found        | Ask caller for location            |
-| Task ID not in tasks.md   | Ask caller to verify               |
+| tasks.md not found        | Ask caller for location (not `N-`) |
+| Task ID not in tasks.md   | Ask caller to verify (not `N-`)    |
 | Given/When/Then ambiguous | STOP — ask caller to clarify       |
 
 ### Phase 2: Assertion Breakdown
@@ -162,7 +165,7 @@ After each Case reaches `state: done`, append one row to the `### Case Log` tabl
 #### Checklist Write-back Rules
 
 "Check `[<TaskID>-R]`" means: in the checklist file whose path the caller passed
-(`<temp_dir>/checklist/<scope>/<ID>.checklist.md`), find the item line
+(`<ID>.checklist.md` or `<ID>.<Target ID>.checklist.md`), find the item line
 `- [ ] **[<TaskID>-R] Red** : ...` and replace `- [ ]` with `- [x]`.
 
 | Rule         | Detail                                                                                                                          |
@@ -358,7 +361,7 @@ For host safety, idempotency, and mock discipline principles, see:
 | Scenario                  | Condition                     | Action                             |
 | ------------------------- | ----------------------------- | ---------------------------------- |
 | Framework detection fails | Framework unclear             | Ask caller or mimic existing tests |
-| Task not found            | tasks.md missing/invalid      | Ask caller                         |
+| Task not found            | tasks.md missing, not `N-` ID | Ask caller                         |
 | Ambiguous task            | Given/When/Then unclear       | STOP — ask caller                  |
 | Test won't run            | Syntax error                  | Fix before proceeding              |
 | RED not confirmed         | Test doesn't fail             | Verify test logic                  |

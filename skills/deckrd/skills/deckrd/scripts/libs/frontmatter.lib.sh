@@ -17,7 +17,7 @@
 # The cache key joins field and file with a unit separator: neither can carry it, so the
 # key cannot collide the way a `:` or `/` joined one could.
 
-if [[ -n ${_LIB_FRONTMATTER_LOADED:-}   ]]; then
+if [[ -n ${_LIB_FRONTMATTER_LOADED:-} ]]; then
   return 0
 fi
 readonly _LIB_FRONTMATTER_LOADED=1
@@ -55,7 +55,7 @@ fm_read_scalar() {
     return 0
   fi
   local value=''
-  if [[ -f $file   ]]; then
+  if [[ -f $file ]]; then
     # `x` keeps the trailing newline
     value="$(
       "${AWK:-awk}" -v key="$field" '
@@ -73,7 +73,7 @@ fm_read_scalar() {
       exit
     }
   ' "$file" \
-            && printf 'x'
+        && printf 'x'
     )" || return 1
     value="${value%x}"
   fi
@@ -97,7 +97,7 @@ fm_read_list() {
     return 0
   fi
   local value=''
-  if [[ -f $file   ]]; then
+  if [[ -f $file ]]; then
     value="$(
       "${AWK:-awk}" -v key="$field" '
     NR == 1 && $0 == "---" { in_fm = 1; next }
@@ -113,7 +113,7 @@ fm_read_list() {
     }
     in_list { in_list = 0 }
   ' "$file" \
-            && printf 'x'
+        && printf 'x'
     )" || return 1
     value="${value%x}"
   fi
@@ -142,7 +142,7 @@ fm_load_list() {
   # fills the cache
   fm_read_list "$file" "$field" > /dev/null || return 1
   local value="${_FM_LIST_CACHE[$cache_key]}"
-  [[ -n $value   ]] || return 0
+  [[ -n $value ]] || return 0
   mapfile -t _FM_LIST <<< "${value%$'\n'}"
   return 0
 }

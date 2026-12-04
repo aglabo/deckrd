@@ -33,7 +33,12 @@ No announcement = violation. Restart with announcement.
 Before Phase 0, ask all questions in one message if any of these are unclear:
 task scope or acceptance criteria, specs, implementation approach, or dependencies.
 
+A natural-language instruction is yours to handle: interpret it, ask the user about anything unclear,
+and split it into Targets and their Scenarios
+([format](references/phases/tasklist-checklist.md#natural-language-input)). No Role does this for you.
+
 Once Phase 1 starts, stop asking scope questions.
+The exception is a checklist-builder `BLOCKED` for an ambiguous instruction ([Phase 1b](references/phases/tasklist-checklist.md#blocked)).
 Choosing which task-list item to run is not a scope question and is asked in Phase 1a.
 
 ## Execution Flow
@@ -42,26 +47,54 @@ Phases run in this order. No skipping.
 Read [workflow.md](references/workflow.md) first, then **Read a phase's file before you enter it**.
 Do not run a phase from memory.
 
-| Phase | Name                               | Agent                                | Procedure                                                        |
-| ----- | ---------------------------------- | ------------------------------------ | ---------------------------------------------------------------- |
-| 0     | Environment                        | explore-agent                        | [workflow.md](references/workflow.md)                            |
-| 1     | Tasklist Resolve + Checklist Build | tasklist-builder + checklist-builder | [tasklist-checklist.md](references/phases/tasklist-checklist.md) |
-| 2     | Dependency Map                     | (this skill)                         | [workflow.md](references/workflow.md)                            |
-| 3     | bdd-coder Dispatch                 | bdd-coder                            | [dispatch.md](references/phases/dispatch.md)                     |
-| 4     | Quality Gate                       | code-reviewer                        | [quality-gate.md](references/phases/quality-gate.md)             |
-| 5     | Done Check + Write-back            | (this skill)                         | [write-back.md](references/phases/write-back.md)                 |
-| 6     | Session End                        | (this skill)                         | [workflow.md](references/workflow.md)                            |
+| Phase | Name                               | Agent                                             | Procedure                                                        |
+| ----- | ---------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| 0     | Environment                        | explore-agent                                     | [workflow.md](references/workflow.md)                            |
+| 1     | Tasklist Resolve + Checklist Build | id-manager + tasklist-builder + checklist-builder | [tasklist-checklist.md](references/phases/tasklist-checklist.md) |
+| 2     | Dependency Map                     | (this skill)                                      | [workflow.md](references/workflow.md)                            |
+| 3     | bdd-coder Dispatch                 | bdd-coder                                         | [dispatch.md](references/phases/dispatch.md)                     |
+| 4     | Quality Gate                       | code-reviewer                                     | [quality-gate.md](references/phases/quality-gate.md)             |
+| 5     | Done Check + Write-back            | (this skill)                                      | [write-back.md](references/phases/write-back.md)                 |
+| 6     | Session End                        | (this skill)                                      | [workflow.md](references/workflow.md)                            |
+
+A natural-language input or a Task ID input passes through these in order:
+
+```text
+bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder -> bdd-coder agent
+```
+
+Only two inputs skip all of id-manager, tasklist-builder, and checklist-builder:
+`--checklist <path>`, and `--resume` with a recorded checklist.
+Other routes are in [Input routing](references/phases/tasklist-checklist.md#input-routing).
 
 - Range (`T01-01..03`) or `T01-*`: [multi-task-run.md](references/phases/multi-task-run.md)
 - Writing the session entry, or `--resume`: [session-resume.md](references/session-resume.md).
   Do not write `session.json` from memory.
 - Checklist path, `<scope>`, and what a rebuild discards: [checklist-path.md](references/checklist-path.md)
 
+## Document Root (`<docs_dir>`)
+
+`<docs_dir>` is the directory that holds the Deckrd documents. This section is its only definition.
+Get it by running this from within the project.
+`<BDD_CODER_SKILL_DIR>` is the absolute path of the directory containing this `SKILL.md`.
+
+```bash
+bash "<BDD_CODER_SKILL_DIR>/scripts/resolve-docs-dir.sh"
+```
+
+Use the printed line as `<docs_dir>`, and write paths under it in that same form.
+A relative line starts at the project root, not at the current directory.
+Inside a submodule or a nested repository, that inner root is the project root.
+To use another location, set `PROJECT_ROOT` or `DECKRD_DOCS`.
+A Role runs the same script, with its `skill_dir` as the directory of `SKILL.md`.
+If the script cannot be run or exits non-zero, STOP and report it. Never guess the directory.
+
 ## Spawning a Role
 
 Each agent's procedure is a Role file:
 
 - explore-agent → [explorer.md](references/roles/explorer.md)
+- id-manager → [id-manager.md](references/roles/id-manager.md)
 - tasklist-builder → [tasklist-builder.md](references/roles/tasklist-builder.md)
 - checklist-builder → [checklist-builder.md](references/roles/checklist-builder.md)
 - bdd-coder → [implementer.md](references/roles/implementer.md)
@@ -78,10 +111,11 @@ Check the environment variable before the first delegation.
 Every `<temp_dir>` in a reference file means this value.
 
 If you can start a subagent, hand it these paths and the Role file. If you cannot, follow the same Role file
-yourself, step by step.
+yourself, step by step, in the same order and with the same arguments as for a subagent.
 
 ## Invariants
 
+- Only the orchestrator (this skill) spawns agents in this flow. Roles never spawn each other.
 - One task per delegation. Several tasks in one invocation run one after another, one delegation each.
 - The dispatch unit is one Target; each Case keeps its own RED → GREEN → REFACTOR cycle.
 - All tests MUST pass at Phase 4. No exceptions.

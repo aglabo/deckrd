@@ -9,9 +9,11 @@
 
 set -euo pipefail
 
-# The directory of this script, which holds the libraries
+# The directory of this script, which holds the libraries. It is made absolute, as
+# main changes the current directory before the last library is sourced
 _SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
 [[ $_SCRIPT_DIR != "${BASH_SOURCE[0]}" ]] || _SCRIPT_DIR='.'
+_SCRIPT_DIR="$(CDPATH='' cd -- "$_SCRIPT_DIR" && pwd)"
 
 # shellcheck source=libs/module-decl.lib.sh disable=SC1091
 . "${_SCRIPT_DIR}/libs/module-decl.lib.sh"
@@ -137,30 +139,48 @@ record_table() {
 }
 
 #
-# @description Check that every abbreviation appears only once in the abbreviation
-#   tables of the module declarations under MODULE_DOCS_SUBDIR (docs/.deckrd when
-#   not set) of the current directory.
-#   A declaration that cannot be read, or ends inside a fenced code block, does not
-#   stop the check of the others.
-#   Arrays that may be empty are not expanded bare, which bash 4.3 rejects under set -u
-# @stdout The counts of abbreviations and declarations, when there is no error
-# @stderr One line per unreadable declaration, per declaration that ends inside a
-#   fenced code block, and per duplicate abbreviation, which names each of its
-#   declarations once. Otherwise that the declarations cannot be listed, or that no
-#   abbreviation is found
-# @exitcode 0 No error
-# @exitcode 1 The listing or a read failed, a declaration ends inside a fenced code
-#   block, an abbreviation appears twice, or no abbreviation is found
+# @description Print the docs directory named by DECKRD_DOCS or DECKRD_DOCS_DIR, by
+#   resolve_deckrd_docs_dir (bootstrap.lib.sh, which defines the order and the
+#   default). A relative value stays relative to the current directory, which is the
+#   scan root. The body is a subshell, so the variables that the library sets and
+#   locks do not reach the caller
+# @stdout The docs directory
+# @stderr The value that the library rejects
+# @exitcode 0 The directory is printed
+# @exitcode 1 The value is rejected
 #
-check_abbrs() {
-  local docs="${MODULE_DOCS_SUBDIR:-docs/.deckrd}"
-  local list file abbr failed='' decls=0
+deckrd_docs_dir() (
+  # The library resolves or rejects the variables when sourced, so it is sourced
+  # with them empty
+  docs="${DECKRD_DOCS-}" docs_dir="${DECKRD_DOCS_DIR-}"
+  DECKRD_DOCS='' DECKRD_DOCS_DIR=''
+  # The root for relative values. It also keeps the library from calling git
+  # shellcheck disable=SC2034
+  PROJECT_ROOT=.
+  # shellcheck source=libs/bootstrap.lib.sh disable=SC1091
+  . "${_SCRIPT_DIR}/libs/bootstrap.lib.sh" --no-finalize
+  DECKRD_DOCS="$docs" DECKRD_DOCS_DIR="$docs_dir"
+  # The library made PROJECT_ROOT absolute; the printed paths stay relative
+  # shellcheck disable=SC2034
+  PROJECT_ROOT=.
+  docs="$(resolve_deckrd_docs_dir)" || exit 1
+  printf '%s\n' "${docs#./}"
+)
+
+#
+# @description Record the abbreviation tables of the listed declarations. A
+#   declaration that cannot be read does not stop the others
+# @arg $1 string The declarations, one per line
+# @set decls      The number of declarations (caller's)
+# @set holders    See record_table (caller's)
+# @set duplicated See record_table (caller's)
+# @set failed     1 when a declaration cannot be read, or see record_table (caller's)
+# @stderr The unreadable declarations, and the errors of record_table
+# @exitcode 0 always
+#
+read_decls() {
+  local file
   local -a lines
-  local -A holders=() duplicated=()
-  if ! list="$(module_decl_list "$docs")"; then
-    echo "Error: cannot list the module declarations under ${docs}" >&2
-    return 1
-  fi
   while IFS= read -r file; do
     # An empty listing is one empty line in a here-string
     [[ -n $file ]] || continue
@@ -171,8 +191,21 @@ check_abbrs() {
       continue
     fi
     record_table "$file" ${lines[@]+"${lines[@]}"}
-  done <<< "$list"
+  done <<< "$1"
+}
 
+#
+# @description Report the result of the records that read_decls made.
+#   Arrays that may be empty are not expanded bare, which bash 4.3 rejects under set -u
+# @stdout The counts of abbreviations and declarations, when there is no error
+# @stderr One line per duplicate abbreviation, which names each of its declarations
+#   once. Otherwise that no abbreviation is found
+# @exitcode 0 No error
+# @exitcode 1 An abbreviation appears twice, a declaration failed, or no abbreviation
+#   is found
+#
+report_abbrs() {
+  local abbr
   if ((${#duplicated[@]} > 0)); then
     for abbr in "${!duplicated[@]}"; do
       echo "Error: duplicate abbreviation ${abbr}: ${holders[$abbr]}" >&2
@@ -185,6 +218,34 @@ check_abbrs() {
     return 1
   fi
   echo "OK: ${#holders[@]} abbreviations, ${decls} declarations"
+}
+
+#
+# @description Check that every abbreviation appears only once in the abbreviation
+#   tables of the module declarations under the docs directory of the current
+#   directory: MODULE_DOCS_SUBDIR, otherwise the one of deckrd_docs_dir
+#   (DECKRD_DOCS, DECKRD_DOCS_DIR, docs/.deckrd). An empty value counts as unset.
+#   A declaration that cannot be read, or ends inside a fenced code block, does not
+#   stop the check of the others
+# @stdout The counts of abbreviations and declarations, when there is no error
+# @stderr The rejected docs directory value, that the declarations cannot be listed,
+#   or the errors of read_decls and report_abbrs
+# @exitcode 0 No error
+# @exitcode 1 The docs directory value is rejected, the listing or a read failed, a
+#   declaration ends inside a fenced code block, an abbreviation appears twice, or no
+#   abbreviation is found
+#
+check_abbrs() {
+  local docs="${MODULE_DOCS_SUBDIR:-}"
+  local list failed='' decls=0
+  local -A holders=() duplicated=()
+  [[ -n $docs ]] || docs="$(deckrd_docs_dir)" || return 1
+  if ! list="$(module_decl_list "$docs")"; then
+    echo "Error: cannot list the module declarations under ${docs}" >&2
+    return 1
+  fi
+  read_decls "$list"
+  report_abbrs
 }
 
 #

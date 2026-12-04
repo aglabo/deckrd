@@ -568,6 +568,19 @@ Describe "T-CLI-UPDI: update.sh: list outdated assets"
     End
   End
 
+  Describe "Given: DECKRD_DOCS_DIR starts with an unexpanded ~"
+    Before "setup_update_env"
+    After "teardown_update_env"
+
+    It "[Error] T-CLI-UPDI-23: Should: exit 1 with only the docs directory error and create nothing"
+      When run env PROJECT_ROOT="$DECKRD_TMPDIR" DECKRD_DOCS_DIR='~/notes' bash "$SCRIPT" --update
+      The status should equal 1
+      The output should be blank
+      The stderr should equal 'Error: the docs directory starts with an unexpanded ~: ~/notes'
+      The path "${DECKRD_TMPDIR}/~" should not be exist
+    End
+  End
+
 End
 
 # ============================================================================

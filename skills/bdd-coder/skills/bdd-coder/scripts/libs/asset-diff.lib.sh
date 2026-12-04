@@ -15,7 +15,7 @@
 #   2. Asset listing      - list_asset_files and its file enumeration / checkers
 #   3. Workspaces rule    - gitignore `!/workspaces/` rule detection and extraction
 
-if [[ -n ${_ASSET_DIFF_LOADED:-}   ]]; then
+if [[ -n ${_ASSET_DIFF_LOADED:-} ]]; then
   return 0
 fi
 readonly _ASSET_DIFF_LOADED=1
@@ -121,7 +121,7 @@ list_asset_files() {
 _list_all_files() {
   local src_dir
   src_dir="$(normalize_dir_path "$1")"
-  [[ -d $src_dir   ]] || return 0
+  [[ -d $src_dir ]] || return 0
   (cd -- "$src_dir" && find . -type f) | sed -e 's|^\./||' -e 's#\\#/#g' | LC_ALL=C sort
   return 0
 }
@@ -150,7 +150,7 @@ _list_deployable_files() {
     _asset_dest_is_blocked "$dest" "${src_dirs[@]}" && continue
     # A hard link to its own source (not a symlink, which copy_asset_file replaces)
     # would be copied onto itself
-    [[ ! -L $dest && $dest -ef "${src_dir}/${src_rel}"     ]] && continue
+    [[ ! -L $dest && $dest -ef "${src_dir}/${src_rel}" ]] && continue
     printf '%s\n' "$src_rel"
   done < <(_list_all_files "$src_dir")
   return 0
@@ -179,10 +179,10 @@ _list_deployable_files() {
 # @return 0 blocked, 1 not blocked
 _asset_dest_is_blocked() {
   local REPLY dir
-  [[ -d $1 && ! -L $1     ]] && return 0
+  [[ -d $1 && ! -L $1 ]] && return 0
   _asset_nearest_dir "$1"
   for dir in "${@:2}"; do
-    [[ $REPLY -ef $dir     ]] && return 0
+    [[ $REPLY -ef $dir ]] && return 0
   done
   return 1
 }
@@ -206,7 +206,7 @@ _asset_dest_is_blocked() {
 _asset_nearest_dir() {
   _asset_rooted_path "$1"
   REPLY="${REPLY%/*}"
-  while [[ $REPLY == */* && ! -d "${REPLY}/"   ]]; do
+  while [[ $REPLY == */* && ! -d "${REPLY}/" ]]; do
     REPLY="${REPLY%/*}"
   done
   REPLY="${REPLY}/"
@@ -222,7 +222,7 @@ _asset_nearest_dir() {
 # @set REPLY The rooted path
 _asset_rooted_path() {
   REPLY="$1"
-  [[ $REPLY == /* || $REPLY == [A-Za-z]:/*     ]] || REPLY="./${REPLY}"
+  [[ $REPLY == /* || $REPLY == [A-Za-z]:/* ]] || REPLY="./${REPLY}"
 }
 
 # _list_candidate_files - List source files not shielded by a keep pattern (internal)
@@ -245,7 +245,7 @@ _list_candidate_files() {
   while IFS= read -r src_rel; do
     dst_rel="${src_rel%.org}"
     if [[ -e "${dest_dir}/${dst_rel}" || -L "${dest_dir}/${dst_rel}" ]] \
-                                                                        && _asset_is_kept "$dst_rel" "${@:3}"; then
+      && _asset_is_kept "$dst_rel" "${@:3}"; then
       continue
     fi
     printf '%s\n' "$src_rel"
@@ -283,9 +283,9 @@ _asset_is_kept() {
 _asset_can_update() {
   local src="$1" dest="$2"
   # Check -L first: -e follows the link, so it is false for dangling or looping links
-  [[ -L $dest   ]] && return 1
-  [[ -e $dest   ]] || return 0
-  [[ -f $dest && $src -nt $dest       ]] && ! cmp -s "$src" "$dest"
+  [[ -L $dest ]] && return 1
+  [[ -e $dest ]] || return 0
+  [[ -f $dest && $src -nt $dest ]] && ! cmp -s "$src" "$dest"
 }
 
 # _asset_is_missing - `--missing-only` checker: dest is missing (internal)
@@ -297,7 +297,7 @@ _asset_can_update() {
 # @arg $2 Destination file path
 # @return 0 list (missing), 1 skip (deployed)
 _asset_is_missing() {
-  [[ ! -e $2 && ! -L $2     ]]
+  [[ ! -e $2 && ! -L $2 ]]
 }
 
 # ============================================================================

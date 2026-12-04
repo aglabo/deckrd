@@ -34,7 +34,7 @@ Create module directory structure and set the active module.
 
 - **Command:** `module <namespace>/<module>`
 - **Input:** Namespace and module name (e.g., `agt-kind/is-collection`)
-- **Output:** `docs/.deckrd/<namespace>/<module>/` directory structure; session updated (active module set)
+- **Output:** `<docs_dir>/<namespace>/<module>/` directory structure; session updated (active module set)
 - **Next:** req
 
 Variants:
@@ -83,7 +83,10 @@ Derive an implementation plan (phase and commit decomposition) from specificatio
 Derive executable BDD-style implementation tasks.
 
 - **Input:** `implementation/implementation.md` + `specifications/specifications.md`
-- **Output:** `tasks/tasks.md`
+- **Output:** `tasks/tasks.md`.
+  The bdd-coder plugin adds one task list per Target.
+  They go under `<temp_dir>/tasklist/<ns>/<module>/`.
+  See [Detailed Task Lists](commands/tasks.md#detailed-task-lists).
 - **Next:** (complete — use `/bdd-coder:bdd-coder` to implement)
 
 ## Directory Structure

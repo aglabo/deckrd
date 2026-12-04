@@ -4,13 +4,14 @@ description: "Complete reference for deckrd document-driven workflow commands"
 category: "developer-guides"
 tags: ["deckrd", "commands", "reference", "cli"]
 created: "2026-01-14"
-version: "0.4.0"
+version: "0.4.1"
 authors:
   - atsushifx <https://github.com/atsushifx>
 changes:
   - 0.0.4   2026-01-14  Initial version
   - 0.1.0   2026-03-21  Fix session path and schema, add command list, add lang/ai_model fields to session schema
   - 0.4.0   2026-06-19  Rename deckrd-coder to bdd-coder, add deckrd-review command, update paths to skills/
+  - 0.4.1   2026-12-04  Add --force to tasks
 copyright:
   - Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
   - This software is released under the MIT License.
@@ -182,7 +183,10 @@ docs/.deckrd/my-project/authentication/
 
 ### /deckrd tasks
 
-**Usage**: `/deckrd tasks`
+**Usage**: `/deckrd tasks [--force]`
+
+**Regeneration**: `--force` is required when `tasks.md` exists.
+It overwrites the whole file and deletes the `T-` task lists and checklists of the active module.
 
 **Purpose**: Derive executable tasks from implementation
 

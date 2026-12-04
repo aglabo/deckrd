@@ -14,17 +14,18 @@ Quote `T01-*` in a shell so that it is not expanded as a glob.
 
 ## Resolve the selection (before any code is written)
 
-1. Run [Phase 1a](tasklist-checklist.md#phase-1a-tasklist-build) with the Target ID (`T01`). It gives one item per Scenario.
-2. Pick the items by `Handoff`, in Scenario number order. For `T01-*`, pick every item.
+1. Run [Phase 1a](tasklist-checklist.md#phase-1a-tasklist-build) with the input as given (`T01-01..03` or `T01-*`).
+   id-manager `resolve` expands it. Do not replace it with the Target ID.
+2. Pick the items by `Handoff`, in Scenario number order: for a range, the Scenarios in the range;
+   for `T01-*`, every Scenario item. A Case ID run has its own task list, so the Target list holds no Case items.
 3. If any check fails, report it and end the session (Phase 6). Nothing runs.
 
-   | Condition                                            | Error                                                                |
-   | ---------------------------------------------------- | -------------------------------------------------------------------- |
-   | End number is less than the start number             | Bad range: the end is before the start                               |
-   | A Scenario in the range has no item in the task list | The Scenario does not exist in `tasks.md`                            |
-   | A selected item is `needs-split` or `removed`        | Name the item; for `needs-split`, split the Case via `/deckrd tasks` |
+   | Condition                                                                                       | Report                                                       |
+   | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+   | `resolve` returns `STATUS: invalid-input` (reversed range, or an ID of it is not in `tasks.md`) | `DETAIL`. Do not spawn tasklist-builder                      |
+   | A selected item is `needs-split`                                                                | Name the item and split the Case via `/deckrd tasks --force` |
 
-4. Drop the `done` items and tell the user which ones were skipped.
+4. Drop the `done` and `removed` items and tell the user which ones were skipped.
    If no item is left, report "nothing to run" and end the session (Phase 6).
 5. Write the [session entry](../session-resume.md#session-entry) with `queue` (remaining item IDs, in order),
    `index: 0`, and `item: queue[0]`.

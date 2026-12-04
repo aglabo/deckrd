@@ -317,6 +317,36 @@ Describe "config.sh"
       End
     End
 
+    Describe "Given: DECKRD_DOCS is a relative path"
+      Before "setup_deckrd_tmpdir; export DECKRD_DOCS=rel/docs; CONFIG=(); SESSION=()"
+      After "unset DECKRD_DOCS; teardown_deckrd_tmpdir"
+
+      Describe "When: edge cases"
+        It "Then: [Edge] T-LIB-CINI-16: deckrd_base is anchored at PROJECT_ROOT"
+          _write_session_json_minimal
+          config_init "${DECKRD_LOCAL}/session.json"
+          When call config_get "deckrd_base"
+          The status should equal 0
+          The output should equal "${PROJECT_ROOT}/rel/docs/my-project"
+        End
+      End
+    End
+
+    Describe "Given: DECKRD_DOCS starts with an unexpanded ~"
+      Before "setup_deckrd_tmpdir; export DECKRD_DOCS='~/notes'; CONFIG=(); SESSION=()"
+      After "unset DECKRD_DOCS; teardown_deckrd_tmpdir"
+
+      Describe "When: error cases"
+        It "Then: [Error] T-LIB-CINI-21: config_init returns 1 with the error on stderr"
+          _write_session_json_minimal
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should equal "Error: the docs directory starts with an unexpanded ~: ~/notes"
+          The output should equal ""
+        End
+      End
+    End
+
     Describe "Given: a session.json that cannot be read as a JSON object exists"
       Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
       After "teardown_deckrd_tmpdir"
@@ -392,6 +422,80 @@ Describe "config.sh"
           When call config_get "deckrd_base"
           The status should equal 0
           The output should equal ""
+        End
+      End
+    End
+
+    Describe "Given: a session file whose bytes must be preserved"
+      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
+      After "teardown_deckrd_tmpdir"
+
+      Describe "When: normal cases"
+        It "Then: [Normal] T-LIB-CINI-17: a successful load leaves the session file byte-identical"
+          _write_session_json_real
+          cp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.json.orig"
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The value "$(cmp "${DECKRD_LOCAL}/session.json.orig" "${DECKRD_LOCAL}/session.json" 2>&1)" should equal ""
+        End
+      End
+
+      Describe "When: error cases"
+        It "Then: [Error] T-LIB-CINI-18: a rejected non JSON object file is left byte-identical"
+          _write_session_json_array
+          cp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.json.orig"
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should include "as a JSON object"
+          The value "$(cmp "${DECKRD_LOCAL}/session.json.orig" "${DECKRD_LOCAL}/session.json" 2>&1)" should equal ""
+        End
+      End
+    End
+
+    Describe "Given: reading a value fails after the type check succeeded"
+      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
+      After "teardown_deckrd_tmpdir"
+
+      # _mock_jq_read_failing_on - Replace jq_read so that only one filter fails
+      #
+      # The type check sees a JSON object and every other read finds no value.
+      # Call it inside an example: each example runs in its own subshell, so the
+      # replaced jq_read does not reach other examples.
+      #
+      # @arg $1 string jq filter whose read fails
+      # @return 0 always
+      _mock_jq_read_failing_on() {
+        _FAILING_FILTER="$1"
+        # shellcheck disable=SC2329
+        jq_read() {
+          case "$2" in
+          "$_FAILING_FILTER") return 1 ;;
+          type) echo "object" ;;
+          esac
+        }
+      }
+
+      Describe "When: error cases"
+        Parameters
+          "01" "ai_model"
+          "02" "lang"
+        End
+
+        It "Then: [Error] T-LIB-CINI-19-$1: a failed read of $2 makes config_init return 1"
+          _write_session_json_minimal
+          _mock_jq_read_failing_on ".$2 // empty"
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+        End
+      End
+
+      # Kept in its own group: Parameters above applies to every example of its group.
+      Describe "When: error cases of the active read"
+        It "Then: [Error] T-LIB-CINI-20: a failed read of active makes config_init return 1"
+          _write_session_json_minimal
+          _mock_jq_read_failing_on ".active // empty"
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
         End
       End
     End

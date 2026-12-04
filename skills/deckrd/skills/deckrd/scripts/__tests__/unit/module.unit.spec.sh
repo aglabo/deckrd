@@ -266,6 +266,109 @@ Describe "module.sh"
     End
 
     # --------------------------------------------------------------------------
+    # Given: only DECKRD_DOCS points at the docs directory
+    # --------------------------------------------------------------------------
+
+    # PROJECT_ROOT is sandboxed too: if DECKRD_DOCS were ignored, the default must not hit the repository
+    Describe "Given: only DECKRD_DOCS points at the docs directory"
+      Before "setup_deckrd_tmpdir"
+      After "teardown_deckrd_tmpdir"
+
+      Describe "When: run with 'my-ns/my-mod'"
+        It "[Normal] T-CLI-MOD-17: Should: create the module under DECKRD_DOCS"
+          When run env -u DECKRD_DOCS_DIR PROJECT_ROOT="$DECKRD_TMPDIR" DECKRD_DOCS="${DECKRD_TMPDIR}/custom-docs" bash "$SCRIPT" my-ns/my-mod
+          The status should equal 0
+          The output should include "Session updated"
+          The path "${DECKRD_TMPDIR}/custom-docs/my-ns/my-mod/requirements" should be directory
+          The path "${DECKRD_TMPDIR}/docs/.deckrd/my-ns" should not be exist
+        End
+      End
+    End
+
+    # --------------------------------------------------------------------------
+    # Given: session.json registers a module whose directory is absent under DECKRD_DOCS_DIR
+    # --------------------------------------------------------------------------
+
+    Describe "Given: a session.json entry for a module without a directory under the docs directory"
+      # Helpers: session.json with workflow progress for my-ns/my-mod, plus a pristine copy to compare
+      # shellcheck disable=SC2329
+      setup_registered_without_dir() {
+        setup_deckrd_tmpdir
+        printf '%s\n' '{"active":"other/mod","modules":{"my-ns/my-mod":{"current_step":"spec","completed":["module","req"],"documents":{"req":"r.md"},"test_scope":"MM"}}}' \
+          >"${DECKRD_LOCAL_DATA}/session.json"
+        cp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.orig.json"
+      }
+      # shellcheck disable=SC2329
+      session_unchanged() { cmp -s "${DECKRD_TMPDIR}/session.orig.json" "${DECKRD_LOCAL_DATA}/session.json"; }
+      Before "setup_registered_without_dir"
+      After "teardown_deckrd_tmpdir"
+
+      Describe "When: run with the module path and no --force"
+        It "[Error] T-CLI-MOD-18: Should: leave session.json byte-identical"
+          When run bash "$SCRIPT" my-ns/my-mod
+          The status should be failure
+          The output should be defined
+          The stderr should be defined
+          Assert session_unchanged
+        End
+
+        It "[Error] T-CLI-MOD-19: Should: name the searched directory in stderr"
+          When run bash "$SCRIPT" my-ns/my-mod
+          The status should be failure
+          The stderr should include "${DECKRD_DOCS_DIR}/my-ns/my-mod"
+        End
+
+        It "[Error] T-CLI-MOD-20: Should: say in stderr that --force re-initializes"
+          When run bash "$SCRIPT" my-ns/my-mod
+          The status should be failure
+          The stderr should include "--force to re-initialize"
+        End
+
+        It "[Error] T-CLI-MOD-21: Should: create no module directory when session.json cannot be parsed"
+          printf 'not json\n' >"${DECKRD_LOCAL_DATA}/session.json"
+          When run bash "$SCRIPT" my-ns/my-mod
+          The status should be failure
+          The output should equal ""
+          The stderr should include "cannot read session: ${DECKRD_LOCAL_DATA}/session.json"
+          The path "${DECKRD_DOCS_DIR}/my-ns" should not be exist
+        End
+
+        It "[Error] T-CLI-MOD-22: Should: refuse the create subcommand too, leaving session.json byte-identical"
+          When run bash "$SCRIPT" create my-ns/my-mod
+          The status should be failure
+          The stderr should include "--force to re-initialize"
+          Assert session_unchanged
+        End
+
+        It "[Edge] T-CLI-MOD-23: Should: create neither the module directory nor module.md"
+          When run bash "$SCRIPT" my-ns/my-mod
+          The status should be failure
+          The stderr should be defined
+          The path "${DECKRD_DOCS_DIR}/my-ns" should not be exist
+        End
+      End
+
+      Describe "When: run with --force"
+        It "[Normal] T-CLI-MOD-24: Should: create the directory and reset the entry"
+          When run bash "$SCRIPT" my-ns/my-mod --force
+          The status should equal 0
+          The output should include "Session updated"
+          The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/requirements" should be directory
+          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"current_step": "module"'
+        End
+      End
+
+      Describe "When: run with a module the session does not register"
+        It "[Normal] T-CLI-MOD-25: Should: create the new module"
+          When run bash "$SCRIPT" my-ns/new-mod
+          The status should equal 0
+          The output should include "Session updated"
+          The path "${DECKRD_DOCS_DIR}/my-ns/new-mod/requirements" should be directory
+        End
+      End
+    End
+
+    # --------------------------------------------------------------------------
     # Given: module.sh is sourced instead of executed
     # --------------------------------------------------------------------------
 

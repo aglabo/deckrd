@@ -36,15 +36,15 @@ deckrd ワークフローと統合された BDD コーディングスキルで�
 
 ## 実行フェーズ
 
-| Phase | 内容                                                                                                          | 担当エージェント                     |
-| ----- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| 0     | 開発環境検出 (言語・テストフレームワーク・ツールコマンド)                                                     | explore-agent                        |
-| 1     | タスクリスト生成 (自然言語・Target ID を 1 項目 = 1 チェックリストに分解) → 選んだ 1 項目のチェックリスト生成 | tasklist-builder + checklist-builder |
-| 2     | タスク依存関係分析 (直列/並列グループ分類)                                                                    | bdd-coder                            |
-| 3     | BDD 実装 (Red → Green → Refactor を1アサーションずつ)                                                         | bdd-coder                            |
-| 4     | グローバル品質ゲート (Lint・型チェック・テスト・CRAP・コードレビュー)                                         | bdd-coder + code-reviewer            |
-| 5     | 完了確認                                                                                                      | bdd-coder                            |
-| 6     | セッション終了 (コミットはユーザーが手動実施)                                                                 | bdd-coder                            |
+| Phase | 内容                                                                                                                                                       | 担当エージェント                                  |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 0     | 開発環境検出 (言語・テストフレームワーク・ツールコマンド)                                                                                                  | explore-agent                                     |
+| 1     | Task ID の解決 (自然言語は `N-` ID の採番) → タスクリスト生成 (自然言語・Target ID を 1 項目 = 1 チェックリストに分解) → 選んだ 1 項目のチェックリスト生成 | id-manager + tasklist-builder + checklist-builder |
+| 2     | タスク依存関係分析 (直列/並列グループ分類)                                                                                                                 | bdd-coder                                         |
+| 3     | BDD 実装 (Red → Green → Refactor を1アサーションずつ)                                                                                                      | bdd-coder                                         |
+| 4     | グローバル品質ゲート (Lint・型チェック・テスト・CRAP・コードレビュー)                                                                                      | bdd-coder + code-reviewer                         |
+| 5     | 完了確認                                                                                                                                                   | bdd-coder                                         |
+| 6     | セッション終了 (コミットはユーザーが手動実施)                                                                                                              | bdd-coder                                         |
 
 ## 構成
 
@@ -63,6 +63,7 @@ skills/bdd-coder/skills/bdd-coder/
 │   ├── testing-anti-patterns.md      # BDD を破壊するアンチパターン集
 │   └── pressure-scenarios.md        # BDD 規律を試すプレッシャーシナリオ
 ├── scripts/
+│   ├── reserve-n-id.sh               # 自然言語タスクの `N-` ID を予約
 │   └── libs/                         # 共通 Shell ライブラリ
 └── references/
     ├── workflow.md                   # Phase の遷移と Phase 0 / 2 / 6
@@ -90,6 +91,7 @@ skills/bdd-coder/skills/bdd-coder/
 関連エージェント (手順の正典は `references/roles/` 配下の Role。`skills/bdd-coder/agents/` は Claude Code 用の入れ物):
 
 - `implementer.md` — Red-Green-Refactor 実装エージェント
+- `id-manager.md` — Task ID を解決し、`N-` ID を採番し、不足を `tasks.md` に追加する (Task ID 入力時) エージェント
 - `tasklist-builder.md` — 自然言語・Target ID をタスクリストに分解するエージェント
 - `checklist-builder.md` — BDD チェックリスト生成エージェント
 - `explorer.md` — 開発環境検出エージェント

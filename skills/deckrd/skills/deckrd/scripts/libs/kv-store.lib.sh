@@ -12,7 +12,7 @@
 # shellcheck disable=SC2178  # nameref false positive: local -n correctly references arrays
 # shellcheck disable=SC2016  # jq filter strings intentionally use single quotes; $k/$v are jq variables, not shell
 
-if [[ -n ${_KV_STORE_LOADED:-}   ]]; then
+if [[ -n ${_KV_STORE_LOADED:-} ]]; then
   return 0
 fi
 readonly _KV_STORE_LOADED=1
@@ -55,12 +55,12 @@ _kv_normalize_key() {
   key="${key#"${key%%[![:space:]]*}"}"
   key="${key%"${key##*[![:space:]]}"}"
 
-  if [[ -z $key   ]]; then
+  if [[ -z $key ]]; then
     echo "Error: _kv_normalize_key: key must not be empty" >&2
     return 1
   fi
 
-  if [[ ! $key =~ ^[a-zA-Z_][a-zA-Z0-9_]*$   ]]; then
+  if [[ ! $key =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
     echo "Error: _kv_normalize_key: invalid key: '${key}'" >&2
     return 1
   fi
@@ -76,7 +76,7 @@ kv_init() {
   local store="$1"
   local schema="$2"
 
-  if [[ -z $schema   ]]; then
+  if [[ -z $schema ]]; then
     echo "Error: kv_init: schema must not be empty" >&2
     return 1
   fi
@@ -86,10 +86,10 @@ kv_init() {
   local -a _validated_keys=()
   local -a _validated_defaults=()
   while IFS= read -r _kv_init_line; do
-    [[ -z $_kv_init_line   ]] && continue
+    [[ -z $_kv_init_line ]] && continue
     _kv_init_key="${_kv_init_line%%|*}"
     _kv_init_default="${_kv_init_line#*|}"
-    [[ $_kv_init_key == "$_kv_init_line"   ]] && _kv_init_default=""
+    [[ $_kv_init_key == "$_kv_init_line" ]] && _kv_init_default=""
 
     local _normalized_key
     _normalized_key="$(_kv_normalize_key "$_kv_init_key")" || return 1
@@ -117,7 +117,7 @@ kv_init() {
   local _kv_set_default
   # shellcheck disable=SC2329
   _kv_set_default() {
-                      _kv_buf["$1"]="${2}"
+    _kv_buf["$1"]="${2}"
   }
   _kv_schema_iter "$store" _kv_set_default
   unset -f _kv_set_default
@@ -133,9 +133,9 @@ kv_get() {
   local key="$2"
   key="$(_kv_normalize_key "$key")" || return $?
 
-  if [[ -n ${_KV_SCHEMA[$store]+set}   ]]; then
+  if [[ -n ${_KV_SCHEMA[$store]+set} ]]; then
     local -n _kv_schema_ref="_KV_SCHEMA_${store}"
-    if [[ -z ${_kv_schema_ref[$key]+set}   ]]; then
+    if [[ -z ${_kv_schema_ref[$key]+set} ]]; then
       echo "Error: kv_get: key '${key}' is not in schema for store '${store}'" >&2
       return 1
     fi
@@ -156,9 +156,9 @@ kv_set() {
   local value="${3:-}"
   key="$(_kv_normalize_key "$key")" || return $?
 
-  if [[ -n ${_KV_SCHEMA[$store]+set}   ]]; then
+  if [[ -n ${_KV_SCHEMA[$store]+set} ]]; then
     local -n _kv_schema_ref="_KV_SCHEMA_${store}"
-    if [[ -z ${_kv_schema_ref[$key]+set}   ]]; then
+    if [[ -z ${_kv_schema_ref[$key]+set} ]]; then
       echo "Error: kv_set: key '${key}' is not in schema for store '${store}'" >&2
       return 1
     fi
@@ -180,7 +180,7 @@ _kv_normalize_filename() {
   local base="$1"
   local stem
 
-  if [[ -z $base   ]]; then
+  if [[ -z $base ]]; then
     printf 'Error: _kv_normalize_filename: basename must not be empty\n' >&2
     return 1
   fi
@@ -189,14 +189,14 @@ _kv_normalize_filename() {
   # shellcheck disable=SC2001
   base="$(sed 's/\.\.*/./g' <<< "$base")"
 
-  if [[ ! $base =~ ^[._-]*[A-Za-z][A-Za-z0-9_.-]*$   ]]; then
+  if [[ ! $base =~ ^[._-]*[A-Za-z][A-Za-z0-9_.-]*$ ]]; then
     printf "Error: _kv_normalize_filename: invalid basename: '%s'\n" "$base" >&2
     return 1
   fi
 
-  if [[ $base == .*   ]]; then
+  if [[ $base == .* ]]; then
     stem="${base%.*}"
-    [[ -z $stem   ]] && stem="$base" # no extension (e.g. ".project"): keep as-is
+    [[ -z $stem ]] && stem="$base" # no extension (e.g. ".project"): keep as-is
   else
     stem="${base%.*}"
   fi
@@ -217,7 +217,7 @@ _kv_file_path() {
   path="${path//\\/\/}"
 
   # Reject paths ending with "/" (no filename component)
-  if [[ $path == */   ]]; then
+  if [[ $path == */ ]]; then
     echo "Error: _kv_file_path: path must not end with '/': '${path}'" >&2
     return 1
   fi
@@ -226,7 +226,7 @@ _kv_file_path() {
   base="${path##*/}"
   stem="$(_kv_normalize_filename "$base")" || return 1
 
-  if [[ $path == */*   ]]; then
+  if [[ $path == */* ]]; then
     dir="${path%/*}"
     printf '%s/%s.kv' "$dir" "$stem"
   else
@@ -250,7 +250,7 @@ kv_store_path() {
   path="${path//\\/\/}"
 
   # Reject paths ending with "/" (no filename component)
-  if [[ $path == */   ]]; then
+  if [[ $path == */ ]]; then
     echo "Error: kv_store_path: path must not end with '/': '${path}'" >&2
     return 1
   fi
@@ -259,11 +259,11 @@ kv_store_path() {
   local base="${path##*/}"
   stem="$(_kv_normalize_filename "$base")" || return 1
 
-  if [[ $path == */*   ]]; then
+  if [[ $path == */* ]]; then
     local dir="${path%/*}"
     printf '%s/%s.kv' "$dir" "$stem"
   else
-    if [[ -z ${DECKRD_LOCAL_DATA:-}   ]]; then
+    if [[ -z ${DECKRD_LOCAL_DATA:-} ]]; then
       echo "Error: kv_store_path: DECKRD_LOCAL_DATA is not set" >&2
       return 1
     fi
@@ -285,7 +285,7 @@ _kv_json_to_buff() {
   local store="$1"
   local json="$2"
 
-  if [[ -z ${_KV_SCHEMA[$store]+set}   ]]; then
+  if [[ -z ${_KV_SCHEMA[$store]+set} ]]; then
     echo "Error: _kv_json_to_buff: schema not registered for store '${store}'" >&2
     return 1
   fi
@@ -296,14 +296,14 @@ _kv_json_to_buff() {
   # Build schema key list as JSON array for unknown-key detection
   local schema_keys_json
   schema_keys_json=$(printf '%s\n' "${!_kv_schema_chk[@]}" \
-                                                           | jq_read -Rcs '[split("\n")[] | select(. != "")]')
+    | jq_read -Rcs '[split("\n")[] | select(. != "")]')
 
   # Validate keys and load values in a single jq invocation.
   # Unknown keys produce a sentinel "ERROR\t<key>" line.
   # Output: "key\tvalue" per entry (TSV via @tsv).
   local k v
   while IFS=$'\t' read -r k v; do
-    if [[ $k == "ERROR"   ]]; then
+    if [[ $k == "ERROR" ]]; then
       echo "Error: _kv_json_to_buff: unknown key '${v}'" >&2
       return 1
     fi
@@ -327,17 +327,17 @@ kv_load() {
   local file
   file="$(_kv_file_path "$path")"
 
-  if [[ -z ${_KV_SCHEMA[$store]+set}   ]]; then
+  if [[ -z ${_KV_SCHEMA[$store]+set} ]]; then
     echo "Error: kv_load: schema not registered for store '${store}'" >&2
     return 1
   fi
 
-  if [[ ! -f $file   ]]; then
+  if [[ ! -f $file ]]; then
     local -n _kv_buf="_KV_${store}"
     local _kv_set_default
     # shellcheck disable=SC2329
     _kv_set_default() {
-                        _kv_buf["$1"]="${2}"
+      _kv_buf["$1"]="${2}"
     }
     _kv_schema_iter "$store" _kv_set_default
     unset -f _kv_set_default
@@ -381,7 +381,7 @@ kv_save() {
   local file
   file="$(_kv_file_path "$path")"
 
-  if [[ -z ${_KV_SCHEMA[$store]+set}   ]]; then
+  if [[ -z ${_KV_SCHEMA[$store]+set} ]]; then
     echo "Error: kv_save: schema not registered for store '${store}'" >&2
     return 1
   fi

@@ -13,6 +13,7 @@ description: bdd-coder の Phase ごとの実行内容、遷移条件、参照�
 /bdd-coder:bdd-coder "implement config file parser"  # 自然言語
 /bdd-coder:bdd-coder T01                             # Target ID: Scenario ごとの項目から 1 件選ぶ
 /bdd-coder:bdd-coder T01-02                          # Scenario ID
+/bdd-coder:bdd-coder T01-02-03                       # Case ID: その Case だけ
 /bdd-coder:bdd-coder T01-02 --checklist <path>       # 既存チェックリストを使う
 /bdd-coder:bdd-coder T01-01..03                      # 範囲指定 (順に実行、fail-fast)
 /bdd-coder:bdd-coder 'T01-*'                         # Target 配下の全 Scenario
@@ -22,15 +23,15 @@ description: bdd-coder の Phase ごとの実行内容、遷移条件、参照�
 
 ## Flow
 
-| Phase | 実行内容                     | 次へ進む条件              | 分岐                                           | 手順                                                  |
-| ----- | ---------------------------- | ------------------------- | ---------------------------------------------- | ----------------------------------------------------- |
-| 0     | 環境検出と SESSION BASELINE  | ENV PROFILE を取得        | —                                              | 下の Phase 0                                          |
-| 1     | 項目選択とチェックリスト生成 | CHECKLIST PATH がある     | `invalid-input` / `BLOCKED` / 実行対象なし → 6 | [tasklist-checklist.md](phases/tasklist-checklist.md) |
-| 2     | Target の依存関係分析        | 直列 / 並列グループを決定 | —                                              | 下の Phase 2                                          |
-| 3     | bdd-coder に委譲             | 全 Target が完了          | `BLOCKED` → ユーザー判断                       | [dispatch.md](phases/dispatch.md)                     |
-| 4     | 品質ゲートとコードレビュー   | 全ゲート合格              | 失敗は修正して再実行。3 回でユーザーに相談     | [quality-gate.md](phases/quality-gate.md)             |
-| 5     | 完了判定と書き戻し           | レポート出力              | 複数タスク実行で次の項目がある → 1b            | [write-back.md](phases/write-back.md)                 |
-| 6     | セッション終了               | —                         | —                                              | 下の Phase 6                                          |
+| Phase | 実行内容                     | 次へ進む条件              | 分岐                                                                           | 手順                                                  |
+| ----- | ---------------------------- | ------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| 0     | 環境検出と SESSION BASELINE  | ENV PROFILE を取得        | —                                                                              | 下の Phase 0                                          |
+| 1     | 項目選択とチェックリスト生成 | CHECKLIST PATH がある     | `invalid-input` / `failed` / `BLOCKED` / 実行対象なし → 6 (例外は下の Phase 1) | [tasklist-checklist.md](phases/tasklist-checklist.md) |
+| 2     | Target の依存関係分析        | 直列 / 並列グループを決定 | —                                                                              | 下の Phase 2                                          |
+| 3     | bdd-coder に委譲             | 全 Target が完了          | `BLOCKED` → ユーザー判断                                                       | [dispatch.md](phases/dispatch.md)                     |
+| 4     | 品質ゲートとコードレビュー   | 全ゲート合格              | 失敗は修正して再実行。3 回でユーザーに相談                                     | [quality-gate.md](phases/quality-gate.md)             |
+| 5     | 完了判定と書き戻し           | レポート出力              | 複数タスク実行で次の項目がある → 1b                                            | [write-back.md](phases/write-back.md)                 |
+| 6     | セッション終了               | —                         | —                                                                              | 下の Phase 6                                          |
 
 - 範囲指定と `T01-*`: [multi-task-run.md](phases/multi-task-run.md)
 - session.json の保存と `--resume`: [session-resume.md](session-resume.md)
@@ -54,10 +55,34 @@ description: bdd-coder の Phase ごとの実行内容、遷移条件、参照�
 3. 返された Commands 表を **ENV PROFILE** として保持する
    (`<temp_dir>/deckrd-work/env-profile.md`)。
 
+## Phase 1: Role の順序
+
+自然言語と Task ID の入力は、orchestrator が id-manager、tasklist-builder、checklist-builder の順に起動する。
+
+id-manager の operation は 3 つある。
+
+| operation  | 実行する時点                                     | `invalid-input` / `failed` の扱い                                    |
+| ---------- | ------------------------------------------------ | -------------------------------------------------------------------- |
+| `resolve`  | Phase 1a: Task ID の入力、tasklist-builder の前  | `DETAIL` を報告して Phase 6                                          |
+| `assign`   | Phase 1a: 自然言語の入力、tasklist-builder の前  | `DETAIL` を報告して Phase 6                                          |
+| `add-gaps` | Phase 1b: Task ID の checklist に `GAPS:` がある | `DETAIL` を報告して続行。`tasks.md` を復元できなかった場合は Phase 6 |
+
+曖昧な指示の `BLOCKED` は、利用者に質問して checklist-builder を再実行する。
+
+id-manager、tasklist-builder、checklist-builder のすべてを飛ばす入力は、次の 2 つだけ。
+
+- `--checklist <path>`
+- checklist が記録済みの `--resume`
+
+ほかの経路は [Input routing](phases/tasklist-checklist.md#input-routing) が定める。
+
 ## Phase 2: 依存関係分析
 
 1. 各 Target が変更するファイルを特定する。
-2. ファイルを共有する、または前段の出力に依存する Target は直列、それ以外は並列グループにする。
+2. ファイルかチェックリストを共有する、または前段の出力に依存する Target は直列、それ以外は並列グループにする。
+   implementer は進捗を `checklist_path` の `## Progress` に記録するため、同じチェックリストに同時に書くと記録が失われる。
+   チェックリストの共有は、分割後に各 Target へ渡す `checklist_path` で判断する
+   ([dispatch.md](phases/dispatch.md#one-checklist-per-target))。
 3. 同じファイルを変更する Case は並列にしない。Target 内の Case は常に直列とする。
 
 ## Phase 6: セッション終了

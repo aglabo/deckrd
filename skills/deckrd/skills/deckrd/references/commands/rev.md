@@ -93,11 +93,12 @@ Examples (project `hacker-names`):
 
 At the end of Phase 1, after the user approves the module and the summary, make the module the active one. Do this before Phase 2:
 
-| State of the module                             | Action                                                                                                  |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Directory and `session.json` entry both missing | Run `module.sh <namespace>/<module>` (same as `/deckrd module`)                                         |
-| Directory exists, no `session.json` entry       | Run `module.sh <namespace>/<module> --force`. Existing files are kept                                   |
-| Directory and `session.json` entry both exist   | Only set `active` in `session.json`. Do not run `module.sh`: it would reset `completed` and `documents` |
+| State of the module                             | Action                                                                                                   |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Directory and `session.json` entry both missing | Run `module.sh <namespace>/<module>` (same as `/deckrd module`)                                          |
+| Directory exists, no `session.json` entry       | Run `module.sh <namespace>/<module> --force`. Existing files are kept                                    |
+| Directory and `session.json` entry both exist   | Only set `active` in `session.json`. Do not run `module.sh`: it would reset `completed` and `documents`  |
+| Directory missing, `session.json` entry exists  | Check `DECKRD_DOCS`. Run `module.sh <namespace>/<module> --force` only after the user approves the reset |
 
 All later steps use this module: the output path and the session update. If the user gave another module in Phase 1, use that one (Phase 0 only read code, so nothing needs to be redone).
 
@@ -152,8 +153,8 @@ Delegate deep codebase extraction to explore-agent:
 
 1. Use the active module from `<local_dir>/session.json`
 2. Read the source document directly (no explore-agent):
-   `docs/.deckrd/<namespace>/<module>/implementation/implementation.md` for `spec`,
-   `docs/.deckrd/<namespace>/<module>/specifications/specifications.md` for `req`.
+   `<docs_dir>/<namespace>/<module>/implementation/implementation.md` for `spec`,
+   `<docs_dir>/<namespace>/<module>/specifications/specifications.md` for `req`.
    When the document is split, read the index file recorded in `session.json` and every file it lists.
 3. Store the full text as **SOURCE DOCUMENT**
 
@@ -342,11 +343,11 @@ Do not remove the label without evidence.
 
 Depends on `--to` value:
 
-| `--to` | Output Path                                                          |
-| ------ | -------------------------------------------------------------------- |
-| `impl` | `docs/.deckrd/<namespace>/<module>/implementation/implementation.md` |
-| `spec` | `docs/.deckrd/<namespace>/<module>/specifications/specifications.md` |
-| `req`  | `docs/.deckrd/<namespace>/<module>/requirements/requirements.md`     |
+| `--to` | Output Path                                                        |
+| ------ | ------------------------------------------------------------------ |
+| `impl` | `<docs_dir>/<namespace>/<module>/implementation/implementation.md` |
+| `spec` | `<docs_dir>/<namespace>/<module>/specifications/specifications.md` |
+| `req`  | `<docs_dir>/<namespace>/<module>/requirements/requirements.md`     |
 
 ## Prompt & Documents
 

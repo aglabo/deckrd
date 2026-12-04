@@ -40,7 +40,7 @@
 # @stderr Usage and error messages
 #
 # @author atsushifx
-# @version 0.1.0
+# @version 0.1.1
 # @license MIT
 
 # shellcheck disable=SC1091
@@ -52,7 +52,7 @@ set -o pipefail
 # Load bootstrap (defines PROJECT_ROOT, DECKRD_LOCAL_DATA, DECKRD_LIB_DIR, etc.)
 _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
-. "${_SCRIPT_DIR}/libs/bootstrap.lib.sh"
+. "${_SCRIPT_DIR}/libs/bootstrap.lib.sh" || exit 1
 unset _SCRIPT_DIR
 
 . "${DECKRD_LIB_DIR}/validate-env.lib.sh"
@@ -112,7 +112,7 @@ apply_workspaces_rule() {
   local gitignore="$1" content="${2//$'\r'/}" template template_content block
   template="${LOCAL_SRC_DIR}/.gitignore.org"
   if ! template_content="$(cat -- "$template" 2> /dev/null)" \
-                                                            || ! block="$(workspaces_rule_block "$template_content")"; then
+    || ! block="$(workspaces_rule_block "$template_content")"; then
     echo "Error: workspaces rule block not found: ${template}" >&2
     exit 1
   fi
@@ -134,15 +134,15 @@ apply_workspaces_rule() {
 # @return 0 when the local gitignore was reported, 1 otherwise
 print_workspaces_rule() {
   local update_mode="$1" gitignore="${DECKRD_LOCAL_DATA}/.gitignore" content
-  [[ -f $gitignore   ]] \
-                        || return 1
+  [[ -f $gitignore ]] \
+    || return 1
   content="$(cat -- "$gitignore" 2> /dev/null)" || {
     echo "Error: cannot read: ${gitignore}" >&2
     exit 1
   }
   workspaces_rule_missing "$content" \
-                                     || return 1
-  if [[ $update_mode != true   ]]; then
+    || return 1
+  if [[ $update_mode != true ]]; then
     printf '%s\n' "$WORKSPACES_RULE_LABEL"
     return 0
   fi
@@ -170,12 +170,12 @@ print_session_migration() {
     1) return 1 ;;
     *) exit 1 ;;
   esac
-  if [[ $update_mode != true   ]]; then
+  if [[ $update_mode != true ]]; then
     printf '%s\n' "$SESSION_MIGRATION_LABEL"
     return 0
   fi
   session_migrate_lang_to_prog "$session" \
-                                          || exit 1
+    || exit 1
   printf 'Updated: %s\n' "$SESSION_MIGRATION_LABEL"
 }
 
@@ -192,7 +192,7 @@ print_session_migration() {
 # @return 0 on success, 1 when a copy fails
 target_asset_paths() {
   local update_mode="$1" src="$2" dest="$3" src_rel
-  if [[ $update_mode == true   ]]; then
+  if [[ $update_mode == true ]]; then
     copy_assets "$src" "$dest" "${ASSET_KEEP_PATTERNS[@]}"
     return
   fi
@@ -214,13 +214,13 @@ print_target_assets() {
   local update_mode="$1" label src dest paths dst_rel prefix=''
   local -n _count_ref="$3"
   IFS='|' read -r label src dest <<< "$2"
-  [[ $update_mode == true   ]] && prefix='Updated: '
+  [[ $update_mode == true ]] && prefix='Updated: '
 
   paths="$(target_asset_paths "$update_mode" "$src" "$dest")" \
-                                                              || exit 1
+    || exit 1
   while IFS= read -r dst_rel; do
     # an empty list yields one empty line
-    [[ -n $dst_rel   ]] || continue
+    [[ -n $dst_rel ]] || continue
     printf '%s[%s] %s\n' "$prefix" "$label" "$dst_rel"
     _count_ref=$((_count_ref + 1))
   done <<< "$paths"
@@ -253,7 +253,7 @@ print_updated_assets() {
     count=$((count + 1))
   fi
 
-  if [[ $count -eq 0   ]]; then
+  if [[ $count -eq 0 ]]; then
     echo "Assets are up to date."
   fi
 }
@@ -281,7 +281,7 @@ main() {
     exit 1
   }
 
-  if [[ ${OPTIONS[SHOW_HELP]} == true   ]]; then
+  if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
     show_usage
     exit 0
   fi
@@ -295,6 +295,6 @@ main() {
   print_updated_assets "${OPTIONS[update]}"
 }
 
-if [[ ${BASH_SOURCE[0]} == "$0"   ]]; then
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   main "$@"
 fi

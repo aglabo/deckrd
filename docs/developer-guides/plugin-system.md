@@ -4,7 +4,7 @@ description: "Detailed documentation of the deckrd plugin architecture and imple
 category: "developer-guides"
 tags: ["plugins", "skills", "architecture", "modular"]
 created: "2026-01-14"
-version: "0.6.2"
+version: "0.6.3"
 authors:
   - atsushifx <https://github.com/atsushifx>
 changes:
@@ -15,6 +15,7 @@ changes:
   - 0.6.0   2026-09-24  Remove codex-mcp from the per-plugin MCP table
   - 0.6.1   2026-11-10  Fix session example, bootstrap path, set options, version examples; gitleaks to betterleaks
   - 0.6.2   2026-11-30  Add the temp_dir path argument and the cautions for DECKRD_LOCAL_TEMP
+  - 0.6.3   2026-12-04  Add the N- ID format and reservation to id-manager, and the gap handling of checklist-builder
 copyright:
   - Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
   - This software is released under the MIT License.
@@ -258,6 +259,14 @@ A subagent knows neither where its wrapper file sits nor where the project root 
 The orchestrator therefore passes three absolute paths on every delegation.
 The Role and the wrapper resolve every path from these three values and never guess.
 
+One exception exists: `/deckrd tasks`.
+It calls agents of the separate bdd-coder plugin.
+It does not know their skill directory.
+It passes `local_dir` and `temp_dir` only.
+The `id-manager` and `tasklist-builder` wrappers then build `skill_dir` themselves.
+The value is `${CLAUDE_PLUGIN_ROOT}/skills/bdd-coder`.
+A `skill_dir` that a caller passes wins.
+
 | Argument    | Value                                                                                               | Use                                                                                                              |
 | ----------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `skill_dir` | The skill directory (where `SKILL.md` is), as an absolute path                                      | Base of every "path relative to the skill directory". The wrapper reads `<skill_dir>/references/roles/<name>.md` |
@@ -272,6 +281,10 @@ The Role and the wrapper resolve every path from these three values and never gu
   It takes `local_dir` and `temp_dir` from the same variables as `bootstrap.lib.sh`.
 - A Role stays client-neutral. It names the three arguments and never a Claude Code variable.
 - When no subagent is available, the orchestrator follows the Role itself with the same three values.
+  The exception is again `/deckrd tasks`.
+  It cannot locate the bdd-coder Roles.
+  So it skips the step.
+  It tells the user to install or update bdd-coder.
 
 Take care when you override `DECKRD_LOCAL_TEMP`:
 
@@ -318,8 +331,15 @@ These agents never spawn each other. In this flow, only the orchestrator spawns 
 | `assign`   | Reserves and gives `N-` IDs to a natural-language request      | No                 |
 | `add-gaps` | Adds the gaps that checklist-builder reports as new `T-` tasks | Yes                |
 
+A Target gets an `N-NNN` ID, and each of its Scenarios gets an ID such as `N-NNN-01`.
+Numbers over 999 take more digits (`N-1000`).
+`assign` reserves the Target IDs with `scripts/reserve-n-id.sh`.
+Reservations are kept under `<local_dir>/id-reservations/`, so an ID is never reused.
+
 **Entry point**: bdd-coder skill Phase 1a (`resolve` or `assign`), before tasklist-builder.
 `add-gaps` runs in Phase 1b, only when checklist-builder reports gaps.
+`add-gaps` does not run for a natural-language (`N-` origin) item.
+There is no `tasks.md` to add to.
 `/deckrd tasks` is another entry point (`resolve`).
 Steps live in the Role file `references/roles/id-manager.md`. Never invoked directly by the user.
 
@@ -343,6 +363,8 @@ Steps live in the Role file `references/roles/tasklist-builder.md`. Never invoke
 
 **Entry point**: bdd-coder skill Phase 1b, after tasklist-builder.
 Writes the checklist to the path that it receives.
+Reports spec gaps, and the category gaps of a Scenario ID input, to the caller as `GAPS:` lines.
+Never edits `tasks.md`.
 Without `--resume`, it always rebuilds the checklist of the task with every Case unchecked.
 No progress is carried over.
 `--resume` is the only way to continue an interrupted task: it uses the recorded checklist as is.

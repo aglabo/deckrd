@@ -66,8 +66,8 @@ Classes follow "Item Classification" in `assets/prompts/specifications.prompt.md
 次のコマンドで参照切れを検出する。出力は空でなければならない。
 
 ```bash
-dict=docs/.deckrd/<namespace>/<module>/universal-dictionary.md
-comm -23   <(grep -rhoE "UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3}" docs/.deckrd/<namespace>/<module>/specifications/ | sort -u)   <(grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " "$dict" | awk '{print $2}' | sort -u)
+dict="<docs_dir>/<namespace>/<module>/universal-dictionary.md"
+comm -23   <(grep -rhoE "UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3}" "<docs_dir>/<namespace>/<module>/specifications/" | sort -u)   <(grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " "$dict" | awk '{print $2}' | sort -u)
 ```
 
 指摘は Step 11-2 の提示に含める。辞書に無い新しい概念が見つかった場合は、仕様書で定義せず、

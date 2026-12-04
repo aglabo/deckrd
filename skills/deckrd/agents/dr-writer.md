@@ -31,7 +31,7 @@ The Role holds the full procedure, inputs, outputs, and failure handling. This f
 | `temp_dir`         | both         | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`) |
 | `mode`             | both         | `draft` / `apply`                                              |
 | `module_id`        | both         | `<namespace>/<module>`                                         |
-| `module_path`      | both         | `docs/.deckrd/<namespace>/<module>`                            |
+| `module_path`      | both         | `<docs_dir>/<namespace>/<module>`                              |
 | `phase`            | draft        | `req` / `spec` / `impl` / `tasks`                              |
 | `lang`             | draft        | `system` / `en` / `ja` / other                                 |
 | `decision_context` | draft        | The decision the user explicitly asked to record               |

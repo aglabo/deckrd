@@ -97,6 +97,22 @@ _write_no_active_session() {
 JSON
 }
 
+# _run_status_with_relative_root - run status.sh with a relative PROJECT_ROOT in a sandbox project
+#
+# The project is ${DECKRD_TMPDIR}/proj. The directory variables set by the sandbox and the
+# spec's bootstrap are removed so that every path is derived from PROJECT_ROOT.
+#
+# @arg $1 string current directory, relative to DECKRD_TMPDIR
+# @arg $2 string PROJECT_ROOT given to status.sh
+# @return exit status of status.sh
+# @stdout stdout of status.sh
+_run_status_with_relative_root() {
+  DECKRD_LOCAL="${DECKRD_TMPDIR}/proj/.local/deckrd" _write_valid_session
+  (cd "${DECKRD_TMPDIR}/$1" &&
+    env -u DECKRD_DOCS_DIR -u DECKRD_LOCAL_DATA -u DECKRD_LOCAL_TEMP -u SESSION_FILE \
+      PROJECT_ROOT="$2" bash "$SCRIPT")
+}
+
 # _expect_module_path - build the "Module Path:" line that status.sh prints
 #
 # Built from the display spec (base directory + active module), not by copying the implementation.
@@ -262,6 +278,40 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
+  Describe "Given: DECKRD_DOCS is a relative path"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Before "_write_valid_session"
+
+    Describe "When: run status"
+      It "[Edge] T-CLI-ST-11: Should: display Module Path anchored at PROJECT_ROOT"
+        When run env PROJECT_ROOT=/deckrd-sentinel/root DECKRD_DOCS=rel/docs bash "$SCRIPT"
+        The status should equal 0
+        The output should include "$(_expect_module_path /deckrd-sentinel/root/rel/docs)"
+      End
+    End
+  End
+
+  Describe "Given: PROJECT_ROOT is a relative path"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Normal] T-CLI-ST-13: Should: PROJECT_ROOT=proj from the parent directory -> Module Path is under proj/docs/.deckrd once"
+        When call _run_status_with_relative_root . proj
+        The status should equal 0
+        The output should include "$(_expect_module_path "${DECKRD_TMPDIR}/proj/docs/.deckrd")"
+      End
+
+      It "[Edge] T-CLI-ST-14: Should: PROJECT_ROOT=. -> Module Path is the absolute project docs directory"
+        When call _run_status_with_relative_root proj .
+        The status should equal 0
+        The output should include "$(_expect_module_path "${DECKRD_TMPDIR}/proj/docs/.deckrd")"
+      End
+    End
+  End
+
   Describe "Given: session.json has prog and lang"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
@@ -307,4 +357,19 @@ Describe "T-CLI-ST: status.sh"
       End
     End
   End
+
+  Describe "Given: DECKRD_DOCS starts with an unexpanded ~"
+    Include "$SCRIPT"
+    Before "_apply_docs_override '~/notes'"
+    After "_restore_docs_override"
+
+    Describe "When: run init_vars"
+      It "[Error] T-CLI-ST-12: Should: return 1 with the error on stderr"
+        When call init_vars
+        The status should equal 1
+        The stderr should equal "Error: the docs directory starts with an unexpanded ~: ~/notes"
+      End
+    End
+  End
+
 End

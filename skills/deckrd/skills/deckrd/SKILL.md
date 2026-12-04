@@ -47,6 +47,22 @@ Replace the placeholder with that absolute path first.
 No environment variable is needed.
 The scripts resolve their own root from `BASH_SOURCE`.
 
+## Document Root (`<docs_dir>`)
+
+`<docs_dir>` is the directory that holds the Deckrd documents. This section is its only definition.
+Get it by running this from within the project:
+
+```bash
+bash "<DECKRD_SKILL_DIR>/scripts/resolve-docs-dir.sh"
+```
+
+Use the printed line as `<docs_dir>`, and write paths under it in that same form.
+A relative line starts at the project root, not at the current directory.
+Inside a submodule or a nested repository, that inner root is the project root.
+To use another location, set `PROJECT_ROOT` or `DECKRD_DOCS`.
+A Role runs the same script, with its `skill_dir` as the directory of `SKILL.md`.
+If the script cannot be run or exits non-zero, STOP and report it. Never guess the directory.
+
 ## Roles and Subagents
 
 Reference files say "Spawn **explore-agent**".
@@ -80,6 +96,15 @@ Every `<temp_dir>` in a reference file means this value.
    Then use its Summary as usual.
 4. Where the reference file says "non-blocking", finish the survey first.
    There is no background agent.
+
+**Agents of another plugin.** The bdd-coder plugin is separate.
+`/deckrd tasks` also launches two of its agents:
+
+- `bdd-coder:id-manager`
+- `bdd-coder:tasklist-builder`
+
+The rules above do not apply to them: pass no `skill_dir`, and do not follow their Roles yourself.
+[tasks.md](references/commands/tasks.md#detailed-task-lists) says what to pass and when to skip.
 
 ## Skill Announcement (REQUIRED)
 

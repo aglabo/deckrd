@@ -16,7 +16,7 @@ created: "{{ YYYY-MM-DD HH:MM:SS }}"
 <!--
 source:   tasks | natural-language
 module:   <namespace>/<module> the list belongs to; "-" when there is no module
-task_id:  Target ID (T-XX) when source is tasks; "-" otherwise
+task_id:  Target ID (T-XX), or Case ID (T-XX-YY-ZZ) for a Case list, when source is tasks; "-" otherwise
 tasks_md: path to tasks.md when source is tasks; "-" otherwise
 Status:   pending | needs-split (<reason>) | done | removed (not in tasks.md)
 -->
@@ -24,7 +24,10 @@ Status:   pending | needs-split (<reason>) | done | removed (not in tasks.md)
 ## Items
 
 - [ ] **L-01**: {{ ITEM_TITLE }}
+  - Task ID: `{{ ITEM_TASK_ID }}`
   - Target: `{{ TARGET_NAME }}`
   - Handoff: {{ HANDOFF }}
+  - Scope: `{{ ITEM_SCOPE }}`
+  - Checklist: `{{ CHECKLIST_PATH }}`
   - Depends-on: {{ DEPENDS_ON }}
   - Status: {{ STATUS }}

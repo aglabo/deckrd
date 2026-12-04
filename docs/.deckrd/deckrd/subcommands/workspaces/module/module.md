@@ -20,8 +20,10 @@ deckrd プラグインのサブコマンドスクリプト。ドキュメント�
 | `MAINF` | `main` (generate-doc.sh, functional)                    |
 | `MAINS` | `main` (generate-doc.sh, system)                        |
 | `PO`    | `parse_options` の verbose フラグ (generate-doc.sh)     |
+| `POF`   | `parse_options` の force フラグ (generate-doc.sh)       |
 | `RDB`   | `resolve_deckrd_base` (generate-doc.sh)                 |
 | `RDP`   | `resolve_doc_paths` (generate-doc.sh)                   |
+| `RTP`   | `reset_tasks_progress` (generate-doc.sh)                |
 | `SU`    | `show_usage` (generate-doc.sh)                          |
 | `VAM`   | `validate_ai_model` (generate-doc.sh から利用)          |
 | `VE`    | `validate_env` の呼び出し配線 (generate-doc.sh)         |

@@ -87,7 +87,7 @@ Derive technically verifiable behavioral goals and constraints from requirements
 Read requirements document from session's active module:
 
 ```bash
-docs/.deckrd/<namespace>/<module>/requirements/requirements.md
+<docs_dir>/<namespace>/<module>/requirements/requirements.md
 ```
 
 The `@` prefix indicates file reference:
@@ -101,25 +101,25 @@ specifications @requirements/requirements.md
 **Single file** (≤ 7 FRs):
 
 ```bash
-docs/.deckrd/<namespace>/<module>/specifications/specifications.md
+<docs_dir>/<namespace>/<module>/specifications/specifications.md
 ```
 
 **Split files** (≥ 8 FRs or user choice):
 
 ```bash
-docs/.deckrd/<namespace>/<module>/specifications/specifications-<area>.md
+<docs_dir>/<namespace>/<module>/specifications/specifications-<area>.md
 ```
 
 An index file is always created when split:
 
 ```bash
-docs/.deckrd/<namespace>/<module>/specifications/specifications-index.md
+<docs_dir>/<namespace>/<module>/specifications/specifications-index.md
 ```
 
 **Universal dictionary** (Phase 9, created by default; not created when the user skips):
 
 ```bash
-docs/.deckrd/<namespace>/<module>/universal-dictionary.md
+<docs_dir>/<namespace>/<module>/universal-dictionary.md
 ```
 
 ## Prompt & Documents
@@ -149,7 +149,7 @@ bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @universal-diction
 
 > **Note**:
 > The `@` prefix resolves to the active module's document path:
-> `docs/.deckrd/<namespace>/<module>/requirements/requirements.md`
+> `<docs_dir>/<namespace>/<module>/requirements/requirements.md`
 
 ## Session Update
 

@@ -38,7 +38,7 @@
 # @stderr User-visible logs, progress messages, usage, and error messages
 #
 # @author atsushifx
-# @version 0.1.0
+# @version 0.1.1
 # @license MIT
 
 # shellcheck disable=SC1091
@@ -50,7 +50,7 @@ set -o pipefail
 # Load bootstrap (defines SYMBOL, PROJECT_ROOT, DECKRD_LOCAL_DATA, DECKRD_LIB_DIR, etc.)
 _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
-. "${_SCRIPT_DIR}/libs/bootstrap.lib.sh"
+. "${_SCRIPT_DIR}/libs/bootstrap.lib.sh" || exit 1
 unset _SCRIPT_DIR
 
 . "${DECKRD_LIB_DIR}/validate-env.lib.sh"
@@ -124,7 +124,7 @@ EOF
 validate_language() {
   local lang="$1"
   for supported in "${SUPPORTED_LANGUAGES[@]}"; do
-    if [[ $lang == "$supported"   ]]; then
+    if [[ $lang == "$supported" ]]; then
       return 0
     fi
   done
@@ -138,19 +138,19 @@ validate_language() {
 validate_args() {
   VALIDATE_ARGS_ERROR=""
 
-  if [[ -z ${OPTIONS[project]}   ]]; then
+  if [[ -z ${OPTIONS[project]} ]]; then
     VALIDATE_ARGS_ERROR="<project> is required"
     return 1
   fi
-  if [[ -z ${OPTIONS[project_type]}   ]]; then
+  if [[ -z ${OPTIONS[project_type]} ]]; then
     VALIDATE_ARGS_ERROR="<project-type> is required"
     return 1
   fi
-  if [[ ! ${OPTIONS[project]} =~ ^${SYMBOL}$   ]]; then
+  if [[ ! ${OPTIONS[project]} =~ ^${SYMBOL}$ ]]; then
     VALIDATE_ARGS_ERROR="project name '${OPTIONS[project]}' contains invalid characters. Allowed: a-z, hyphen (-), underscore (_)"
     return 1
   fi
-  if [[ ! ${OPTIONS[project_type]} =~ ^${SYMBOL}$   ]]; then
+  if [[ ! ${OPTIONS[project_type]} =~ ^${SYMBOL}$ ]]; then
     VALIDATE_ARGS_ERROR="project type '${OPTIONS[project_type]}' contains invalid characters. Allowed: a-z, hyphen (-), underscore (_)"
     return 1
   fi
@@ -196,15 +196,15 @@ install_assets() {
   local label="$1" src="$2" dest="$3"
   local out rel copied=0
   local -a mode_opt=(--missing-only)
-  if [[ ! -d $src   ]]; then
+  if [[ ! -d $src ]]; then
     make_directories "$dest" || return 1
     echo "  [init/${label}] source not found, skipping: ${src}" >&2
     return 0
   fi
-  [[ ${OPTIONS[force]:-false} == true   ]] && mode_opt=(--force)
+  [[ ${OPTIONS[force]:-false} == true ]] && mode_opt=(--force)
   out=$(copy_assets "${mode_opt[@]}" "$src" "$dest" "${ASSET_KEEP_PATTERNS[@]}") || return 1
   while IFS= read -r rel; do
-    [[ -n $rel   ]] || continue
+    [[ -n $rel ]] || continue
     echo "  [init/${label}] copied: ${rel}" >&2
     copied=$((copied + 1))
   done <<< "$out"
@@ -258,7 +258,7 @@ write_project() {
   # Keep created_at from an existing file; fall back to the current time when
   # the file is missing, is not valid JSON, or has no created_at.
   local created_at=""
-  if [[ -f $PROJECT_FILE   ]]; then
+  if [[ -f $PROJECT_FILE ]]; then
     created_at=$(jq_read -r '.created_at // empty' "$PROJECT_FILE" 2> /dev/null)
   fi
   created_at="${created_at:-$timestamp}"
@@ -279,9 +279,9 @@ write_project() {
       created_at:   $created_at,
       updated_at:   $updated_at
     }' || {
-    echo "Error: write_project: failed to write: ${PROJECT_FILE}" >&2
-    return 1
-  }
+      echo "Error: write_project: failed to write: ${PROJECT_FILE}" >&2
+      return 1
+    }
 
   echo "" >&2
   echo "Project written: ${PROJECT_FILE}" >&2
@@ -301,7 +301,7 @@ write_project() {
 _init_session_preserve() {
   local lang_given="$1"
   session_migrate_lang_to_prog "$SESSION_FILE" || return 1
-  if [[ $lang_given == true   ]]; then
+  if [[ $lang_given == true ]]; then
     # shellcheck disable=SC2016
     write_json_file "$SESSION_FILE" --arg lang "${OPTIONS[lang]}" '.lang = $lang' "$SESSION_FILE" || {
       echo "Error: init_session: failed to write lang: ${SESSION_FILE}" >&2
@@ -330,7 +330,7 @@ _init_session_preserve() {
 #         written to it
 init_session() {
   local lang_given="${OPTIONS_SET[lang]:-false}"
-  if [[ -f $SESSION_FILE   ]]; then
+  if [[ -f $SESSION_FILE ]]; then
     _init_session_preserve "$lang_given"
     return
   fi
@@ -353,9 +353,9 @@ init_session() {
         created_at: $timestamp,
         updated_at: $timestamp
       }' || {
-    echo "Error: init_session: failed to write: ${SESSION_FILE}" >&2
-    return 1
-  }
+      echo "Error: init_session: failed to write: ${SESSION_FILE}" >&2
+      return 1
+    }
 
   echo "" >&2
   echo "Session created: ${SESSION_FILE}" >&2
@@ -400,20 +400,20 @@ main() {
 
   parse_args "$@" || {
     echo "Error: ${ARGS_ERROR}" >&2
-    [[ $ARGS_ERROR == "Unknown option:"*   ]] && show_usage
+    [[ $ARGS_ERROR == "Unknown option:"* ]] && show_usage
     exit 1
   }
 
-  if [[ ${OPTIONS[SHOW_HELP]} == true   ]]; then
+  if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
     show_usage
     exit 0
   fi
 
-  [[ ${OPTIONS[prog]} == bash   ]] && OPTIONS[prog]=shell
+  [[ ${OPTIONS[prog]} == bash ]] && OPTIONS[prog]=shell
 
   validate_args || {
     echo "Error: ${VALIDATE_ARGS_ERROR}" >&2
-    if [[ $VALIDATE_ARGS_ERROR == *"is required"   ]]; then
+    if [[ $VALIDATE_ARGS_ERROR == *"is required" ]]; then
       show_usage
     fi
     exit 1
@@ -432,6 +432,6 @@ main() {
   _run_init_steps || exit 1
 }
 
-if [[ ${BASH_SOURCE[0]} == "$0"   ]]; then
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   main "$@"
 fi

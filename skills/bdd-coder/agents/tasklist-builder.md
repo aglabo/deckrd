@@ -2,8 +2,8 @@
 name: tasklist-builder
 title: tasklist-builder
 description: >
-  Splits a request or a Target (T-XX) into a task list (one checklist per item).
-  Spawned by the bdd-coder skill (Phase 1a). Do NOT invoke directly.
+  Breaks id-manager output (`resolve` or `assign`) into a task list (one checklist per item).
+  Spawned by the bdd-coder skill or `/deckrd tasks`. Do NOT invoke directly.
 tools: Bash, Read, Write, Glob, Grep, mcp__plugin_deckrd_cocoindex-code__search
 model: inherit
 color: cyan
@@ -14,26 +14,25 @@ color: cyan
 <!-- markdownlint-disable line-length -->
 
 Task list builder for bdd-coder.
-Breaks a natural-language request, or a Target (T-XX) in tasks.md, into a task list.
-Each item in the task list makes exactly one checklist.
-Writes the task list to `<temp_dir>/tasklist/<ns>/<module>/<name>.tasklist.md`.
-It returns the next item's Handoff.
-Re-running the same Target ID returns the existing task list instead of creating another.
-Spawned by the bdd-coder skill at Phase 1a, before checklist-builder.
+Breaks id-manager output into a task list.
+The input is the `resolve` output or the `assign` output.
+A `resolve` output may hold Scenarios or a single Case. An `assign` output is for a natural-language request.
+Spawned by the bdd-coder skill (at Phase 1a, before checklist-builder) or by `/deckrd tasks`.
 Do NOT invoke directly.
 
 Read `<skill_dir>/references/roles/tasklist-builder.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
 The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
 
+When the caller passes no `skill_dir`, use `${CLAUDE_PLUGIN_ROOT}/skills/bdd-coder`. A passed value wins.
+
 ## Inputs
 
-| Parameter     | Description                                                                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `skill_dir`   | Absolute path of the skill directory (where `SKILL.md` is)                                                                     |
-| `local_dir`   | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)                                                                   |
-| `temp_dir`    | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                                                                 |
-| `instruction` | Natural-language request, or Target ID (`T-01` / `T01`). A range or `T01-*` is resolved by the caller; it is never passed here |
-| `tasks_md`    | Path to tasks.md (Target ID only)                                                                                              |
-| `answers`     | Answer to the previous `questions` run (optional)                                                                              |
+| Parameter   | Description                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| `skill_dir` | Absolute path of the skill directory (where `SKILL.md` is). Optional                       |
+| `local_dir` | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)                               |
+| `temp_dir`  | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                             |
+| `tasks`     | The output of id-manager `resolve` (whole or partial), or of `assign` for natural language |
+| `tasks_md`  | Path to `tasks.md`. Required with `resolve` output                                         |
 
 Return only the summary defined by the Role.

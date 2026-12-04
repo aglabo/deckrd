@@ -148,8 +148,7 @@ The rewrite is done by the **dr-refiner** agent, not by the main session.
   "active": "<moduleId>",
   "modules": {
     "<moduleId>": {
-      "current_step": "req",
-      "path": "docs/.deckrd/<namespace>/<module>"
+      "current_step": "req"
     }
   }
 }
@@ -158,7 +157,8 @@ The rewrite is done by the **dr-refiner** agent, not by the main session.
 **Path resolution:**
 
 - moduleId = `session.active`
-- modulePath = `session.modules[moduleId].path`
+- docs_dir = the output of `scripts/resolve-docs-dir.sh` (see [SKILL.md](../../SKILL.md))
+- modulePath = `<docs_dir>/<moduleId>` (`moduleId` is `<namespace>/<module>`)
 - Decision Records file = `<modulePath>/decision-records.md`
 
 ## Writing Guideline

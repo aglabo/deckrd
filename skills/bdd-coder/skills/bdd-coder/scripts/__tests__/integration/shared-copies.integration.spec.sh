@@ -98,6 +98,22 @@ _run_copy_script() {
   bash "${_COPY}/scripts/${script}" "$@"
 }
 
+# @description runs the copied resolve-docs-dir.sh from a subdirectory of a new git project next to
+#   the copy, with PROJECT_ROOT unset and DECKRD_DOCS naming <toplevel>/mydocs. Only a project root
+#   taken from git gives the relative form
+# @stdout the printed docs directory
+# @exitcode 0 the script succeeded
+# @exitcode >0 git or the script failed
+_run_copy_resolver_in_git_project() {
+  local proj="${_FIXTURE}/proj" top
+  (
+    unset PROJECT_ROOT DECKRD_DOCS DECKRD_DOCS_DIR DECKRD_ROOT DECKRD_LIB_DIR GIT_DIR GIT_WORK_TREE
+    git init -q "$proj" && mkdir "${proj}/sub" && cd "${proj}/sub" || exit
+    top="$(git rev-parse --show-toplevel)" || exit
+    DECKRD_DOCS="${top}/mydocs" _run_copy_script resolve-docs-dir.sh
+  )
+}
+
 # --- Tests ---
 
 # Shared libraries and dictionaries that bdd-coder copies from deckrd
@@ -231,6 +247,17 @@ Describe 'Shared copies of bdd-coder'
     End
   End
 
+  # Checks that the script both skills run is the same file
+  Describe 'T-SHR-SCR: copy of resolve-docs-dir.sh'
+    Describe 'When: normal cases'
+      It '[Normal] T-SHR-SCR-01: scripts/resolve-docs-dir.sh -> matches the source, status 0, no output'
+        When run command diff "${_SOURCE_SKILL_DIR}/scripts/resolve-docs-dir.sh" "${_SKILL_DIR}/scripts/resolve-docs-dir.sh"
+        The status should equal 0
+        The output should equal ''
+      End
+    End
+  End
+
   # Checks that the bundled scripts run with only bdd-coder installed
   Describe 'T-SHR-SCS: running a standalone copy of bdd-coder'
     Before '_copy_skill'
@@ -246,6 +273,13 @@ Describe 'Shared copies of bdd-coder'
         When run _run_copy_script check-test-abbrs.sh --help
         The status should equal 0
         The output should equal 'Usage: check-test-abbrs.sh [-h|--help]'
+      End
+
+      It '[Normal] T-SHR-SCS-05: resolve-docs-dir.sh without PROJECT_ROOT -> uses the git project of the cwd, prints mydocs'
+        When run _run_copy_resolver_in_git_project
+        The status should equal 0
+        The output should equal 'mydocs'
+        The stderr should equal ''
       End
     End
 

@@ -80,19 +80,23 @@ deckrd commands do not read or write it. They must keep it when they rewrite `se
     "tasklist": "<temp_dir>/tasklist/deckrd/libs/T-01.tasklist.md",
     "item": "L-02",
     "checklist": "<temp_dir>/checklist/deckrd/libs/T-01-02.checklist.md",
+    "queue": null,
+    "index": null,
     "status": "in-progress",
     "updated_at": "2026-11-09T00:00:00Z"
   }
 }
 ```
 
-| Field                  | Type           | Description                                 |
-| ---------------------- | -------------- | ------------------------------------------- |
-| `bdd_coder.tasklist`   | string \| null | Task list in use (starts with `<temp_dir>`) |
-| `bdd_coder.item`       | string \| null | Selected task list item (`L-XX`)            |
-| `bdd_coder.checklist`  | string \| null | Checklist in use (starts with `<temp_dir>`) |
-| `bdd_coder.status`     | string         | `in-progress` or `done`                     |
-| `bdd_coder.updated_at` | string         | UTC timestamp of the last write             |
+| Field                  | Type           | Description                                                                    |
+| ---------------------- | -------------- | ------------------------------------------------------------------------------ |
+| `bdd_coder.tasklist`   | string \| null | Task list in use (starts with `<temp_dir>`)                                    |
+| `bdd_coder.item`       | string \| null | Selected task list item (`L-XX`)                                               |
+| `bdd_coder.checklist`  | string \| null | Checklist in use (starts with `<temp_dir>`)                                    |
+| `bdd_coder.queue`      | array \| null  | Item IDs to run, in order (multi-task run); `null` in a single-task run        |
+| `bdd_coder.index`      | number \| null | 0-based position in `queue` of the item being run; `null` in a single-task run |
+| `bdd_coder.status`     | string         | `in-progress` or `done`                                                        |
+| `bdd_coder.updated_at` | string         | UTC timestamp of the last write                                                |
 
 Write rules and the resume procedure: bdd-coder `references/session-resume.md`.
 
@@ -199,11 +203,11 @@ The existing files and `module.md` are kept.
 For the active module, documents are located at:
 
 ```bash
-${DECKRD_DOCS_DIR}/<namespace>/<module>/<document-type>/<filename>
+<docs_dir>/<namespace>/<module>/<document-type>/<filename>
 ```
 
-`DECKRD_DOCS_DIR` is exported by `bootstrap.lib.sh`. `DECKRD_DOCS` remains a
-backward-compatible override. When set and non-empty, it wins over `DECKRD_DOCS_DIR`.
+`DECKRD_DOCS_DIR` is exported by `bootstrap.lib.sh`.
+[Document Root](../SKILL.md#document-root-docs_dir) says how to get `<docs_dir>`.
 
 Default (`DECKRD_DOCS_DIR` = `<repo-root>/docs/.deckrd`):
 

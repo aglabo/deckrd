@@ -1,7 +1,7 @@
 ---
 title: "Role: dr-writer"
 description: "Procedure for drafting and appending one Decision Record. Canonical steps for /deckrd dr --add"
-version: 1.0.0
+version: 1.1.0
 ---
 
 ## Role: dr-writer
@@ -19,7 +19,8 @@ This Role is the **canonical procedure** for writing a Decision Record (DR).
 Paths are resolved as follows:
 
 - Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the deckrd skill directory passed by the caller.
-- Everything else is relative to the project root and stays under it: project files, `<modulePath>` (`docs/.deckrd/<namespace>/<module>`), and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
+- Everything else is relative to the project root and stays under it: project files, `<modulePath>` (`<docs_dir>/<namespace>/<module>`), and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
+- `<docs_dir>` is defined in [SKILL.md](../../SKILL.md#document-root-docs_dir). An absolute path given by the caller is used as is.
 - Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
 - Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
@@ -42,7 +43,7 @@ confirmation, or decide whether the user approves the draft. The caller
 | `temp_dir`         | both         | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                                                                     |
 | `mode`             | both         | `draft` or `apply`                                                                                                                 |
 | `module_id`        | both         | `<namespace>/<module>` (the caller reads it from the session)                                                                      |
-| `module_path`      | both         | `docs/.deckrd/<namespace>/<module>` (`session.modules[active].path`)                                                               |
+| `module_path`      | both         | `<docs_dir>/<namespace>/<module>` (`<docs_dir>/<session.active>`)                                                                  |
 | `phase`            | draft        | `req` / `spec` / `impl` / `tasks` (`current_step`)                                                                                 |
 | `lang`             | draft        | `system` / `en` / `ja` / other. Default: `DOC_LANG` from the caller; when unset, language of existing DRs, else `system`           |
 | `decision_context` | draft        | The decision the user stated: what was decided, why, alternatives, related IDs. Never a summary of the whole chat made on your own |

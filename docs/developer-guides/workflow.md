@@ -4,7 +4,7 @@ description: "Document-driven and issue-driven development workflow for deckrd p
 category: "developer-guides"
 tags: ["workflow", "deckrd", "idd-framework", "development"]
 created: "2026-01-14"
-version: "0.4.1"
+version: "0.4.2"
 authors:
   - atsushifx <https://github.com/atsushifx>
 changes:
@@ -12,6 +12,7 @@ changes:
   - 0.1.0   2026-03-21  Fix session path and schema, fix IDD/deckrd workflow order, add lang/ai_model fields to session schema
   - 0.4.0   2026-06-19  Rename deckrd-coder to bdd-coder, update command references
   - 0.4.1   2026-11-10  Align session schema, init/module steps and output paths with the implementation; gitleaks to betterleaks
+  - 0.4.2   2026-12-04  Correct the --tasklist route; add N- ID forms, the gap route and the ID reservation directory
 copyright:
   - Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
   - This software is released under the MIT License.
@@ -163,12 +164,17 @@ After the agent finishes, the orchestrator runs the quality gates (test / lint /
 
 Only two inputs skip all of id-manager, tasklist-builder, and checklist-builder:
 `--checklist <path>`, and `--resume` with a recorded checklist.
-`--tasklist <path>` does not skip all three: a `source: natural-language` task list skips id-manager only.
+`--tasklist <path>` does not skip all three: a `source: natural-language` task list skips both id-manager and tasklist-builder,
+and the orchestrator reads the task list itself.
 
 ### Task IDs
 
 - `T-` IDs are the IDs of tasks in `tasks.md`.
 - `N-` IDs identify natural-language tasks, and are not written in `tasks.md`.
+  `N-NNN` is a Target, and `N-NNN-01` is a Scenario.
+  Numbers over 999 take more digits (for example, `N-1000`).
+
+When checklist-builder reports gaps for a Task ID input, id-manager adds them to `tasks.md` as new `T-` tasks (`add-gaps`).
 
 ### Workflow Stages
 
@@ -395,6 +401,14 @@ temp/idd/
 ```
 
 `<temp_dir>` defaults to `.local/deckrd/temp`. The `DECKRD_LOCAL_TEMP` environment variable overrides it.
+
+Reserved `N-` IDs are kept as directories, so that they are never reused:
+
+```text
+<local_dir>/id-reservations/N-NNN              # One directory per reserved ID
+```
+
+`<local_dir>` defaults to `.local/deckrd`. The `DECKRD_LOCAL_DATA` environment variable overrides it.
 
 Progress is recorded in the `## Progress` section of each checklist.
 There is no separate progress file.
