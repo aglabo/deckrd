@@ -1205,6 +1205,37 @@ Describe "bootstrap.lib.sh"
       When call _print_project_root_in / 'proj'
       The output should equal "/proj"
     End
+
+    It "[Error] T-LIB-BPRA-09: a readonly relative name -> source returns 1 with the mismatch on stderr only"
+      When run bash -c 'readonly PROJECT_ROOT=proj; . "$1" || echo "status=$?"' _ "$SCRIPT"
+      The output should equal "status=1"
+      The stderr should equal "bootstrap.lib.sh: PROJECT_ROOT: readonly variable (proj, expected ${PWD}/proj)"
+    End
+
+    It "[Error] T-LIB-BPRA-10: a readonly . -> bootstrap_init returns 1 and the value is kept"
+      When run bash -c '. "$1" --no-finalize && PROJECT_ROOT=. && readonly PROJECT_ROOT && { bootstrap_init || echo "status=$? root=$PROJECT_ROOT"; }' _ "$SCRIPT"
+      The output should equal "status=1 root=."
+      The stderr should equal "bootstrap.lib.sh: PROJECT_ROOT: readonly variable (., expected ${PWD})"
+    End
+
+    It "[Edge] T-LIB-BPRA-11: a readonly absolute path -> source succeeds and keeps it"
+      When run bash -c 'readonly PROJECT_ROOT=/rdd/proj; . "$1" && printf "%s" "$PROJECT_ROOT"' _ "$SCRIPT"
+      The status should equal 0
+      The output should equal "/rdd/proj"
+      The stderr should equal ""
+    End
+
+    It "[Error] T-LIB-BPRA-12: a readonly empty value -> source returns 1 with the mismatch on stderr only"
+      When run bash -c 'cd / && unset PROJECT_ROOT && readonly PROJECT_ROOT= && { . "$1" || echo "status=$?"; }' _ "$SCRIPT"
+      The output should equal "status=1"
+      The stderr should equal "bootstrap.lib.sh: PROJECT_ROOT: readonly variable (, expected /)"
+    End
+
+    It "[Error] T-LIB-BPRA-13: a readonly declared but unset name -> source returns 1 with the mismatch on stderr only"
+      When run bash -c 'cd / && unset PROJECT_ROOT && readonly PROJECT_ROOT && { . "$1" || echo "status=$?"; }' _ "$SCRIPT"
+      The output should equal "status=1"
+      The stderr should equal "bootstrap.lib.sh: PROJECT_ROOT: readonly variable (, expected /)"
+    End
   End
 
   # ------------------------------------------------------------------ #

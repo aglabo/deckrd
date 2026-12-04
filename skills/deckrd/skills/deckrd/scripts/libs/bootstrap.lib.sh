@@ -6,7 +6,7 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 #
-# @version 0.5.4
+# @version 0.5.5
 # USAGE: source this file. It calls bootstrap_init and bootstrap_finalize
 #   (pass --no-finalize to skip bootstrap_finalize).
 #   . "$(dirname "${BASH_SOURCE[0]}")/bootstrap.lib.sh"
@@ -35,6 +35,17 @@ _resolve_project_root() {
   git rev-parse --show-toplevel 2> /dev/null || pwd
 }
 
+# _is_readonly - Check whether a variable is readonly
+#
+# Callers check up front because a readonly assignment error would abort the caller's
+# whole command without a usable status.
+#
+# @arg $1 string Variable name
+# @return 0 if the variable is readonly, 1 otherwise (including an unset name)
+_is_readonly() {
+  [[ "$(declare -p "$1" 2> /dev/null)" =~ ^declare\ -[a-zA-Z]*r ]]
+}
+
 # _absolutize_project_root - Make a relative PROJECT_ROOT absolute against the current directory
 #
 # Callers prefix relative paths with PROJECT_ROOT and compare paths against it, so a
@@ -43,15 +54,50 @@ _resolve_project_root() {
 # starting with a backslash. "." becomes the current directory and a leading "./" is
 # dropped. ".." is kept in the result (".../cwd/.."): removing it as text could name
 # another directory than the filesystem does when a symlink is involved.
+# A readonly PROJECT_ROOT is accepted only when it is absolute; a relative one fails
+# fast (see _is_readonly).
 #
 # @set PROJECT_ROOT The absolute path
-# @return 0 always
+# @stderr Mismatch message for a readonly relative PROJECT_ROOT
+# @return 0 on success, 1 if a readonly PROJECT_ROOT is relative
 _absolutize_project_root() {
+  local _absolute
   case "${PROJECT_ROOT}" in
-    /* | [A-Za-z]:/* | [A-Za-z]:\\* | \\*) ;;
-    .) PROJECT_ROOT="${PWD}" ;;
-    *) PROJECT_ROOT="${PWD%/}/${PROJECT_ROOT#./}" ;;
+    /* | [A-Za-z]:/* | [A-Za-z]:\\* | \\*) return 0 ;;
+    .) _absolute="${PWD}" ;;
+    *) _absolute="${PWD%/}/${PROJECT_ROOT#./}" ;;
   esac
+  if _is_readonly PROJECT_ROOT; then
+    printf 'bootstrap.lib.sh: PROJECT_ROOT: readonly variable (%s, expected %s)\n' \
+      "${PROJECT_ROOT}" "${_absolute}" >&2
+    return 1
+  fi
+  PROJECT_ROOT="${_absolute}"
+}
+
+# _init_project_root - Set and export PROJECT_ROOT as an absolute path
+#
+# An unset or empty PROJECT_ROOT takes the value of _resolve_project_root; a relative
+# value is made absolute (see _absolutize_project_root).
+# A readonly PROJECT_ROOT without a value (empty, or declared but unset) cannot take
+# the default and fails fast (see _is_readonly).
+#
+# @set PROJECT_ROOT The absolute path, exported
+# @stderr Mismatch message for a readonly PROJECT_ROOT that is empty, unset, or relative
+# @return 0 on success, 1 if a readonly PROJECT_ROOT is empty, unset, or relative
+_init_project_root() {
+  if [[ -z ${PROJECT_ROOT:-} ]]; then
+    local _default
+    _default="$(_resolve_project_root)"
+    if _is_readonly PROJECT_ROOT; then
+      printf 'bootstrap.lib.sh: PROJECT_ROOT: readonly variable (%s, expected %s)\n' \
+        "${PROJECT_ROOT:-}" "${_default}" >&2
+      return 1
+    fi
+    PROJECT_ROOT="${_default}"
+  fi
+  _absolutize_project_root || return 1
+  export PROJECT_ROOT
 }
 
 # _resolve_deckrd_root - Resolve the deckrd skill root relative to this file's location
@@ -110,8 +156,7 @@ resolve_deckrd_docs_dir() {
 # variable is not exported (export -n also drops an inherited export, and
 # works on readonly variables).
 # A readonly SKILL_ROOT is accepted only when it equals the computed value;
-# a mismatch fails fast (a readonly assignment error would abort the caller's
-# whole command without a usable status, so it is checked up front).
+# a mismatch fails fast (see _is_readonly).
 #
 # @stderr Mismatch message for a readonly SKILL_ROOT
 # @return 0 on success, 1 if a readonly SKILL_ROOT differs from the computed value
@@ -119,7 +164,7 @@ _init_skill_root() {
   local _skill_root
   _skill_root="$(_resolve_deckrd_root)"
   if [[ ${SKILL_ROOT:-} != "${_skill_root}" ]]; then
-    if [[ "$(declare -p SKILL_ROOT 2> /dev/null)" =~ ^declare\ -[a-zA-Z]*r ]]; then
+    if _is_readonly SKILL_ROOT; then
       printf 'bootstrap.lib.sh: SKILL_ROOT: readonly variable (%s, expected %s)\n' \
         "${SKILL_ROOT}" "${_skill_root}" >&2
       return 1
@@ -170,7 +215,7 @@ _init_deckrd_dirs() {
 # All variables except SKILL_ROOT and DECKRD_LOCAL_WORKSPACES respect pre-existing
 # values (env var > computed default; DECKRD_DOCS_DIR has the exception below); SKILL_ROOT is always computed, and
 # DECKRD_LOCAL_WORKSPACES is always ${DECKRD_LOCAL_DATA}/workspaces.
-# A relative PROJECT_ROOT is made absolute (see _absolutize_project_root).
+# A relative PROJECT_ROOT is made absolute (see _init_project_root).
 # DECKRD_DOCS_DIR takes the value of resolve_deckrd_docs_dir (see there for the
 # order and the handling of relative paths). DECKRD_DOCS is only read.
 # Exported: PROJECT_ROOT, DECKRD_DATA_DIR, DECKRD_LOCAL_DATA,
@@ -181,16 +226,13 @@ _init_deckrd_dirs() {
 #   a non-empty value of these four exported by the caller keeps its export.
 # Does NOT call readonly; call bootstrap_finalize() after to lock variables.
 #
-# @stderr The mismatch or the rejected docs directory value
-# @return 0 on success, 1 if a readonly SKILL_ROOT differs from the computed value, or if
-#         resolve_deckrd_docs_dir rejects the docs directory value
+# @stderr The readonly mismatch or the rejected docs directory value
+# @return 0 on success, 1 if a readonly PROJECT_ROOT is empty, unset, or relative, if a
+#         readonly SKILL_ROOT differs from the computed value, or if resolve_deckrd_docs_dir
+#         rejects the docs directory value
 bootstrap_init() {
   # PROJECT_ROOT: env var > git > pwd
-  if [[ -z ${PROJECT_ROOT:-} ]]; then
-    PROJECT_ROOT="$(_resolve_project_root)"
-  fi
-  _absolutize_project_root
-  export PROJECT_ROOT
+  _init_project_root || return 1
 
   _init_skill_root || return 1
   _init_deckrd_dirs
