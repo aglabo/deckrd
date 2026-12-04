@@ -1217,21 +1217,22 @@ Describe "asset-diff.lib.sh"
     # Helper: clear asset variables so each case starts from an unset state
     unset_asset_vars() {
       unset INITS_DIR RULES_SRC_DIR RULES_INDEX_SRC_DIR CLAUDE_RULES_SRC_DIR DOCS_SRC_DIR \
-        LOCAL_SRC_DIR DECKRD_RULES_DIR CLAUDE_RULES_DIR CLAUDE_RULES_INDEX_DIR \
+        LOCAL_SRC_DIR DECKRD_RULES_DIR DOCS_RULES_ROOT_DIR CLAUDE_RULES_DIR CLAUDE_RULES_INDEX_DIR \
         ASSET_TARGETS
     }
     Before "unset_asset_vars"
 
     Describe "Given: the asset variables are unset"
       Describe "When: init_asset_dirs is called"
-        It "Then: [Normal] T-LIB-IAD-01: ASSET_TARGETS has 4 entries in the defined order"
+        It "Then: [Normal] T-LIB-IAD-01: ASSET_TARGETS has 5 entries in the defined order"
           When call init_asset_dirs
           The status should equal 0
-          The value "${#ASSET_TARGETS[@]}" should equal 4
+          The value "${#ASSET_TARGETS[@]}" should equal 5
           The value "${ASSET_TARGETS[0]}" should equal "claude-rules|${CLAUDE_RULES_SRC_DIR}|${CLAUDE_RULES_DIR}"
           The value "${ASSET_TARGETS[1]}" should equal "deckrd-rules-index|${RULES_INDEX_SRC_DIR}|${CLAUDE_RULES_INDEX_DIR}"
-          The value "${ASSET_TARGETS[2]}" should equal "docs|${DOCS_SRC_DIR}|${DECKRD_DOCS_DIR}"
-          The value "${ASSET_TARGETS[3]}" should equal "local-deckrd|${LOCAL_SRC_DIR}|${DECKRD_LOCAL_DATA}"
+          The value "${ASSET_TARGETS[2]}" should equal "docs|${DOCS_SRC_DIR}|${DECKRD_DOCS_DIR}|rules/*"
+          The value "${ASSET_TARGETS[3]}" should equal "docs|${DOCS_SRC_DIR}|${PROJECT_ROOT}/docs/.deckrd|!(rules/*)"
+          The value "${ASSET_TARGETS[4]}" should equal "local-deckrd|${LOCAL_SRC_DIR}|${DECKRD_LOCAL_DATA}"
         End
 
         It "Then: [Normal] T-LIB-IAD-02: default values are set"
@@ -1294,7 +1295,7 @@ Describe "asset-diff.lib.sh"
         It "Then: [Edge] T-LIB-IAD-06: each source directory is under INITS_DIR"
           When call init_asset_dirs
           The status should equal 0
-          The value "${ASSET_TARGETS[2]}" should equal "docs|/tmp/inits/docs|${DECKRD_DOCS_DIR}"
+          The value "${ASSET_TARGETS[2]}" should equal "docs|/tmp/inits/docs|${DECKRD_DOCS_DIR}|rules/*"
           The variable LOCAL_SRC_DIR should equal "/tmp/inits/local-deckrd"
         End
       End
@@ -1304,10 +1305,10 @@ Describe "asset-diff.lib.sh"
       Before "init_asset_dirs"
 
       Describe "When: init_asset_dirs is called again"
-        It "Then: [Edge] T-LIB-IAD-07: ASSET_TARGETS stays at 4 entries after a repeated call"
+        It "Then: [Edge] T-LIB-IAD-07: ASSET_TARGETS stays at 5 entries after a repeated call"
           When call init_asset_dirs
           The status should equal 0
-          The value "${#ASSET_TARGETS[@]}" should equal 4
+          The value "${#ASSET_TARGETS[@]}" should equal 5
         End
       End
     End

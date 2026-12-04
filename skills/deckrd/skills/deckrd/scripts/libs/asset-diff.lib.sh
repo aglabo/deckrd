@@ -6,7 +6,7 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 #
-# @version 0.1.3
+# @version 0.1.4
 # USAGE: source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/asset-diff.lib.sh"
 #
@@ -31,7 +31,12 @@ readonly _ASSET_DIFF_LOADED=1
 #
 # Directory variables already set are kept.
 #
-# @set ASSET_TARGETS Array of `<label>|<src_dir>|<dest_dir>`
+# The docs assets are split into two targets with the same source: everything
+# but `rules/` goes to DECKRD_DOCS_DIR, and `rules/` goes under
+# DOCS_RULES_ROOT_DIR (`${PROJECT_ROOT}/docs/.deckrd`, independent of
+# DECKRD_DOCS / DECKRD_DOCS_DIR). The fourth field is passed as ASSET_EXCLUDE.
+#
+# @set ASSET_TARGETS Array of `<label>|<src_dir>|<dest_dir>[|<exclude>]`
 init_asset_dirs() {
   INITS_DIR="${INITS_DIR:-${DECKRD_ROOT}/assets/inits}"
   RULES_INDEX_SRC_DIR="${RULES_INDEX_SRC_DIR:-${INITS_DIR}/deckrd-rules-index}"
@@ -40,11 +45,13 @@ init_asset_dirs() {
   LOCAL_SRC_DIR="${LOCAL_SRC_DIR:-${INITS_DIR}/local-deckrd}"
   CLAUDE_RULES_DIR="${CLAUDE_RULES_DIR:-${PROJECT_ROOT}/.claude/rules/claude-rules}"
   CLAUDE_RULES_INDEX_DIR="${CLAUDE_RULES_INDEX_DIR:-${PROJECT_ROOT}/.claude/rules/deckrd-rules}"
+  DOCS_RULES_ROOT_DIR="${DOCS_RULES_ROOT_DIR:-${PROJECT_ROOT}/docs/.deckrd}"
   # shellcheck disable=SC2034 # consumed by callers
   ASSET_TARGETS=(
     "claude-rules|${CLAUDE_RULES_SRC_DIR}|${CLAUDE_RULES_DIR}"
     "deckrd-rules-index|${RULES_INDEX_SRC_DIR}|${CLAUDE_RULES_INDEX_DIR}"
-    "docs|${DOCS_SRC_DIR}|${DECKRD_DOCS_DIR}"
+    "docs|${DOCS_SRC_DIR}|${DECKRD_DOCS_DIR}|rules/*"
+    "docs|${DOCS_SRC_DIR}|${DOCS_RULES_ROOT_DIR}|!(rules/*)"
     "local-deckrd|${LOCAL_SRC_DIR}|${DECKRD_LOCAL_DATA}"
   )
   return 0
@@ -74,6 +81,8 @@ ASSET_KEEP_PATTERNS=('.gitignore' '*/.gitignore')
 # With `--force` as the first argument, list every other source file instead,
 # ignoring whether dest exists or is a symlink, its mtime and content, and the
 # keep patterns.
+# In every mode, a source relative path matching the ASSET_EXCLUDE glob is never
+# listed.
 # `--force` in any other position does not enable force mode.
 #
 # With `--missing-only` as the first argument, list only the source files whose
@@ -128,13 +137,14 @@ _list_all_files() {
 
 # _list_deployable_files - List the source files whose destination may be written (internal)
 #
-# `_list_all_files` filtered by `_asset_dest_is_blocked` on
-# `<dest_dir>/<src_rel without .org>`, and without a destination that is the
+# `_list_all_files` without the paths matching ASSET_EXCLUDE, filtered by
+# `_asset_dest_is_blocked` on `<dest_dir>/<src_rel without .org>`, and without a destination that is the
 # same file as its source (a hard link). The directories of the source tree are
 # listed once per call, not per file.
 #
 # @arg $1 Source asset directory
 # @arg $2 Destination directory
+# @env ASSET_EXCLUDE Bash glob on the source relative path to leave out, optional
 # @stdout Source relative paths, byte-sorted, one per line
 _list_deployable_files() {
   local src_dir dest_dir src_rel dest REPLY
@@ -146,6 +156,8 @@ _list_deployable_files() {
   # -H follows src_dir itself when it is a symlink; a missing src_dir leaves the list empty
   mapfile -t src_dirs < <(find -H "$REPLY" -type d 2> /dev/null)
   while IFS= read -r src_rel; do
+    # shellcheck disable=SC2053 # the pattern is a glob on purpose
+    [[ -n ${ASSET_EXCLUDE:-} && $src_rel == $ASSET_EXCLUDE ]] && continue
     dest="${dest_dir}/${src_rel%.org}"
     _asset_dest_is_blocked "$dest" "${src_dirs[@]}" && continue
     # A hard link to its own source (not a symlink, which copy_asset_file replaces)
