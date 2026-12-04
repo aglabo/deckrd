@@ -20,10 +20,10 @@ Quote `T01-*` in a shell so that it is not expanded as a glob.
    for `T01-*`, every Scenario item. A Case ID run has its own task list, so the Target list holds no Case items.
 3. If any check fails, report it and end the session (Phase 6). Nothing runs.
 
-   | Condition                                                                                       | Report                                               |
-   | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-   | `resolve` returns `STATUS: invalid-input` (reversed range, or an ID of it is not in `tasks.md`) | `DETAIL`. Do not spawn tasklist-builder              |
-   | A selected item is `needs-split`                                                                | Name the item and split the Case via `/deckrd tasks` |
+   | Condition                                                                                       | Report                                                       |
+   | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+   | `resolve` returns `STATUS: invalid-input` (reversed range, or an ID of it is not in `tasks.md`) | `DETAIL`. Do not spawn tasklist-builder                      |
+   | A selected item is `needs-split`                                                                | Name the item and split the Case via `/deckrd tasks --force` |
 
 4. Drop the `done` and `removed` items and tell the user which ones were skipped.
    If no item is left, report "nothing to run" and end the session (Phase 6).

@@ -80,7 +80,7 @@ Uncheck nothing here. [Phase 1b](#phase-1b-checklist-build) reopens the task onl
 so a `BLOCKED` build keeps every completion mark. A `done` task with a Case of several inputs is thus never reopened:
 checklist-builder reports `BLOCKED` for it, and the session ends.
 If the requested item is `needs-split`, do not spawn checklist-builder: tell the user to split the Case
-via `/deckrd tasks`, and end the session (Phase 6).
+via `/deckrd tasks --force`, and end the session (Phase 6).
 
 For a Target ID or natural-language input, select from the list:
 
@@ -88,7 +88,7 @@ For a Target ID or natural-language input, select from the list:
 - Two or more `pending` items: show the list (ID / Title / Status) and ask which one to run.
   Default: the first `pending` item whose `Depends-on` items are all `done`.
 - `needs-split`, `done`, and `removed` items cannot be selected. For `needs-split`, tell the user to split
-  the Case in tasks.md via `/deckrd tasks`, then run the same Target ID again.
+  the Case via `/deckrd tasks --force`, which starts every Target over.
 - No `pending` item: report it and end the session (Phase 6).
 
 Then write the [session entry](../session-resume.md#session-entry).
@@ -190,10 +190,10 @@ Never edit `tasks.md` by hand to record a gap.
 If checklist-builder reports `BLOCKED`, no checklist exists. Report the `BLOCKED` line verbatim, then handle it
 by this table. Except for an ambiguous instruction, end the session (Phase 6).
 
-| Line after `BLOCKED:`                  | Handling                                                                                                                                                        |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<Task ID> has <N> inputs in one Case` | Tell the user to split the Case via `/deckrd tasks` and re-run with the Task ID. Do NOT expand the inputs yourself or fall back to a natural-language checklist |
-| `missing parameter checklist_path`     | Do not guess or build a path                                                                                                                                    |
-| `missing parameter task_id`            | Do not make up an ID                                                                                                                                            |
-| `missing parameter tasks_md`           | Do not switch to a natural-language checklist                                                                                                                   |
-| `ambiguous instruction — <question>`   | Ask the user that question, add the answer to `instruction`, and spawn checklist-builder again with the other values unchanged                                  |
+| Line after `BLOCKED:`                  | Handling                                                                                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<Task ID> has <N> inputs in one Case` | Tell the user to split the Case via `/deckrd tasks --force` and run the new Task ID. Do NOT expand the inputs yourself or fall back to a natural-language checklist |
+| `missing parameter checklist_path`     | Do not guess or build a path                                                                                                                                        |
+| `missing parameter task_id`            | Do not make up an ID                                                                                                                                                |
+| `missing parameter tasks_md`           | Do not switch to a natural-language checklist                                                                                                                       |
+| `ambiguous instruction — <question>`   | Ask the user that question, add the answer to `instruction`, and spawn checklist-builder again with the other values unchanged                                      |
