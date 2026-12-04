@@ -178,12 +178,12 @@ Never add it to the checklist: it only goes to `tasks.md`, to be implemented lat
 The checklist is already built, so go on to the next Phase after any of these results unless the table says otherwise.
 Never edit `tasks.md` by hand to record a gap.
 
-| `add-gaps` returns      | Handling                                                                                                                   |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `STATUS: updated`       | Report the added `T-` IDs (the `ADDED` line) to the user, as tasks to implement later; repeat them in the final report     |
-| `STATUS: reused`        | A normal response: nothing was added                                                                                       |
-| `STATUS: invalid-input` | Report `DETAIL` to the user                                                                                                |
-| `STATUS: failed`        | Report `DETAIL` as is, including the path of a kept copy. If it says `tasks.md` is not restored, end the session (Phase 6) |
+| `add-gaps` returns      | Handling                                                                                                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STATUS: updated`       | Report the added `T-` IDs (the `ADDED` line) to the user, as tasks to implement later; repeat them in the final report. With `SUMMARY: no table`, say that no summary row was added |
+| `STATUS: reused`        | A normal response: nothing was added                                                                                                                                                |
+| `STATUS: invalid-input` | Report `DETAIL` to the user                                                                                                                                                         |
+| `STATUS: failed`        | Report `DETAIL` as is, including the path of a kept copy. If it says `tasks.md` is not restored, end the session (Phase 6)                                                          |
 
 ### BLOCKED
 

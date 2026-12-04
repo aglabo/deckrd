@@ -43,6 +43,8 @@ by counting their `**T-XX-YY-ZZ**` Case lines.
 | some          | `in progress`                                                     |
 | none          | leave unchanged (never regress an `in progress` row to `pending`) |
 
+With no Task Summary table, or no row for a Test Target, skip it: do not create either.
+
 Change nothing else in `tasks.md`.
 
 ## Step 4: Checklist file (all inputs)
