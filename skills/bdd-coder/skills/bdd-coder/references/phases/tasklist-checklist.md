@@ -207,6 +207,7 @@ A Scenario or a range end that the list does not have, or a reversed range, ends
 - Range and `N-007-*`: drop the items that are not `pending`, and tell the user which ones were skipped.
   With no item left, report "nothing to run" and end the session (Phase 6).
 - `N-007`: select among the `pending` items of the Target by [Item selection](#item-selection).
+  First [restore](../session-resume.md#resume) the item of an interrupted run, if it applies.
 
 Run several items in the order of the task list (`L-` order), which puts dependencies first.
 
