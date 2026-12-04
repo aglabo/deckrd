@@ -182,7 +182,8 @@ With no `GAPS:` line, do not spawn id-manager: go on to the next Phase.
 A `NO-OWNER:` line is a spec gap with no Target in `tasks.md`. Never pass it to `add-gaps`:
 report it to the user, and repeat it in the final report.
 For a natural-language item, do not spawn it either, since there is no `tasks.md` to add to:
-keep the `GAPS:` lines in the report to the user. Their Cases are already in the checklist.
+keep the `GAPS:` lines in the report to the user. They are outside the `Handoff` of the item,
+so the checklist has no Case for them.
 
 For a Task ID input, a gap (spec or category) is not in the current checklist, so this run does not implement it.
 Never add it to the checklist: it only goes to `tasks.md`, to be implemented later.

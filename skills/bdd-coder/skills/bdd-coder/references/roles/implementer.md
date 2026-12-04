@@ -1,7 +1,7 @@
 ---
 title: "Role: implementer"
 description: "Procedure for strict BDD implementation of a single task: Red-Green-Refactor per assertion, append-first test grouping, quality gates. Canonical steps for the bdd-coder agent"
-version: 1.1.1
+version: 1.2.0
 ---
 
 ## Role: implementer
@@ -131,6 +131,7 @@ Repeat steps 3.1–3.7 for each `state: todo` item:
 
 3.3 RED — Run tests. Verify new assertion FAILS. Update `state: red`.
     Check `[<TaskID>-R]` in the checklist file.
+    If it passes instead, follow "Already Implemented Behavior" below.
 
 3.4 GREEN — Write minimum implementation to pass. Run tests. Verify PASS. Update `state: green`.
     Check `[<TaskID>-G]` in the checklist file.
@@ -145,6 +146,18 @@ Repeat steps 3.1–3.7 for each `state: todo` item:
     If more `state: todo` remain → back to 3.1. Else → Phase 4.
 ```
 
+#### Already Implemented Behavior
+
+A new assertion can pass in RED because the code already has the behavior (an earlier task added it).
+
+1. Check the test first: it must call the real code and assert the expected value of the Case.
+   If it would also pass without the behavior, fix the test and run RED again.
+2. Find the implementation lines that produce the behavior. If you cannot name them, RED is not confirmed.
+3. Never change or remove implementation code to force a FAIL.
+4. Keep the test, skip GREEN's implementation step, and run 3.5 to 3.7.
+   Check `[<TaskID>-R]` and `[<TaskID>-G]`, and write `PASS (already implemented)` in the RED cell of the Case Log.
+5. Report `DONE_WITH_CONCERNS`, and name the Case and the implementation lines in NOTES.
+
 #### Case Log
 
 After each Case reaches `state: done`, append one row to the `### Case Log` table under `## Progress` of the checklist:
@@ -158,7 +171,8 @@ After each Case reaches `state: done`, append one row to the `### Case Log` tabl
 ```
 
 - One row per Case. Each cell is one short phrase: the result, plus the reason only when it is not obvious.
-- RED must read `FAIL`; a row whose RED is not `FAIL` means the cycle was skipped, so redo the Case.
+- RED must read `FAIL`, or `PASS (already implemented)` (see above).
+  Any other value means the cycle was skipped, so redo the Case.
 - Keep the log in the checklist only. Do not paste test output into it.
 - Work from the checklist, not from the full log of earlier Cases: re-read only the current Case row and the files it touches.
 
@@ -341,7 +355,7 @@ root, and include newly created files even though they are still untracked.
 ### Task Complete
 
 - [ ] All `## Progress` items `state: done` and `- [x]`
-- [ ] `### Case Log` has one row per Case, every RED cell is `FAIL`
+- [ ] `### Case Log` has one row per Case, every RED cell is `FAIL` or `PASS (already implemented)`
 - [ ] Target regression run passed
 - [ ] All quality gates pass
 - [ ] No `git add` or `git commit` performed
@@ -358,12 +372,12 @@ For host safety, idempotency, and mock discipline principles, see:
 
 ## Error Policies
 
-| Scenario                  | Condition                     | Action                             |
-| ------------------------- | ----------------------------- | ---------------------------------- |
-| Framework detection fails | Framework unclear             | Ask caller or mimic existing tests |
-| Task not found            | tasks.md missing, not `N-` ID | Ask caller                         |
-| Ambiguous task            | Given/When/Then unclear       | STOP — ask caller                  |
-| Test won't run            | Syntax error                  | Fix before proceeding              |
-| RED not confirmed         | Test doesn't fail             | Verify test logic                  |
-| GREEN not confirmed       | Test doesn't pass             | Fix implementation                 |
-| Regression                | Previously-passing test fails | Revert, fix, re-test               |
+| Scenario                  | Condition                     | Action                                                     |
+| ------------------------- | ----------------------------- | ---------------------------------------------------------- |
+| Framework detection fails | Framework unclear             | Ask caller or mimic existing tests                         |
+| Task not found            | tasks.md missing, not `N-` ID | Ask caller                                                 |
+| Ambiguous task            | Given/When/Then unclear       | STOP — ask caller                                          |
+| Test won't run            | Syntax error                  | Fix before proceeding                                      |
+| RED not confirmed         | Test doesn't fail             | Verify test logic; if the code already has it, see Phase 3 |
+| GREEN not confirmed       | Test doesn't pass             | Fix implementation                                         |
+| Regression                | Previously-passing test fails | Revert, fix, re-test                                       |
