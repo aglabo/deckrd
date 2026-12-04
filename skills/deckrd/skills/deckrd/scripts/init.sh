@@ -38,7 +38,7 @@
 # @stderr User-visible logs, progress messages, usage, and error messages
 #
 # @author atsushifx
-# @version 0.1.0
+# @version 0.1.1
 # @license MIT
 
 # shellcheck disable=SC1091

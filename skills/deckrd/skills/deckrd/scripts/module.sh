@@ -38,7 +38,7 @@
 # @exitcode 1 Error during execution
 #
 # @author atsushifx
-# @version 0.1.0
+# @version 0.1.1
 # @license MIT
 
 # shellcheck disable=SC1091
