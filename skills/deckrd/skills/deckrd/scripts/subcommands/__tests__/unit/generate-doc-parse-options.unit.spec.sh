@@ -69,6 +69,17 @@ _parse_and_read_verbose() {
   config_get "verbose"
 }
 
+# _parse_and_read_force - reset the store to defaults, call parse_options, and read force
+#
+# @arg $@ string arguments forwarded as is to parse_options (optional)
+# @stdout value of force in config
+# @return exit status of config_get
+_parse_and_read_force() {
+  config_init
+  parse_options "$@"
+  config_get "force"
+}
+
 # ============================================================================
 # Tests
 # ============================================================================
@@ -94,6 +105,24 @@ Describe "T-SUB-PO: verbose flag of generate-doc.sh parse_options"
         The status should equal 0
         The output should equal "$_VERBOSE_ON"
       End
+    End
+  End
+End
+
+# The force flag decides whether an existing tasks output may be overwritten.
+Describe "T-SUB-POF: force flag of generate-doc.sh parse_options"
+
+  Describe "When: normal case"
+    It "Then: [Normal] T-SUB-POF-01: no arguments -> force stays at the schema default 0"
+      When run _parse_and_read_force
+      The status should equal 0
+      The output should equal '0'
+    End
+
+    It "Then: [Normal] T-SUB-POF-02: --force -> force becomes 1"
+      When run _parse_and_read_force --force
+      The status should equal 0
+      The output should equal '1'
     End
   End
 End
@@ -153,6 +182,14 @@ Describe "T-SUB-SU: generate-doc.sh show_usage"
         When run show_usage
         The output should not match pattern '*
   dict *'
+      End
+    End
+
+    Describe "When: normal case (force option listing)"
+      It "Then: [Normal] T-SUB-SU-08: Options lists --force"
+        When run show_usage
+        The status should equal 0
+        The output should include '  --force '
       End
     End
   End

@@ -65,6 +65,15 @@ readonly _OUTPUT_RELATIVE_PATH='requirements/requirements.md'
 # _OUTPUT_FILE_NAME - file name searched for when counting outputs
 readonly _OUTPUT_FILE_NAME='requirements.md'
 
+# _TASKS_RELATIVE_PATH - DECKRD_BASE-relative --output path of the overwrite cases
+readonly _TASKS_RELATIVE_PATH='tasks/tasks.md'
+
+# _EXISTING_CONTENT - body of an output file that exists before the run
+readonly _EXISTING_CONTENT='EXISTING CONTENT'
+
+# _NEW_CONTENT - non-empty result returned by the run_ai stub
+readonly _NEW_CONTENT='NEW CONTENT'
+
 # Functions
 
 # _install_ai_cli_stubs - create AI CLI stubs in the tmpdir and return their location
@@ -310,6 +319,44 @@ _captured_lang_lines() {
   grep -x 'LANG: .*' "$(_capture_file_path)" 2>/dev/null || true
 }
 
+# _tasks_output_path - return the absolute path --output tasks/tasks.md resolves to
+#
+# @stdout path under the active module directory of _VALID_SESSION_JSON
+_tasks_output_path() {
+  printf '%s' "${DECKRD_DOCS_DIR}/deckrd/subcommands/${_TASKS_RELATIVE_PATH}"
+}
+
+# _seed_tasks_output - put an existing file at the tasks output path
+#
+# @return 0 on success
+_seed_tasks_output() {
+  mkdir -p "$(dirname "$(_tasks_output_path)")"
+  echo "$_EXISTING_CONTENT" >"$(_tasks_output_path)"
+}
+
+# _run_generate_doc_to_output - start main with --output and a run_ai stub returning a given result
+#
+# The stub writes the AI input to the capture file, so the file exists only when the AI was run.
+#
+# @arg $1 string doc type with @
+# @arg $2 string result returned by the run_ai stub
+# @arg $@ string extra arguments passed to generate-doc.sh (optional)
+# @return exit status of generate-doc.sh
+# @stderr stderr of generate-doc.sh
+_run_generate_doc_to_output() {
+  local _session _type="$1" _result="$2"
+  shift 2
+  _session="$(_write_session 'output-session.json' "$_VALID_SESSION_JSON")"
+
+  # shellcheck disable=SC2016 # $1 / $CAPTURE / $STUB_RESULT are expanded on the subprocess side
+  SESSION_FILE="$_session" \
+    DECKRD_DOCS="${DECKRD_DOCS_DIR}" \
+    CAPTURE="$(_capture_file_path)" \
+    STUB_RESULT="$_result" \
+    bash -c '. "$1"; shift; run_ai() { cat >"$CAPTURE"; printf "%s" "$STUB_RESULT"; }; main "$@"' \
+    _ "${SUBCOMMANDS_DIR}/generate-doc.sh" "$_type" "test" --output "$_TASKS_RELATIVE_PATH" "$@" </dev/null
+}
+
 # ============================================================================
 # Tests
 # ============================================================================
@@ -506,6 +553,112 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         When call _run_generate_doc_with_relative_root proj .
         The status should equal 0
         The stderr should equal "$(_expect_written_message)"
+      End
+    End
+  End
+
+  Describe "Given: a subprocess run with --output pointing at an existing file"
+    Before "_seed_tasks_output"
+
+    Describe "When: error case (tasks without --force)"
+      It "Then: [Error] T-SUB-MAINF-26: @tasks -> exit 1, stderr names the file and --force"
+        When run _run_generate_doc_to_output @tasks "$_NEW_CONTENT"
+        The status should equal 1
+        The stderr should include "$(_tasks_output_path)"
+        The stderr should include 'use --force'
+      End
+    End
+
+    Describe "When: error case (nothing is touched)"
+      It "Then: [Error] T-SUB-MAINF-27: @tasks -> the AI is not run and the file is unchanged"
+        When run _run_generate_doc_to_output @tasks "$_NEW_CONTENT"
+        The status should equal 1
+        The stderr should be present
+        The path "$(_capture_file_path)" should not be exist
+        The contents of file "$(_tasks_output_path)" should equal "$_EXISTING_CONTENT"
+      End
+    End
+
+    Describe "When: normal case (other doc types)"
+      It "Then: [Normal] T-SUB-MAINF-28: @requirements without --force -> overwrites the file"
+        When run _run_generate_doc_to_output @requirements "$_NEW_CONTENT"
+        The status should equal 0
+        The stderr should include 'Output written to:'
+        The contents of file "$(_tasks_output_path)" should equal "$_NEW_CONTENT"
+      End
+    End
+
+    Describe "When: normal case (tasks with --force)"
+      It "Then: [Normal] T-SUB-MAINF-29: @tasks --force -> overwrites the file"
+        When run _run_generate_doc_to_output @tasks "$_NEW_CONTENT" --force
+        The status should equal 0
+        The stderr should include 'Output written to:'
+        The contents of file "$(_tasks_output_path)" should equal "$_NEW_CONTENT"
+      End
+    End
+
+    Describe "When: edge case (alias)"
+      It "Then: [Edge] T-SUB-MAINF-30: @task without --force -> exit 1 and the file is unchanged"
+        When run _run_generate_doc_to_output @task "$_NEW_CONTENT"
+        The status should equal 1
+        The stderr should include 'use --force'
+        The contents of file "$(_tasks_output_path)" should equal "$_EXISTING_CONTENT"
+      End
+    End
+  End
+
+  Describe "Given: a subprocess run with --output pointing at a file that does not exist"
+    Describe "When: normal case (with and without --force)"
+      Parameters
+        "01" "without --force" ""
+        "02" "with --force" "--force"
+      End
+
+      It "Then: [Normal] T-SUB-MAINF-31-$1: @tasks $2 -> writes the file"
+        When run _run_generate_doc_to_output @tasks "$_NEW_CONTENT" $3
+        The status should equal 0
+        The stderr should include 'Output written to:'
+        The contents of file "$(_tasks_output_path)" should equal "$_NEW_CONTENT"
+      End
+    End
+
+    Describe "When: error case (empty result)"
+      It "Then: [Error] T-SUB-MAINF-32: @tasks, empty AI result -> exit 1 with a message and no file"
+        When run _run_generate_doc_to_output @tasks ""
+        The status should equal 1
+        The stderr should include 'Error: AI returned an empty result'
+        The path "$(_tasks_output_path)" should not be exist
+      End
+    End
+
+    Describe "When: edge case (whitespace-only result)"
+      It "Then: [Edge] T-SUB-MAINF-33: @tasks, whitespace-only AI result -> exit 1 with a message and no file"
+        When run _run_generate_doc_to_output @tasks $' \t\n  \n'
+        The status should equal 1
+        The stderr should include 'Error: AI returned an empty result'
+        The path "$(_tasks_output_path)" should not be exist
+      End
+    End
+
+    Describe "When: edge case (empty result of other doc types)"
+      It "Then: [Edge] T-SUB-MAINF-34: @requirements, empty AI result -> writes as before"
+        When run _run_generate_doc_to_output @requirements ""
+        The status should equal 0
+        The stderr should include 'Output written to:'
+        The path "$(_tasks_output_path)" should be exist
+      End
+    End
+  End
+
+  Describe "Given: a subprocess run with --force pointing at an existing file"
+    Before "_seed_tasks_output"
+
+    Describe "When: error case (empty result)"
+      It "Then: [Error] T-SUB-MAINF-35: @tasks --force, empty AI result -> exit 1 and the file is unchanged"
+        When run _run_generate_doc_to_output @tasks "" --force
+        The status should equal 1
+        The stderr should include 'Error: AI returned an empty result'
+        The contents of file "$(_tasks_output_path)" should equal "$_EXISTING_CONTENT"
       End
     End
   End
