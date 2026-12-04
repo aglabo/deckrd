@@ -157,6 +157,36 @@ _run_generate_doc_with_valid_session() {
   _run_generate_doc_with_session     "$(_write_session 'valid-session.json' "$_VALID_SESSION_JSON")" "$@"
 }
 
+# _run_generate_doc_with_relative_root - start main with a relative PROJECT_ROOT in a sandbox project
+#
+# The project is ${DECKRD_TMPDIR}/proj. The directory variables set by the sandbox and the
+# spec's bootstrap are removed so that every path is derived from PROJECT_ROOT.
+# The AI CLIs are stubbed.
+#
+# @arg $1 string current directory, relative to DECKRD_TMPDIR
+# @arg $2 string PROJECT_ROOT given to generate-doc.sh
+# @return exit status of generate-doc.sh
+# @stderr stderr of generate-doc.sh (names the written file)
+_run_generate_doc_with_relative_root() {
+  local _stub_dir _local="${DECKRD_TMPDIR}/proj/.local/deckrd"
+  _stub_dir="$(_install_ai_cli_stubs)"
+  mkdir -p "$_local"
+  DECKRD_LOCAL="$_local" _write_session 'session.json' "$_VALID_SESSION_JSON" >/dev/null
+
+  (cd "${DECKRD_TMPDIR}/$1" &&
+    env -u DECKRD_DOCS -u DECKRD_DOCS_DIR -u DECKRD_LOCAL_DATA -u DECKRD_LOCAL_TEMP -u SESSION_FILE \
+      PROJECT_ROOT="$2" PATH="${_stub_dir}:${PATH}" \
+      bash "${SUBCOMMANDS_DIR}/generate-doc.sh" @requirements "test" \
+      --output "$_OUTPUT_RELATIVE_PATH" </dev/null)
+}
+
+# _expect_written_message - build the stderr line naming the output written under the sandbox project
+#
+# @stdout expected "Output written to:" line
+_expect_written_message() {
+  printf '%s' "Output written to: ${DECKRD_TMPDIR}/proj/docs/.deckrd/deckrd/subcommands/${_OUTPUT_RELATIVE_PATH}"
+}
+
 # _count_files_named - count files with the given name under $DECKRD_DOCS_DIR
 #
 # Checking a fixed output path directly with -f would make the test pass
@@ -458,6 +488,24 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
       It "Then: [Edge] T-SUB-MAINF-17: session lang is an empty string -> default LANG: system"
         When call _captured_lang_lines "$_EMPTY_LANG_SESSION_JSON"
         The output should equal 'LANG: system'
+      End
+    End
+  End
+
+  Describe "Given: a subprocess run with a relative PROJECT_ROOT"
+    Describe "When: normal case"
+      It "Then: [Normal] T-SUB-MAINF-24: PROJECT_ROOT=proj from the parent directory -> writes under proj/docs/.deckrd once"
+        When call _run_generate_doc_with_relative_root . proj
+        The status should equal 0
+        The stderr should equal "$(_expect_written_message)"
+      End
+    End
+
+    Describe "When: edge case"
+      It "Then: [Edge] T-SUB-MAINF-25: PROJECT_ROOT=. -> writes under the absolute project docs directory"
+        When call _run_generate_doc_with_relative_root proj .
+        The status should equal 0
+        The stderr should equal "$(_expect_written_message)"
       End
     End
   End
