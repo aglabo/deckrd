@@ -12,6 +12,7 @@ Each task corresponds to a single unit test case (`it()` block) in a BDD-style t
 
 ```bash
 /deckrd tasks           # Generate tasks.md
+/deckrd tasks --force   # Regenerate an existing tasks.md and start bdd-coder over
 ```
 
 ## Preconditions
@@ -19,6 +20,30 @@ Each task corresponds to a single unit test case (`it()` block) in a BDD-style t
 - Session must exist with active module
 - `spec` must be completed for active module
 - `specifications.md` must exist
+
+## Regeneration (`--force`)
+
+A change of the tasks means that a new specification was found.
+This happens, for example, while coding.
+So `tasks.md` is regenerated as a whole. It is never merged or split in place.
+Update the specifications and the implementation document first.
+
+When `tasks.md` already exists:
+
+- Without `--force`, stop before Phase 0. Tell the user that `/deckrd tasks --force` regenerates it, and what is lost.
+  Never add `--force` on your own.
+- With `--force`, the whole file is overwritten.
+  Checked Cases, Task Summary status, gap Targets and Task IDs are lost.
+
+After the new file is written, the script also discards the bdd-coder progress of the active module:
+
+| Discarded                                                     | Kept                                      |
+| ------------------------------------------------------------- | ----------------------------------------- |
+| `<temp_dir>/tasklist/<ns>/<module>/T-*.tasklist.md`           | `N-*` files (natural-language requests)   |
+| `<temp_dir>/checklist/<ns>/<module>/T-*.checklist.md`         | Other modules and subdirectories          |
+| `bdd_coder` of `session.json`, when it points at one of these | A `bdd_coder` entry that points elsewhere |
+
+bdd-coder then starts from the beginning. Commit `tasks.md` before you regenerate it if you want to compare.
 
 ---
 
@@ -205,6 +230,8 @@ Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @tasks --lang <DOC_LANG> --output "tasks/tasks.md"
 ```
 
+Add `--force` only when the user gave it ([Regeneration](#regeneration---force)).
+
 ---
 
 ## Verification Gate (REQUIRED before Session Update)
@@ -316,7 +343,7 @@ Do not delete or recreate the file before the run.
 Report the task list path and `STATUS` of each Target to the user.
 
 When `NEEDS_SPLIT` is present, also report it.
-Tell the user to split the Case in `tasks.md` via `/deckrd tasks`.
+Tell the user to fix the specifications and regenerate `tasks.md` with `/deckrd tasks --force`.
 
 ### Failure Statuses
 
