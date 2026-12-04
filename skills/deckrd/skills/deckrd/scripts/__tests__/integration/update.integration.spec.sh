@@ -242,6 +242,29 @@ _mtime_of() {
   stat -c %Y "$1"
 }
 
+# Helper: place an undeployed docs rule source
+make_undeployed_rule() {
+  mkdir -p "${INITS_DIR}/docs/rules"
+  printf '%s
+' rule >"${INITS_DIR}/docs/rules/a.md"
+}
+
+# Helper: place a user-edited rules/.gitignore older than its differing source, at the fixed rules directory
+make_edited_fixed_rules_gitignore() {
+  mkdir -p "${INITS_DIR}/docs/rules" "${PROJECT_ROOT}/docs/.deckrd/rules"
+  printf '%s
+' upstream >"${INITS_DIR}/docs/rules/.gitignore.org"
+  printf '%s
+' user-edit >"${PROJECT_ROOT}/docs/.deckrd/rules/.gitignore"
+  touch -d "$NEW_MTIME" "${INITS_DIR}/docs/rules/.gitignore.org"
+  touch -d "$OLD_MTIME" "${PROJECT_ROOT}/docs/.deckrd/rules/.gitignore"
+}
+
+# Helper: run update.sh --update with DECKRD_DOCS pointing at another directory in the project
+run_update_other_docs() {
+  env DECKRD_DOCS=documents/deckrd bash "$SCRIPT" --update
+}
+
 # ============================================================================
 # update.sh: list outdated assets
 # ============================================================================
@@ -1116,4 +1139,28 @@ Describe "T-CLI-UPDA: update.sh --update: apply outdated assets"
     End
   End
 
+  Describe "Given: an undeployed rule and DECKRD_DOCS pointing at another directory"
+    Before "setup_update_env" "make_undeployed_rule"
+    After "teardown_update_env"
+
+    It "[Edge] T-CLI-UPDA-33: Should: exit 0 and copy the rule under docs/.deckrd/rules only"
+      When call run_update_other_docs
+      The status should equal 0
+      The output should equal "Updated: [docs] rules/a.md"
+      The contents of file "${PROJECT_ROOT}/docs/.deckrd/rules/a.md" should equal "rule"
+      The path "${PROJECT_ROOT}/documents/deckrd/rules" should not be exist
+    End
+  End
+
+  Describe "Given: an edited rules/.gitignore and DECKRD_DOCS pointing at another directory"
+    Before "setup_update_env" "make_edited_fixed_rules_gitignore"
+    After "teardown_update_env"
+
+    It "[Edge] T-CLI-UPDA-34: Should: exit 0, keep the edited rules/.gitignore, and not list it"
+      When call run_update_other_docs
+      The status should equal 0
+      The output should equal "Assets are up to date."
+      The contents of file "${PROJECT_ROOT}/docs/.deckrd/rules/.gitignore" should equal "user-edit"
+    End
+  End
 End
