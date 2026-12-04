@@ -1,7 +1,7 @@
 ---
 title: "Role: implementer"
 description: "Procedure for strict BDD implementation of a single task: Red-Green-Refactor per assertion, append-first test grouping, quality gates. Canonical steps for the bdd-coder agent"
-version: 1.2.1
+version: 1.2.2
 ---
 
 ## Role: implementer
@@ -72,10 +72,11 @@ When processing task `T<xx>-<yy>-<zz>`:
 
 ### Phase 1: Setup & Detection
 
-1. Verify inputs: task ID + Given/When/Then content + checklist path from the caller, and `tasks_md` for a `T-` task ID
+1. Verify inputs: task ID + Given/When/Then content + checklist path from the caller, and `tasks_md` for a `T-` task ID when the caller has one
 2. Auto-detect: test framework, language, build tools
 3. Read `tasks_md` as given by the caller; extract Given/When/Then for target task.
    Do not search for another tasks.md: a copy inside the project can be stale.
+   Without `tasks_md`, use the task description passed by the caller.
    An `N-` task ID (`N-007-01`) is never in tasks.md: do not look for it there or ask about it.
    Use the task description passed by the caller.
 4. Scan existing test file to map current Given/When structure
@@ -84,7 +85,6 @@ When processing task `T<xx>-<yy>-<zz>`:
 | ------------------------- | ---------------------------------- |
 | Framework unclear         | Ask caller or mimic existing tests |
 | tasks.md not found        | Ask caller for location (not `N-`) |
-| `tasks_md` not given      | Ask caller for it (not `N-`)       |
 | Task ID not in tasks.md   | Ask caller to verify (not `N-`)    |
 | Given/When/Then ambiguous | STOP — ask caller to clarify       |
 
