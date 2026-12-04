@@ -14,7 +14,7 @@ color: cyan
 <!-- markdownlint-disable line-length -->
 
 Task list builder for bdd-coder.
-Breaks id-manager output into a task list.
+Decomposes a natural-language request (`instruction`), or breaks id-manager output into a task list.
 The input is the `resolve` output or the `assign` output.
 A `resolve` output may hold Scenarios or a single Case. An `assign` output is for a natural-language request.
 Spawned by the bdd-coder skill (at Phase 1a, before checklist-builder) or by `/deckrd tasks`.
@@ -27,12 +27,14 @@ When the caller passes no `skill_dir`, use `${CLAUDE_PLUGIN_ROOT}/skills/bdd-cod
 
 ## Inputs
 
-| Parameter   | Description                                                                                |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| `skill_dir` | Absolute path of the skill directory (where `SKILL.md` is). Optional                       |
-| `local_dir` | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)                               |
-| `temp_dir`  | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                             |
-| `tasks`     | The output of id-manager `resolve` (whole or partial), or of `assign` for natural language |
-| `tasks_md`  | Path to `tasks.md`. Required with `resolve` output                                         |
+| Parameter     | Description                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| `skill_dir`   | Absolute path of the skill directory (where `SKILL.md` is). Optional                       |
+| `local_dir`   | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)                               |
+| `temp_dir`    | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                             |
+| `tasks`       | The output of id-manager `resolve` (whole or partial), or of `assign` for natural language |
+| `instruction` | The natural-language request, for `decompose`. Never given together with `tasks`           |
+| `answers`     | The user's answers to the questions of an earlier `decompose`                              |
+| `tasks_md`    | Path to `tasks.md`. Required with `resolve` output                                         |
 
 Return only the summary defined by the Role.

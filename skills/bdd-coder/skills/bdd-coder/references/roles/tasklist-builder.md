@@ -1,7 +1,7 @@
 ---
 title: "Role: tasklist-builder"
 description: "Procedure for breaking the id-manager `resolve` output, or its `assign` output for a natural-language request, into a task list, one item per checklist. Canonical steps for the tasklist-builder agent"
-version: 2.4.2
+version: 2.5.0
 ---
 
 ## Role: tasklist-builder
@@ -44,21 +44,24 @@ The module subdirectory is the scope, so `T-01` of one module never meets `T-01`
 
 ## Responsibility
 
-Break the input into a task list where **each item is one task, and one item makes one checklist**.
+This Role has two operations. With `instruction`, it only [decomposes](#operation-decompose) a natural-language request.
+With `tasks`, it breaks the input into a task list where **each item is one task, and one item makes one checklist**.
 Each item carries a `Handoff`: the exact input that the caller passes to checklist-builder.
 
-The Role does **not**: build checklists, choose which item to run, write code, run tests, edit `tasks.md`, or register anything in `<local_dir>/session.json`. The caller does the first three: it is the only writer of the `bdd_coder` session entry.
+The Role does **not**: ask the user, spawn other agents, build checklists, choose which item to run, write code, run tests, edit `tasks.md`, or register anything in `<local_dir>/session.json`. The caller does the first three: it is the only writer of the `bdd_coder` session entry.
 
 ## Inputs
 
-| Parameter   | Description                                                                                |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| `skill_dir` | Absolute path of the skill directory (where `SKILL.md` is)                                 |
-| `local_dir` | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)                               |
-| `temp_dir`  | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                             |
-| `tasks`     | The output of id-manager `resolve` (whole or partial), or of `assign` for natural language |
-| `tasks_md`  | Path to `tasks.md`. Required with `resolve` output                                         |
-| `tasklist`  | An old natural-language task list to migrate ([Step 3a](#step-3a-migrate-an-old-list))     |
+| Parameter     | Description                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| `skill_dir`   | Absolute path of the skill directory (where `SKILL.md` is)                                 |
+| `local_dir`   | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)                               |
+| `temp_dir`    | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                             |
+| `tasks`       | The output of id-manager `resolve` (whole or partial), or of `assign` for natural language |
+| `instruction` | The natural-language request, for `decompose`. Never given together with `tasks`           |
+| `answers`     | The user's answers to the questions of an earlier `decompose`                              |
+| `tasks_md`    | Path to `tasks.md`. Required with `resolve` output                                         |
+| `tasklist`    | An old natural-language task list to migrate ([Step 3a](#step-3a-migrate-an-old-list))     |
 
 The `resolve` output is defined in [id-manager.md](id-manager.md#operation-resolve):
 
@@ -94,6 +97,60 @@ If any of these raw forms reaches this Role as `tasks`, return `status: invalid-
 This Role accepts a whole or a partial `resolve` output, and tells them apart by the `SCOPE:` line.
 With a partial output, a new task list holds only the tasks it lists, and [Step 2a](#step-2a-reconcile-an-existing-task-list) keeps the omitted items.
 A Case ID input has its own task list, `<Case ID>.tasklist.md`: a Case item never goes into the Target list `T-XX.tasklist.md`.
+
+## Operation: decompose
+
+Run this instead of the [Procedure](#procedure) when `instruction` is given. It writes no file and assigns no ID.
+With both `instruction` and `tasks`, return `status: invalid-input`.
+
+1. Read the code that the request touches, so that the Scenarios fit what exists.
+2. If the request, with `answers`, does not decide a behavior or an expected outcome, return only the questions:
+
+   ```text
+   STATUS: questions
+   QUESTION: <question>
+   ```
+
+3. Split the request into Targets and their Scenarios, as many of each as it needs.
+   Give each Target Scenarios of all three categories, and start each title with its label:
+
+   | Label            | Category | Covers                                |
+   | ---------------- | -------- | ------------------------------------- |
+   | `[正常]`         | Normal   | Valid input, the expected behavior    |
+   | `[異常]`         | Error    | Invalid input and error states        |
+   | `[エッジケース]` | Edge     | Boundary values, empty or large input |
+
+   - Make at least one Scenario per category, and one per distinct behavior when a category has several.
+   - Derive the Error and Edge Scenarios even when the request names only the normal behavior. Do not ask first.
+   - End the title of a Scenario that the request does not name with a space and `(derived)`.
+   - Omit a category only when it cannot apply to the Target, and report it as an `OMITTED:` line.
+   - An Error or Edge Scenario depends on the Normal Scenario that creates the code it tests.
+
+4. Write one `Handoff` per Scenario. It is all that checklist-builder sees of the request, so it stands alone:
+   - Write it for its own Scenario only. Do not mention the content of other Scenarios.
+   - Include every behavior and constraint of the request that applies to the Scenario.
+     Repeat a shared constraint (such as "never throws") in every `Handoff` that it applies to.
+   - Do not refer to another `Handoff` or item (such as "as above" or "same as `parseConfig`").
+5. Check the 100% rule: every Target, behavior, and constraint of the request,
+   including the answers and the derived Scenarios,
+   is in at least one `Handoff`, and no two Scenarios cover the same behavior.
+6. Optionally, when there are several Targets or you doubt the coverage, ask for a second opinion with
+   `codex exec --sandbox read-only`, giving it only the request and the hierarchy.
+   Apply only the findings that the request or the code supports. If `codex` is not available, go on without it.
+7. Return the omitted categories, then the hierarchy in the form of
+   [the phase file](../phases/tasklist-checklist.md#natural-language-input):
+
+   ```text
+   STATUS: decomposed
+   OMITTED: <Target> [<category>] <reason>      # omit when none
+   - Target: <name>
+     - Scenario: <title>
+       - Handoff:
+
+         > <instruction>
+
+       - Depends-on: <title of another Scenario, or ->
+   ```
 
 ## Procedure
 
@@ -299,6 +356,7 @@ DETAIL: <what was wrong with the input>
 
 ## Constraints
 
+- `decompose` writes nothing.
 - Write only to a directory from [Where task lists live](#where-task-lists-live), or to the given `tasklist`. Never read `tasks.md` to resolve tasks. Never edit `tasks.md` or `session.json`.
 - Never write code or run tests.
 - One task list per invocation.
