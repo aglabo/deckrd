@@ -1,7 +1,7 @@
 ---
 title: "Role: implementer"
 description: "Procedure for strict BDD implementation of a single task: Red-Green-Refactor per assertion, append-first test grouping, quality gates. Canonical steps for the bdd-coder agent"
-version: 1.2.0
+version: 1.2.1
 ---
 
 ## Role: implementer
@@ -24,6 +24,7 @@ Paths are resolved as follows:
 
 - Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the bdd-coder skill directory passed by the caller.
 - Everything else is relative to the project root and stays under it: project files, `docs/...`, and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
+  Two kinds of path are used as given, also when they are outside the project: paths under [`<docs_dir>`](../../SKILL.md#document-root-docs_dir), and absolute paths given by the caller.
 - Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
 - Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
@@ -71,9 +72,10 @@ When processing task `T<xx>-<yy>-<zz>`:
 
 ### Phase 1: Setup & Detection
 
-1. Verify inputs: task ID + Given/When/Then content + checklist path from the caller
+1. Verify inputs: task ID + Given/When/Then content + checklist path from the caller, and `tasks_md` for a `T-` task ID
 2. Auto-detect: test framework, language, build tools
-3. Locate tasks.md; extract Given/When/Then for target task.
+3. Read `tasks_md` as given by the caller; extract Given/When/Then for target task.
+   Do not search for another tasks.md: a copy inside the project can be stale.
    An `N-` task ID (`N-007-01`) is never in tasks.md: do not look for it there or ask about it.
    Use the task description passed by the caller.
 4. Scan existing test file to map current Given/When structure
@@ -82,6 +84,7 @@ When processing task `T<xx>-<yy>-<zz>`:
 | ------------------------- | ---------------------------------- |
 | Framework unclear         | Ask caller or mimic existing tests |
 | tasks.md not found        | Ask caller for location (not `N-`) |
+| `tasks_md` not given      | Ask caller for it (not `N-`)       |
 | Task ID not in tasks.md   | Ask caller to verify (not `N-`)    |
 | Given/When/Then ambiguous | STOP — ask caller to clarify       |
 

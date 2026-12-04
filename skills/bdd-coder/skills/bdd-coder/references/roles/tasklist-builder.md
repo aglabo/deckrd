@@ -1,7 +1,7 @@
 ---
 title: "Role: tasklist-builder"
 description: "Procedure for breaking the id-manager `resolve` output, or its `assign` output for a natural-language request, into a task list, one item per checklist. Canonical steps for the tasklist-builder agent"
-version: 2.4.1
+version: 2.4.2
 ---
 
 ## Role: tasklist-builder
@@ -21,6 +21,7 @@ Paths are resolved as follows:
 
 - Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the bdd-coder skill directory passed by the caller.
 - Everything else is relative to the project root and stays under it: project files, `docs/...`, and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
+  Two kinds of path are used as given, also when they are outside the project: paths under [`<docs_dir>`](../../SKILL.md#document-root-docs_dir), and absolute paths given by the caller.
 - Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
 - Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
