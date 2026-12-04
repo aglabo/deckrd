@@ -67,6 +67,7 @@ Split only when one of these holds:
 | `local_dir`      | `DECKRD_LOCAL_DATA` (absolute path)                                                  |
 | `temp_dir`       | The temporary directory defined in `SKILL.md` (absolute path)                        |
 | `task_id`        | Task ID of the checklist, e.g. `T-01`, `T-01-02`, or `N-007-01`                      |
+| `tasks_md`       | `T-` task ID only: the `tasks_md` of the run, as in Phase 1a                         |
 | `checklist_path` | The Target checklist, or CHECKLIST PATH when it holds one Target                     |
 | `env_profile`    | `<temp_dir>/deckrd-work/env-profile.md` (holds the quality gate commands of Phase 0) |
 | Task description | Full Given/When/Then of the Target's Cases from the checklist                        |
