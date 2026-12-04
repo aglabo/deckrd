@@ -6,7 +6,7 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 #
-# @version 0.1.2
+# @version 0.1.3
 # USAGE: source this file after bootstrap.lib.sh, do NOT execute directly.
 #   bootstrap.lib.sh provides DECKRD_LIB_DIR and resolve_deckrd_docs_dir.
 #   . "$(dirname "${BASH_SOURCE[0]}")/libs/config.lib.sh"
@@ -31,6 +31,7 @@ lang|system
 doc_type|
 prompt_mode|0
 verbose|0
+force|0
 review_phase|
 output_file|
 deckrd_base|
