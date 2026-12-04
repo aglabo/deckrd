@@ -53,6 +53,16 @@ Then split it into this hierarchy of Targets and their Scenarios, without IDs:
     - Depends-on: <title of another Scenario, or ->
 ```
 
+A `Handoff` is all that checklist-builder sees of the request, so write each one to stand alone:
+
+- Write it for its own Scenario only. Do not mention the content of other Scenarios.
+- Include every behavior and constraint of the request that applies to the Scenario.
+  Repeat a shared constraint (such as "never throws") in every `Handoff` that it applies to.
+- Do not refer to another `Handoff` or item (such as "as above" or "same as `parseConfig`").
+
+Before step 1, check the 100% rule: every Target, behavior, and constraint of the request,
+including the user's answers, is in at least one `Handoff`, and no two Scenarios cover the same behavior.
+
 The steps are the same, with these values:
 
 1. id-manager: `operation: assign`, and `tasks` (the hierarchy). No `input`, no `tasks_md`.
