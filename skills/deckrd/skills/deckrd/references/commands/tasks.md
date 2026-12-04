@@ -30,7 +30,7 @@ Update the specifications and the implementation document first.
 
 When `tasks.md` already exists:
 
-- Without `--force`, stop before Phase 0. Tell the user that `/deckrd tasks --force` regenerates it, and what is lost.
+- Without `--force`, stop before Phase 0 starts. Tell the user that `/deckrd tasks --force` regenerates it, and what is lost.
   Never add `--force` on your own.
 - With `--force`, the whole file is overwritten.
   Checked Cases, Task Summary status, gap Targets and Task IDs are lost.
