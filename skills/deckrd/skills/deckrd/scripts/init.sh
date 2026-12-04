@@ -12,7 +12,9 @@
 # @description
 #   1. Bootstrap: create .local/deckrd/temp/ and .local/deckrd/workspaces/, then copy
 #      recursively claude-rules to .claude/rules/claude-rules/, the rules index to
-#      .claude/rules/deckrd-rules/, docs templates (incl. rules/) to docs/.deckrd/, and
+#      .claude/rules/deckrd-rules/, docs templates to the docs directory (DECKRD_DOCS /
+#      DECKRD_DOCS_DIR, default docs/.deckrd/) except rules/, which always goes to
+#      docs/.deckrd/rules/, and
 #      local-deckrd (incl. workspaces/README.md) to .local/deckrd/. Only missing
 #      files are copied; existing files (outdated ones and user edits included) are never
 #      overwritten. With --force, every asset is overwritten, .gitignore files and user edits
@@ -187,13 +189,14 @@ make_directories() {
 # @arg $1 string Label shown in the progress messages (e.g. `docs`)
 # @arg $2 string Source dir
 # @arg $3 string Destination dir
+# @arg $4 string Glob of source relative paths to leave out (ASSET_EXCLUDE), optional
 # @exitcode 0 Assets installed, or src does not exist
 # @exitcode 1 dest could not be created or an asset could not be copied
 # @stderr `  [init/<label>] copied: <rel>` per copied file (kept files are not reported), then
 #   `  [init/<label>] done: N copied`
 # @stderr Error message naming the directory or file that failed
 install_assets() {
-  local label="$1" src="$2" dest="$3"
+  local label="$1" src="$2" dest="$3" exclude="${4:-}"
   local out rel copied=0
   local -a mode_opt=(--missing-only)
   if [[ ! -d $src ]]; then
@@ -202,7 +205,7 @@ install_assets() {
     return 0
   fi
   [[ ${OPTIONS[force]:-false} == true ]] && mode_opt=(--force)
-  out=$(copy_assets "${mode_opt[@]}" "$src" "$dest" "${ASSET_KEEP_PATTERNS[@]}") || return 1
+  out=$(ASSET_EXCLUDE="$exclude" copy_assets "${mode_opt[@]}" "$src" "$dest" "${ASSET_KEEP_PATTERNS[@]}") || return 1
   while IFS= read -r rel; do
     [[ -n $rel ]] || continue
     echo "  [init/${label}] copied: ${rel}" >&2
@@ -214,7 +217,7 @@ install_assets() {
 ##
 # @description Initialize all project directories and install assets
 # @description Order: DECKRD_LOCAL_TEMP and DECKRD_LOCAL_WORKSPACES (directories only), then each
-#   ASSET_TARGETS entry (`<label>|<src>|<dest>`, set by init_asset_dirs) copied recursively with
+#   ASSET_TARGETS entry (`<label>|<src>|<dest>[|<exclude>]`, set by init_asset_dirs) copied recursively with
 #   install_assets (copy_assets + ASSET_KEEP_PATTERNS), then the BASE_SUBDIRS under DECKRD_DOCS_DIR
 # @description On re-run, only missing files are copied; an existing file is never overwritten,
 #   even when it is older than and differs from its source (refresh it with `update --update`);
@@ -228,12 +231,12 @@ install_assets() {
 # @stderr Progress messages
 # @stderr Error message naming the directory or file that failed
 init_directories() {
-  local entry label src dest
+  local entry label src dest exclude
   echo "Init: creating directories and installing assets..." >&2
   make_directories "$DECKRD_LOCAL_TEMP" "$DECKRD_LOCAL_WORKSPACES" || return 1
   for entry in "${ASSET_TARGETS[@]}"; do
-    IFS='|' read -r label src dest <<< "$entry"
-    install_assets "$label" "$src" "$dest" || return 1
+    IFS='|' read -r label src dest exclude <<< "$entry"
+    install_assets "$label" "$src" "$dest" "$exclude" || return 1
   done
   make_directories "${BASE_SUBDIRS[@]/#/${DECKRD_DOCS_DIR}/}" || return 1
   echo "Init complete." >&2

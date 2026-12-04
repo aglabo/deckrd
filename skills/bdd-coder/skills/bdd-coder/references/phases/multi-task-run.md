@@ -32,6 +32,15 @@ Quote `T01-*` in a shell so that it is not expanded as a glob.
 
 ## Run the queue
 
+On `--resume`, read the task list first. If an item from `queue[index]` on has no `Checklist` field,
+the list has the old format: reconcile it before you run any item.
+
+1. Run [Phase 1a](tasklist-checklist.md#phase-1a-tasklist-build) as for
+   [`--tasklist`](tasklist-checklist.md#--tasklist) with `source: tasks`, including its
+   [path check](tasklist-checklist.md#derived-list-path).
+2. Do not select items again: keep `queue`, `index`, and `checklist` of the session entry as they are.
+3. If an item from `queue[index]` on is now `needs-split` or `removed`, report it and end the session (Phase 6).
+
 - Phase 0 runs once. For each item, run Phase 1b to Phase 5 as a full pass, with that item's `Handoff` only.
   The exception is `--resume`: see the stop rule below.
   Quality gate, code review, and write-backs belong to the item.

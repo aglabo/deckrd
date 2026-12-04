@@ -53,6 +53,31 @@ Then split it into this hierarchy of Targets and their Scenarios, without IDs:
     - Depends-on: <title of another Scenario, or ->
 ```
 
+Give each Target Scenarios of all three categories, and start each title with its label:
+
+| Label            | Category | Covers                                |
+| ---------------- | -------- | ------------------------------------- |
+| `[正常]`         | Normal   | Valid input, the expected behavior    |
+| `[異常]`         | Error    | Invalid input and error states        |
+| `[エッジケース]` | Edge     | Boundary values, empty or large input |
+
+- Make at least one Scenario per category, and one per distinct behavior when a category has several.
+- Derive the Error and Edge Scenarios even when the request names only the normal behavior.
+  Ask the user when the expected outcome of one is unclear.
+- Omit a category only when it cannot apply to the Target, and tell the user why.
+- An Error or Edge Scenario depends on the Normal Scenario that creates the code it tests.
+
+A `Handoff` is all that checklist-builder sees of the request, so write each one to stand alone:
+
+- Write it for its own Scenario only. Do not mention the content of other Scenarios.
+- Include every behavior and constraint of the request that applies to the Scenario.
+  Repeat a shared constraint (such as "never throws") in every `Handoff` that it applies to.
+- Do not refer to another `Handoff` or item (such as "as above" or "same as `parseConfig`").
+
+Before step 1, check the 100% rule: every Target, behavior, and constraint of the request,
+including the user's answers and the derived Scenarios,
+is in at least one `Handoff`, and no two Scenarios cover the same behavior.
+
 The steps are the same, with these values:
 
 1. id-manager: `operation: assign`, and `tasks` (the hierarchy). No `input`, no `tasks_md`.
@@ -105,11 +130,24 @@ The `source` field of the task list frontmatter decides the route:
   except to [migrate an old list](#migrating-an-old-natural-language-list) first.
 - `source: tasks`: run the three steps above. `input` is the `task_id` of the frontmatter,
   and `tasks_md` is the `tasks_md` of the frontmatter. tasklist-builder reconciles the existing list.
+  [Check the path](#derived-list-path) before you spawn either Role.
 
 In both routes, take the `--item L-02` item, or the first `pending` item without `--item`.
 If that `--item` is not `pending`, or no item is `pending`, report it and end the session (Phase 6).
 The exception is the recorded `done` item of a single-task [`--resume`](../session-resume.md#resume).
 Then keep the path as **TASKLIST PATH**, write the session entry, and pass the item's `Handoff` as above.
+
+### Derived list path
+
+For `source: tasks`, tasklist-builder does not take the given path: it writes the list at the path that it derives,
+`<temp_dir>/tasklist/<ns>/<module>/<task_id>.tasklist.md`. `task_id` is that of the list frontmatter,
+and `<ns>/<module>` is the `module` of the `tasks_md` frontmatter.
+
+If the given file is not this file (such as a renamed or copied list), or the `module` of the list differs,
+report both paths and end the session (Phase 6). Spawn no Role and change no file:
+the `L-` IDs of another list can name other tasks.
+
+After tasklist-builder returns, the returned path must be the given file. Otherwise end the session the same way.
 
 ### Migrating an old natural-language list
 
@@ -172,7 +210,8 @@ With no `GAPS:` line, do not spawn id-manager: go on to the next Phase.
 A `NO-OWNER:` line is a spec gap with no Target in `tasks.md`. Never pass it to `add-gaps`:
 report it to the user, and repeat it in the final report.
 For a natural-language item, do not spawn it either, since there is no `tasks.md` to add to:
-keep the `GAPS:` lines in the report to the user. Their Cases are already in the checklist.
+keep the `GAPS:` lines in the report to the user. They are outside the `Handoff` of the item,
+so the checklist has no Case for them.
 
 For a Task ID input, a gap (spec or category) is not in the current checklist, so this run does not implement it.
 Never add it to the checklist: it only goes to `tasks.md`, to be implemented later.

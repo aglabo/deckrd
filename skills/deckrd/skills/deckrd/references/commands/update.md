@@ -37,10 +37,14 @@ A file in a subdirectory is reported by its relative path, e.g. `[docs] rules/a.
 | -------------------- | ------------------------ | ----------------------------- |
 | `claude-rules`       | `claude-rules/`          | `.claude/rules/claude-rules/` |
 | `deckrd-rules-index` | `deckrd-rules-index/`    | `.claude/rules/deckrd-rules/` |
-| `docs`               | `docs/` (incl. `rules/`) | `docs/.deckrd/`               |
+| `docs`               | `docs/` (not `rules/`)   | docs directory (see below)    |
+| `docs`               | `docs/rules/`            | `docs/.deckrd/rules/`         |
 | `local-deckrd`       | `local-deckrd/`          | `.local/deckrd/`              |
 
 `local-deckrd/` includes `workspaces/README.md`.
+
+The docs directory is `DECKRD_DOCS` or `DECKRD_DOCS_DIR` (default `docs/.deckrd/`).
+The rules always go to `docs/.deckrd/rules/` under the project root.
 
 ## Detection Rule
 

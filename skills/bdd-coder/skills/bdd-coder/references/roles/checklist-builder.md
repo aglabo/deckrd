@@ -1,7 +1,7 @@
 ---
 title: "Role: checklist-builder"
 description: "Procedure for translating a natural-language request or a Task ID into a BDD implementation checklist. Canonical steps for the checklist-builder agent"
-version: 1.4.2
+version: 1.5.2
 ---
 
 ## Role: checklist-builder
@@ -20,6 +20,7 @@ Paths are resolved as follows:
 
 - Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the bdd-coder skill directory passed by the caller.
 - Everything else is relative to the project root and stays under it: project files, `docs/...`, and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
+  Two kinds of path are used as given, also when they are outside the project: paths under [`<docs_dir>`](../../SKILL.md#document-root-docs_dir), and absolute paths given by the caller.
 - Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
 - Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
 
@@ -73,6 +74,9 @@ Phase 3.6 adds no Case to it.
 
 **If input is a natural-language instruction:**
 
+The instruction is the `Handoff` of one Scenario: other items of the same request implement the rest.
+The checklist covers only what the instruction asks for. Phase 3.5 and 3.6 add no Case beyond it.
+
 1. Read the instruction carefully.
 2. Identify:
    - Target: function, class, or module to implement
@@ -121,7 +125,7 @@ Fill in all `{{...}}` placeholders based on the analyzed request:
 
 Guidelines:
 
-- Generate as many Scenarios and Cases as needed to cover the request fully.
+- Generate as many Scenarios and Cases as needed to cover the request fully, and none beyond it.
 - Each Case must have a concrete input/expected pair — no abstract placeholders in the output.
 - Follow the Task ID hierarchy: `T-<Target>-<Scenario>-<Case>`.
 - Append `-TF` items after every Scenario group; append `-CF` after all Scenarios.
@@ -191,15 +195,16 @@ After building the checklist draft, cross-check it against the specification to 
 
    - Match by: input value, boundary condition, or rule ID (e.g. R-003)
    - Task ID input: if a spec case has NO matching Case in `tasks_md` → it is a **gap**
-   - Natural-language input: if a spec case has NO matching checklist item → it is a **gap**
+   - Natural-language input: if a spec case has NO matching checklist item → it is a **gap**.
+     When the instruction asks for that case, it is not a gap: add it to the draft as a Case.
 
 4. Handle each gap by the input type:
 
-   - Task ID input (Scenario ID or Case ID): add no Case to the checklist. The gap is implemented later,
+   - Every input: add no Case to the checklist for a gap.
+   - Task ID input (Scenario ID or Case ID): the gap is implemented later,
      after the `add-gaps` operation of [id-manager.md](id-manager.md#operation-add-gaps) has added it to `tasks.md`.
      Phase 3.6 does not add it back as a Case either.
-   - Natural-language input: there is no `tasks.md`, so add a Case to the appropriate Scenario group of the draft,
-     with the next available Case ID (e.g. if T-01-04-01 exists, add T-01-04-02).
+   - Natural-language input: there is no `tasks.md`, so the gap is only reported to the user.
 
    For every gap, take concrete Input / Expected values from the spec.
    Record them for the `GAPS:` lines of the Output Summary, with the origin ID and category.
@@ -245,7 +250,7 @@ After building the checklist draft, cross-check it against the specification to 
 
    欠けたカテゴリの扱いは入力の種類で変わる。いずれも具体的な Input / Expected を持たせる (抽象プレースホルダー禁止) 。
 
-   - 自然言語入力: チェックリストに Case を追加する。新しい Case ID は対象 Scenario 内の次の空き番号を割り当てる。
+   - 自然言語入力: 指示が求める振る舞いの Case が欠けていれば、チェックリストに追加する。新しい Case ID は対象 Scenario 内の次の空き番号を割り当てる。他のカテゴリはタスクリストの別項目が担当するため、不足として数えず、`GAPS:` 行にもしない。
    - Scenario ID 入力: チェックリストには追加しない。仕様の gap と同じく `GAPS:` 行にする (origin は Target ID) 。
 
    Scenario ID 入力の件数は、チェックリストではなく `tasks_md` で、入力の Target 全体について数える。
@@ -264,12 +269,12 @@ After building the checklist draft, cross-check it against the specification to 
    - 自然言語の指示から作った Case が 2 行以上 → 入力ごとに Case を分け、次の空き Case ID を振る
    - Task ID 入力の Case が 2 行以上 → 黙って展開しない。チェックリストを書かずに停止し、`BLOCKED` を報告する
 
-   必須カテゴリの確認が上の規則で済み (自然言語入力は全カテゴリが揃い、Scenario ID 入力は不足を `GAPS:` 行に記録済み) 、重複がなく、全 Case の入力表が 1 行なら Phase 4 に進む。
+   必須カテゴリの確認が上の規則で済み (自然言語入力は指示の範囲内の Case が揃い、Scenario ID 入力は不足を `GAPS:` 行に記録済み) 、重複がなく、全 Case の入力表が 1 行なら Phase 4 に進む。
 
 ### Phase 4: Write Checklist
 
 1. Create the parent directory of `checklist_path` if it does not exist.
-2. Write the filled checklist (for a natural-language input, including the cases added in Phase 3.5 and 3.6) to exactly `checklist_path`.
+2. Write the filled checklist (including the cases of the instruction added in Phase 3.5 and 3.6) to exactly `checklist_path`.
    Overwrite the file if it exists. Keep the empty `## Progress` section of the template as is.
 3. Report the checklist path to the caller.
 

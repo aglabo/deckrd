@@ -132,12 +132,15 @@ A missing source directory is reported as `source not found, skipping` and is no
    This asset dir intentionally carries no `.gitignore.org`, unlike
    `docs/rules/`: the index is meant to be tracked by the target project.
 
-3. **docs templates and deckrd-rules (bodies)** → `docs/.deckrd/`
+3. **docs templates and deckrd-rules (bodies)** → docs directory and `docs/.deckrd/rules/`
 
-   The rule bodies live in `docs/rules/` and land in `docs/.deckrd/rules/`.
+   The rule bodies live in `docs/rules/` and always land in `docs/.deckrd/rules/`.
+   The other docs assets go to the docs directory.
+   Set it with `DECKRD_DOCS` or `DECKRD_DOCS_DIR`; the default is `docs/.deckrd/`.
 
    ```bash
-   assets/inits/docs/**  →  docs/.deckrd/  (recursive, missing only)
+   assets/inits/docs/** (except rules/)  →  docs directory       (recursive, missing only)
+   assets/inits/docs/rules/**            →  docs/.deckrd/rules/  (recursive, missing only)
    ```
 
 4. **local data and workspaces README** → `.local/deckrd/`

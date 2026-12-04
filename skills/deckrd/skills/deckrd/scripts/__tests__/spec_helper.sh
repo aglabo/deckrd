@@ -40,7 +40,11 @@ unset_sandbox_local_dirs() {
 
 # Helper: create an isolated temp directory and set DECKRD_TMPDIR / DECKRD_DOCS_DIR / DECKRD_LOCAL /
 #         DECKRD_LOCAL_DATA / DECKRD_LOCAL_TEMP / DECKRD_LOCAL_WORKSPACES /
-#         CLAUDE_RULES_DIR / CLAUDE_RULES_INDEX_DIR
+#         CLAUDE_RULES_DIR / CLAUDE_RULES_INDEX_DIR / PROJECT_ROOT
+#
+# PROJECT_ROOT points at the temp directory so that destinations derived only from it
+# (the fixed docs/.deckrd/rules) never reach the repository, whose rules/ is a symlink
+# into the asset source.
 #
 # Override every DECKRD_LOCAL_* exported by bootstrap.lib.sh.
 # Missing one lets scripts reading that variable write into the real repository.
@@ -49,6 +53,8 @@ unset_sandbox_local_dirs() {
 # Once finalized, readonly makes the assignments fail.
 setup_deckrd_tmpdir() {
   DECKRD_TMPDIR="$(mktemp -d)"
+  _SAVED_PROJECT_ROOT="${PROJECT_ROOT:-}"
+  export PROJECT_ROOT="$DECKRD_TMPDIR"
   export DECKRD_DOCS_DIR="${DECKRD_TMPDIR}/docs/.deckrd"
   export DECKRD_LOCAL="${DECKRD_TMPDIR}/.local/deckrd"
   export_sandbox_local_dirs "${DECKRD_TMPDIR}/.local/deckrd"
@@ -63,6 +69,8 @@ setup_deckrd_tmpdir() {
 teardown_deckrd_tmpdir() {
   [[ -n ${DECKRD_TMPDIR:-} && -d $DECKRD_TMPDIR ]] && rm -rf "$DECKRD_TMPDIR"
   unset_sandbox_local_dirs
+  [[ -z ${_SAVED_PROJECT_ROOT:-} ]] || export PROJECT_ROOT="$_SAVED_PROJECT_ROOT"
+  unset _SAVED_PROJECT_ROOT
   unset DECKRD_TMPDIR DECKRD_DOCS_DIR DECKRD_LOCAL \
     CLAUDE_RULES_DIR CLAUDE_RULES_INDEX_DIR
 }

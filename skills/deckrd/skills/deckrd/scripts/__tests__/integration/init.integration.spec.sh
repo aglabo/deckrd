@@ -31,6 +31,62 @@ project_query() { jq -r "$1" "${DECKRD_LOCAL_DATA}/.project.json"; }
 # @arg $1 string JSON text
 write_session_fixture() { printf '%s\n' "$1" >"${DECKRD_LOCAL_DATA}/session.json"; }
 
+# _run_init_unset_docs - Run init.sh with neither DECKRD_DOCS nor DECKRD_DOCS_DIR set
+_run_init_unset_docs() { env -u DECKRD_DOCS -u DECKRD_DOCS_DIR bash "$SCRIPT" myapp webapp; }
+
+# _files_under - Print every file under a directory, relative and byte-sorted
+# @arg $1 string Directory
+_files_under() { (cd "$1" && find . -type f | sed 's|^\./||' | LC_ALL=C sort); }
+
+# _docs_asset_files - Expected deployed docs assets, relative to the docs directory
+_docs_asset_files() {
+  printf '%s
+' .gitignore README.md rules/.gitignore     rules/deckrd-rule-{bdd-cycle,coding-guidelines,document-model,document-versioning}.md     rules/deckrd-rule-{runners,second-opinion,testing-guidelines,workflow}.md
+}
+
+# _rules_asset_files - Expected deployed rule assets, relative to the rules directory
+_rules_asset_files() { _docs_asset_files | sed -n 's|^rules/||p'; }
+
+# _link_rules_to_asset_copy - Copy the assets to the sandbox and link docs/.deckrd/rules to the copy's rules
+# Only the copy can be damaged by a self-deploy. Fails when no symlink is created.
+_link_rules_to_asset_copy() {
+  setup_deckrd_tmpdir
+  cp -R "${ASSETS_DIR}/inits" "${DECKRD_TMPDIR}/inits" &&
+    export INITS_DIR="${DECKRD_TMPDIR}/inits" &&
+    MSYS=winsymlinks:nativestrict ln -s "${INITS_DIR}/docs/rules" "${DECKRD_DOCS_DIR}/rules" &&
+    [[ -L "${DECKRD_DOCS_DIR}/rules" ]]
+}
+
+# _remove_asset_copy - Undo _link_rules_to_asset_copy
+_remove_asset_copy() {
+  unset INITS_DIR
+  teardown_deckrd_tmpdir
+}
+
+# _rules_symlink_unsupported - Return 0 when this host cannot create a symlink to a directory
+_rules_symlink_unsupported() {
+  local probe rc=1
+  probe="$(mktemp -d)" || return 0
+  { MSYS=winsymlinks:nativestrict ln -s "$probe" "${probe}/link" 2>/dev/null && [[ -L "${probe}/link" ]]; } || rc=0
+  rm -rf "$probe"
+  return "$rc"
+}
+
+# _setup_external_docs - Sandbox project plus a docs directory outside it
+_setup_external_docs() {
+  setup_deckrd_tmpdir
+  EXTERNAL_DOCS_DIR="$(mktemp -d)"
+}
+
+# _teardown_external_docs - Undo _setup_external_docs
+_teardown_external_docs() {
+  rm -rf "$EXTERNAL_DOCS_DIR"
+  teardown_deckrd_tmpdir
+}
+
+# _copied_docs_lines - Print the sorted paths reported as copied by the docs targets of an init run
+_copied_docs_lines() { _run_init_unset_docs 2>&1 | sed -n 's|^  \[init/docs\] copied: ||p' | LC_ALL=C sort; }
+
 # ============================================================================
 # init.sh: main() integration
 # ============================================================================
@@ -201,7 +257,7 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
         init_asset_dirs
         local entry dest
         for entry in "${ASSET_TARGETS[@]}"; do
-          IFS='|' read -r _ _ dest <<<"$entry"
+          IFS='|' read -r _ _ dest _ <<<"$entry"
           [[ -d "$dest" ]] || {
             echo "missing: ${dest}"
             return 1
@@ -1007,6 +1063,62 @@ EOF
         The stderr should not include "[init/local-deckrd] copied: workspaces/README.md"
         The stderr should not include "Init complete"
       End
+    End
+  End
+
+  Describe "Given: neither DECKRD_DOCS nor DECKRD_DOCS_DIR is set"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    It "[Normal] T-CLI-MAINI-92: Should: report each docs asset once and deploy them under docs/.deckrd"
+      When call _copied_docs_lines
+      The output should equal "$(_docs_asset_files)"
+      The value "$(_files_under "${DECKRD_TMPDIR}/docs/.deckrd")" should equal "$(_docs_asset_files)"
+    End
+  End
+
+  Describe "Given: DECKRD_DOCS points at another directory inside the project"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    It "[Normal] T-CLI-MAINI-93: Should: deploy README.md and .gitignore there and rules under docs/.deckrd/rules"
+      When run env DECKRD_DOCS=documents/deckrd bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Init complete."
+      The value "$(_files_under "${DECKRD_TMPDIR}/documents/deckrd")" should equal "$(printf '%s
+' .gitignore README.md)"
+      The value "$(_files_under "${DECKRD_TMPDIR}/docs/.deckrd/rules")" should equal "$(_rules_asset_files)"
+      The path "${DECKRD_TMPDIR}/documents/deckrd/rules" should not be exist
+    End
+  End
+
+  Describe "Given: docs/.deckrd/rules is a symlink to a copy of its asset source"
+    Skip if "symlinks are unsupported" _rules_symlink_unsupported
+    Before "_link_rules_to_asset_copy"
+    After "_remove_asset_copy"
+
+    It "[Error] T-CLI-MAINI-94: Should: exit 0 and write no rule into the source with --force and another docs directory"
+      When run env DECKRD_DOCS=documents/deckrd bash "$SCRIPT" myapp webapp --force
+      The status should equal 0
+      The stderr should include "Init complete."
+      The stderr should not include "copied: rules/"
+      The value "$(diff -r "${ASSETS_DIR}/inits/docs/rules" "${INITS_DIR}/docs/rules" 2>&1)" should be blank
+      The path "${DECKRD_TMPDIR}/documents/deckrd/rules" should not be exist
+    End
+  End
+
+  Describe "Given: DECKRD_DOCS_DIR is outside PROJECT_ROOT"
+    Before "_setup_external_docs"
+    After "_teardown_external_docs"
+
+    It "[Edge] T-CLI-MAINI-95: Should: deploy README.md and .gitignore there and rules under docs/.deckrd/rules"
+      When run env -u DECKRD_DOCS DECKRD_DOCS_DIR="$EXTERNAL_DOCS_DIR" bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Init complete."
+      The value "$(_files_under "$EXTERNAL_DOCS_DIR")" should equal "$(printf '%s
+' .gitignore README.md)"
+      The value "$(_files_under "${DECKRD_TMPDIR}/docs/.deckrd/rules")" should equal "$(_rules_asset_files)"
+      The path "${EXTERNAL_DOCS_DIR}/rules" should not be exist
     End
   End
 

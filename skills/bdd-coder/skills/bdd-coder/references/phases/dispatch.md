@@ -67,11 +67,19 @@ Split only when one of these holds:
 | `local_dir`      | `DECKRD_LOCAL_DATA` (absolute path)                                                  |
 | `temp_dir`       | The temporary directory defined in `SKILL.md` (absolute path)                        |
 | `task_id`        | Task ID of the checklist, e.g. `T-01`, `T-01-02`, or `N-007-01`                      |
+| `tasks_md`       | `T-` task ID only: see [`tasks_md` of the run](#tasks_md-of-the-run)                 |
 | `checklist_path` | The Target checklist, or CHECKLIST PATH when it holds one Target                     |
 | `env_profile`    | `<temp_dir>/deckrd-work/env-profile.md` (holds the quality gate commands of Phase 0) |
 | Task description | Full Given/When/Then of the Target's Cases from the checklist                        |
 | Case range       | Split parts only: the Cases of this part                                             |
 | Prior state      | Split parts only: one-line summary of files changed so far. No earlier Case logs     |
+
+### `tasks_md` of the run
+
+- It is the `tasks_md` that Phase 1a used, or that of the task list frontmatter.
+- `--checklist <path>`, and `--resume` without a task list, skip Phase 1a. Build the path as
+  [Phase 1a](tasklist-checklist.md#phase-1a-tasklist-build) does, from the active module. Do not search for another file.
+- If that file does not exist, pass no `tasks_md`: the implementer works from the task description.
 
 Do NOT pass session-wide context, other Targets' information, Case logs of finished Cases, or session.json.
 "1 delegation = 1 task" (`docs/.deckrd/rules/deckrd-rule-bdd-cycle.md`) holds with the Target as the task:

@@ -14,6 +14,8 @@
 #   the assets that list_asset_files reports: files missing from the deployed
 #   directory, and deployed files that are older than and differ from the source,
 #   including files in subdirectories (e.g. rules/, workspaces/README.md).
+#   docs rules/ are always compared with docs/.deckrd/rules/, whatever DECKRD_DOCS /
+#   DECKRD_DOCS_DIR say; the other docs assets follow the docs directory.
 #   An existing deployed `.gitignore` is never listed or overwritten.
 #   Each is printed as `[label] dst_rel` (destination relative path,
 #   `.org` dropped).
@@ -187,11 +189,14 @@ print_session_migration() {
 # @arg $1 true to copy the assets, false to only list them
 # @arg $2 Source directory
 # @arg $3 Destination directory
+# @arg $4 Glob of source relative paths to leave out (ASSET_EXCLUDE), optional
 # @stdout Destination relative path per asset, one per line
 # @stderr `Error:` line from copy_assets when a file cannot be copied
 # @return 0 on success, 1 when a copy fails
 target_asset_paths() {
   local update_mode="$1" src="$2" dest="$3" src_rel
+  # shellcheck disable=SC2034 # read by the callees through dynamic scoping
+  local ASSET_EXCLUDE="${4:-}"
   if [[ $update_mode == true ]]; then
     copy_assets "$src" "$dest" "${ASSET_KEEP_PATTERNS[@]}"
     return
@@ -206,17 +211,17 @@ target_asset_paths() {
 #   list_asset_files reports (missing from or outdated in the destination)
 #   In update mode the lines are printed only after every copy of the entry has succeeded.
 # @arg $1 true to copy the listed assets, false to only list them
-# @arg $2 ASSET_TARGETS entry (`<label>|<src_dir>|<dest_dir>`)
+# @arg $2 ASSET_TARGETS entry (`<label>|<src_dir>|<dest_dir>[|<exclude>]`)
 # @arg $3 Name of an integer variable to add the number of listed assets to (nameref)
 # @stdout `[label] dst_rel` (`Updated: [label] dst_rel` in update mode) per listed asset
 # @stderr Error message from copy_assets when a file cannot be copied (exits 1)
 print_target_assets() {
-  local update_mode="$1" label src dest paths dst_rel prefix=''
+  local update_mode="$1" label src dest exclude paths dst_rel prefix=''
   local -n _count_ref="$3"
-  IFS='|' read -r label src dest <<< "$2"
+  IFS='|' read -r label src dest exclude <<< "$2"
   [[ $update_mode == true ]] && prefix='Updated: '
 
-  paths="$(target_asset_paths "$update_mode" "$src" "$dest")" \
+  paths="$(target_asset_paths "$update_mode" "$src" "$dest" "$exclude")" \
     || exit 1
   while IFS= read -r dst_rel; do
     # an empty list yields one empty line
