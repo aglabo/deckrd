@@ -252,7 +252,9 @@ Each task MUST include:
 
 - NEVER include implementation code in tasks
 - NEVER include BDD sample/reference implementation sections
-- NEVER include progress tracking tables
+- NEVER include progress tracking tables, except the `## Task Summary` table
+- NEVER omit the `## Task Summary` table before the first test target:
+  `| Test Target | Scenarios | Cases | Status |`, one row per `T-XX`, Status `pending`
 - NEVER create overly granular tasks (combine related assertions)
 - NEVER generate two tasks that cover the same equivalence class (MECE — ME violation)
 - NEVER list multiple alternative inputs ("A or B", "any of ...") in one task's Scenario
