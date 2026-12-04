@@ -169,6 +169,8 @@ When the checklist-builder report of a Task ID input has `GAPS:` lines, spawn **
 ([Role](../roles/id-manager.md#operation-add-gaps)) once, with `skill_dir`, `local_dir`, `temp_dir`,
 `operation: add-gaps`, `gaps` (the `GAPS:` lines, unchanged), and the same `tasks_md`.
 With no `GAPS:` line, do not spawn id-manager: go on to the next Phase.
+An `UNFILED:` line is a spec gap with no Target in `tasks.md`. Never pass it to `add-gaps`:
+report it to the user, and repeat it in the final report.
 For a natural-language item, do not spawn it either, since there is no `tasks.md` to add to:
 keep the `GAPS:` lines in the report to the user. Their Cases are already in the checklist.
 

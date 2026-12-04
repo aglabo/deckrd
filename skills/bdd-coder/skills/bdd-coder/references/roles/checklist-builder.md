@@ -1,7 +1,7 @@
 ---
 title: "Role: checklist-builder"
 description: "Procedure for translating a natural-language request or a Task ID into a BDD implementation checklist. Canonical steps for the checklist-builder agent"
-version: 1.4.1
+version: 1.4.2
 ---
 
 ## Role: checklist-builder
@@ -180,6 +180,9 @@ After building the checklist draft, cross-check it against the specification to 
    - All entries in the **Edge Cases** table (Section 5 or equivalent)
    - Any `Condition → Outcome` rules in the Decision Rules section that are not yet covered (judged as in step 3)
 
+   Skip every row whose `Class` is `Extension`, for every input type. It is a future extension:
+   it is not a gap, gets no Case, and gets no `GAPS:` line.
+
 3. Gap analysis:
    For each spec-defined case, check whether the checklist already has a corresponding test.
    For a Task ID input (Scenario ID or Case ID), a spec case is covered when any Case of `tasks_md` has it,
@@ -201,12 +204,16 @@ After building the checklist draft, cross-check it against the specification to 
    For every gap, take concrete Input / Expected values from the spec.
    Record them for the `GAPS:` lines of the Output Summary, with the origin ID and category.
 
-   The origin ID is the ID that the gap comes from:
+   The origin ID of a Task ID input is always the Target ID (`T-01`) of the Target that owns the behavior of the gap,
+   never a Scenario ID or a Case ID. `add-gaps` takes the new Case's `Target:` from it.
+   Find the owner first: the function that the spec case describes, then the `## T-XX:` Target of `tasks_md`
+   whose Cases name that function in `Target:` (or whose heading names it).
 
-   - Scenario ID input: the canonical Scenario ID (`T-01-02`), or the Target ID (`T-01`) for a gap that belongs to no single Scenario.
-     Never use a Case ID of the checklist.
-   - Case ID input: the Scenario ID of that Case (`T-01-02-03` → `T-01-02`), since `add-gaps` takes only Target or Scenario IDs.
-   - Natural-language input: the `N-` ID (`N-007-01`). Report its line too, although `add-gaps` skips `N-` origins.
+   - The owner may be a Target other than the input's: the origin is still the owner's Target ID (`T-02`).
+   - No Target of `tasks_md` owns it, or you cannot tell which one does: write no `GAPS:` line.
+     Report an `UNFILED:` line instead (see Output Summary). Never file it under the input's Target.
+
+   For a natural-language input, the origin is the `N-` ID (`N-007-01`). Report its line too, although `add-gaps` skips `N-` origins.
 
    If no gaps are found, proceed to Phase 3.6 without changes.
 
@@ -244,7 +251,7 @@ After building the checklist draft, cross-check it against the specification to 
    Scenario ID 入力の件数は、チェックリストではなく `tasks_md` で、入力の Target 全体について数える。
 
    - その Target のカテゴリ見出し下にある Case を数える。
-   - この実行の Phase 3.5 で記録した同じカテゴリの仕様 gap も数える。同じ不足を 2 行にしないためである。
+   - この実行の Phase 3.5 で記録した、入力の Target が持ち主の同じカテゴリの仕様 gap も数える (他の Target の gap と `UNFILED:` は数えない) 。同じ不足を 2 行にしないためである。
    - `Origin:` がその Target (または配下の Scenario) と同じカテゴリを指す Case も数える。追加済みの gap を再報告しないためである。
    - 入力の Target の Case が `Origin:` を持つ (gap から作られた Target である) 場合、このチェックを行わない。
 
@@ -283,14 +290,18 @@ After writing the checklist, report to the caller:
 CHECKLIST: <checklist_path>
 TASKS: <count> targets, <count> scenarios, <count> cases
 COVERAGE: spec gaps found=<N>, category gaps found=<N>
-GAPS: <Target or Scenario ID> [<category>] <Input> -> <Expected>
+GAPS: <Target ID or N- ID> [<category>] <Input> -> <Expected>
+UNFILED: <function> [<category>] <Input> -> <Expected>
 HANDOFF: /bdd-coder --checklist <checklist_path>
 ```
 
-In addition to the `COVERAGE:` count, report one `GAPS:` line per gap: each spec gap of Phase 3.5 and each Scenario ID category gap of Phase 3.6.
+In addition to the `COVERAGE:` count, report one `GAPS:` line per gap: each spec gap of Phase 3.5 (except those reported as `UNFILED:`) and each Scenario ID category gap of Phase 3.6.
+`spec gaps found` counts every spec gap, `UNFILED:` ones included.
 Write it in the form that the [`add-gaps`](id-manager.md#operation-add-gaps) operation reads.
-For example: `GAPS: T-01-02 [異常] "" -> error "empty path"`.
+For example: `GAPS: T-01 [異常] "" -> error "empty path"`.
 With no gap to report, write no `GAPS:` line at all, not even `GAPS: none`.
+
+Report one `UNFILED:` line per spec gap of a Task ID input that has no owner Target (Phase 3.5). With none, write no `UNFILED:` line.
 
 Write the values so that `add-gaps` reads them as meant:
 
