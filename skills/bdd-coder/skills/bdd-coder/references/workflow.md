@@ -10,7 +10,11 @@ description: bdd-coder の Phase ごとの実行内容、遷移条件、参照�
 ## Usage
 
 ```bash
-/bdd-coder:bdd-coder "implement config file parser"  # 自然言語
+/bdd-coder:bdd-coder "implement config file parser"  # 自然言語: N- ID のタスク一覧を表示して停止
+/bdd-coder:bdd-coder N-007-02                        # 一覧の Scenario を実装
+/bdd-coder:bdd-coder N-007-01..03                    # 範囲指定
+/bdd-coder:bdd-coder 'N-007-*'                       # Target 配下の pending をすべて
+/bdd-coder:bdd-coder N-007                           # Target の pending から 1 件選ぶ
 /bdd-coder:bdd-coder T01                             # Target ID: Scenario ごとの項目から 1 件選ぶ
 /bdd-coder:bdd-coder T01-02                          # Scenario ID
 /bdd-coder:bdd-coder T01-02-03                       # Case ID: その Case だけ
@@ -33,7 +37,7 @@ description: bdd-coder の Phase ごとの実行内容、遷移条件、参照�
 | 5     | 完了判定と書き戻し           | レポート出力              | 複数タスク実行で次の項目がある → 1b                                            | [write-back.md](phases/write-back.md)                 |
 | 6     | セッション終了               | —                         | —                                                                              | 下の Phase 6                                          |
 
-- 範囲指定と `T01-*`: [multi-task-run.md](phases/multi-task-run.md)
+- 範囲指定と `T01-*` / `N-007-*`: [multi-task-run.md](phases/multi-task-run.md)
 - session.json の保存と `--resume`: [session-resume.md](session-resume.md)
 
 よくある停止:

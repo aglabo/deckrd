@@ -2,7 +2,8 @@
 name: bdd-coder
 description: >
   Implements code with strict BDD (Red-Green-Refactor).
-  - Use for any coding instruction: natural language, Task ID (T01-02), or a task list
+  - Use for any coding instruction: natural language, Task ID (T01-02, N-007-02), or a task list
+  - Natural language only prints a task list with N- IDs and stops; run an ID to implement it
   - One task per delegation; a range (T01-01..03) or all Scenarios of a Target (T01-*) runs its tasks one by one
   - Never commits or pushes
 license: MIT
