@@ -1,7 +1,7 @@
 ---
 title: "Role: id-manager"
 description: "Procedure for managing Task IDs and tasks.md: resolve, assign, and add-gaps. Canonical steps for the id-manager agent"
-version: 1.2.1
+version: 1.2.2
 ---
 
 ## Role: id-manager
@@ -161,8 +161,6 @@ When some lines match and others are new, add only the new ones, as the next Tar
 
 For example, two lines from `T-01-02`, with `T-04` as the largest Target, add `T-05`, `T-05-01`, `T-05-01-01`, and `T-05-01-02`.
 
-When there are lines to add but `tasks_md` has no Task Summary table, change nothing and return [failed](#failed). Do not create the table.
-
 IDs have 2 digits. When the largest Target is `T-99`, or one run has more than 99 Cases to add, change nothing and return [failed](#failed).
 
 ### Block format
@@ -186,25 +184,53 @@ Follow the format of `tasks.md`. Insert the block after the last Target section,
 - When the origin's Cases have different `Target:` values, use the first one in file order. When they have none, or there are no Cases, use the name in the `## T-XX: <name>` heading of the origin's Target.
 - There is one category heading, taken from the first line. Each Case records its own origin ID and category in `Origin:`.
 - Category headings are `[正常] Normal Cases`, `[異常] Error Cases`, and `[エッジケース] Edge Cases`. For any other category, use `[<category>] Cases`.
-- Add one row to the Task Summary table: `| T-05: Gaps found by checklist-builder | 1 | <number of Cases> | pending |`.
+
+### Task Summary row
+
+Add one row to the Task Summary table. Follow the header of that table: write one cell per column, in its order.
+
+| Column        | Cell                                    |
+| ------------- | --------------------------------------- |
+| `Test Target` | `T-05: Gaps found by checklist-builder` |
+| `Scenarios`   | `1`                                     |
+| `Cases`       | `<number of Cases>`                     |
+| `Status`      | `pending`                               |
+| Any other     | `-`                                     |
+
+When `tasks_md` has no Task Summary table, add the block only. Do not create the table.
 
 ### Write check
 
 Never edit or renumber an existing entry. `tasks_md` may have uncommitted edits, tracked by git or not, so compare with a copy, not with git history.
 
 1. Before writing, copy `tasks_md` to a new file under `temp_dir`. If the copy fails, do not write, and return [failed](#failed).
-2. Write the new block and the Task Summary row. If either write fails, restore `tasks_md` from the copy and return [failed](#failed).
-3. Compare the two files. The diff must have added lines only. `git diff --no-index` exits 1 when the files differ, but also on some errors, so the exit code alone proves nothing: the step passes only when the output is a diff (it starts with `diff --git`) and no `error:` or `fatal:` message is printed:
+2. Write the new block, and the Task Summary row when there is a table. If a write fails, restore `tasks_md` from the copy and return [failed](#failed).
+3. Compare the two files. The diff must have added lines only. `git diff --no-index` exits 1 when the files differ, but also on some errors, so the exit code alone proves nothing: the step passes only when the output is a diff (it starts with `diff --git`) and no `error:` or `fatal:` message is printed. The options keep the user's git settings (external diff, textconv, color, CRLF check) from changing the output. Use the command as is:
 
    ```bash
-   git diff --no-index "<copy>" "<tasks_md>"
+   git -c core.safecrlf=false diff --no-index --no-ext-diff --no-textconv --no-color "<copy>" "<tasks_md>"
    ```
 
    One removal is allowed: when the copy has no newline at its end, the diff removes its last line, marks it `\ No newline at end of file`, and adds it again. If the text of the two lines is identical, it is not a removed line.
 
-4. Check that no Target, Scenario, or Case ID is defined twice in `tasks_md`.
+4. Check that no Target, Scenario, or Case ID is defined twice in `tasks_md`. Only these lines define an ID:
+
+   | ID       | Defining line                                              |
+   | -------- | ---------------------------------------------------------- |
+   | Target   | Heading `## T-XX:`                                         |
+   | Scenario | Heading `#### T-XX-YY:`                                    |
+   | Case     | Case line `- [ ] **T-XX-YY-ZZ**` or `- [x] **T-XX-YY-ZZ**` |
+
+   An ID anywhere else, such as in a Task Summary row or an `Origin:` line, is a reference.
+   The step passes when this command prints nothing:
+
+   ```bash
+   grep -oE '^(## T-[0-9]{2}:|#### T-[0-9]{2}-[0-9]{2}:|- \[[ x]\] \*\*T-[0-9]{2}-[0-9]{2}-[0-9]{2}\*\*)' "<tasks_md>" | grep -oE 'T-[0-9]{2}(-[0-9]{2}){0,2}' | sort | uniq -d
+   ```
 
 If step 3 or 4 fails, restore `tasks_md` from the copy and return [failed](#failed).
+
+Delete the copy before you return, whether steps 2 to 4 passed or `tasks_md` was restored. The only exception is a failed restore.
 
 If a restore fails, keep the copy and return [failed](#failed). `DETAIL` says that `tasks_md` is not restored and gives the path of the copy.
 
@@ -216,6 +242,8 @@ After a successful write and check, return every added ID:
 ADDED: T-05, T-05-01, T-05-01-01, T-05-01-02
 STATUS: updated
 ```
+
+When `tasks_md` has no Task Summary table, add the line `SUMMARY: no table` before `STATUS: updated`.
 
 When no line is left to add, do not change `tasks_md` and return only `STATUS: reused`.
 This includes `gaps` whose lines all have an `N-` origin (`GAPS: N-001-01 [異常] x -> y`).
@@ -259,7 +287,6 @@ DETAIL: <what failed>
 | `assign`   | `reserve-n-id.sh` exits with a code other than 0     |
 | `assign`   | `reserve-n-id.sh` does not print `<count>` ID lines  |
 | `add-gaps` | The 2-digit IDs are used up                          |
-| `add-gaps` | `tasks_md` has no Task Summary table                 |
 | `add-gaps` | The copy of `tasks_md` fails (nothing is written)    |
 | `add-gaps` | A write or the write check fails (after the restore) |
 | `add-gaps` | The restore fails (the copy is kept)                 |

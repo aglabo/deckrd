@@ -246,6 +246,7 @@ YOU MUST verify `tasks.md` by reading it directly — not from memory.
 | Task IDs are unique                    | Scan all T-XX-YY-ZZ IDs in file | No duplicates            |
 | Each task has Target/Scenario/Expected | Read each entry                 | All 3 fields present     |
 | Each Scenario names a single input     | Read each Scenario line         | No "or" / alternatives   |
+| Scenarios have a category heading      | Read the heading above each one | None outside a heading   |
 | Normal / Error / Edge cases all exist  | Count by category               | >=1 each                 |
 | Scenarios per Test Target              | Count T-XX-YY IDs per T-XX      | <=40 each                |
 | Tasks trace to specifications          | Cross-ref spec sections         | Each task maps to a spec |

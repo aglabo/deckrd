@@ -169,6 +169,8 @@ When the checklist-builder report of a Task ID input has `GAPS:` lines, spawn **
 ([Role](../roles/id-manager.md#operation-add-gaps)) once, with `skill_dir`, `local_dir`, `temp_dir`,
 `operation: add-gaps`, `gaps` (the `GAPS:` lines, unchanged), and the same `tasks_md`.
 With no `GAPS:` line, do not spawn id-manager: go on to the next Phase.
+A `NO-OWNER:` line is a spec gap with no Target in `tasks.md`. Never pass it to `add-gaps`:
+report it to the user, and repeat it in the final report.
 For a natural-language item, do not spawn it either, since there is no `tasks.md` to add to:
 keep the `GAPS:` lines in the report to the user. Their Cases are already in the checklist.
 
@@ -178,12 +180,12 @@ Never add it to the checklist: it only goes to `tasks.md`, to be implemented lat
 The checklist is already built, so go on to the next Phase after any of these results unless the table says otherwise.
 Never edit `tasks.md` by hand to record a gap.
 
-| `add-gaps` returns      | Handling                                                                                                                   |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `STATUS: updated`       | Report the added `T-` IDs (the `ADDED` line) to the user, as tasks to implement later; repeat them in the final report     |
-| `STATUS: reused`        | A normal response: nothing was added                                                                                       |
-| `STATUS: invalid-input` | Report `DETAIL` to the user                                                                                                |
-| `STATUS: failed`        | Report `DETAIL` as is, including the path of a kept copy. If it says `tasks.md` is not restored, end the session (Phase 6) |
+| `add-gaps` returns      | Handling                                                                                                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STATUS: updated`       | Report the added `T-` IDs (the `ADDED` line) to the user, as tasks to implement later; repeat them in the final report. With `SUMMARY: no table`, say that no summary row was added |
+| `STATUS: reused`        | A normal response: nothing was added                                                                                                                                                |
+| `STATUS: invalid-input` | Report `DETAIL` to the user                                                                                                                                                         |
+| `STATUS: failed`        | Report `DETAIL` as is, including the path of a kept copy. If it says `tasks.md` is not restored, end the session (Phase 6)                                                          |
 
 ### BLOCKED
 
