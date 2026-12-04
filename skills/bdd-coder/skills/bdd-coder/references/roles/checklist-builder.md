@@ -1,7 +1,7 @@
 ---
 title: "Role: checklist-builder"
 description: "Procedure for translating a natural-language request or a Task ID into a BDD implementation checklist. Canonical steps for the checklist-builder agent"
-version: 1.5.0
+version: 1.5.1
 ---
 
 ## Role: checklist-builder
@@ -249,7 +249,7 @@ After building the checklist draft, cross-check it against the specification to 
 
    欠けたカテゴリの扱いは入力の種類で変わる。いずれも具体的な Input / Expected を持たせる (抽象プレースホルダー禁止) 。
 
-   - 自然言語入力: 指示が求める振る舞いの Case が欠けていれば、チェックリストに追加する。新しい Case ID は対象 Scenario 内の次の空き番号を割り当てる。指示の範囲外のカテゴリは追加せず、`GAPS:` 行にする (origin は `N-` ID) 。
+   - 自然言語入力: 指示が求める振る舞いの Case が欠けていれば、チェックリストに追加する。新しい Case ID は対象 Scenario 内の次の空き番号を割り当てる。他のカテゴリはタスクリストの別項目が担当するため、不足として数えず、`GAPS:` 行にもしない。
    - Scenario ID 入力: チェックリストには追加しない。仕様の gap と同じく `GAPS:` 行にする (origin は Target ID) 。
 
    Scenario ID 入力の件数は、チェックリストではなく `tasks_md` で、入力の Target 全体について数える。
@@ -268,7 +268,7 @@ After building the checklist draft, cross-check it against the specification to 
    - 自然言語の指示から作った Case が 2 行以上 → 入力ごとに Case を分け、次の空き Case ID を振る
    - Task ID 入力の Case が 2 行以上 → 黙って展開しない。チェックリストを書かずに停止し、`BLOCKED` を報告する
 
-   必須カテゴリの確認が上の規則で済み (指示の範囲内の Case が揃い、範囲外の不足は `GAPS:` 行に記録済み) 、重複がなく、全 Case の入力表が 1 行なら Phase 4 に進む。
+   必須カテゴリの確認が上の規則で済み (自然言語入力は指示の範囲内の Case が揃い、Scenario ID 入力は不足を `GAPS:` 行に記録済み) 、重複がなく、全 Case の入力表が 1 行なら Phase 4 に進む。
 
 ### Phase 4: Write Checklist
 
@@ -299,7 +299,7 @@ NO-OWNER: <function> [<category>] <Input> -> <Expected>
 HANDOFF: /bdd-coder --checklist <checklist_path>
 ```
 
-In addition to the `COVERAGE:` count, report one `GAPS:` line per gap: each spec gap of Phase 3.5 (except those reported as `NO-OWNER:`) and each category gap of Phase 3.6 (Scenario ID and natural-language inputs).
+In addition to the `COVERAGE:` count, report one `GAPS:` line per gap: each spec gap of Phase 3.5 (except those reported as `NO-OWNER:`) and each Scenario ID category gap of Phase 3.6.
 `spec gaps found` counts every spec gap, `NO-OWNER:` ones included.
 Write it in the form that the [`add-gaps`](id-manager.md#operation-add-gaps) operation reads.
 For example: `GAPS: T-01 [異常] "" -> error "empty path"`.

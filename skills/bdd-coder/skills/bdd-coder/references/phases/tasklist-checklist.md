@@ -53,6 +53,20 @@ Then split it into this hierarchy of Targets and their Scenarios, without IDs:
     - Depends-on: <title of another Scenario, or ->
 ```
 
+Give each Target Scenarios of all three categories, and start each title with its label:
+
+| Label            | Category | Covers                                |
+| ---------------- | -------- | ------------------------------------- |
+| `[正常]`         | Normal   | Valid input, the expected behavior    |
+| `[異常]`         | Error    | Invalid input and error states        |
+| `[エッジケース]` | Edge     | Boundary values, empty or large input |
+
+- Make at least one Scenario per category, and one per distinct behavior when a category has several.
+- Derive the Error and Edge Scenarios even when the request names only the normal behavior.
+  Ask the user when the expected outcome of one is unclear.
+- Omit a category only when it cannot apply to the Target, and tell the user why.
+- An Error or Edge Scenario depends on the Normal Scenario that creates the code it tests.
+
 A `Handoff` is all that checklist-builder sees of the request, so write each one to stand alone:
 
 - Write it for its own Scenario only. Do not mention the content of other Scenarios.
@@ -61,7 +75,8 @@ A `Handoff` is all that checklist-builder sees of the request, so write each one
 - Do not refer to another `Handoff` or item (such as "as above" or "same as `parseConfig`").
 
 Before step 1, check the 100% rule: every Target, behavior, and constraint of the request,
-including the user's answers, is in at least one `Handoff`, and no two Scenarios cover the same behavior.
+including the user's answers and the derived Scenarios,
+is in at least one `Handoff`, and no two Scenarios cover the same behavior.
 
 The steps are the same, with these values:
 
