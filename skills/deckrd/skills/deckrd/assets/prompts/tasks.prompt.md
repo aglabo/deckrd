@@ -260,6 +260,9 @@ Each task MUST include:
 - NEVER list multiple alternative inputs ("A or B", "any of ...") in one task's Scenario
 - NEVER leave a required category or equivalence class without a task (MECE — CE violation)
 - NEVER put more than 40 Scenarios (T-XX-YY) in one test target; split the target instead
+- NEVER write a Scenario (`#### T-XX-YY`) outside a category heading. Under each test target, always add
+  `### [正常] Normal Cases`, `### [異常] Error Cases`, or `### [エッジケース] Edge Cases` above its Scenarios,
+  in every `LANG`
 - NEVER skip error handling scenarios
 - NEVER omit edge case coverage (include boundary values, state transitions, and false-negative verification)
 - NEVER omit a task for any row in spec Section 5 (Edge Cases), except rows with `Class = Extension`
