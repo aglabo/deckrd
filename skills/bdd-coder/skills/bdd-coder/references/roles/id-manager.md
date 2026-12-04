@@ -213,9 +213,24 @@ Never edit or renumber an existing entry. `tasks_md` may have uncommitted edits,
 
    One removal is allowed: when the copy has no newline at its end, the diff removes its last line, marks it `\ No newline at end of file`, and adds it again. If the text of the two lines is identical, it is not a removed line.
 
-4. Check that no Target, Scenario, or Case ID is defined twice in `tasks_md`.
+4. Check that no Target, Scenario, or Case ID is defined twice in `tasks_md`. Only these lines define an ID:
+
+   | ID       | Defining line                                              |
+   | -------- | ---------------------------------------------------------- |
+   | Target   | Heading `## T-XX:`                                         |
+   | Scenario | Heading `#### T-XX-YY:`                                    |
+   | Case     | Case line `- [ ] **T-XX-YY-ZZ**` or `- [x] **T-XX-YY-ZZ**` |
+
+   An ID anywhere else, such as in a Task Summary row or an `Origin:` line, is a reference.
+   The step passes when this command prints nothing:
+
+   ```bash
+   grep -oE '^(## T-[0-9]{2}:|#### T-[0-9]{2}-[0-9]{2}:|- \[[ x]\] \*\*T-[0-9]{2}-[0-9]{2}-[0-9]{2}\*\*)' "<tasks_md>" | grep -oE 'T-[0-9]{2}(-[0-9]{2}){0,2}' | sort | uniq -d
+   ```
 
 If step 3 or 4 fails, restore `tasks_md` from the copy and return [failed](#failed).
+
+Delete the copy before you return, whether steps 2 to 4 passed or `tasks_md` was restored. The only exception is a failed restore.
 
 If a restore fails, keep the copy and return [failed](#failed). `DETAIL` says that `tasks_md` is not restored and gives the path of the copy.
 
