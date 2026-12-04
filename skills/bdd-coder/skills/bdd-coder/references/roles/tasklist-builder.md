@@ -1,7 +1,7 @@
 ---
 title: "Role: tasklist-builder"
 description: "Procedure for breaking the id-manager `resolve` output, or its `assign` output for a natural-language request, into a task list, one item per checklist. Canonical steps for the tasklist-builder agent"
-version: 2.4.0
+version: 2.4.1
 ---
 
 ## Role: tasklist-builder
@@ -157,7 +157,7 @@ The items built in Step 2 show the current `resolve` output. The existing file h
    | Unmatched existing item is not `done`, `SCOPE: whole` (Scenario gone from `tasks.md`) | Keep it, and set Status to `removed (not in tasks.md)`                                                            |
    | Unmatched existing item is not `done`, `SCOPE: partial` (task not resolved)           | Keep it, and keep its Status as is                                                                                |
 
-   So a `needs-split` item becomes `pending` once its Case is split by `/deckrd tasks`.
+   `/deckrd tasks --force`, which splits a `needs-split` Case, deletes the `T-` lists, so they are created anew.
 
    A list in the old format has items without Task ID, Scope, or Checklist. Add the missing fields to every such item, including `done` items and unmatched items. Adding them never changes Status.
 

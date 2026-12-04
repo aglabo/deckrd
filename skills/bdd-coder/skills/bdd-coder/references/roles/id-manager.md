@@ -1,7 +1,7 @@
 ---
 title: "Role: id-manager"
 description: "Procedure for managing Task IDs and tasks.md: resolve, assign, and add-gaps. Canonical steps for the id-manager agent"
-version: 1.2.0
+version: 1.2.1
 ---
 
 ## Role: id-manager
@@ -86,7 +86,7 @@ Set each status from the Case lines `- [ ] **T-XX-YY-ZZ**: ...` of the returned 
 | A Case lists more than one input ("A or B", "any of A / B", several inputs) | `needs-split (<Case ID> has <N> inputs)` |
 | Otherwise                                                                   | `pending`                                |
 
-Report `needs-split` only. Do not split the Case: `tasks.md` is split only by `/deckrd tasks`.
+Report `needs-split` only. Do not split the Case: `tasks.md` is split only by `/deckrd tasks --force`.
 
 ## Operation: assign
 

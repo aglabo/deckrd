@@ -1,7 +1,7 @@
 ---
 title: "Role: checklist-builder"
 description: "Procedure for translating a natural-language request or a Task ID into a BDD implementation checklist. Canonical steps for the checklist-builder agent"
-version: 1.4.0
+version: 1.4.1
 ---
 
 ## Role: checklist-builder
@@ -302,7 +302,7 @@ If stopped, report instead only the one matching line:
 
 ```bash
 # a task lists multiple inputs in one Case
-BLOCKED: <Task ID> has <N> inputs in one Case — split it in tasks.md (/deckrd tasks) before implementing
+BLOCKED: <Task ID> has <N> inputs in one Case — split it in tasks.md (/deckrd tasks --force) before implementing
 # a required parameter is missing
 BLOCKED: missing parameter <name>
 # the target or behaviors of the instruction are ambiguous
