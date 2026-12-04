@@ -135,8 +135,8 @@ A missing source directory is reported as `source not found, skipping` and is no
 3. **docs templates and deckrd-rules (bodies)** → docs directory and `docs/.deckrd/rules/`
 
    The rule bodies live in `docs/rules/` and always land in `docs/.deckrd/rules/`.
-   The other docs assets go to the docs directory (`DECKRD_DOCS` or `DECKRD_DOCS_DIR`,
-   default `docs/.deckrd/`).
+   The other docs assets go to the docs directory.
+   Set it with `DECKRD_DOCS` or `DECKRD_DOCS_DIR`; the default is `docs/.deckrd/`.
 
    ```bash
    assets/inits/docs/** (except rules/)  →  docs directory       (recursive, missing only)
