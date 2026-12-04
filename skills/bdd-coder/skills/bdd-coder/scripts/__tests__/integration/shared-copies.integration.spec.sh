@@ -99,7 +99,7 @@ _run_copy_script() {
 }
 
 # @description runs the copied resolve-docs-dir.sh from a subdirectory of a new git project next to
-#   the copy, with PROJECT_ROOT unset and DECKRD_DOCS naming <toplevel>/mydocs. Only a project root
+#   the copy, with PROJECT_ROOT unset and DECKRD_DOCS naming <toplevel>/my-docs. Only a project root
 #   taken from git gives the relative form
 # @stdout the printed docs directory
 # @exitcode 0 the script succeeded
@@ -110,7 +110,7 @@ _run_copy_resolver_in_git_project() {
     unset PROJECT_ROOT DECKRD_DOCS DECKRD_DOCS_DIR DECKRD_ROOT DECKRD_LIB_DIR GIT_DIR GIT_WORK_TREE
     git init -q "$proj" && mkdir "${proj}/sub" && cd "${proj}/sub" || exit
     top="$(git rev-parse --show-toplevel)" || exit
-    DECKRD_DOCS="${top}/mydocs" _run_copy_script resolve-docs-dir.sh
+    DECKRD_DOCS="${top}/my-docs" _run_copy_script resolve-docs-dir.sh
   )
 }
 
@@ -275,10 +275,10 @@ Describe 'Shared copies of bdd-coder'
         The output should equal 'Usage: check-test-abbrs.sh [-h|--help]'
       End
 
-      It '[Normal] T-SHR-SCS-05: resolve-docs-dir.sh without PROJECT_ROOT -> uses the git project of the cwd, prints mydocs'
+      It '[Normal] T-SHR-SCS-05: resolve-docs-dir.sh without PROJECT_ROOT -> uses the git project of the cwd, prints my-docs'
         When run _run_copy_resolver_in_git_project
         The status should equal 0
-        The output should equal 'mydocs'
+        The output should equal 'my-docs'
         The stderr should equal ''
       End
     End
