@@ -28,6 +28,10 @@
 !/workspaces/
 !/workspaces/**
 
+## Allow all gitignore
+!**/.gitignore
+!**/*ignore
+
 ## -------------------------------------------------------
 ##  Re-exclude: secrets and generated files                      ##
 ##  Must stay last: these rules undo the broad allow rules above ##

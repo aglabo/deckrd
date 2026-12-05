@@ -1,6 +1,6 @@
 # Phase 4: Quality Gate
 
-Run the global gates, then the code review. All must pass before Phase 5.
+Run the global gates, then the code review. All must pass before Phase 5 starts.
 Run each command now and read its full output; remembered or summarized results do not count.
 
 | Gate       | Must pass                                            |

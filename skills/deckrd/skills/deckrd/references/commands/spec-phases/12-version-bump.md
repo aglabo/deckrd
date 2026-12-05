@@ -47,7 +47,7 @@ Take them from DICTIONARY TERMS. The row MUST also state the result. If Phase 9 
 
 ### Step 12-2: Specification Files
 
-On approval, run this for **every file** written in Phase 10.
+On approval, run this for **every file** that Phase 10 wrote.
 That is each split file and `specifications-index.md`, not only `specifications.md`. Each is versioned independently.
 
 **No baseline** (first generation): keep `1.0.0` and the initial row.

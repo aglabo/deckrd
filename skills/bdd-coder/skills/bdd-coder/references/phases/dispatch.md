@@ -99,7 +99,7 @@ So the handed-over checklist contains that Target only ([One checklist per Targe
 
 ## `DONE_WITH_CONCERNS`
 
-Show the concerns to the user and repeat them after Phase 4.
+Show the concerns to the user, and after Phase 4, repeat them.
 Let the user decide whether to continue.
 
 ## `BLOCKED`
