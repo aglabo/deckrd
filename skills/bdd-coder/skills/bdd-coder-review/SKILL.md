@@ -7,7 +7,7 @@ description: >
 license: MIT
 metadata:
   author: aglabo
-  version: 0.10.1
+  version: 0.10.2
 argument-hint: "[task_id] [--branch [<base>] | <paths...>] [--coverage-cmd <cmd>]"
 ---
 
