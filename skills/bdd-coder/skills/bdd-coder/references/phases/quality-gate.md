@@ -37,7 +37,13 @@ and this aggregate one are intentionally separate; do not remove either as a dup
 
 ## Session scope
 
-Resolve in this order:
+A resumed run that [skipped Phase 3](../session-resume.md#resume) has no reliable scope: it has no
+`CHANGED_FILES`, and its SESSION BASELINE already holds the edits of the interrupted run.
+Do not spawn code-reviewer, and never report the review as `PASS`. The other gates still must pass.
+Put `Code review: NOT RUN (resumed after Phase 3)` in the Phase 5 report, and tell the user to run
+`/bdd-coder:bdd-coder-review`.
+
+Otherwise, resolve in this order:
 
 1. The union of the `CHANGED_FILES` lists that Phase 3 collected.
 2. Only if those lists are unavailable: every working-tree change minus the SESSION BASELINE of Phase 0.

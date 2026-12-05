@@ -81,6 +81,19 @@ A session that ends early (`BLOCKED`, abort) keeps `status: in-progress`, so it 
 | `checklist` is `null`, `tasklist` set and the file exists | Run as `--tasklist <tasklist> --item <item>`                                |
 | A recorded file does not exist                            | Report the missing path and end the session. Do not rebuild it              |
 
+Phase 3 is finished only when all of these hold for every Case of the recorded checklist:
+
+- `-R` / `-G` / `-F` are checked
+- `### Assertions` under `## Progress` has at least one item of the Case
+- every item of the Case there is `state: done` and marked `- [x]`
+
+The checkboxes alone prove nothing: the first assertion of a Case already checks them.
+When the Target has a [Target checklist](checklist-path.md#target-checklists), read `## Progress` there.
+
+If Phase 3 is finished, the run was interrupted after it. Skip Phase 3, but never skip
+[Phase 4](phases/quality-gate.md): run it, then [Phase 5](phases/write-back.md).
+Otherwise run Phase 3. This also applies to the item at `queue[index]` of a multi-task run.
+
 The recorded `checklist` is the task's checklist, never a Target checklist.
 Phase 3 finds and reuses the [Target checklists](checklist-path.md#target-checklists) next to it.
 [dispatch.md](phases/dispatch.md#one-checklist-per-target) says what to do with a missing or extra one.

@@ -53,6 +53,8 @@ For a list with `source: natural-language`, skip these three steps: read the lis
   The exception is `--resume`: see the stop rule below.
   Quality gate, code review, and write-backs belong to the item.
 - An item is complete when every Case is `DONE` / `DONE_WITH_CONCERNS` and Phase 4 passed.
+  A resumed item that [skipped Phase 3](../session-resume.md#resume) has no status report:
+  it is complete when Phase 4 passed ([write-back.md](write-back.md#step-1-completion-per-case)).
   Then advance `index` and `item`, and set `checklist` to `null` in the same write:
   the recorded checklist belongs to the completed item.
   After the last item, set `status: done` and end the session (Phase 6).

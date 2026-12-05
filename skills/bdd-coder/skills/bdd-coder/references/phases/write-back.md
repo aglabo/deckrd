@@ -4,6 +4,7 @@
 # Phase 5: Done Check and Write-back
 
 Start only when every bdd-coder reported `DONE` / `DONE_WITH_CONCERNS` and Phase 4 passed.
+A resumed run that [skipped Phase 3](../session-resume.md#resume) needs only a passed Phase 4.
 
 ## Step 1: Completion per Case
 
@@ -18,6 +19,9 @@ whose checklist it has built.
 | `BLOCKED` / `SKIPPED` / absent | not completed — leave as is |
 
 Checklist items (`[T-XX-YY-ZZ-R]`, `-G`, `-F`) may corroborate but MUST NOT override the report.
+
+The one exception is a resumed run that skipped Phase 3. It has no status report, so every Case of the
+recorded checklist is completed: [Resume](../session-resume.md#resume) skips Phase 3 only when that is proven.
 
 ## Step 2: Case checkboxes in tasks.md (Task ID input only)
 
