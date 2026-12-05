@@ -23,6 +23,8 @@ Include "${_PLUGIN_DIR}/../libs/file-reader.lib.sh"
 _DESCRIBE_LINE="describe('T-ABC-AA: x', () => {"
 # Group declaration line placed at the top of the file in for-block tests
 _LOOP_DESCRIBE_LINE="describe('T-A-B: x', () => {"
+# Group declaration line placed at the top of the file in each-declaration tests
+_EACH_DESCRIBE_LINE="describe('T-CFG-GI: x', () => {"
 
 # --- Internal helpers ---
 
@@ -49,6 +51,13 @@ _check_file() {
 # Call after the same setup as _check_file. Arguments: lines of the next file
 _check_file_after_open_loop() {
   _check_file ts a.spec.ts "$_LOOP_DESCRIBE_LINE" '  for (const r of rows) {' > /dev/null || return 1
+  _check_file ts b.spec.ts "$@"
+}
+
+# Reads a ts file that does not close its each table, then reads the next ts file, and prints only the final counts.
+# Call after the same setup as _check_file. Arguments: lines of the next file
+_check_file_after_open_table() {
+  _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" 'it.each([' "  ['a']," > /dev/null || return 1
   _check_file ts b.spec.ts "$@"
 }
 
@@ -83,9 +92,9 @@ Describe 'T-RUN-PTS: check_tsjs_line'
     Describe 'language tables'
       # Branch number, description, table name, language, expected value
       Parameters
-        '01' 'the ts file name glob' LANG_FILES ts '*.spec.ts *.spec.tsx'
+        '01' 'the ts file name glob' LANG_FILES ts '*.spec.ts *.spec.tsx *.test.ts *.test.tsx'
         '02' 'the ts line handler' LANG_HANDLER ts check_tsjs_line
-        '03' 'the js file name glob' LANG_FILES js '*.spec.js *.spec.jsx *.spec.mjs *.spec.cjs'
+        '03' 'the js file name glob' LANG_FILES js '*.spec.js *.spec.jsx *.spec.mjs *.spec.cjs *.test.js *.test.jsx *.test.mjs *.test.cjs'
         '04' 'the js line handler' LANG_HANDLER js check_tsjs_line
       End
 
@@ -203,9 +212,129 @@ Describe 'T-RUN-PTS: check_tsjs_line'
         The stderr should equal ''
       End
     End
+
+    Describe 'case IDs with a variable branch in a forEach block'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      It "Then: [Normal] T-RUN-PTS-30: passes a trailing - and a variable in a ts file"
+        When call _check_file ts a.spec.ts \
+          "$_LOOP_DESCRIBE_LINE" '  items.forEach((x) => {' '    it(`T-A-B-01-${x}: x`, f);' '  });'
+        The status should be success
+        The output should equal '1 1 0'
+        The stderr should equal ''
+      End
+    End
+
+    Describe 'each declarations'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      # Branch number, description, lines after the group declaration
+      Parameters
+        '01' 'a one-line it.each' "it.each(rows)('T-CFG-GI-03-%s', fn)"
+        '02' 'a one-line it.each with generics' "it.each<[string]>(rows)('T-CFG-GI-03-$name', fn)"
+        '03' 'a multi-line array table' $'it.each([\n  [\'a\'],\n])(\'T-CFG-GI-03-%s\', fn)'
+        '04' 'a multi-line test.each with generics' $'test.each<[string, T]>([\n  [\'a\', t],\n])(\'T-CFG-GI-03-%s\', fn)'
+        '05' 'a title wrapped after ])(' $'it.each([\n  [\'a\'],\n])(\n  \'T-CFG-GI-03-%s\',\n  fn,\n)'
+        '06' 'a tagged-template table' $'it.each`\n  name   | v\n  ${\'a\'} | ${1}\n`(\'T-CFG-GI-03-${\'$\'}{name}\', fn)'
+        '07' 'the first title of a line that calls a curried function' "it.each(rows)('T-CFG-GI-03-%s', () => f()('x'))"
+        '08' 'a title after a blank' "it.each(rows)( 'T-CFG-GI-03-%s', fn)"
+        '09' 'a table opened before trailing blanks' $'it.each([  \n  [\'a\'],\n])(\'T-CFG-GI-03-%s\', fn)'
+        '10' 'a table opened before a comment' $'it.each([ // rows\n  [\'a\'],\n])(\'T-CFG-GI-03-%s\', fn)'
+        '11' 'a table closed after as const' $'it.each([\n  [\'a\'],\n] as const)(\'T-CFG-GI-03-%s\', fn)'
+        '12' 'a table closed after satisfies' $'it.each([\n  [\'a\'],\n] satisfies T[])(\'T-CFG-GI-03-%s\', fn)'
+        '13' 'a title on the line after )(' $'it.each(rows)(\n  \'T-CFG-GI-03-%s: x\', f\n)'
+        '14' 'a title on the line after `(' $'it.each`a`(\n  \'T-CFG-GI-03-%s: x\', f\n)'
+        '15' 'a test.each title after )( and trailing blanks' $'test.each<Row>(rows)(  \n  \'T-CFG-GI-03-%s: x\', f\n)'
+      End
+
+      It "Then: [Normal] T-RUN-PTS-31-$1: counts $2"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" "$3"
+        The status should be success
+        The output should equal '1 1 0'
+        The stderr should equal ''
+      End
+    End
   End
 
   Describe 'When: error cases'
+    Describe 'each declarations with an ID error'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      # Branch number, description, lines after the group declaration, counts, error line number, reason
+      Parameters
+        '01' 'an ID without a trailing - on one line' "it.each(rows)('T-CFG-GI-03: x', fn)" '1 1 1' 2 "case ID without a trailing '-' in it.each: T-CFG-GI-03"
+        '02' 'a title without a case ID' "it.each(rows)('sample %s', fn)" '1 0 1' 2 'no case ID'
+        '03' 'a wrapped ID without a trailing - after a table' $'it.each([\n  [\'a\'],\n])(\n  \'T-CFG-GI-03: x\',\n  fn,\n)' '1 1 1' 2 "case ID without a trailing '-' in it.each: T-CFG-GI-03"
+        '04' 'a duplicate of a plain case' $'it(\'T-CFG-GI-03: x\', fn)\nit.each([\n  [\'a\'],\n])(\'T-CFG-GI-03-%s\', fn)' '1 2 1' 3 'duplicate ID: T-CFG-GI-03'
+        '05' 'an ID outside the group' "it.each(rows)('T-CFG-XX-03-%s', fn)" '1 1 1' 2 'case ID outside the group: T-CFG-XX-03'
+        '06' 'a wrapped ID without a trailing - after )(' $'it.each(rows)(\n  \'T-CFG-GI-03: x\', f\n)' '1 1 1' 2 "case ID without a trailing '-' in it.each: T-CFG-GI-03"
+        '07' 'a wrapped ID without a trailing - after `(' $'it.each`a`(\n  \'T-CFG-GI-03: x\', f\n)' '1 1 1' 2 "case ID without a trailing '-' in it.each: T-CFG-GI-03"
+        '08' 'a test.each ID without a trailing - after )( and blanks' $'test.each<Row>(rows)(  \n  \'T-CFG-GI-03: x\', f\n)' '1 1 1' 2 "case ID without a trailing '-' in test.each: T-CFG-GI-03"
+      End
+
+      It "Then: [Error] T-RUN-PTS-32-$1: reports $2"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" "$3"
+        The status should be success
+        The output should equal "$4"
+        The stderr should equal "Error: a.spec.ts:$5: $6"
+      End
+    End
+
+    Describe 'unsupported each forms'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      # Branch number, description, lines after the group declaration, keyword
+      Parameters
+        '01' 'rows that start on the next line' $'it.each(\n  rows,\n)(\'T-CFG-GI-03-%s\', fn)' it
+        '02' 'a first row on the keyword line' $'it.each([[\'a\'],\n  [\'b\'],\n])(\'T-CFG-GI-03-%s\', fn)' it
+        '03' 'a title that is not a literal' "it.each(rows)(title, fn)" it
+        '04' 'rows built by an open call' $'it.each(makeRows({\n  a: 1,\n}))(\'T-CFG-GI-03-%s\', fn)' it
+        '05' 'an unreadable test.each' "test.each(rows)(title, fn)" test
+      End
+
+      It "Then: [Error] T-RUN-PTS-38-$1: reports $2"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" "$3"
+        The status should be success
+        The output should equal '1 0 1'
+        The stderr should equal "Error: a.spec.ts:2: unsupported $4.each form"
+      End
+    End
+
+    Describe 'each tables without a title line'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      # Branch number, description, lines after the group declaration
+      Parameters
+        '01' 'a table never closed' $'it.each([\n  [\'a\'],'
+        '02' '])( on the last line' $'it.each([\n  [\'a\'],\n])('
+      End
+
+      It "Then: [Error] T-RUN-PTS-33-$1: reports $2"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" "$3"
+        The status should be success
+        The output should equal '1 0 1'
+        The stderr should equal 'Error: a.spec.ts:2: no case ID'
+      End
+    End
+
+    Describe 'a file read after an unclosed each table'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      It "Then: [Error] T-RUN-PTS-34: reports the table once and counts a case of the next file"
+        When call _check_file_after_open_table \
+          "describe('T-CFG-XX: x', f)" "it('T-CFG-XX-01: x', f)"
+        The status should be success
+        The output should equal '2 1 1'
+        The stderr should equal 'Error: a.spec.ts:2: no case ID'
+      End
+    End
+
     Describe 'case keywords without a title literal'
       # Branch number, description after the keyword, line
       Parameters
@@ -298,7 +427,20 @@ Describe 'T-RUN-PTS: check_tsjs_line'
       End
     End
 
-    Describe 'case IDs without a variable branch in a for block'
+    Describe 'each declarations without a trailing - in a loop block'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      It "Then: [Error] T-RUN-PTS-37: reports it.each in a for block once"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" \
+          'for (const r of rs) {' "  it.each(r)('T-CFG-GI-03: x', fn)" '}'
+        The status should be success
+        The output should equal '1 1 1'
+        The stderr should equal "Error: a.spec.ts:3: case ID without a trailing '-' in it.each: T-CFG-GI-03"
+      End
+    End
+
+    Describe 'case IDs without a variable branch in a loop block'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
 
@@ -312,6 +454,8 @@ Describe 'T-RUN-PTS: check_tsjs_line'
         '06' 'a case after a for header on several lines' ts $'  for (\n    const r of rows\n  ) {\n    it(\'T-A-B-01: x\', f);\n  }' 5 T-A-B-01
         '07' 'a wrapped it( at the keyword line' ts $'  for (const r of rows) {\n    it(\n      \'T-A-B-01: x\',\n      f);\n  }' 3 T-A-B-01
         '08' 'a wrapped test( at the keyword line' js $'  for (const r of rows) {\n    test(\n      \'T-A-B-01: x\',\n      f);\n  }' 3 T-A-B-01
+        '09' 'a case in a forEach block of a ts file' ts $'  items.forEach((x) => {\n    it(\'T-A-B-01: x\', f);\n  });' 3 T-A-B-01
+        '10' 'a case in a forEach block of a js file' js $'  items.forEach((x) => {\n    it(\'T-A-B-01: x\', f);\n  });' 3 T-A-B-01
       End
 
       It "Then: [Error] T-RUN-PTS-26-$1: reports $2"
@@ -324,7 +468,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
   End
 
   Describe 'When: edge cases'
-    Describe 'cases that a for loop does not reach'
+    Describe 'cases that a loop does not reach'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
 
@@ -332,6 +476,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
       Parameters
         '01' 'a case after a for block' $'  for (const r of rows) {\n    run(r);\n  }\n  it(\'T-A-B-01: x\', f);'
         '02' 'a case after a brace-less for' $'  for (const r of rows) run(r);\n  it(\'T-A-B-01: x\', f);'
+        '03' 'a case after a forEach block' $'  items.forEach((x) => {\n    run(x);\n  });\n  it(\'T-A-B-01: x\', f);'
       End
 
       It "Then: [Edge] T-RUN-PTS-28-$1: passes $2"
@@ -368,6 +513,38 @@ Describe 'T-RUN-PTS: check_tsjs_line'
       End
     End
 
+    Describe 'each tables'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      # Branch number, description, lines after the group declaration
+      Parameters
+        '01' 'a title after a row that looks like a closing line' $'it.each([\n  [`\n  ])(\'T-CFG-GI-99-%s\'`],\n])(\'T-CFG-GI-03-%s\', fn)'
+        '02' 'a table with a row that looks like a case' $'it.each`\n  code\n  it(\'T-CFG-GI-99: x\')\n`(\'T-CFG-GI-03-$code\', fn)'
+        '03' 'a wrapped title of a CRLF table' $'it.each([\r\n  [\'a\'],\r\n])(\r\n  \'T-CFG-GI-03-%s\',\r\n  fn)\r'
+        '04' 'one-line rows holding parentheses' "it.each(makeRows(a))('T-CFG-GI-03-%s (x)', fn)"
+      End
+
+      It "Then: [Edge] T-RUN-PTS-35-$1: reads $2"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" "$3"
+        The status should be success
+        The output should equal '1 1 0'
+        The stderr should equal ''
+      End
+    End
+
+    Describe 'each calls with another modifier'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      It "Then: [Edge] T-RUN-PTS-36: ignores it.only.each"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" "it.only.each(rows)('T-CFG-GI-03: x', fn)"
+        The status should be success
+        The output should equal '1 0 0'
+        The stderr should equal ''
+      End
+    End
+
     Describe 'indented lines'
       # Branch number, description, preceding group ID, line, expected counts
       Parameters
@@ -395,7 +572,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
     Describe 'lines that declare nothing'
       # Branch number, description, line
       Parameters
-        '01' 'a derived case keyword' "it.each(rows)('T-ABC-AA-01: x'"
+        '01' 'a derived case keyword' "it.skip('T-ABC-AA-01: x'"
         '02' 'a case keyword separated from "("' "it ('T-ABC-AA-01: x'"
         '03' 'a group keyword with no title literal' "describe(name, 'T-ABC-AA: x'"
         '04' 'a group keyword joined to its quote' "describe'T-ABC-AA: x'"
