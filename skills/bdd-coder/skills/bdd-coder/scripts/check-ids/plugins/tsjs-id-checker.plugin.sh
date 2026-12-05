@@ -25,8 +25,12 @@ declare -g _TSJS_EACH_PATTERN='^([[:blank:]]*)(it|test)[.]each([^[:alnum:]_$.]|$
 declare -g _TSJS_EACH_OPEN_PATTERN='([(][[][[:blank:]]*(//.*)?|`[[:blank:]]*)$'
 # The line that closes an each table, after the indentation of its keyword line
 declare -g _TSJS_EACH_CLOSE_PATTERN='([]]([[:blank:]]+(as|satisfies)[[:blank:]]+[^()]*)?[)]|`)[(](.*)'
+# A line that abandons an open each table, unless indented deeper than its keyword line
+declare -g _TSJS_EACH_STOP_PATTERN='^([[:blank:]]*)([])}]|(describe|it|test)[(.])'
 # The end of the rows of a one-line each declaration, before its title
 declare -g _TSJS_EACH_TITLE_PATTERN="[)\`][(][[:blank:]]*(${_QUOTE}|\$)"
+# The text after "(" that holds no title, so the title is on the next line
+declare -g _TSJS_EACH_NO_TITLE_PATTERN='^[[:blank:]]*(/[*]([^*]|[*]+[^*/])*[*]+/[[:blank:]]*)*(//.*)?$'
 # The location of the keyword line of the open each table, empty outside a table
 declare -g _TSJS_EACH_AT=''
 # The keyword and the indentation of the open each table
@@ -38,7 +42,8 @@ declare -g _TSJS_EACH_KEYWORD='' _TSJS_EACH_INDENT=''
 # @arg $1 string The file and line number of the keyword line
 # @arg $2 string it or test
 # @arg $3 string The text after "(" of the title argument
-# @arg $4 string The next line, which holds the title when $3 is empty
+# @arg $4 string The next line, which holds the title when $3 holds only blanks and
+#   comments (_TSJS_EACH_NO_TITLE_PATTERN)
 # @set _TITLE The title, empty without a quoted literal (global)
 # @set _ID, _ID_KIND, _ID_TRAILING_HYPHEN, _COUNTS, _DECLARED From
 #   count_case_declaration (global)
@@ -46,7 +51,8 @@ declare -g _TSJS_EACH_KEYWORD='' _TSJS_EACH_INDENT=''
 # @exitcode 0 always
 #
 _count_tsjs_each() {
-  local _IN_LOOP='' title="${3:-$4}"
+  local _IN_LOOP='' title="$3"
+  [[ ! $title =~ $_TSJS_EACH_NO_TITLE_PATTERN ]] || title="$4"
   _TITLE=''
   [[ ! $title =~ ^[[:blank:]]*${_QUOTE}(.*) ]] || set_captured_title
   count_case_declaration "$1" "$_TITLE"
@@ -57,14 +63,17 @@ _count_tsjs_each() {
 
 #
 # @description Read a line as a part of an each declaration: a line of the open table,
-#   or an it.each or test.each keyword line
+#   or an it.each or test.each keyword line. A line matching _TSJS_EACH_STOP_PATTERN,
+#   indented no deeper than the keyword line and not closing the table, abandons the
+#   open table: the table is reported at its keyword line, and the line is then read
+#   as if no table were open
 # @arg $1 string The file and line number of an error
 # @arg $2 string The line, without a trailing CR
 # @arg $3 string The next line
 # @set _TSJS_EACH_AT, _TSJS_EACH_KEYWORD, _TSJS_EACH_INDENT The open table (global)
 # @stderr The errors of _count_tsjs_each, or an unsupported each form
 # @exitcode 0 The line belongs to an each declaration
-# @exitcode 1 The line does not
+# @exitcode 1 The line does not, even when it abandoned a table
 #
 _read_tsjs_each_line() {
   local keyword indent
@@ -72,14 +81,21 @@ _read_tsjs_each_line() {
     if [[ $2 =~ ^"$_TSJS_EACH_INDENT"$_TSJS_EACH_CLOSE_PATTERN ]]; then
       _count_tsjs_each "$_TSJS_EACH_AT" "$_TSJS_EACH_KEYWORD" "${BASH_REMATCH[-1]}" "$3"
       _TSJS_EACH_AT=''
+      return 0
     fi
-    return 0
+    [[ $2 =~ $_TSJS_EACH_STOP_PATTERN ]] || return 0
+    ((${#BASH_REMATCH[1]} <= ${#_TSJS_EACH_INDENT})) || return 0
+    report_error "$_TSJS_EACH_AT: unsupported $_TSJS_EACH_KEYWORD.each form"
+    _TSJS_EACH_AT=''
   fi
   [[ $2 =~ $_TSJS_EACH_PATTERN ]] || return 1
   indent="${BASH_REMATCH[1]}" keyword="${BASH_REMATCH[2]}"
   if [[ $2 =~ $_TSJS_EACH_TITLE_PATTERN ]]; then
-    # The leftmost match, so a call later on the line is not taken for the title
-    _count_tsjs_each "$1" "$keyword" "${BASH_REMATCH[1]}${2#*"${BASH_REMATCH[0]}"}" "$3"
+    # The leftmost match, so a call later on the line is not taken for the title.
+    # A match at the line end leaves no title, whatever ")(" stands before it
+    local title=''
+    [[ -z ${BASH_REMATCH[1]} ]] || title="${BASH_REMATCH[1]}${2#*"${BASH_REMATCH[0]}"}"
+    _count_tsjs_each "$1" "$keyword" "$title" "$3"
   elif [[ $2 =~ $_TSJS_EACH_OPEN_PATTERN ]]; then
     _TSJS_EACH_AT="$1" _TSJS_EACH_KEYWORD="$keyword" _TSJS_EACH_INDENT="$indent"
   else
@@ -123,16 +139,25 @@ check_tsjs_line_end() {
 #   - A table opened by "([" (blanks or a // comment may follow) or by a backtick
 #     (blanks may follow), and closed at the indentation of the keyword line by
 #     "])(", "] as const)(", "] satisfies T[])(" or "`(", with the title there or on
-#     the next line. Its lines are not read as declarations
+#     the next line. Its lines are not read as declarations. Only blanks, /* */
+#     comments on that line and a // comment may follow the "(" of a title on the
+#     next line
+#   An open table is abandoned, and reported as an unsupported form, by a line that
+#   is not indented deeper than the keyword line, is not a closing line above, and
+#   starts, after blanks, with "]", ")", "}", or with describe, it or test followed
+#   by "(" or ".". That line is then read as an ordinary line.
 #   Any other it.each or test.each line is reported as an unsupported form. The case
 #   ID must end with '-', in a loop block or not, and errors point at the keyword
 #   line. A table still open at the end of the file is reported by
 #   check_tsjs_line_end.
 #   Known limits of each declarations:
-#   - The first ")(" or "`(" before a quote, blank or line end ends the rows, so a
-#     row string or a call in the rows on the keyword line can be taken for it
-#   - A table closed in another way, as by "].map(f))(" or by a satisfies type with
-#     parentheses, stays open: no later line is read, and the end of file reports it
+#   - On the keyword line, the first ")(" or "`(" before a quote (blanks may
+#     precede it) or before the line end ends the rows, so a row string can be taken
+#     for it
+#   - A table closed in another way is not recognized until a line abandons it, so
+#     lines before that one are not read
+#   - A row line that would abandon a table, as one of a template table that is not
+#     indented, ends the table early
 #   - A keyword line ending with "([" is taken to open a table closed as above, even
 #     when the "[" belongs to a call, as it.each(f([
 #   - it.each after other code on its line is not read
