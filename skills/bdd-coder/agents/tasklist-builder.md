@@ -2,7 +2,8 @@
 name: tasklist-builder
 title: tasklist-builder
 description: >
-  Breaks id-manager output (`resolve` or `assign`) into a task list (one checklist per item).
+  Decomposes a natural-language request, or breaks id-manager output (`resolve` or `assign`)
+  into a task list (one checklist per item).
   Spawned by the bdd-coder skill or `/deckrd tasks`. Do NOT invoke directly.
 tools: Bash, Read, Write, Glob, Grep, mcp__plugin_deckrd_cocoindex-code__search
 model: inherit
@@ -15,7 +16,7 @@ color: cyan
 
 Task list builder for bdd-coder.
 Decomposes a natural-language request (`instruction`), or breaks id-manager output into a task list.
-The input is the `resolve` output or the `assign` output.
+For a task list, `tasks` is the `resolve` output or the `assign` output.
 A `resolve` output may hold Scenarios or a single Case. An `assign` output is for a natural-language request.
 Spawned by the bdd-coder skill (at Phase 1a, before checklist-builder) or by `/deckrd tasks`.
 Do NOT invoke directly.
@@ -37,4 +38,5 @@ When the caller passes no `skill_dir`, use `${CLAUDE_PLUGIN_ROOT}/skills/bdd-cod
 | `answers`     | Every question already asked with its answer, and earlier context the request relies on    |
 | `tasks_md`    | Path to `tasks.md`. Required with `resolve` output                                         |
 
-Return only the summary defined by the Role.
+Return only the output that the Role defines for the operation.
+That is its summary. For `decompose`, it is the questions or the hierarchy.

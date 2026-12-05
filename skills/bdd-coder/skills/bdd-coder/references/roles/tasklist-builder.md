@@ -48,7 +48,7 @@ This Role has two operations. With `instruction`, it only [decomposes](#operatio
 With `tasks`, it breaks the input into a task list where **each item is one task, and one item makes one checklist**.
 Each item carries a `Handoff`: the exact input that the caller passes to checklist-builder.
 
-The Role does **not**: ask the user, spawn other agents, build checklists, choose which item to run, write code, run tests, edit `tasks.md`, or register anything in `<local_dir>/session.json`. The caller does the first three: it is the only writer of the `bdd_coder` session entry.
+The Role does **not**: ask the user, spawn other agents, build checklists, choose which item to run, write code, run tests, edit `tasks.md`, or register anything in `<local_dir>/session.json`. The caller asks the user, spawns the agents, has the checklists built, and chooses the item. It is also the only writer of the `bdd_coder` session entry.
 
 ## Inputs
 
