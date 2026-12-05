@@ -86,6 +86,11 @@
 !.claude/commands/
 !.claude/commands/**
 
+# deckrd local
+# allowlist details: .local/deckrd/.gitignore
+!.local/
+!.local/deckrd/
+
 ##  Editor
 #   VSCode
 !.vscode/
@@ -117,6 +122,11 @@
 ## ---------------------------------------------------------------
 ##  Re-exclude: secrets and generated files
 ##  Must stay last: these rules undo the broad allow rules above
+
+
+# allow all gitignore
+!**/.gitignore
+!**/*ignore
 
 #   OS specific files
 .DS_Store
@@ -177,9 +187,3 @@ thumbs.db
 
 
 
-## ---------------------------------------------------------------
-##   Allow ignore
-
-# allow all gitignore
-!**/.gitignore
-!**/*ignore
