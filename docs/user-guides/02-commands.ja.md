@@ -761,15 +761,18 @@ Assets are up to date.
 ## rev — リバースエンジニアリング
 
 ```bash
-/deckrd rev [--to req|spec|impl] [--path <path>]...
+/deckrd rev --to tasks --path <path> [--path <path>]...
+/deckrd rev --to impl|spec|req
 ```
 
 ### 用途
 
 既存コードや PoC があり、ドキュメントが存在しない場合に使います。
-`init` と `module` が済んだ状態で実行します。出力先は `active` なモジュールです。
+`init` が済んだ状態で実行します。`--to` は必須です。
 
-通常のフローとは逆に、コード → impl → spec → req の順に作ります。`tasks` は対象外です。
+通常のフローとは逆に、コード → tasks → impl → spec → req の順に作ります。
+
+コードが正本です。どの段階でもコードと照合し、元の文書と食い違う場合はコードに合わせて書きます。食い違いは報告されます。
 
 ### フロー
 
@@ -777,7 +780,10 @@ Assets are up to date.
 既存コード
      |
      v
-/deckrd rev --to impl   → implementation.md
+/deckrd rev --to tasks  → tasks.md            (コードが元)
+     |
+     v
+/deckrd rev --to impl   → implementation.md   (tasks.md が元)
      |
      v
 /deckrd rev --to spec   → specifications.md   (implementation.md が元)
@@ -789,7 +795,7 @@ Assets are up to date.
 各コマンドの中身は共通です。
 
 ```text
-Phase 0: 元の収集 (impl: コードを調査 / spec, req: 元の文書を読む)
+Phase 0: 元の収集 (tasks: コードを調査 / その他: 元の文書と、対応するコードを読む)
 Phase 1: 内容の確認、不足情報の質問 (最大 3 回、1 回 1 問)
 Phase 2: 標準テンプレートで文書を生成
 Phase 3: セルフレビューと承認 (最大 3 回)
@@ -798,7 +804,7 @@ Phase 3: セルフレビューと承認 (最大 3 回)
 ### 生成物の読み方
 
 - 出力は通常フローと同じ標準テンプレートです。`REQ-F-001` などの ID、`version`、Change History を持ちます。
-- 各項目に根拠行が付きます。impl は `Source: path:line`、spec と req は `Source: <文書>#<見出し>` です。
+- 各項目に根拠行が付きます。`Source: path:line` はすべての段階に付き、impl、spec、req には元の `<文書>#<見出し>` も付きます。
 - 根拠をコードから追えない項目には `[INFERRED]` が付きます。
 - 判断できない点は Open Questions に残ります。
 
@@ -821,21 +827,22 @@ Phase 3 で `[INFERRED]` の項目ごとに `keep` / `remove` / `custom` を選�
 
 ### 調査対象の指定
 
-既定ではプロジェクト全体を調べます。`--path` で調べるファイルやディレクトリを絞れます。複数指定する場合は繰り返します。
-`--to impl` でだけ使えます。spec と req はコードではなく文書を読むので、指定するとエラーになります。
+`--to tasks` では `--path` が必須です。指定したパス以下のコードだけを解析します。複数指定する場合は繰り返します。
+bdd-coder のチェックリストがあれば、あわせて利用します。
+`--to impl`、`spec`、`req` では指定できません。元の文書の `Source:` が指すコードを読みます。
 
 ```bash
-/deckrd rev --to impl --path packages/@aglabo/core/src
-/deckrd rev --to impl --path packages/@aglabo/core/src --path shared/types
+/deckrd rev --to tasks --path packages/@aglabo/core/src
+/deckrd rev --to tasks --path packages/@aglabo/core/src --path shared/types
 ```
 
 - パスはプロジェクトルートからの相対パスで指定します。
 - 存在しないパスや、プロジェクト外のパスはエラーになります (黙ってスキップしません)。
-- 絞るのは読む範囲だけでなく、出力先のモジュールも決めます (次節)。
+- パスは解析する範囲だけでなく、出力先のモジュールも決めます (次節)。
 
 ### モジュールの自動推測
 
-`--to impl` に `--path` を付けると、パスから `<namespace>/<module>` を推測し、そこに文書を作ります。先に `/deckrd module` を実行する必要はありません。
+`--to tasks` は、`--path` のパスから `<namespace>/<module>` を推測し、そこに文書を作ります。先に `/deckrd module` を実行する必要はありません。
 
 | `--path`                          | モジュール          |
 | --------------------------------- | ------------------- |
@@ -847,12 +854,13 @@ Phase 3 で `[INFERRED]` の項目ごとに `keep` / `remove` / `custom` を選�
 - 複数のパスで名前が分かれる場合は、どれを使うか質問します。
 - 推測結果は Phase 1 の要約に表示します。承認するか、別の `<namespace>/<module>` を指定します。承認前にモジュールは作りません。
 - 既存のモジュールなら、`active` を切り替えるだけです。進捗 (`completed`、`documents`) は消えません。
-- `--path` なし、または `--to spec` / `--to req` では、`active` なモジュールを使います。
+- `--to impl`、`spec`、`req` では、`active` なモジュールを使います。
 
 ### rev の対象フェーズ選択
 
 ```text
-コード → impl      : /deckrd rev --to impl   (既定。元になる文書は不要)
+コード → tasks     : /deckrd rev --to tasks --path <path>   (元になる文書は不要)
+tasks  → impl      : /deckrd rev --to impl   (tasks.md が必要)
 impl   → spec      : /deckrd rev --to spec   (implementation.md が必要)
 spec   → req       : /deckrd rev --to req    (specifications.md が必要)
 ```
@@ -902,7 +910,8 @@ init → module → req → [dr] → spec → impl → tasks → bdd-coder
 ```text
 /deckrd init <project> <type>
 /deckrd module <ns>/<mod>
-/deckrd rev --to impl         ← ここから開始 (コード → impl)
+/deckrd rev --to tasks --path <path>   ← ここから開始 (コード → tasks)
+/deckrd rev --to impl         (tasks → impl)
 /deckrd rev --to spec         (impl → spec)
 /deckrd rev --to req          (spec → req)
 ```

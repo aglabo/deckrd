@@ -142,7 +142,10 @@ meta:
 /deckrd init + module
      │
      ▼
-/deckrd rev --to impl   (コード → impl)
+/deckrd rev --to tasks --path <path>   (コード → tasks)
+     │
+     ▼
+/deckrd rev --to impl   (tasks → impl)
      │
      ▼
 /deckrd rev --to spec   (impl → spec)
@@ -260,7 +263,7 @@ init → module → req → [dr] → spec → impl → tasks → bdd-coder
 ```text
 新しい機能を作りたい
          │
-         ├─ 既存コードあり ─▶ /deckrd rev --to impl → spec → req ─┐
+         ├─ 既存コードあり ─▶ /deckrd rev --to tasks → impl → spec → req ─┐
          │                                                  │
          └─ ゼロから       ─▶ /deckrd req                   ┘
                                     │
