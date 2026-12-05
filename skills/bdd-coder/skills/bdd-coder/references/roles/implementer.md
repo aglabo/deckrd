@@ -304,7 +304,7 @@ NOTES: <required if not DONE>
 
 `CHANGED_FILES` lists every file this task created, modified, or deleted.
 Include implementation, tests, and untracked new files.
-Paths are relative to the repository root. A missing path is code left unreviewed.
+Paths are relative to the repository root. Code at a missing path is not reviewed.
 
 ## Completion Checklist
 
