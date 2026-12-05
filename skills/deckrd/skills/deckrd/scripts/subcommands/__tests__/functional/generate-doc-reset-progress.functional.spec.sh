@@ -2,8 +2,10 @@
 # generate-doc-reset-progress.functional.spec.sh - ShellSpec functional tests for reset_tasks_progress
 #
 # Functional test design:
-#   - reset_tasks_progress is observed through main, run in a subprocess that sources generate-doc.sh
-#     and replaces run_ai. The real AI CLI is never started.
+#   - reset_tasks_progress is observed through main, run in a subprocess that sources generate-doc.sh.
+#   - The real AI CLI is never started. The fake CLIs of _install_ai_cli_stubs (../spec_helper.sh)
+#     are put at the head of PATH and the real run_ai starts them. run_ai is overridden only for
+#     an empty AI result (T-SUB-RTP-08).
 #   - PROJECT_ROOT, SESSION_FILE, DECKRD_DOCS and every DECKRD_LOCAL_* point at the tmpdir,
 #     so the real .local is never touched.
 #
@@ -75,34 +77,61 @@ _session_keys() {
   jq -r "keys | join(\",\")" "${DECKRD_LOCAL}/session.json" | tr -d "\r"
 }
 
-# _run_main - run main in a subprocess with a replaced run_ai
+# _run_main_with - run main in a subprocess after evaluating code that replaces functions
 #
+# The fake AI CLIs are at the head of PATH, also when the code overrides run_ai.
+# The AI answers "NEW CONTENT" unless AI_STUB_OUTPUT is set.
 # Precondition: setup_deckrd_tmpdir and _seed_session have run.
 #
-# @arg $1 string bash code evaluated after sourcing, which replaces functions (must define run_ai)
+# @arg $1 string bash code evaluated after sourcing (may be empty)
 # @arg $@ string arguments of generate-doc.sh
 # @return exit status of main
 # @stderr stderr of main
-_run_main() {
-  local _stubs="$1"
+_run_main_with() {
+  local _overrides="$1" _stub_dir
   shift
+  _stub_dir="$(_install_ai_cli_stubs)" || return
 
   # shellcheck disable=SC2016 # $1 / $2 are expanded on the subprocess side
   PROJECT_ROOT="$DECKRD_TMPDIR" \
     SESSION_FILE="${DECKRD_LOCAL}/session.json" \
     DECKRD_DOCS="$DECKRD_DOCS_DIR" \
+    PATH="${_stub_dir}:${PATH}" \
+    AI_STUB_OUTPUT="${AI_STUB_OUTPUT-NEW CONTENT}" \
     bash -c '. "$1"; eval "$2"; shift 2; main "$@"' \
-    _ "${SUBCOMMANDS_DIR}/generate-doc.sh" "$_stubs" "$@" </dev/null
+    _ "${SUBCOMMANDS_DIR}/generate-doc.sh" "$_overrides" "$@" </dev/null
 }
 
-# _AI_OK - stub of a successful AI run
-readonly _AI_OK='run_ai() { cat >/dev/null; printf "NEW CONTENT"; }'
+# _run_main - run main in a subprocess with the real run_ai and the fake AI CLIs
+#
+# @arg $@ string arguments of generate-doc.sh
+# @return exit status of main
+# @stderr stderr of main
+_run_main() {
+  _run_main_with "" "$@"
+}
 
-# _regenerate_tasks - regenerate tasks.md with --force through a successful AI stub
+# _regenerate_tasks - regenerate tasks.md with --force through a successful AI run
 #
 # @return exit status of main
 _regenerate_tasks() {
-  _run_main "$_AI_OK" @tasks "test" --output tasks/tasks.md --force
+  _run_main @tasks "test" --output tasks/tasks.md --force
+}
+
+# _regenerate_tasks_with_failing_ai - regenerate tasks.md with an AI that prints a partial result and fails
+#
+# @return exit status of main
+_regenerate_tasks_with_failing_ai() {
+  AI_STUB_OUTPUT=partial AI_STUB_STATUS=3 _regenerate_tasks
+}
+
+# _regenerate_tasks_with_empty_ai - regenerate tasks.md with a successful AI run that returns nothing
+#
+# The real run_ai turns an empty response into status 4, so this case overrides run_ai.
+#
+# @return exit status of main
+_regenerate_tasks_with_empty_ai() {
+  _run_main_with 'run_ai() { cat >/dev/null; }' @tasks "test" --output tasks/tasks.md --force
 }
 
 # ============================================================================
@@ -164,7 +193,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
 
     Describe "When: normal case (alias)"
       It "Then: [Normal] T-SUB-RTP-07: @task --force -> deletes the task list"
-        When run _run_main "$_AI_OK" @task "test" --output tasks/tasks.md --force
+        When run _run_main @task "test" --output tasks/tasks.md --force
         The status should equal 0
         The stderr should be present
         The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should not be exist
@@ -173,7 +202,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
 
     Describe "When: error case (empty AI result)"
       It "Then: [Error] T-SUB-RTP-08: empty AI result -> keeps the task list"
-        When run _run_main "run_ai() { cat >/dev/null; }" @tasks "test" --output tasks/tasks.md --force
+        When run _regenerate_tasks_with_empty_ai
         The status should equal 1
         The stderr should include "empty result"
         The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
@@ -182,7 +211,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
 
     Describe "When: error case (AI failure)"
       It "Then: [Error] T-SUB-RTP-09: failing AI -> keeps the task list"
-        When run _run_main "run_ai() { cat >/dev/null; printf partial; return 3; }" @tasks "test" --output tasks/tasks.md --force
+        When run _regenerate_tasks_with_failing_ai
         The status should not equal 0
         The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
       End
@@ -190,7 +219,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
 
     Describe "When: error case (write failure)"
       It "Then: [Error] T-SUB-RTP-10: --output names a directory -> keeps the task list"
-        When run _run_main "$_AI_OK" @tasks "test" --output . --force
+        When run _run_main @tasks "test" --output . --force
         The status should not equal 0
         The stderr should be present
         The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
@@ -199,7 +228,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
 
     Describe "When: edge case (no --output)"
       It "Then: [Edge] T-SUB-RTP-06: @tasks --force without --output -> keeps the task list"
-        When run _run_main "$_AI_OK" @tasks "test" --force
+        When run _run_main @tasks "test" --force
         The status should equal 0
         The output should equal "NEW CONTENT"
         The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
@@ -208,7 +237,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
 
     Describe "When: edge case (other doc type)"
       It "Then: [Edge] T-SUB-RTP-05: @requirements --force -> keeps the task list"
-        When run _run_main "$_AI_OK" @requirements "test" --output requirements/requirements.md --force
+        When run _run_main @requirements "test" --output requirements/requirements.md --force
         The status should equal 0
         The stderr should be present
         The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
@@ -217,7 +246,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
 
     Describe "When: edge case (no --force)"
       It "Then: [Edge] T-SUB-RTP-04: @tasks without --force -> keeps the task list"
-        When run _run_main "$_AI_OK" @tasks "test" --output tasks/tasks.md
+        When run _run_main @tasks "test" --output tasks/tasks.md
         The status should equal 0
         The stderr should be present
         The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
@@ -439,7 +468,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
 
     Describe "When: error case (rm failure)"
       It "Then: [Error] T-SUB-RTP-25: failing rm -> exit 1, says tasks.md was written"
-        When run _run_main "$_AI_OK; rm() { return 1; }" @tasks "test" --output tasks/tasks.md --force
+        When run _run_main_with "rm() { return 1; }" @tasks "test" --output tasks/tasks.md --force
         The status should equal 1
         The stderr should include "Error: failed to delete: $(_temp_path tasklist/ns/mod/T-01.tasklist.md)"
         The stderr should include "tasks.md was written"
@@ -454,7 +483,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
 
     Describe "When: error case (session write failure)"
       It "Then: [Error] T-SUB-RTP-26: failing write -> exit 1, names the session and says tasks.md was written"
-        When run _run_main "$_AI_OK; write_json_file() { return 1; }" @tasks "test" --output tasks/tasks.md --force
+        When run _run_main_with "write_json_file() { return 1; }" @tasks "test" --output tasks/tasks.md --force
         The status should equal 1
         The stderr should include "Error: failed to update the session: ${DECKRD_LOCAL}/session.json"
         The stderr should include "tasks.md was written"
