@@ -421,6 +421,37 @@ _fail_cat_on() {
   export -f cat
 }
 
+# _rev_context - build a rev context for one TARGET
+#
+# @arg $1 string TARGET value
+# @stdout context text
+_rev_context() {
+  printf 'EXTRACTION CONTEXT: x\nTARGET: %s' "$1"
+}
+
+# _rev_doc_path - absolute path of a file under DECKRD_BASE of _VALID_SESSION_JSON
+#
+# @arg $1 string path relative to DECKRD_BASE
+# @stdout absolute path
+_rev_doc_path() {
+  printf '%s' "${DECKRD_DOCS_DIR}/deckrd/subcommands/$1"
+}
+
+# _rev_blocked_result - expected "<status>|<stderr>" of a rev run rejected for an existing file
+#
+# @arg $1 string path of the existing file relative to DECKRD_BASE
+# @stdout expected result of _rev_exit_status_and_stderr
+_rev_blocked_result() {
+  printf '1|Error: document already exists: %s (rev only creates missing documents)' "$(_rev_doc_path "$1")"
+}
+
+# _count_md_files - number of .md files under DECKRD_DOCS_DIR (nothing written keeps the seeded count)
+#
+# @stdout number of files
+_count_md_files() {
+  _count_files_named '*.md'
+}
+
 # ============================================================================
 # Tests
 # ============================================================================
@@ -1014,6 +1045,191 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         When call _captured_glob_input_under 'docs[1]'
         The status should equal 0
         The output should equal "$(_user_input_block '----- FILE: specs/specifications-a.md -----' 'BODY A')"
+      End
+    End
+  End
+
+  Describe "Given: a DECKRD_BASE without the TARGET document of @rev"
+    Describe "When: normal case"
+      It "Then: [Normal] T-SUB-MAINF-60: no document at all -> the AI is run and the output is written"
+        When call _rev_exit_status_and_stderr "$(_rev_context impl)" --output implementation/implementation.md
+        The output should start with '0|'
+        The path "$(_capture_file_path)" should be exist
+        The contents of file "${DECKRD_DOCS_DIR}/deckrd/subcommands/implementation/implementation.md" should equal 'STUB AI RESPONSE'
+      End
+
+      It "Then: [Normal] T-SUB-MAINF-61: only another TARGET's document exists -> the AI is run"
+        _seed_context_file tasks/tasks.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context impl)"
+        The output should start with '0|'
+        The path "$(_capture_file_path)" should be exist
+      End
+    End
+  End
+
+  Describe "Given: an existing document of the @rev TARGET"
+    Describe "When: error case"
+      It "Then: [Error] T-SUB-MAINF-62: TARGET: tasks without --output -> exit 1 naming tasks.md and the AI is not run"
+        _seed_context_file tasks/tasks.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context tasks)"
+        The output should equal "$(_rev_blocked_result tasks/tasks.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The result of function _count_md_files should equal 1
+        The contents of file "$(_rev_doc_path tasks/tasks.md)" should equal 'OLD'
+      End
+
+      It "Then: [Error] T-SUB-MAINF-63: TARGET: impl -> exit 1 naming implementation.md and the AI is not run"
+        _seed_context_file implementation/implementation.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context impl)"
+        The output should equal "$(_rev_blocked_result implementation/implementation.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The result of function _count_md_files should equal 1
+        The contents of file "$(_rev_doc_path implementation/implementation.md)" should equal 'OLD'
+      End
+
+      It "Then: [Error] T-SUB-MAINF-64: TARGET: spec with only a split file -> exit 1 naming it and the AI is not run"
+        _seed_context_file specifications/specifications-auth.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context spec)"
+        The output should equal "$(_rev_blocked_result specifications/specifications-auth.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The result of function _count_md_files should equal 1
+        The contents of file "$(_rev_doc_path specifications/specifications-auth.md)" should equal 'OLD'
+      End
+
+      It "Then: [Error] T-SUB-MAINF-65: TARGET: req -> exit 1 naming requirements.md and the AI is not run"
+        _seed_context_file requirements/requirements.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context req)"
+        The output should equal "$(_rev_blocked_result requirements/requirements.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The result of function _count_md_files should equal 1
+        The contents of file "$(_rev_doc_path requirements/requirements.md)" should equal 'OLD'
+      End
+
+      It "Then: [Error] T-SUB-MAINF-66: TARGET: implementation (long name) -> exit 1 naming implementation.md and the AI is not run"
+        _seed_context_file implementation/implementation.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context implementation)"
+        The output should equal "$(_rev_blocked_result implementation/implementation.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The result of function _count_md_files should equal 1
+        The contents of file "$(_rev_doc_path implementation/implementation.md)" should equal 'OLD'
+      End
+
+      It "Then: [Error] T-SUB-MAINF-67: another new --output -> exit 1 naming the existing document and nothing is created"
+        _seed_context_file specifications/specifications.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context spec)" --output specifications/specifications-new.md
+        The output should equal "$(_rev_blocked_result specifications/specifications.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The result of function _count_md_files should equal 1
+        The contents of file "$(_rev_doc_path specifications/specifications.md)" should equal 'OLD'
+        The path "$(_rev_doc_path specifications/specifications-new.md)" should not be exist
+      End
+
+      It "Then: [Error] T-SUB-MAINF-68: --force does not overwrite -> exit 1 and the content stays"
+        _seed_context_file tasks/tasks.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context tasks)" --output tasks/tasks.md --force
+        The output should equal "$(_rev_blocked_result tasks/tasks.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The result of function _count_md_files should equal 1
+        The contents of file "$(_rev_doc_path tasks/tasks.md)" should equal 'OLD'
+      End
+
+      # _rev_force_with_progress - forced @rev tasks while the active module has bdd-coder progress
+      #
+      # Prints the exit status, whether the task list remains, and whether session.json is unchanged.
+      #
+      # @stdout "<status>|<kept or deleted>|<unchanged or changed>"
+      _rev_force_with_progress() {
+        local _list="${DECKRD_LOCAL_TEMP}/tasklist/deckrd/subcommands/T-01.tasklist.md"
+        local _session _before _status=0 _kept=deleted _same=changed
+        mkdir -p "$(dirname "$_list")" && echo 'LIST' >"$_list"
+        _session="$(_write_session 'progress-session.json' \
+          "{ \"active\": \"deckrd/subcommands\", \"ai_model\": \"sonnet\", \"bdd_coder\": { \"tasklist\": \"${_list}\" } }")"
+        _before="$(cat "$_session")"
+
+        _run_generate_doc "$_session" @rev "$(_rev_context tasks)" --output tasks/tasks.md --force \
+          </dev/null >/dev/null 2>&1 || _status=$?
+
+        [[ ! -f $_list ]] || _kept=kept
+        [[ "$(cat "$_session")" != "$_before" ]] || _same=unchanged
+        printf '%s|%s|%s' "$_status" "$_kept" "$_same"
+      }
+
+      It "Then: [Error] T-SUB-MAINF-69: --force with bdd-coder progress -> exit 1, task list and session.json are untouched"
+        _seed_context_file tasks/tasks.md 'OLD'
+        When call _rev_force_with_progress
+        The output should equal '1|kept|unchanged'
+      End
+    End
+  End
+
+  Describe "Given: an existing file at the --output path of @rev"
+    Describe "When: error case"
+      It "Then: [Error] T-SUB-MAINF-70: --output outside the TARGET document exists -> exit 1 naming it and the content stays"
+        _seed_context_file rev/out.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context impl)" --output rev/out.md
+        The output should equal "$(_rev_blocked_result rev/out.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The result of function _count_md_files should equal 1
+        The contents of file "$(_rev_doc_path rev/out.md)" should equal 'OLD'
+      End
+
+      It "Then: [Error] T-SUB-MAINF-71: --output names an existing .rev.md -> exit 1 naming it and the AI is not run"
+        _seed_context_file implementation/implementation.rev.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context impl)" --output implementation/implementation.rev.md
+        The output should equal "$(_rev_blocked_result implementation/implementation.rev.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The result of function _count_md_files should equal 1
+        The contents of file "$(_rev_doc_path implementation/implementation.rev.md)" should equal 'OLD'
+      End
+
+      It "Then: [Error] T-SUB-MAINF-72: existing --output with --force -> exit 1 and the AI is not run"
+        _seed_context_file rev/out.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context impl)" --output rev/out.md --force
+        The output should equal "$(_rev_blocked_result rev/out.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The result of function _count_md_files should equal 1
+        The contents of file "$(_rev_doc_path rev/out.md)" should equal 'OLD'
+      End
+    End
+  End
+
+  Describe "Given: boundary conditions of the @rev existing-document check"
+    Describe "When: edge case"
+      It "Then: [Edge] T-SUB-MAINF-73: only a .rev.md draft exists -> the AI is run"
+        _seed_context_file implementation/implementation.rev.md 'OLD'
+        When call _rev_exit_status_and_stderr "$(_rev_context impl)"
+        The output should start with '0|'
+        The path "$(_capture_file_path)" should be exist
+      End
+
+      # _rev_status_with_spaced_docs - @rev impl with an existing document under a docs path with spaces
+      #
+      # @stdout result of _rev_exit_status_and_stderr
+      _rev_status_with_spaced_docs() {
+        DECKRD_DOCS_DIR="${DECKRD_TMPDIR}/my docs"
+        _seed_context_file implementation/implementation.md 'OLD'
+        _rev_exit_status_and_stderr "$(_rev_context impl)"
+      }
+
+      It "Then: [Edge] T-SUB-MAINF-74: DECKRD_BASE with spaces -> the existing document is still found"
+        When call _rev_status_with_spaced_docs
+        The output should start with '1|Error: document already exists: '
+        The output should include 'my docs/deckrd/subcommands/implementation/implementation.md'
+        The path "$(_capture_file_path)" should not be exist
+        The contents of file "${DECKRD_TMPDIR}/my docs/deckrd/subcommands/implementation/implementation.md" should equal 'OLD'
+      End
+    End
+  End
+
+  Describe "Given: an existing document and a doc type other than rev"
+    Before "_seed_context_file implementation/implementation.md 'OLD'"
+
+    Describe "When: normal case"
+      It "Then: [Normal] T-SUB-MAINF-75: @impl with --output on it -> overwrites the file"
+        When run _run_main_capturing_ai_input @impl "test" --output implementation/implementation.md
+        The status should equal 0
+        The stderr should include 'Output written to:'
+        The contents of file "${DECKRD_DOCS_DIR}/deckrd/subcommands/implementation/implementation.md" should equal 'STUB AI RESPONSE'
       End
     End
   End

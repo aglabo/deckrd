@@ -17,7 +17,10 @@
 #   Arguments are parsed by libs/args.lib.sh. Several contexts are joined in order
 #   into one input; with two or more, each @file part gets a FILE label.
 #
-#   An existing --output file is overwritten, except for tasks, which needs --force.
+#   An existing --output file is overwritten, except for tasks, which needs --force, and rev.
+#   rev only creates a missing document: it fails before the AI runs when the --output path
+#   exists, or when the TARGET document (<name>/<name>*.md, .rev.md drafts aside) exists.
+#   --force does not override this.
 #   After tasks is written with --force and --output, the bdd-coder progress of the active module
 #   (T- task lists, T- checklists, and the bdd_coder session entry pointing at them) is deleted.
 #
@@ -32,7 +35,8 @@
 #   generate-doc.sh @specifications @docs/input.md --ai-model claude-sonnet-4-5 --lang en
 #
 # @exitcode 0 Success
-# @exitcode 1 Error during execution; for tasks, also when the --output file exists without --force
+# @exitcode 1 Error during execution; for rev, also when the --output path or the TARGET document
+#   already exists (even with --force). For tasks, also when the --output file exists without --force
 #   (checked before the AI runs) or the AI result is empty or whitespace only (even with --force),
 #   or the old bdd-coder progress cannot be cleared (tasks.md is already written)
 #
@@ -119,6 +123,8 @@ Document Types (long names are canonical; short names are aliases):
   implementation   Generate implementation guide (alias: impl)
   rev              Reverse-engineer code into a deckrd document
                    (the context needs a line 'TARGET: <tasks|impl|spec|req>')
+                   Only creates a missing document: fails if the TARGET document
+                   (<name>/<name>*.md except .rev.md) or the --output path exists
   decision-record  Generate decision record
   universal-dictionary  Generate universal dictionary (alias: dict)
   review-explore   Review: explore phase (alias: explore)
@@ -135,6 +141,7 @@ Options:
                       Example: --output requirements/requirements.md
                       → writes to \${DECKRD_BASE}/requirements/requirements.md
   --force             Overwrite an existing --output file (needed for tasks only)
+                      No effect for rev, which never overwrites
                       For tasks with --output, also deletes the active module's T- bdd-coder
                       task lists, checklists and session entry, so bdd-coder starts over
   --verbose           Dump the resolved configuration to stderr
@@ -803,6 +810,43 @@ guard_tasks_overwrite() {
 }
 
 ##
+# @description Report an existing file that rev would not create anew, and stop
+# @arg $1 string Path of the existing file
+# @stderr `Error:` line naming the file
+# @exitcode 1 Always (exits the shell)
+reject_existing_document() {
+  echo "Error: document already exists: $1 (rev only creates missing documents)" >&2
+  exit 1
+}
+
+##
+# @description Stop before the AI runs unless rev would create a new document; --force has no effect
+#   Rejects an existing --output path, then any file <name>/<name>*.md under DECKRD_BASE
+#   except .rev.md drafts. <name> is the TARGET's long name, taken from the rev template.
+#   Does nothing for other doc types.
+# @arg $1 string Output file relative to DECKRD_BASE (may be empty)
+# @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
+# @stderr `Error:` line naming the existing file
+# @exitcode 1 The output path or the TARGET document exists (exits the shell)
+# @return 0 when the run may go on
+guard_rev_existing() {
+  [[ $ASSET_TYPE == rev ]] || return 0
+
+  [[ -z $1 || ! -e ${DECKRD_BASE}/$1 ]] || reject_existing_document "${DECKRD_BASE}/$1"
+
+  local name match
+  name=$(config_get "template_path")
+  name=${name##*/}
+  name=${name%.template.md}
+
+  for match in "${DECKRD_BASE}/${name}/${name}"*.md; do
+    # An unmatched pattern stays as is, so it is skipped here too
+    [[ -f $match && $match != *.rev.md ]] || continue
+    reject_existing_document "$match"
+  done
+}
+
+##
 # @description Reject an empty or whitespace-only tasks result
 # @arg $1 string AI result
 # @stderr `Error:` line
@@ -839,7 +883,7 @@ reset_progress_if_forced() {
 # @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
 # @stdout AI result, without --output
 # @stderr `Error:` lines and the messages of writing and resetting
-# @exitcode 1 Existing tasks output, empty tasks result, or progress not cleared (exits the shell)
+# @exitcode 1 Existing tasks output, existing rev output or TARGET document, empty tasks result, or progress not cleared (exits the shell)
 # @return 0 on success
 execute_generation() {
   local prompt_path template_path lang context
@@ -851,6 +895,7 @@ execute_generation() {
   local output_file
   output_file=$(config_get "output_file")
   guard_tasks_overwrite "$output_file"
+  guard_rev_existing "$output_file"
 
   local result
   result=$(execute_prompt "$prompt_path" "$template_path" "$lang" "$context")
