@@ -20,8 +20,8 @@ whose checklist it has built.
 
 Checklist items (`[T-XX-YY-ZZ-R]`, `-G`, `-F`) may corroborate but MUST NOT override the report.
 
-The one exception is a resumed run that skipped Phase 3. It has no status report, so a Case with
-`-R` / `-G` / `-F` all checked in the recorded checklist is completed.
+The one exception is a resumed run that skipped Phase 3. It has no status report, so every Case of the
+recorded checklist is completed: [Resume](../session-resume.md#resume) skips Phase 3 only when that is proven.
 
 ## Step 2: Case checkboxes in tasks.md (Task ID input only)
 
