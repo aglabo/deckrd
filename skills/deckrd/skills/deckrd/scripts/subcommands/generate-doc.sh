@@ -74,6 +74,10 @@ validate_env || exit 1
 # @description Session file path
 SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
 
+##
+# @description Long doc-type name shared by the phases; set by resolve_asset_paths, empty without @
+ASSET_TYPE=""
+
 # ============================================================================
 # Functions
 # ============================================================================
@@ -188,7 +192,7 @@ set_doc_type() {
 # @description Map the parse_args result onto the config store
 # @var OPTIONS     Parsed values
 # @var OPTIONS_SET `true` for each option given on the command line
-# @var ARGS_REST   Contexts; the first one is stored as context_input (main joins them all)
+# @var ARGS_REST   Contexts; the first one is stored as context_input (load_context_input joins them all)
 # @stderr `Error:` line for an unknown AI model
 # @exitcode 1 Unknown AI model (exits the shell)
 # @return 0 on success
@@ -397,7 +401,7 @@ resolve_doc_paths() {
   local doc_type="$1"
 
   # rev has no template of its own: the template follows the TARGET line of the
-  # context, which main resolves later. implementation is the default target.
+  # context, which apply_rev_template resolves later. implementation is the default target.
   local template_type="$doc_type"
   [[ $doc_type == rev ]] && template_type="implementation"
 
@@ -622,15 +626,12 @@ output_result() {
 # Main Execution
 # ============================================================================
 
-main() {
-  local session_file="${SESSION_FILE}"
-
-  # Initialize config (defaults + session).
-  # An unreadable session.json aborts; config_init prints the reason
-  config_init "$session_file" || exit 1
-
-  parse_options "$@"
-
+##
+# @description Store the config's deckrd_base (resolved when empty) and export it as DECKRD_BASE
+# @set DECKRD_BASE deckrd docs base directory (exported)
+# @stderr Error of resolve_deckrd_base
+# @return 0 on success; a rejected docs directory value stops the script by errexit
+ensure_deckrd_base() {
   local deckrd_base
   deckrd_base=$(config_get "deckrd_base")
   if [[ -z $deckrd_base ]]; then
@@ -638,28 +639,72 @@ main() {
     config_set "deckrd_base" "$deckrd_base"
   fi
   export DECKRD_BASE="$deckrd_base"
+}
 
-  local doc_type prompt_mode
+##
+# @description Stop when no doc type was given
+# @stdout Usage, when the doc type is missing
+# @stderr `Error:` line, when the doc type is missing
+# @exitcode 1 No doc type (exits the shell)
+# @return 0 when a doc type is stored
+require_doc_type() {
+  local doc_type
   doc_type=$(config_get "doc_type")
+  [[ -z $doc_type ]] || return 0
+
+  echo "Error: prompt or @keyword is required" >&2
+  show_usage
+  exit 1
+}
+
+##
+# @description Phase 1: load the config (defaults + session) and the command-line options
+#   Call it as a plain statement: errexit must stay active, and the config store
+#   must not be written in a subshell.
+# @arg $@ string Command-line arguments (see show_usage)
+# @set ARGS_REST Context arguments, in order
+# @set DECKRD_BASE deckrd docs base directory (exported)
+# @exitcode 0 Usage shown by -h / --help (exits the shell)
+# @exitcode 1 Unreadable session (config_init prints the reason), bad option, or no doc type
+# @return 0 on success
+load_options() {
+  config_init "$SESSION_FILE" || exit 1
+  parse_options "$@"
+  ensure_deckrd_base
+  require_doc_type
+}
+
+##
+# @description In @<keyword> mode, store the prompt and template paths of the doc type
+# @set ASSET_TYPE Long doc-type name (e.g. impl -> implementation); empty without @
+# @stderr `Error:` lines of get_prompt_file and resolve_doc_paths
+# @exitcode 1 Unknown doc type or missing asset file (exits the shell)
+# @return 0 on success
+resolve_asset_paths() {
+  ASSET_TYPE=""
+
+  local prompt_mode
   prompt_mode=$(config_get "prompt_mode")
+  [[ $prompt_mode -eq 1 ]] || return 0
 
-  if [[ -z $doc_type ]]; then
-    echo "Error: prompt or @keyword is required" >&2
-    show_usage
-    exit 1
-  fi
+  local doc_type paths
+  doc_type=$(config_get "doc_type")
+  ASSET_TYPE=$(get_prompt_file "@${doc_type}") || exit 1
+  paths=$(resolve_doc_paths "$ASSET_TYPE") || exit 1
+  config_set "prompt_path" "$(echo "$paths" | head -1)"
+  config_set "template_path" "$(echo "$paths" | tail -1)"
+}
 
-  # @keyword mode: resolve the prompt/template paths
-  if [[ $prompt_mode -eq 1 ]]; then
-    # Normalize aliases (e.g. impl) to the long name before resolving assets
-    local asset_type paths
-    asset_type=$(get_prompt_file "@${doc_type}") || exit 1
-    paths=$(resolve_doc_paths "$asset_type") || exit 1
-    config_set "prompt_path" "$(echo "$paths" | head -1)"
-    config_set "template_path" "$(echo "$paths" | tail -1)"
-  fi
-
-  # ARGS_REST[*] is empty with no context or a single empty one: read stdin then
+##
+# @description Store the context input from the context arguments, or else from stdin
+#   stdin is read when ARGS_REST[*] is empty (no context, or a single empty one)
+#   and stdin is not a terminal.
+# @var ARGS_REST Context arguments, in order
+# @stdin Context text
+# @stderr `Error:` lines of resolve_contexts
+# @exitcode 1 A context cannot be resolved (exits the shell)
+# @return 0 on success
+load_context_input() {
   local context_input
   if [[ -n ${ARGS_REST[*]} ]]; then
     context_input=$(resolve_contexts "${ARGS_REST[@]}") || exit 1
@@ -667,54 +712,160 @@ main() {
   elif [[ ! -t 0 ]]; then
     config_set "context_input" "$(cat)"
   fi
+}
 
-  # rev: the standard template for TARGET replaces the default one resolved above
-  if [[ $prompt_mode -eq 1 && ${asset_type:-} == rev ]]; then
-    local rev_template
-    rev_template=$(resolve_rev_template "$(config_get "context_input")") || exit 1
-    config_set "template_path" "$rev_template"
-  fi
+##
+# @description For rev, replace the default template with the standard one for TARGET
+# @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
+# @stderr `Error:` line of resolve_rev_template
+# @exitcode 1 Unknown rev target (exits the shell)
+# @return 0 on success, including other doc types
+apply_rev_template() {
+  [[ $ASSET_TYPE == rev ]] || return 0
 
+  local rev_template
+  rev_template=$(resolve_rev_template "$(config_get "context_input")") || exit 1
+  config_set "template_path" "$rev_template"
+}
+
+##
+# @description Dump the resolved configuration when --verbose is on
+# @stderr config_all output and an empty line
+# @return 0 on success
+dump_config_if_verbose() {
   if [[ "$(config_get "verbose")" == "1" ]]; then
     config_all >&2
     echo "" >&2
   fi
+}
 
+##
+# @description Stop when no prompt file was resolved (doc type given without @)
+# @stderr `Error:` line
+# @exitcode 1 No prompt path (exits the shell)
+# @return 0 when a prompt path is stored
+require_prompt_path() {
   local prompt_path
   prompt_path=$(config_get "prompt_path")
-  if [[ -z $prompt_path ]]; then
-    echo "Error: No prompt file resolved. Use @<type> to specify document type." >&2
+  [[ -z $prompt_path ]] || return 0
+
+  echo "Error: No prompt file resolved. Use @<type> to specify document type." >&2
+  exit 1
+}
+
+##
+# @description Phase 2: resolve the asset paths and the context input
+#   Call it as a plain statement, after load_options, so errexit stays active.
+# @set ASSET_TYPE Long doc-type name; empty without @
+# @stdin Context text (see load_context_input)
+# @stderr `Error:` lines, and the configuration dump with --verbose
+# @exitcode 1 An input cannot be resolved (exits the shell)
+# @return 0 on success
+resolve_inputs() {
+  resolve_asset_paths
+  load_context_input
+  apply_rev_template
+  dump_config_if_verbose
+  require_prompt_path
+}
+
+##
+# @description Tell whether the doc type is tasks
+# @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
+# @return 0 tasks, 1 otherwise
+is_tasks_doc() {
+  [[ $ASSET_TYPE == tasks ]]
+}
+
+##
+# @description Tell whether --force is on
+# @return 0 forced, 1 otherwise
+is_forced() {
+  [[ "$(config_get "force")" == "1" ]]
+}
+
+##
+# @description Stop before the AI runs when tasks would overwrite a file without --force
+# @arg $1 string Output file relative to DECKRD_BASE (may be empty)
+# @stderr `Error:` line naming the existing file
+# @exitcode 1 The output file exists (exits the shell)
+# @return 0 when the run may go on
+guard_tasks_overwrite() {
+  is_tasks_doc || return 0
+  ! is_forced || return 0
+  [[ -n $1 && -e ${DECKRD_BASE}/$1 ]] || return 0
+
+  echo "Error: output file already exists: ${DECKRD_BASE}/$1 (use --force to overwrite)" >&2
+  exit 1
+}
+
+##
+# @description Reject an empty or whitespace-only tasks result
+# @arg $1 string AI result
+# @stderr `Error:` line
+# @exitcode 1 Empty tasks result (exits the shell)
+# @return 0 when the result may be written
+check_tasks_result() {
+  is_tasks_doc || return 0
+  [[ ! $1 =~ [^[:space:]] ]] || return 0
+
+  echo "Error: AI returned an empty result; nothing was written" >&2
+  exit 1
+}
+
+##
+# @description After a forced tasks write to a file, discard the old bdd-coder progress
+# @arg $1 string Output file relative to DECKRD_BASE (may be empty)
+# @stderr Messages of reset_tasks_progress, and an `Error:` line when it fails
+# @exitcode 1 The progress was not fully cleared (exits the shell)
+# @return 0 on success or when there is nothing to reset
+reset_progress_if_forced() {
+  is_tasks_doc || return 0
+  is_forced || return 0
+  [[ -n $1 ]] || return 0
+
+  if ! reset_tasks_progress; then
+    echo "Error: tasks.md was written, but the old bdd-coder progress was not fully cleared" >&2
     exit 1
   fi
+}
 
-  local template_path lang context
+##
+# @description Phase 3: run the AI and write the result, with the tasks safeguards
+#   Call it as a plain statement, after resolve_inputs, so errexit stays active.
+# @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
+# @stdout AI result, without --output
+# @stderr `Error:` lines and the messages of writing and resetting
+# @exitcode 1 Existing tasks output, empty tasks result, or progress not cleared (exits the shell)
+# @return 0 on success
+execute_generation() {
+  local prompt_path template_path lang context
+  prompt_path=$(config_get "prompt_path")
   template_path=$(config_get "template_path")
   lang=$(config_get "lang")
   context=$(config_get "context_input")
 
   local output_file
   output_file=$(config_get "output_file")
-  if [[ ${asset_type:-} == tasks && "$(config_get "force")" != "1" && -n $output_file && -e ${DECKRD_BASE}/${output_file} ]]; then
-    echo "Error: output file already exists: ${DECKRD_BASE}/${output_file} (use --force to overwrite)" >&2
-    exit 1
-  fi
+  guard_tasks_overwrite "$output_file"
 
   local result
   result=$(execute_prompt "$prompt_path" "$template_path" "$lang" "$context")
 
-  if [[ ${asset_type:-} == tasks && ! $result =~ [^[:space:]] ]]; then
-    echo "Error: AI returned an empty result; nothing was written" >&2
-    exit 1
-  fi
-
+  check_tasks_result "$result"
   output_result "$result" "$output_file"
+  reset_progress_if_forced "$output_file"
+}
 
-  if [[ ${asset_type:-} == tasks && "$(config_get "force")" == "1" && -n $output_file ]]; then
-    if ! reset_tasks_progress; then
-      echo "Error: tasks.md was written, but the old bdd-coder progress was not fully cleared" >&2
-      exit 1
-    fi
-  fi
+##
+# @description Run the three phases in order
+# @arg $@ string Command-line arguments (see show_usage)
+# @exitcode 0 Success
+# @exitcode 1 Error in any phase
+main() {
+  load_options "$@"
+  resolve_inputs
+  execute_generation
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
