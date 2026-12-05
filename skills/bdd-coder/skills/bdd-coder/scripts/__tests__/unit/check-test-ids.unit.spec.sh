@@ -395,6 +395,7 @@ Describe 'T-RUN-LNG: check-test-ids.sh languages'
         '06' js a.spec.cjs "$_TS_GROUP_LINE" "$_TS_CASE_LINE"
         '07' dart a.spec.dart "$_DART_GROUP_LINE" "  test('T-ABC-AA-01: x', f);"
         '08' dart a.spec.dart "$_DART_GROUP_LINE" "testWidgets('T-ABC-AA-01: x', f);"
+        '09' ts a.test.ts "$_TS_GROUP_LINE" "$_TS_CASE_LINE"
       End
 
       It "Then: [Normal] T-RUN-LNG-01-$1: counts a $2 group and case in $3"
@@ -424,7 +425,7 @@ Describe 'T-RUN-LNG: check-test-ids.sh languages'
       # Branch number, language, description, case declaration line, line not read
       Parameters
         '01' ts 'the derived keyword fit(' "$_TS_CASE_LINE" "fit('T-ABC-AA-01: x', f)"
-        '02' ts 'the modified call it.each(' "$_TS_CASE_LINE" "it.each(rows)('T-ABC-AA-02: x', f)"
+        '02' ts 'the modified call it.skip(' "$_TS_CASE_LINE" "it.skip('T-ABC-AA-02: x', f)"
         '03' ts 'a call that does not start its line' "$_TS_CASE_LINE" "await it('T-ABC-AA-02: x', f)"
         '04' ts 'a keyword that the line end follows' "$_TS_CASE_LINE" 'it'
         '05' go 'a word that differs from t.Run at the dot' "$_GO_CASE_LINE" $'\ttXRun(name, f)'
@@ -475,10 +476,11 @@ Describe 'T-RUN-LNG: check-test-ids.sh languages'
       # Branch number, language, file name not enumerated
       Parameters
         '01' sh a.sh
-        '02' ts a.test.ts
-        '03' js a.test.js
+        '02' ts a.test.js
+        '03' js a.test.ts
         '04' dart a_test.dart
         '05' go a.go
+        '06' sh a.test.sh
       End
 
       It "Then: [Error] T-RUN-LNG-05-$1: does not list $3 for $2"
@@ -488,6 +490,23 @@ Describe 'T-RUN-LNG: check-test-ids.sh languages'
         The output should equal ''
         The stderr should equal "Error: $2: no test file"
       End
+    End
+
+    It 'Then: [Error] T-RUN-LNG-07: reports a case without an ID in a *.test.ts file'
+      _write_file a.test.ts "$_TS_GROUP_LINE" 'it(title, f)'
+      When run _run_check --lang ts
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal 'Error: a.test.ts:2: no case ID'
+    End
+
+    It 'Then: [Error] T-RUN-LNG-08: reports an ID duplicated between a *.spec.ts and a *.test.ts file'
+      _write_file a.spec.ts "$_TS_GROUP_LINE"
+      _write_file b.test.ts "$_TS_GROUP_LINE"
+      When run _run_check --lang ts
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal 'Error: b.test.ts:1: duplicate ID: T-ABC-AA'
     End
   End
 End
