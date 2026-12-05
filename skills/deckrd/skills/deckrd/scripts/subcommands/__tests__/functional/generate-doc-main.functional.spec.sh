@@ -239,10 +239,11 @@ _count_outputs_after_broken_session() {
 # prompt_path appears in the settings dump (stderr), so which prompt was resolved can be seen.
 #
 # @arg $1 string doc type with @
+# @arg $2 string context (default: test)
 # @return exit status of generate-doc.sh
 _run_generate_doc_with_type() {
   _run_generate_doc "$(_write_session 'type-session.json' "$_VALID_SESSION_JSON")" \
-    "$1" "test" --verbose </dev/null
+    "$1" "${2:-test}" --verbose </dev/null
 }
 
 # _run_generate_doc_capturing_ai_input - start main with the "test" context and capture the AI input
@@ -274,16 +275,16 @@ _captured_rev_input() {
   cat "$(_capture_file_path)" 2>/dev/null || true
 }
 
-# _rev_exit_status_and_stderr - start @rev with the given context and return the exit status and stderr
+# _rev_exit_status_and_stderr - start @rev with the given arguments and return the exit status and stderr
 #
-# @arg $1 string context passed to @rev
+# @arg $@ string contexts and options passed to @rev
 # @return 0 always
 # @stdout "<status>|<stderr>"
 _rev_exit_status_and_stderr() {
   local _session _err _status=0
   _session="$(_write_session 'rev-err-session.json' "$_VALID_SESSION_JSON")"
 
-  _err="$(_run_generate_doc "$_session" @rev "$1" </dev/null 2>&1 >/dev/null)" || _status=$?
+  _err="$(_run_generate_doc "$_session" @rev "$@" </dev/null 2>&1 >/dev/null)" || _status=$?
   printf '%s|%s' "$_status" "$_err"
 }
 
@@ -492,7 +493,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
       End
 
       It "Then: [Normal] T-SUB-MAINF-06: @rev -> resolves rev.prompt.md and exits 0"
-        When run _run_generate_doc_with_type @rev
+        When run _run_generate_doc_with_type @rev 'TARGET: impl'
         The status should equal 0
         The output should equal 'STUB AI RESPONSE'
         The stderr should include 'rev.prompt.md'
@@ -555,10 +556,15 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should include '## 2. Implementation Plan'
       End
 
-      It "Then: [Error] T-SUB-MAINF-21: TARGET: tasks -> not a rev target, so exit 1 with Error: unknown rev target"
-        When call _rev_exit_status_and_stderr $'EXTRACTION CONTEXT: x\nTARGET: tasks'
-        The output should start with '1|'
-        The output should include 'Error: unknown rev target: tasks'
+      It "Then: [Normal] T-SUB-MAINF-21: TARGET: tasks -> includes the tasks template (Task Summary)"
+        When call _captured_rev_input $'EXTRACTION CONTEXT: x\nTARGET: tasks'
+        The output should include '## Task Summary'
+        The output should not include '## 2. Implementation Plan'
+      End
+
+      It "Then: [Normal] T-SUB-MAINF-55: TARGET: requirements -> the long name includes the requirements template"
+        When call _captured_rev_input $'EXTRACTION CONTEXT: x\nTARGET: requirements'
+        The output should include '## 4. Functional Requirements'
       End
     End
 
@@ -570,10 +576,41 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
       End
     End
 
-    Describe "When: edge case"
-      It "Then: [Edge] T-SUB-MAINF-22: no TARGET line -> includes the implementation template as the default impl"
-        When call _captured_rev_input 'EXTRACTION CONTEXT: x'
-        The output should include '## 2. Implementation Plan'
+    Describe "When: error case (no rev target)"
+      It "Then: [Error] T-SUB-MAINF-22: no TARGET line -> exit 1, rev target is required and the AI is not run"
+        When call _rev_exit_status_and_stderr 'EXTRACTION CONTEXT: x'
+        The output should start with '1|'
+        The output should include 'Error: rev target is required'
+        The path "$(_capture_file_path)" should not be exist
+      End
+
+      It "Then: [Error] T-SUB-MAINF-56: empty TARGET value -> exit 1, rev target is required and the AI is not run"
+        When call _rev_exit_status_and_stderr $'EXTRACTION CONTEXT: x\nTARGET:'
+        The output should start with '1|'
+        The output should include 'Error: rev target is required'
+        The path "$(_capture_file_path)" should not be exist
+      End
+
+      It "Then: [Error] T-SUB-MAINF-57: no TARGET line with --output -> exit 1 and nothing is written"
+        When call _rev_exit_status_and_stderr 'EXTRACTION CONTEXT: x' --output rev/out.md
+        The output should start with '1|'
+        The path "${DECKRD_DOCS_DIR}/deckrd/subcommands/rev/out.md" should not be exist
+      End
+    End
+
+    Describe "When: edge case (blank TARGET value)"
+      It "Then: [Edge] T-SUB-MAINF-58: whitespace-only TARGET value -> rev target is required, not unknown"
+        When call _rev_exit_status_and_stderr $'EXTRACTION CONTEXT: x\nTARGET:   '
+        The output should start with '1|'
+        The output should include 'Error: rev target is required'
+        The output should not include 'unknown rev target'
+      End
+
+      It "Then: [Edge] T-SUB-MAINF-59: empty first TARGET then TARGET: req -> the later TARGET is not used"
+        When call _rev_exit_status_and_stderr 'EXTRACTION CONTEXT: x' 'TARGET:' 'TARGET: req'
+        The output should start with '1|'
+        The output should include 'Error: rev target is required'
+        The path "$(_capture_file_path)" should not be exist
       End
     End
 

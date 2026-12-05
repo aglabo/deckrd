@@ -118,6 +118,7 @@ Document Types (long names are canonical; short names are aliases):
   tasks            Generate task breakdown (alias: task)
   implementation   Generate implementation guide (alias: impl)
   rev              Reverse-engineer code into a deckrd document
+                   (the context needs a line 'TARGET: <tasks|impl|spec|req>')
   decision-record  Generate decision record
   universal-dictionary  Generate universal dictionary (alias: dict)
   review-explore   Review: explore phase (alias: explore)
@@ -401,7 +402,7 @@ resolve_doc_paths() {
   local doc_type="$1"
 
   # rev has no template of its own: the template follows the TARGET line of the
-  # context, which apply_rev_template resolves later. implementation is the default target.
+  # context, which apply_rev_template resolves later. implementation is only a placeholder.
   local template_type="$doc_type"
   [[ $doc_type == rev ]] && template_type="implementation"
 
@@ -424,25 +425,27 @@ resolve_doc_paths() {
 
 ##
 # @description Resolve the standard template for a rev context's TARGET line
-#   TARGET takes the same names as `rev --to` (req|spec|impl, or the long names).
-#   A context without a TARGET line means the default target, implementation
-#   (the first step of the code-to-document chain).
+#   TARGET is required: tasks|impl|spec|req, or the long names.
+#   There is no default target. Only the first TARGET line counts.
 # @arg $1 string Context text
 # @stdout Template path
-# @stderr Error message when TARGET is not a rev target
-# @return 0 success, 1 unknown target
+# @stderr `Error:` line when TARGET is missing, empty or not a rev target
+# @return 0 success, 1 missing, empty or unknown target
 resolve_rev_template() {
   local context="$1"
 
   local target
   target=$(printf '%s\n' "$context" | sed -n 's/^TARGET:[[:space:]]*//p' | head -1 | tr -d '[:space:]')
-  [[ -z $target ]] && target="impl"
+  if [[ -z $target ]]; then
+    echo "Error: rev target is required: add a 'TARGET: <tasks|impl|spec|req>' line to the context" >&2
+    return 1
+  fi
 
   local normalized
   normalized=$(normalize_doc_type "$target" 2> /dev/null) || normalized=""
 
   case "$normalized" in
-    requirements | specifications | implementation)
+    requirements | specifications | implementation | tasks)
       echo "${DECKRD_ASSETS_DIR}/templates/${normalized}.template.md"
       ;;
     *)
@@ -718,7 +721,7 @@ load_context_input() {
 # @description For rev, replace the default template with the standard one for TARGET
 # @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
 # @stderr `Error:` line of resolve_rev_template
-# @exitcode 1 Unknown rev target (exits the shell)
+# @exitcode 1 Missing, empty or unknown rev target (exits the shell)
 # @return 0 on success, including other doc types
 apply_rev_template() {
   [[ $ASSET_TYPE == rev ]] || return 0
