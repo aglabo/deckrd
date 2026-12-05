@@ -13,7 +13,7 @@
 
 # session filles
 *
-!README*
+!**/README*
 !.gitignore
 *kv
 *session
@@ -28,9 +28,13 @@
 !/workspaces/
 !/workspaces/**
 
+## Allow all gitignore
+!**/.gitignore
+!**/*ignore
+
 ## ------------------------------------------------------------ ##
-##  Re-exclude: secrets and generated files                      ##
-##  Must stay last: these rules undo the broad allow rules above ##
+##  Re-exclude: secrets and generated files                     ##
+##  Must stay last: these rules undo the allow rules above      ##
 ## ------------------------------------------------------------ ##
 
 # temp directory, checklist: re-exclude inside workspaces/
@@ -41,6 +45,15 @@
 # .env files
 **/.env
 **/.env.*
+
+# private keys, API keys
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*apikey*
+**/*api-key*
+**/*api_key*
 
 # logs, patches
 *.log
