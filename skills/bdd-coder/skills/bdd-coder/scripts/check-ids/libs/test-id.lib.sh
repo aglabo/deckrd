@@ -38,9 +38,9 @@ declare -g _IN_LOOP=''
 declare -g _LOOP_PENDING=''
 
 #
-# @description Read the ID of a title and judge its kind. Letters and digits are
-#   ASCII only. The trailing '-' of a table-driven ID is dropped from the ID and
-#   recorded in _ID_TRAILING_HYPHEN. Only the ID read is judged, not the text after it
+# @description Read the ID of a title and judge its kind (ASCII letters and digits).
+#   The trailing '-' of a table-driven ID is dropped and recorded in
+#   _ID_TRAILING_HYPHEN. Text after the ID is not judged
 # @arg $1 string The title
 # @set _ID      The ID, empty if the title has none (global)
 # @set _ID_KIND group, case, or empty when the ID is neither (global)
@@ -78,10 +78,9 @@ group_id_reset() {
 }
 
 #
-# @description Check an ID against the declarations before it, and record it. A group
-#   ID becomes the group of the cases after it. A case ID must be that ID and
-#   -NN[-NN], so a case before the first group ID is outside the group too.
-#   Errors go through report_error of report.lib.sh
+# @description Check an ID against earlier declarations and record it. A group ID
+#   owns the cases after it; a case ID must be it plus -NN[-NN], so a case before the
+#   first group ID is outside. Errors go through report_error (report.lib.sh)
 # @arg $1 string group or case
 # @arg $2 string The ID
 # @arg $3 string The file and line number of an error
@@ -102,12 +101,9 @@ check_declared_id() {
 }
 
 #
-# @description Put a line into _LOOP_LINE as track_loop_block reads it: without a
-#   trailing CR, and without a line comment when its marker is given. The line is
-#   cut from the first marker to its end, wherever the marker is, except a marker
-#   in a URL. A URL is a scheme (a letter, then letters, digits, '+', '.', or '-')
-#   and '://', up to a blank or a quote (', ", or `). The marker is compared as a
-#   string, not as a pattern
+# @description Put a line into _LOOP_LINE for track_loop_block: no trailing CR, and
+#   cut from the first line comment marker when one is given, except a marker in a
+#   URL (scheme, '://', up to a blank or quote). The marker is a string, not a pattern
 # @arg $1 string The line
 # @arg $2 string The line comment marker; no comment is dropped when it is empty
 # @set _LOOP_LINE The line to judge (global)
@@ -144,28 +140,22 @@ _read_pending_line() {
 
 #
 # @description Read the next line of a file and track whether it is inside a for
-#   block. Call it with each line in order. A trailing CR is ignored. When the line
-#   comment marker is given, the text from the first marker outside a URL to the end
-#   of the line is ignored too (see _read_loop_line), so a comment-only line counts
-#   as a blank line.
+#   block. Call with each line in order. A trailing CR, and with a marker the
+#   comment (see _read_loop_line), are ignored.
 #   A for line starts with for (, for await (, or await for (, after optional blanks.
-#   Indentation is compared as written, spaces and tabs. Outside a block:
-#   - A for line that ends with '{' opens a block. Any other for line leaves its
-#     header pending, also when another header is pending
-#   - While a header is pending, blank lines and lines indented deeper than the for
-#     line are skipped. A line at the indentation of the for line that starts with
-#     ')', ']', or '}' and ends with '{' opens the block. Any other line drops the
-#     header
-#   Inside a block, only a line that starts with '}' at the indentation of the for
-#   line and does not end with '{' ends it. Other lines are ignored, so inner for
-#   loops are not recorded.
+#   Indentation is compared as written. Outside a block:
+#   - A for line ending with '{' opens a block; any other leaves its header pending
+#   - While pending, blank and deeper-indented lines are skipped. A line at the for
+#     indentation starting with ')', ']', or '}' and ending with '{' opens the
+#     block; any other line drops the header
+#   Inside a block, only a line at the for indentation starting with '}' and not
+#   ending with '{' ends it. Inner for loops are not recorded.
 #   Known limits:
 #   - A header closed on a deeper line, as '    i++) {', opens no block
 #   - An opening brace on its own line (Allman style) opens no block
 #   - A for that does not start its line, as 'x(); for (;;) {', is not a for line
-#   - Block comments are not recognized
-#   - Strings that span lines are not recognized, so their lines are read as code
-#   - A marker in a string that is not a URL, as 'a // b', cuts the line there
+#   - Block comments and multi-line strings are read as code
+#   - A marker in a non-URL string, as 'a // b', cuts the line there
 # @arg $1 string The line
 # @arg $2 string Optional line comment marker of the language, e.g. '//'
 # @set _IN_LOOP Non-empty inside a for block, empty otherwise (global)
