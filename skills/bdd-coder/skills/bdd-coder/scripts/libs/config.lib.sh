@@ -49,8 +49,7 @@ declare -n CONFIG="_KV_config"
 
 # _config_copy_session_value - Copy one session.json field into CONFIG when present
 #
-# A missing key and a JSON null both yield an empty string ("// empty"), in which
-# case the schema default already held by CONFIG is left untouched.
+# A missing key or JSON null ("// empty") keeps the schema default in CONFIG.
 #
 # @arg $1 string Session file path (must exist and hold a JSON object)
 # @arg $2 string Key name, spelled identically in session.json and in the config schema
@@ -70,21 +69,9 @@ _config_copy_session_value() {
 
 # _config_check_session_file - Verify that an existing session file can be read as a JSON object
 #
-# A missing interpreter and an unreadable file are reported separately: they look
-# alike on stdout but call for different fixes.
-#
-# The interpreter is checked first. A missing one also produces no object line on
-# stdout, so without this order a perfectly good session file would be blamed for
-# an absent tool. Absence is read from command -v, not from jq's exit code, which
-# varies by version.
-#
-# A file that does not hold a JSON object is rejected instead of falling back to
-# defaults. The reported type is compared as text because jq's exit code for an
-# empty file depends on its version (1.6 reports success, 1.8 reports failure),
-# while "no object line on stdout" is uniform across versions and also covers a
-# parse error.
-#
-# The messages carry the config_init prefix because that is the public caller.
+# The interpreter is checked first (command -v), so a missing tool is not blamed on
+# the file. The type is compared as text, because jq's exit code for an empty file
+# varies by version. Messages carry the config_init prefix (the public caller).
 #
 # @arg $1 string Session file path (must exist)
 # @stderr Error message naming either the missing interpreter or the unreadable file
@@ -107,8 +94,7 @@ _config_check_session_file() {
 
 # _config_set_deckrd_base - Set deckrd_base to the active module's directory under the docs directory
 #
-# The directory is assigned on its own line so that a rejected value is not lost
-# inside an argument.
+# Assigned on its own line so that a rejection is not lost inside an argument.
 #
 # @arg $1 string Active module path (non-empty)
 # @stderr The docs directory value rejected by resolve_deckrd_docs_dir
@@ -121,11 +107,8 @@ _config_set_deckrd_base() {
 
 # _config_apply_session_values - Reflect the session values onto CONFIG
 #
-# Keys whose name matches the config schema (ai_model, lang) are copied as-is;
-# active is mapped to the derived deckrd_base.
-#
-# "// empty" maps a JSON null (and a missing key) to an empty string, so a session
-# without an active module leaves deckrd_base at its default.
+# ai_model and lang are copied as is; active is mapped to deckrd_base.
+# "// empty" leaves deckrd_base at its default without an active module.
 #
 # @arg $1 string Session file path (must hold a JSON object)
 # @stderr The docs directory value rejected by resolve_deckrd_docs_dir
@@ -146,21 +129,15 @@ _config_apply_session_values() {
 
 # config_init - Initialize CONFIG with defaults and optionally load from session file
 #
-# Reads the session file directly with jq. It is NOT a kv-store file: a real
-# session.json carries keys outside the config schema (modules, created_at,
-# updated_at) and a nested modules object, neither of which kv-store can load.
+# Reads the file with jq: session.json is not a kv-store file (extra keys, nested
+# modules object).
 #
-# Four input states are distinguished:
-#   - path omitted, or the file does not exist yet (first run):
-#       keep the schema defaults, write nothing to stderr, return 0
-#   - the file exists but neither jq nor jaq is callable:
-#       report the missing interpreter by the name that was looked up, leaving the
-#       session file untouched, and return 1
-#   - the file exists but no JSON object can be read out of it (empty file,
-#     truncated JSON, a top-level array or scalar):
-#       report "cannot read ... as a JSON object" on stderr and return 1
-#   - the file holds a JSON object:
-#       reflect ai_model / lang / active onto CONFIG and return 0
+# Input states:
+#   - path omitted or file missing: keep defaults, no stderr, return 0
+#   - neither jq nor jaq callable: report the looked-up name, return 1
+#   - no JSON object (empty, truncated, array, scalar):
+#     report "cannot read ... as a JSON object", return 1
+#   - JSON object: reflect ai_model / lang / active onto CONFIG, return 0
 #
 # @arg $1 string Session file path (optional; a missing file is not an error)
 # @stderr Error message naming the missing interpreter, the unreadable file or the
