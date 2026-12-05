@@ -27,8 +27,8 @@ _FENCE_LINE='^[[:blank:]]*(```|~~~)'
 # leading run of three or more
 # shellcheck disable=SC2016
 _INLINE_CODE_LINE='^[[:blank:]]*```+[^`]+`'
-# The heading of the abbreviation table
-_ABBR_HEADING='## テスト対象の略語'
+# The heading of the abbreviation table: English, or the legacy Japanese one
+_ABBR_HEADING='^## (Test target abbreviations|テスト対象の略語)$'
 # A table row whose first column is an abbreviation in backquotes
 # shellcheck disable=SC2016
 _ABBR_ROW='^\|[[:blank:]]*`([^`]+)`'
@@ -43,13 +43,10 @@ usage() {
 }
 
 #
-# @description Print the root to scan: TEST_ID_CHECK_ROOT when set, otherwise the git
-#   toplevel of the current directory, or the current directory itself outside git
-#   (or without git). git is not called when TEST_ID_CHECK_ROOT is set. Any other git
-#   failure, such as a repository that git rejects, is an error and not a reason to
-#   scan the current directory. LC_ALL=C keeps the message of git untranslated, so
-#   that "outside git" can be told apart. The caller must propagate the failure, as
-#   set -e does not stop in every context
+# @description Print the root to scan: TEST_ID_CHECK_ROOT when set (git is not called),
+#   otherwise the git toplevel, or the cwd outside git or without git. Any other git
+#   failure is an error. LC_ALL=C keeps "outside git" recognizable. The caller must
+#   propagate the failure, as set -e does not stop in every context
 # @stdout The scan root
 # @stderr The first line of the message of the failing git
 # @exitcode 0 The scan root is printed
@@ -80,10 +77,10 @@ scan_root() {
 }
 
 #
-# @description Follow the fenced code blocks, line by line. A block is opened by
-#   three backquotes or tildes, indented or not, and closed by the same mark only.
-#   A line of three or more backquotes with another backquote after them is inline
-#   code and opens no block, though it closes an open backquote block
+# @description Follow fenced code blocks line by line. A block opens with three
+#   backquotes or tildes (indented or not) and closes with the same mark only. Such a
+#   backquote run followed by another backquote is inline code: it opens no block,
+#   but closes an open backquote block
 # @arg $1 string The next line
 # @set fence The mark of the open block, empty outside a block (caller's)
 # @exitcode 0 The line is a fence or inside a block
@@ -103,11 +100,10 @@ in_fence() {
 }
 
 #
-# @description Record the abbreviations in the table of a declaration. The table
-#   follows its heading and ends at the next heading, a line of `#`s followed by a
-#   space or a tab. Spaces and tabs at the end of a heading are ignored.
-#   Fenced code blocks (see in_fence) are not read. A block left open ends with the
-#   declaration, which is an error. Lines may end in CRLF
+# @description Record the abbreviations in the table of a declaration, from its
+#   heading (_ABBR_HEADING, legacy one included) to the next heading (`#`s plus space
+#   or tab; trailing blanks ignored). Fenced code blocks are skipped (see in_fence);
+#   an unclosed one is an error. Lines may end in CRLF
 # @arg $1 string The declaration
 # @arg $@ string The lines of the declaration, from the second argument on
 # @set holders    The declarations of each abbreviation, each of them once (caller's)
@@ -122,7 +118,7 @@ record_table() {
     line="${line%$'\r'}"
     ! in_fence "$line" || continue
     [[ ! $line =~ $_HEADING_LINE ]] || heading="${line%"${line##*[![:blank:]]}"}"
-    [[ $heading == "$_ABBR_HEADING" && $line =~ $_ABBR_ROW ]] || continue
+    [[ $heading =~ $_ABBR_HEADING && $line =~ $_ABBR_ROW ]] || continue
     abbr="${BASH_REMATCH[1]}"
     if [[ -z ${holders[$abbr]:-} ]]; then
       holders[$abbr]="$1"
@@ -221,12 +217,10 @@ report_abbrs() {
 }
 
 #
-# @description Check that every abbreviation appears only once in the abbreviation
-#   tables of the module declarations under the docs directory of the current
-#   directory: MODULE_DOCS_SUBDIR, otherwise the one of deckrd_docs_dir
-#   (DECKRD_DOCS, DECKRD_DOCS_DIR, docs/.deckrd). An empty value counts as unset.
-#   A declaration that cannot be read, or ends inside a fenced code block, does not
-#   stop the check of the others
+# @description Check that each abbreviation appears only once in the module
+#   declaration tables under MODULE_DOCS_SUBDIR, else deckrd_docs_dir
+#   (DECKRD_DOCS, DECKRD_DOCS_DIR, docs/.deckrd), relative to the cwd. Empty counts
+#   as unset. A bad declaration does not stop the check of the others
 # @stdout The counts of abbreviations and declarations, when there is no error
 # @stderr The rejected docs directory value, that the declarations cannot be listed,
 #   or the errors of read_decls and report_abbrs

@@ -3,10 +3,6 @@ title: "spec Phase 8: Split Assessment"
 description: Estimate specification volume, decide the output file plan, and capture version baselines
 ---
 
-<!-- textlint-disable
-    ja-technical-writing/no-exclamation-question-mark,
-    ja-technical-writing/sentence-length,
-    ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
 ## Phase 8: Split Assessment
@@ -19,17 +15,15 @@ description: Estimate specification volume, decide the output file plan, and cap
 
 ## Preconditions
 
-| 必要な入力                     | 生成元 | 欠けているとき       |
-| ------------------------------ | ------ | -------------------- |
-| `requirements/requirements.md` | `req`  | `req` を先に実行する |
+| Input                          | Source | If missing      |
+| ------------------------------ | ------ | --------------- |
+| `requirements/requirements.md` | `req`  | Run `req` first |
 
 ## Steps
 
-Estimate the volume of specifications before generating.
-
 ### Step 8-1: Count Specification Units
 
-From `requirements.md` count:
+Count from `requirements.md`:
 
 | Item                                  | Count |
 | ------------------------------------- | ----- |
@@ -61,7 +55,7 @@ Which do you prefer? (A/B/custom)
 
 ### Step 8-3: Determine Output Files
 
-Record the final file plan as **SPLIT PLAN**:
+Record the file plan as **SPLIT PLAN**:
 
 ```text
 SPLIT PLAN:
@@ -72,16 +66,15 @@ SPLIT PLAN:
 
 ### Step 8-4: Capture Version Baselines
 
-`generate-doc.sh` overwrites each output file. The generated document therefore
-always carries the template value `version: 1.0.0` and an empty Change History.
+`generate-doc.sh` overwrites each output file, with `version: 1.0.0` and an empty Change History.
 
-For **each file** in SPLIT PLAN that already exists on disk — including
-`specifications-index.md`, which is generated from the same versioned template:
+For **each file** in SPLIT PLAN already on disk, do the following.
+This includes `specifications-index.md` (same versioned template).
 
-- Copy its frontmatter `version` and its entire `## Change History` table
-- Store them per file as **BASELINE VERSION** and **BASELINE HISTORY**
+- Copy its frontmatter `version` and entire `## Change History` table
+- Store per file as **BASELINE VERSION** and **BASELINE HISTORY**
 
-Files absent from disk are first generations and have no baseline.
+Missing files are first generations without a baseline.
 
 ## Output
 

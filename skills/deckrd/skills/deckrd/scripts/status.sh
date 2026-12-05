@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # src: ./skills/deckrd/scripts/status.sh
-# @(#) : deckrd ステータス表示スクリプト
+# @(#) : deckrd status display script
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
 #

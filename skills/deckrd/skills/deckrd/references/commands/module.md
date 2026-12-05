@@ -5,8 +5,8 @@ description: Initialize a DECKRD module directory structure and set it as active
 
 ## module Command
 
-Initialize a DECKRD module directory structure and set it as the active module.
-When the module already exists, switch the active module to it and keep its progress.
+Create a DECKRD module directory structure and set it active.
+If the module exists, switch to it and keep its progress.
 
 ## Usage
 
@@ -19,10 +19,10 @@ When the module already exists, switch the active module to it and keep its prog
 
 ## Subcommands
 
-| Subcommand | Description                                                            |
-| ---------- | ---------------------------------------------------------------------- |
-| (none)     | Create module dirs and update session, or switch to an existing module |
-| `create`   | Same as (none) (namespace auto-resolved if omitted)                    |
+| Subcommand | Description                                                  |
+| ---------- | ------------------------------------------------------------ |
+| (none)     | Create dirs and update session, or switch to existing module |
+| `create`   | Same as (none); omitted namespace is auto-resolved           |
 
 ## Arguments
 
@@ -35,11 +35,21 @@ When the module already exists, switch the active module to it and keep its prog
 
 ## Options
 
-| Option                 | Description                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--force`              | Re-initialize an existing module instead of switching to it. Its session entry is reset: progress (`current_step` / `completed` / `documents`) is lost                                                                                                                                                                                                                                                           |
-| `--test-scope <SCOPE>` | Test scope for the module: 2-4 uppercase letters or digits (e.g. `NOR`). Written to `module.md` and the session (`test_scope`). When omitted, the existing `module.md` value is kept, or one is derived from the module name. Errors if it differs from the scope already declared in `module.md` or conflicts with another module. Errors when the module already exists and is switched to (without `--force`) |
-| `--help`               | Show usage information                                                                                                                                                                                                                                                                                                                                                                                           |
+| Option                 | Description                     |
+| ---------------------- | ------------------------------- |
+| `--force`              | Re-initialize instead of switch |
+| `--test-scope <SCOPE>` | Module test scope               |
+| `--help`               | Show usage                      |
+
+`--force` resets the module's session entry: progress (`current_step` / `completed` / `documents`) is lost.
+
+`--test-scope`:
+
+- 2-4 uppercase letters or digits (e.g. `NOR`).
+- Written to `module.md` and the session (`test_scope`).
+- Omitted: keep the `module.md` value, or derive one from the module name.
+- Errors if it differs from the scope in `module.md`, or conflicts with another module.
+- Errors when switching to an existing module (no `--force`).
 
 ## Naming Rules
 
@@ -61,15 +71,15 @@ When the module already exists, switch the active module to it and keep its prog
 
 ## AI Pre-resolution (when `<module>` only is given)
 
-When the user provides only `<module>` (no `/` separator), YOU (the AI) MUST infer the namespace.
-**before** calling the script. Do NOT let the script fall back to its default namespace silently.
+Given only `<module>` (no `/`), YOU (the AI) MUST infer the namespace **before** calling the script.
+Do NOT let the script silently fall back to its default.
 
 ### Inference procedure
 
-1. List existing modules: `ls <docs_dir>/` → collect all `<namespace>/` directories
-2. Read `.local/deckrd/.project.json` → check the `project` field if present
-3. Apply semantic matching rules (see table below)
-4. Confirm with user — present the inferred path and ask for approval before executing
+1. `ls <docs_dir>/` → collect all `<namespace>/` directories
+2. Read `.local/deckrd/.project.json` → check `project` if present
+3. Apply the matching rules below
+4. Present the inferred path and get approval before executing
 
 ### Semantic matching rules
 
@@ -96,28 +106,22 @@ AI runs: bash module.sh auth/user-login
 
 ### Without `create` subcommand
 
-1. If `<module>` only: AI infers namespace (see AI Pre-resolution above), confirms with user
+1. If `<module>` only: infer namespace ([AI Pre-resolution](#ai-pre-resolution-when-module-only-is-given)) and confirm
 2. Validate module path:
-   - `<namespace>/<module>` form: validate both parts
-   - `<module>` form: auto-resolve namespace from `.local/deckrd/.project.json` (`project`).
-     If unavailable, use the git repository root directory name.
-3. Check characters: both parts must match `a-z`, `-`, `_` (starting with `a-z`). Uppercase is rejected, not converted
-4. If the directory exists and `--force` is not given, switch to it and stop.
-   See [Switching to an existing module](#switching-to-an-existing-module)
+   - `<namespace>/<module>`: validate both parts
+   - `<module>`: namespace from `.local/deckrd/.project.json` (`project`), else git root directory name
+3. Both parts must match `a-z`, `-`, `_` (starting `a-z`). Reject uppercase; do not convert
+4. If the directory exists without `--force`, switch to it and stop
+   ([Switching to an existing module](#switching-to-an-existing-module))
 5. Without `--force`, stop if `session.json` already registers the module.
-   See [Registered module without a directory](#registered-module-without-a-directory)
-6. Create module directory structure under `<docs_dir>/`
+   ([Registered module without a directory](#registered-module-without-a-directory))
+6. Create the directory structure under `<docs_dir>/`
 7. Update `.local/deckrd/session.json`
 
 ### With `create` subcommand
 
-1. If `<module>` only: AI infers namespace (see AI Pre-resolution above), confirms with user
-2. Validate module path:
-   - `<namespace>/<module>` form: validate both parts
-   - `<module>` form: auto-resolve namespace from `.local/deckrd/.project.json` (`project`).
-     If unavailable, use the git repository root directory name.
-3. Check characters: both parts must match `a-z`, `-`, `_` (starting with `a-z`). Uppercase is rejected, not converted
-4. Create module directory structure under `<docs_dir>/`:
+1. Do steps 1-3 above
+2. Create under `<docs_dir>/`:
 
    ```bash
    <docs_dir>/<namespace>/<module>/
@@ -130,47 +134,44 @@ AI runs: bash module.sh auth/user-login
            └── module.md   # test_scope / owns declaration
    ```
 
-   - Without `--force`: if the directory exists, switches to it instead (see below)
-   - Without `--force`: stops if the directory is missing but `session.json` registers the module.
-     See [Registered module without a directory](#registered-module-without-a-directory)
-   - With `--force`: recreates directories
-     - Existing files are preserved
-     - An existing `module.md` keeps its `test_scope`
-   - A legacy `<module>/module.md` directly under the module directory is not read
-     - Move it to `workspaces/module/module.md`
+   - Without `--force`: an existing directory means switch (below)
+   - Without `--force`: stop if the directory is missing but `session.json` registers the module.
+     ([Registered module without a directory](#registered-module-without-a-directory))
+   - With `--force`: recreate directories; preserve existing files; an existing `module.md` keeps `test_scope`
+   - A legacy `<module>/module.md` directly under the module directory is not read.
+     Move it to `workspaces/module/module.md`
 
-5. Update `.local/deckrd/session.json`:
-   - Set `active` to the validated module path
-   - Set `current_step` to `"module"`, `completed` to `["module"]`, `documents` to `{}`
-   - Set `test_scope` to the resolved test scope
+3. Update `.local/deckrd/session.json`:
+   - `active`: the validated module path
+   - `current_step`: `"module"`; `completed`: `["module"]`; `documents`: `{}`
+   - `test_scope`: the resolved scope
 
 ### Switching to an existing module
 
-Runs when the module directory exists and `--force` is not given.
+When the module directory exists without `--force`:
 
-- Only `active` and `updated_at` in `.local/deckrd/session.json` are written.
-  The module's own progress and `test_scope` are kept (`current_step`, `completed`, `documents`).
-  Every other module's entry is kept too.
-- The module directory and `module.md` are not touched.
-- Prints `Switched active module: <namespace>/<module>` and exits 0.
-- `--test-scope` cannot be combined with switching: it exits 1.
-- It exits 1 when `session.json` does not exist or has no entry for the module.
-  Register the module with `--force` (this resets its progress).
+- Write only `active` and `updated_at` in `.local/deckrd/session.json`.
+  Keep the module's progress (`current_step` / `completed` / `documents`) and `test_scope`.
+  Keep all other entries.
+- Do not touch the module directory or `module.md`.
+- Print `Switched active module: <namespace>/<module>`; exit 0.
+- With `--test-scope`: exit 1.
+- No `session.json`, or no entry for the module: exit 1. Register with `--force` (resets progress).
 
 ### Registered module without a directory
 
-Runs when all of the following hold:
+When all hold (e.g. `DECKRD_DOCS` points elsewhere):
 
-- The module directory does not exist under `<docs_dir>/`.
+- No module directory under `<docs_dir>/`.
 - `session.json` has an entry for the module.
-- `--force` is not given.
+- No `--force`.
 
-This happens, for example, when `DECKRD_DOCS` points at another directory.
+Then:
 
-- Nothing is created or changed: no directory, no `module.md`, and `session.json` stays as it is.
-- It exits 1 and prints the directory it searched.
-- It also exits 1, creating nothing, when `session.json` exists but cannot be read.
-- Check `DECKRD_DOCS`, or re-initialize with `--force` (this resets the module's progress).
+- Create and change nothing (directory, `module.md`, `session.json`).
+- Exit 1 and print the searched directory.
+- Also exit 1, creating nothing, if `session.json` exists but cannot be read.
+- Check `DECKRD_DOCS`, or re-initialize with `--force` (resets progress).
 
 ## Session Schema (after module)
 
@@ -220,4 +221,4 @@ bash "<DECKRD_SKILL_DIR>/scripts/module.sh" <module> [--force]
 
 ## Next Step
 
-Module is ready. Run `/deckrd req` to start requirements definition.
+Run `/deckrd req`.

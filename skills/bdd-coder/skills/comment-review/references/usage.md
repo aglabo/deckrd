@@ -3,9 +3,6 @@ title: comment-review Usage
 description: Invocation examples, when to use each form, and related documents
 ---
 
-<!-- textlint-disable
-  ja-technical-writing/sentence-length -->
-
 ## comment-review Usage
 
 ## Examples
@@ -32,7 +29,7 @@ description: Invocation examples, when to use each form, and related documents
 | Before opening a PR                            | `--branch`       |
 | Cleaning up comments in existing code          | explicit paths   |
 
-Large directories produce long drafts. Review one directory or a few files at a time.
+Review one directory or a few files at a time.
 
 ## Reference
 

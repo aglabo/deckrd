@@ -128,15 +128,8 @@ session_lang_migration_needed() {
 
 # session_migrate_lang_to_prog - Move a programming language from `lang` to `prog`
 #
-# Older session.json files stored the programming language in `lang`. When
-# session_lang_migration_needed says migration is needed (`lang` is exactly one of
-# typescript / go / python / rust / shell / bash and there is no `prog` key), the
-# value is moved to `prog` and `lang` is deleted; all other keys are kept. The new
-# content is written through write_json_file (libs/utils.lib.sh): a temporary file
-# in the same directory is moved over the original, and the temporary file is
-# removed on failure.
-# Otherwise (`prog` already present, `lang` absent, or any other `lang` value such
-# as a document language code) the file is left untouched.
+# When session_lang_migration_needed says so, moves `lang` to `prog` through
+# write_json_file, keeping other keys. Otherwise the file is untouched.
 #
 # @arg $1 string session.json file path
 # @stderr One notice line when the file is migrated; an `Error:` line on failure

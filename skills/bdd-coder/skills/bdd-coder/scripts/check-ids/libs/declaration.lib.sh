@@ -78,10 +78,9 @@ count_group_declaration() {
 }
 
 #
-# @description Count a case declaration and check its ID. Inside a for block, a case
-#   ID must also be written with a trailing '-', where its variable branch follows.
-#   The text after the '-' is not checked. Source report.lib.sh and test-id.lib.sh
-#   before the call
+# @description Count a case declaration and check its ID. Inside a for block the ID
+#   must end with '-' (before its variable branch; the rest is not checked). Source
+#   report.lib.sh and test-id.lib.sh first
 # @arg $1 string The file and line number of an error
 # @arg $2 string The title
 # @set _ID, _ID_KIND, _ID_TRAILING_HYPHEN The ID of the title, from parse_title_id
@@ -107,9 +106,8 @@ count_case_declaration() {
 
 #
 # @description Tell whether a line is a wrapped declaration: it matches the case
-#   start pattern and ends right after the "(" of its keyword (the CR of a CRLF line
-#   aside), and the next line starts, after spaces and tabs, with a quoted string
-#   literal. The last two captures of the next line are kept for set_captured_title
+#   start pattern, ends right after the keyword's "(" (CR aside), and the next line
+#   starts with a quoted literal. Its last two captures are kept for set_captured_title
 # @arg $1 string The line
 # @arg $2 string The pattern of a line that starts with a case keyword
 # @arg $3 string The next line (optional). Without it, no declaration is wrapped
@@ -125,13 +123,11 @@ is_wrapped_declaration() {
 }
 
 #
-# @description Count the declaration of a line, if it is one, and check its ID. The
-#   patterns are those of read_declaration. A line that is not a declaration is a
-#   success too, so that a line handler can end with this call. Source report.lib.sh
-#   and test-id.lib.sh before the call.
-#   A case declaration may be wrapped, as told by is_wrapped_declaration. The title
-#   is then the literal on the next line, read as on one line, and errors point at
-#   the line of the keyword. A wrapped group declaration is not read
+# @description Count the declaration of a line, if any, and check its ID (patterns as
+#   in read_declaration). A non-declaration line succeeds too, so a line handler can
+#   end with this call. Source report.lib.sh and test-id.lib.sh first.
+#   A wrapped case declaration (is_wrapped_declaration) takes its title from the next
+#   line; errors point at the keyword line. Wrapped group declarations are not read
 # @arg $1 string The file and line number of an error
 # @arg $2 string The line
 # @arg $3 string The pattern of a group declaration

@@ -7,8 +7,6 @@ description: Linear document derivation workflow from goals to executable tasks
 
 ## Overview
 
-Deckrd follows a linear document derivation workflow:
-
 ```bash
 Goals/Ideas → Requirements → Specifications → Implementation → Tasks
 ```
@@ -17,12 +15,11 @@ Goals/Ideas → Requirements → Specifications → Implementation → Tasks
 
 ### init
 
-Bootstrap the project once per repository. Writes project configuration and creates an empty session file.
+Run once per project, not per feature.
 
 - **Command:** `init <project> <project-type>`
-- **Input:** Project name and project type (e.g., `webapp`, `lib`, `cli`)
+- **Input:** Project name and type (e.g., `webapp`, `lib`, `cli`)
 - **Output:** `.local/deckrd/.project.json` + `.local/deckrd/session.json` (no active module set)
-- **Note:** Run once per project — not part of the per-feature workflow
 
 ---
 
@@ -30,11 +27,9 @@ Bootstrap the project once per repository. Writes project configuration and crea
 
 ### 1. module
 
-Create module directory structure and set the active module.
-
 - **Command:** `module <namespace>/<module>`
-- **Input:** Namespace and module name (e.g., `agt-kind/is-collection`)
-- **Output:** `<docs_dir>/<namespace>/<module>/` directory structure; session updated (active module set)
+- **Input:** e.g. `agt-kind/is-collection`
+- **Output:** `<docs_dir>/<namespace>/<module>/` directories; session updated (active module set)
 - **Next:** req
 
 Variants:
@@ -45,26 +40,21 @@ Variants:
 
 ### 2. req (Requirements)
 
-Derive clear requirements from initial goals.
-
-- **Input:** User's goals, ideas, or problem description (free-form)
+- **Input:** Goals, ideas, or problem description from the user (free-form)
 - **Output:** `requirements/requirements.md`
-- **Source:** User input
 - **Next:** spec (or dr to add Decision Records)
 
 ### dr (Decision Records) — Optional
 
-Append Decision Records at any step.
-
 - **Input:** Decision context from user
 - **Output:** `decision-records.md` (append-only)
-- **Precondition:** `current_step` must be one of: `req`, `spec`, `impl`, `tasks`
+- **Precondition:** `current_step` MUST be `req`, `spec`, `impl` or `tasks`
 - **Note:** Requires confirmation when `current_step === "tasks"`
 - **Note:** DRs are non-normative records of architectural decisions
 
 ### 3. spec (Specifications)
 
-Derive technically verifiable behavioral specifications from requirements.
+Technically verifiable behavioral specifications.
 
 - **Input:** `requirements/requirements.md`
 - **Output:** `specifications/specifications.md`
@@ -72,7 +62,7 @@ Derive technically verifiable behavioral specifications from requirements.
 
 ### 4. impl (Implementation)
 
-Derive an implementation plan (phase and commit decomposition) from specifications.
+Implementation plan: phase and commit decomposition.
 
 - **Input:** `specifications/specifications.md`
 - **Output:** `implementation/implementation.md`
@@ -80,14 +70,13 @@ Derive an implementation plan (phase and commit decomposition) from specificatio
 
 ### 5. tasks
 
-Derive executable BDD-style implementation tasks.
+Executable BDD-style tasks.
 
 - **Input:** `implementation/implementation.md` + `specifications/specifications.md`
 - **Output:** `tasks/tasks.md`.
-  The bdd-coder plugin adds one task list per Target.
-  They go under `<temp_dir>/tasklist/<ns>/<module>/`.
+  bdd-coder adds one task list per Target under `<temp_dir>/tasklist/<ns>/<module>/`.
   See [Detailed Task Lists](commands/tasks.md#detailed-task-lists).
-- **Next:** (complete — use `/bdd-coder:bdd-coder` to implement)
+- **Next:** (complete — implement with `/bdd-coder:bdd-coder`)
 
 ## Directory Structure
 
@@ -114,52 +103,25 @@ docs/.deckrd/
 ## Usage Example
 
 ```bash
-# Bootstrap project (once per project)
-/deckrd init myapp webapp
-
-# Create module and set as active
-/deckrd module agt-kind/is-collection
-# → Creates docs/.deckrd/agt-kind/is-collection/ directory structure
-
-# User provides goals, then derive requirements
-/deckrd req
-# → Creates requirements/requirements.md
-
-# (Optional) Add Decision Records during any step
-/deckrd dr --add
-# → Appends to decision-records.md
-# (Optional) Rewrite existing DRs for readability (decisions unchanged)
-# /deckrd dr --refine
-
-# Derive specifications from requirements
-/deckrd spec
-# → Reads requirements.md, creates specifications.md
-
-# Derive implementation plan
-/deckrd impl
-# → Reads specifications.md, creates implementation.md
-
-# Derive executable tasks
-/deckrd tasks
-# → Reads implementation.md, creates tasks.md
+/deckrd init myapp webapp                 # once per project
+/deckrd module agt-kind/is-collection     # creates docs/.deckrd/agt-kind/is-collection/
+/deckrd req                               # user goals → requirements.md
+/deckrd dr --add                          # optional, any step: appends to decision-records.md
+# /deckrd dr --refine                     # optional: rewrite DRs for readability (decisions unchanged)
+/deckrd spec                              # requirements.md → specifications.md
+/deckrd impl                              # specifications.md → implementation.md
+/deckrd tasks                             # implementation.md → tasks.md
 ```
 
 ### Scenario Examples
 
-**New feature from goals:**
+Each command is run as `/deckrd <command>`.
 
-> "I want to add a retry mechanism to the HTTP client."
-> → `/deckrd init my-project <project-type>` → `/deckrd module my-project/http-retry` → `req` → `spec` → `impl` → `tasks`
-
-**Existing code, no docs:**
-
-> "This module has no documentation. Reverse-engineer it."
-> → `/deckrd rev --to impl` → `rev --to spec` → `rev --to req`
-
-**Small bug fix:**
-
-> "The config parser drops trailing whitespace. Fix it."
-> → `/deckrd module my-project/config-parser` → `req` → `spec` → `impl` → `tasks`
+| Request                                                | Commands                                                                                                 |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| "I want to add a retry mechanism to the HTTP client."  | `init my-project <project-type>` → `module my-project/http-retry` → `req` → `spec` → `impl` → `tasks`    |
+| "This module has no documentation."                    | `rev --to impl` → `rev --to spec` → `rev --to req`                                                       |
+| "The config parser drops trailing whitespace. Fix it." | `init my-project <project-type>` → `module my-project/config-parser` → `req` → `spec` → `impl` → `tasks` |
 
 ---
 
@@ -167,22 +129,20 @@ docs/.deckrd/
 
 ### Reverse Engineering Path (existing code → documentation)
 
-Use when: existing code or PoC exists and documentation is missing.
-The order is the opposite of the standard flow: code → impl → spec → req.
+Use when code or a PoC exists without documentation.
+Order: code → impl → spec → req.
 
 ```bash
-# Bootstrap project and create module
 /deckrd init my-project lib
 /deckrd module my-project/legacy-module
 
-# Reverse-engineer step by step
 /deckrd rev --to impl   # code → implementation.md (narrow with --path <path>)
 /deckrd rev --to spec   # implementation.md → specifications.md
 /deckrd rev --to req    # specifications.md → requirements.md
 ```
 
-Each step needs the document of the previous step. You can stop at any step.
-After `impl` exists, the standard `tasks` command can run as well.
+Each step needs the previous step's document. You MAY stop at any step.
+After `impl` exists, the standard `tasks` command can also run.
 
 ## Workflow Selection Guide
 

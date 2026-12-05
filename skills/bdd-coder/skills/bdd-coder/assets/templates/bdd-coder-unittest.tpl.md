@@ -8,11 +8,7 @@ meta:
   license: MIT
 ---
 
-<!-- textlint-disable ja-technical-writing/no-exclamation-question-mark -->
-
 # BDD Coder Test Implementation Template
-
-Reference this template when implementing tests for bdd-coder tasks.
 
 ## Basic Template
 
@@ -33,19 +29,18 @@ Reference this template when implementing tests for bdd-coder tasks.
 
 ### Append-First Principle
 
-- First assertion: Create NEW test case (new describe block)
-- Second and subsequent assertions: MUST append to existing test
-- Forbidden: Creating new test block for same Given/When context
-- Reason: Preserve Given/When semantic context
-- How: Use `it.each([...])` or add expects to same it block
-- Exception: Create new test ONLY if Given/When differs, intent changes, or naming becomes unnatural
-- All phases: This rule applies during implementation AND refactoring
+- First assertion: create a NEW test case (new describe block)
+- Second and subsequent assertions: MUST append to the existing test
+- Forbidden: a new test block for the same Given/When context
+- How: `it.each([...])`, or add expects to the same it block
+- Exception: create a new test ONLY if Given/When differs, intent changes, or naming becomes unnatural
+- Applies during implementation AND refactoring
 
 ### Assertion Granularity
 
 - One assertion per test case (separate it blocks OR it.each rows)
-- Group related assertions (same Given/When) via it.each parameterization
-- Each failure must point to one assertion clearly
+- Group same Given/When assertions via it.each
+- Each failure must point to one assertion
 
 ### RED-GREEN-REFACTOR Cycle
 
@@ -55,21 +50,14 @@ Reference this template when implementing tests for bdd-coder tasks.
 
 ## Coverage Categories
 
-Identify assertions across these categories:
+Identify assertions in these categories:
 
 - Normal: Happy path with valid inputs
 - Invalid: Type mismatches, null/undefined, wrong formats, out-of-range values
 - Edge cases: Boundary values, empty collections, special characters
-- False-negative check: Does the test actually fail when the implementation is wrong?
-  Remove or corrupt the implementation and confirm the test turns RED.
+- False-negative check: Remove or corrupt the implementation and confirm the test turns RED.
 - State transition: State-dependent behavior (e.g. initial→active→closed, unauthorized→authorized).
-  Test that valid transitions produce correct results and that invalid transitions are rejected.
-
-Example breakdown for function `getRawOSPlatform(runtime)`:
-
-- Normal: Windows, macOS, Linux runtime values
-- Invalid: number, null, undefined, wrong string values
-- Edge: empty string, whitespace, mixed-case strings
+  Valid transitions give correct results. Invalid transitions are rejected.
 
 ## Test Structure Example (TypeScript/Vitest)
 
@@ -135,7 +123,6 @@ describe('Given: runtime parameter provided', () => {
 
 - Split `it.each` into separate `it()` blocks if it improves failure clarity
 - Keep splits WITHIN same Then block (same Given/When context)
-- Example: `it.each([case1, case2, case3])` → three `it()` under same describe
 
 **Technical Debt**:
 
@@ -143,10 +130,6 @@ describe('Given: runtime parameter provided', () => {
 - Normalize structure during refactoring phases
 
 ## Reference
-
-For complete workflow details, see:
-
-<!-- textlint-disable -->
 
 - Role: [references/roles/implementer.md](../../references/roles/implementer.md)
 - Core principle: "Append-first principle" in Core Principles section

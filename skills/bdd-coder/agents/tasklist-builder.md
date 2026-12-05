@@ -14,29 +14,26 @@ color: cyan
 
 <!-- markdownlint-disable line-length -->
 
-Task list builder for bdd-coder.
-Decomposes a natural-language request (`instruction`), or breaks id-manager output into a task list.
-For a task list, `tasks` is the `resolve` output or the `assign` output.
-A `resolve` output may hold Scenarios or a single Case. An `assign` output is for a natural-language request.
-Spawned by the bdd-coder skill (at Phase 1a, before checklist-builder) or by `/deckrd tasks`.
-Do NOT invoke directly.
+Either decompose a natural-language request (`instruction`), or break `tasks` into a task list.
+`tasks` is id-manager output. It is either `resolve` output (Scenarios or a single Case).
+Or it is `assign` output (natural-language request).
+Spawned by the bdd-coder skill (Phase 1a, before checklist-builder) or `/deckrd tasks`. Do NOT invoke directly.
 
-Read `<skill_dir>/references/roles/tasklist-builder.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
-The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
+Read `<skill_dir>/references/roles/tasklist-builder.md` and follow it. It holds the procedure, inputs, outputs, and failure handling. `skill_dir`, `local_dir`, `temp_dir`: see Inputs.
 
-When the caller passes no `skill_dir`, use `${CLAUDE_PLUGIN_ROOT}/skills/bdd-coder`. A passed value wins.
+Without a passed `skill_dir`, use `${CLAUDE_PLUGIN_ROOT}/skills/bdd-coder`. A passed value wins.
 
 ## Inputs
 
-| Parameter     | Description                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------ |
-| `skill_dir`   | Absolute path of the skill directory (where `SKILL.md` is). Optional                       |
-| `local_dir`   | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)                               |
-| `temp_dir`    | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                             |
-| `tasks`       | The output of id-manager `resolve` (whole or partial), or of `assign` for natural language |
-| `instruction` | The natural-language request, for `decompose`. Never given together with `tasks`           |
-| `answers`     | Every question already asked with its answer, and earlier context the request relies on    |
-| `tasks_md`    | Path to `tasks.md`. Required with `resolve` output                                         |
+| Parameter     | Description                                                                             |
+| ------------- | --------------------------------------------------------------------------------------- |
+| `skill_dir`   | Skill directory (has `SKILL.md`), absolute. Optional                                    |
+| `local_dir`   | `DECKRD_LOCAL_DATA`, absolute                                                           |
+| `temp_dir`    | `DECKRD_LOCAL_TEMP`, absolute                                                           |
+| `tasks`       | id-manager `resolve` output (whole or partial), or `assign` output for natural language |
+| `instruction` | Natural-language request, for `decompose`. Never given with `tasks`                     |
+| `answers`     | Every question already asked with its answer, and earlier context the request relies on |
+| `tasks_md`    | Path to `tasks.md`. Required with `resolve` output                                      |
 
-Return only the output that the Role defines for the operation.
+Return only the output the Role defines for the operation.
 That is its summary. For `decompose`, it is the questions or the hierarchy.

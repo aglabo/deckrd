@@ -5,12 +5,12 @@ description: List or refresh deployed deckrd assets that are missing or older th
 
 ## update Command
 
-List deckrd assets that are missing from the project or older than the plugin's bundled
-source. With `--update`, copy or overwrite them.
+List deckrd assets missing from the project or older than the plugin's bundled source.
+With `--update`, copy or overwrite them. Without it, change nothing.
 
-`update` and `init` share the same routines. `list_asset_files` in `scripts/libs/asset-diff.lib.sh`
-picks the files to copy. `copy_assets` in `scripts/libs/asset-copy.lib.sh` copies them.
-Without `--update`, `update` prints that list and changes nothing.
+`update` shares routines with `init`.
+The file picker is `list_asset_files` (`scripts/libs/asset-diff.lib.sh`).
+`copy_assets` (`scripts/libs/asset-copy.lib.sh`) copies them.
 
 ## Usage
 
@@ -20,18 +20,19 @@ Without `--update`, `update` prints that list and changes nothing.
 
 ## Options
 
-| Option         | Description                                                 |
-| -------------- | ----------------------------------------------------------- |
-| (none)         | List missing or outdated files. No file is modified         |
-| `--update`     | Apply the listed changes from the bundled source and report |
-| `-h`, `--help` | Show usage information                                      |
+| Option         | Description                                    |
+| -------------- | ---------------------------------------------- |
+| (none)         | List missing or outdated files; modify nothing |
+| `--update`     | Apply listed changes and report                |
+| `-h`, `--help` | Show usage information                         |
 
 ## Targets
 
-The same source / destination pairs as `init` Phase 0, checked in this order.
-Both `init` and `update` read them from `init_asset_dirs` in `scripts/libs/asset-diff.lib.sh`.
-Each source directory is checked recursively.
-A file in a subdirectory is reported by its relative path, e.g. `[docs] rules/a.md`.
+Same source/destination pairs as `init` Phase 0, in this order.
+Both read `init_asset_dirs`.
+It is in `scripts/libs/asset-diff.lib.sh`.
+Source directories are checked recursively.
+Subdirectory files are reported by relative path, e.g. `[docs] rules/a.md`.
 
 | Label                | Source (`assets/inits/`) | Destination                   |
 | -------------------- | ------------------------ | ----------------------------- |
@@ -44,53 +45,43 @@ A file in a subdirectory is reported by its relative path, e.g. `[docs] rules/a.
 `local-deckrd/` includes `workspaces/README.md`.
 
 The docs directory is `DECKRD_DOCS` or `DECKRD_DOCS_DIR` (default `docs/.deckrd/`).
-The rules always go to `docs/.deckrd/rules/` under the project root.
+Rules always go to `docs/.deckrd/rules/` under the project root.
 
 ## Detection Rule
 
-A `.org` suffix is dropped from the source file name first (`.gitignore.org` → `.gitignore`).
-A file is reported (and copied with `--update`) when either of the following holds:
+First drop a `.org` suffix from the source name (`.gitignore.org` → `.gitignore`).
+Report (and, with `--update`, copy) a file when either holds:
 
-- It does not exist in the destination
-- It exists, the source is newer than the deployed file (mtime), and the contents differ
+- It is missing at the destination
+- The source is newer (mtime) and the contents differ
 
-A deployed file newer than its source is treated as edited by the user. It is neither
-reported nor overwritten, even with `--update`.
+Other behavior:
 
-A copied file keeps the mtime of its source. A deployed file older than its source, with the same contents, is not reported.
-Its contents are kept. `--update` only sets its mtime to the source's.
+- A deployed file newer than its source counts as user-edited.
+  It is not reported or overwritten, even with `--update`.
+- Copies keep the source mtime.
+- A deployed file older than its source with identical contents is not reported;
+  `--update` only sets its mtime to the source's.
+- Deployed rules are plugin-managed; do not edit them. Put customizations in separate files.
+  `--update` may overwrite a rule edited before a plugin upgrade.
+- `.local/deckrd/workspaces/README.md` (explains the shared notes layer) is also plugin-managed.
+  Do not edit it.
+  `--update` overwrites it like a rule. Put your notes in separate files under `workspaces/`.
+- An existing `.gitignore` at any depth is never overwritten (users edit it). A missing one is deployed.
+- An existing entry that is not a regular file (directory, dangling symlink) is left untouched.
 
-Deployed rules are managed by the plugin and are not meant to be edited. Put project
-customizations in separate files. `--update` may overwrite a deployed rule edited before
-a plugin upgrade.
+Older projects:
 
-`.local/deckrd/workspaces/README.md` is also managed by the plugin. It explains the shared
-notes layer and is not meant to be edited. `--update` overwrites it like a rule. Put your own
-notes in separate files under `workspaces/`.
-
-An existing `.gitignore` at any depth is never overwritten. Users are expected to edit it.
-A missing one is deployed like any other file.
-An existing entry that is not a regular file is left untouched.
-This covers a directory or a dangling symlink.
-
-An older deckrd may leave `.local/deckrd/.gitignore` without
-the workspaces rule (`!/workspaces/`).
-`update` reports such a file as `[local-deckrd] .gitignore (workspaces rule)`.
-`--update` appends the workspaces rule block of the template to it.
-The existing lines are kept.
-
-An older project has no `.local/deckrd/workspaces/README.md`.
-It was initialized before the workspaces directory existed.
-Like any missing file, `update` reports it as `[local-deckrd] workspaces/README.md`.
-`--update` creates the directory and copies it.
-This README path is fixed to where `init` deploys it.
-Overriding `DECKRD_LOCAL_WORKSPACES` does not move it.
-
-An older `session.json` stores the programming language in `lang` instead of `prog`.
-`update` reports such a file as `[session] session.json (lang -> prog)`.
-`--update` moves the value to `prog` and deletes `lang`.
-The other keys are kept.
-The rule is described in [Session Management](../session.md).
+- `.local/deckrd/.gitignore` lacking the workspaces rule (`!/workspaces/`).
+  It is reported as `[local-deckrd] .gitignore (workspaces rule)`.
+  `--update` appends the template's workspaces rule block, keeping existing lines.
+- No `.local/deckrd/workspaces/README.md`: reported as `[local-deckrd] workspaces/README.md`.
+  `--update` creates the directory and copies it.
+  The path is fixed to where `init` deploys it; overriding `DECKRD_LOCAL_WORKSPACES` does not move it.
+- `session.json` storing the language in `lang` instead of `prog`.
+  It is reported as `[session] session.json (lang -> prog)`.
+  `--update` moves the value to `prog`, deletes `lang`, and keeps other keys
+  ([Session Management](../session.md)).
 
 ## Output Example
 

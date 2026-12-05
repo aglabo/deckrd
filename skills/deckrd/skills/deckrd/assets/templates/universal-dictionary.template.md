@@ -12,9 +12,8 @@ created: "{{ DATE }}"
 <!-- markdownlint-disable no-duplicate-heading line-length -->
 
 > **Position of this document**
-> This dictionary is the single canonical source of the terms and concepts of {{MODULE_ID}}.
-> Every design phase (requirements, decision records, specifications, implementation, tasks) shares it.
-> With this dictionary, a reader interprets the same term with the same meaning in any DR or specification.
+> The single canonical source of the terms and concepts of {{MODULE_ID}}, shared by every design phase
+> (requirements, decision records, specifications, implementation, tasks).
 > It does not replace design decisions: DRs own decisions, requirements and specifications own
 > requirements, guarantees, and behavior, implementation and tasks own realization and verification.
 
@@ -22,14 +21,14 @@ created: "{{ DATE }}"
 
 ### 1.1 Scope
 
-- This dictionary defines concepts, their identity, relations between concepts, and perspective, and assigns stable UD-IDs.
-- It does not define obligations (MUST / SHOULD), behavioral conditions, guarantee scopes, or concrete values such as start points and durations.
+- Defines concepts, their identity, relations, and perspective, and assigns stable UD-IDs.
+- Does not define obligations (MUST / SHOULD), behavioral conditions, guarantee scopes, or concrete values such as start points and durations.
   The documents listed under **Related rules** are canonical for those.
 - The essential properties that identify a concept stay in its definition.
 - Other documents cite terms by UD-ID and do not redefine them. No document may use a term with a meaning different from this dictionary.
 - When a definition here conflicts with an Accepted DR, verify which side is wrong and resolve it case by case.
   Do not silently reinterpret the DR because this dictionary is canonical (see the Inconsistencies section).
-- Do not fix only the dictionary. When a definition changes, align the documents that reference it in the same change.
+- Do not fix only the dictionary. Align referencing documents in the same change.
 
 ### 1.2 Items
 

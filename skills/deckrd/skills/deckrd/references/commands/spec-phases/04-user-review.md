@@ -3,10 +3,6 @@ title: "spec Phase 4: User Review & Feedback Loop"
 description: Present the design draft to the user and iterate until it is confirmed
 ---
 
-<!-- textlint-disable
-    ja-technical-writing/no-exclamation-question-mark,
-    ja-technical-writing/sentence-length,
-    ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
 ## Phase 4: User Review & Feedback Loop (max 3 rounds)
@@ -19,17 +15,13 @@ description: Present the design draft to the user and iterate until it is confir
 
 ## Preconditions
 
-| 必要な入力   | 生成元  | 欠けているとき                                       |
-| ------------ | ------- | ---------------------------------------------------- |
-| DESIGN DRAFT | Phase 3 | Context Ledger から読む。無ければ Phase 3 を実行する |
+| Input        | Source  | If missing                                 |
+| ------------ | ------- | ------------------------------------------ |
+| DESIGN DRAFT | Phase 3 | Read from Context Ledger; else run Phase 3 |
 
 ## Steps
 
-Present the DESIGN DRAFT to the user and collect feedback.
-
 ### Step 4-1: Present Summary
-
-Show a structured summary:
 
 ```bash
 [Design Review]
@@ -50,19 +42,19 @@ Does this direction look correct? (Y / feedback)
 
 ### Step 4-2: Collect Feedback
 
-If the user provides feedback:
+On feedback:
 
-- Identify which part of DESIGN DRAFT needs revision
+- Identify the part of DESIGN DRAFT to revise
 - Ask EXACTLY 1 clarifying question per round. No exceptions.
-- Update DESIGN DRAFT with confirmed changes
+- Apply confirmed changes
 - Return to Step 4-1
 
-**Termination conditions** (stop as soon as either is met):
+**Termination conditions** (stop when either is met):
 
-1. User approves with "Y", "OK", "承認", "done", or equivalent
-2. 3 rounds completed — record remaining disagreements in Open Questions
+1. User approves with "Y" / "OK" / "承認" (approve) / "done" or equivalent
+2. 3 rounds completed: record remaining disagreements in Open Questions
 
-Store final user-confirmed state as **CONFIRMED DESIGN**.
+Store the confirmed state as **CONFIRMED DESIGN**.
 
 ## Output
 

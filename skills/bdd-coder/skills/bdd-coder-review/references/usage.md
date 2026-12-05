@@ -3,15 +3,12 @@ title: bdd-coder-review Usage
 description: Invocation examples, when to use each form, and related documents
 ---
 
-<!-- textlint-disable
-  ja-technical-writing/sentence-length -->
-
 ## bdd-coder-review Usage
 
 ## Examples
 
 ```bash
-# Review uncommitted changes (most common — right after /bdd-coder:bdd-coder)
+# Review uncommitted changes (most common)
 /bdd-coder:bdd-coder-review
 
 # Review the whole branch before opening a PR (base resolved automatically)
@@ -35,7 +32,7 @@ description: Invocation examples, when to use each form, and related documents
 | Before opening a PR                            | `--branch`       |
 | A specific file feels over-complex             | explicit paths   |
 
-Inside `/bdd-coder:bdd-coder`, Phase 4 already runs this review; invoking it manually is unnecessary there.
+Phase 4 of `/bdd-coder:bdd-coder` already runs this review. Manual invocation is unnecessary there.
 
 ## Reference
 

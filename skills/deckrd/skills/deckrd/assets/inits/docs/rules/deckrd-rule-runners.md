@@ -1,44 +1,43 @@
 ---
-title: "Deckrd Rule: テスト・リントの実行経路"
-description: "テスト・リント・フォーマットはプロジェクトが定義したスクリプト経由で実行する"
-version: 2.0.0
+title: "Deckrd Rule: Test and Lint Execution Path"
+description: "Run tests, lint, and formatting through project-defined scripts"
+version: 2.0.1
 ---
 
-## Deckrd Rule: テスト・リントの実行経路
+## Deckrd Rule: Test and Lint Execution Path
 
-**テスト・リント・フォーマットは、プロジェクトが定義したスクリプト経由で実行する。
-下位のツールを直接起動してはならない。**
+**Run tests, lint, and formatting through the project-defined scripts**.
+**Do not start the underlying tools directly**.
+Direct runs drop script settings and differ from CI.
 
-理由: 設定ファイルのパス・引数・環境変数・対象ディレクトリはスクリプト側に埋め込まれている。
-ツールを直接叩くと、それらが抜けた状態で走り、CI と結果が食い違う。
-「ローカルでは通ったのに CI で落ちる」の典型的な原因になる。
+To run one file, narrow it via script arguments.
 
-## プロジェクトの実行コマンド
+## Project commands
 
-`init` の直後に、このプロジェクトの実行経路を記入する。
-記入するまで、テスト・リントの実行前に必ずプロジェクトのタスク定義
-（`package.json` の scripts、`Makefile`、`justfile`、`Taskfile` 等）を確認すること。
+Fill in this table right after `init`.
+Until then, check the task definitions before running tests or lint.
+Examples: `package.json` scripts, `Makefile`, `justfile`, `Taskfile`.
 
-| 用途             | 実行するコマンド | 直接叩いてはならないもの |
-| ---------------- | ---------------- | ------------------------ |
-| ユニットテスト   |                  |                          |
-| リント（コード） |                  |                          |
-| リント（文書）   |                  |                          |
-| フォーマット確認 |                  |                          |
-| フォーマット修正 |                  |                          |
+| Purpose      | Command to run | Never run directly |
+| ------------ | -------------- | ------------------ |
+| Unit test    |                |                    |
+| Lint (code)  |                |                    |
+| Lint (docs)  |                |                    |
+| Format check |                |                    |
+| Format fix   |                |                    |
 
-記入例:
+Example:
 
-| 用途             | 実行するコマンド         | 直接叩いてはならないもの                |
-| ---------------- | ------------------------ | --------------------------------------- |
-| ユニットテスト   | `pnpm run test:sh`       | `shellspec`, `runners/run-shellspec.sh` |
-| リント（文書）   | `pnpm run lint:markdown` | `markdownlint`, `runners/run-*.sh`      |
-| フォーマット確認 | `dprint check`           | —                                       |
+| Purpose      | Command to run           | Never run directly                      |
+| ------------ | ------------------------ | --------------------------------------- |
+| Unit test    | `pnpm run test:sh`       | `shellspec`, `runners/run-shellspec.sh` |
+| Lint (docs)  | `pnpm run lint:markdown` | `markdownlint`, `runners/run-*.sh`      |
+| Format check | `dprint check`           | —                                       |
 
 ## Common Rationalizations
 
-| 言い訳                                   | 反論                                                                           |
-| ---------------------------------------- | ------------------------------------------------------------------------------ |
-| 1 ファイルだけなのでツールを直接叩く     | 設定と対象範囲が抜けた実行になる。1 ファイルの絞り込みはスクリプトの引数で行う |
-| スクリプトは遅いので中身を直接実行する   | 遅さは最適化の対象であって、迂回の理由にはならない                             |
-| スクリプトが何をしているか読んだから同じ | 読んだ時点の内容でしかない。スクリプトは更新される                             |
+| Excuse                                                  | Rebuttal                                                                                    |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| It is only one file, so I will call the tool directly   | That run drops the configuration and target scope. Narrow to one file with script arguments |
+| The script is slow, so I will run its contents directly | Slowness is something to optimize, not a reason to bypass                                   |
+| I read what the script does, so it is the same          | That was only its content when you read it. Scripts get updated                             |

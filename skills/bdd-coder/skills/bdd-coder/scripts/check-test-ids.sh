@@ -102,13 +102,10 @@ load_plugins() {
 }
 
 #
-# @description Print the root to scan: TEST_ID_CHECK_ROOT when set, otherwise the git
-#   toplevel, or the current directory outside git (or without git). git is not
-#   called when TEST_ID_CHECK_ROOT is set. Any other git failure, such as a
-#   repository that git rejects, is an error and not a reason to scan the current
-#   directory. LC_ALL=C keeps the message of git untranslated, so that "outside git"
-#   can be told apart. The caller must propagate the failure, as set -e does not stop in
-#   every context
+# @description Print the root to scan: TEST_ID_CHECK_ROOT when set (git is not called),
+#   otherwise the git toplevel, or the cwd outside git or without git. Any other git
+#   failure is an error. LC_ALL=C keeps "outside git" recognizable. The caller must
+#   propagate the failure, as set -e does not stop in every context
 # @stdout The scan root
 # @stderr The first line of the message of the failing git
 # @exitcode 0 The scan root is printed

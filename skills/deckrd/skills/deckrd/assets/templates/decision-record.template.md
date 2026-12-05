@@ -14,10 +14,10 @@ created: "{{DATE}}"
 <!-- markdownlint-disable no-duplicate-heading line-length  -->
 
 <!--
-Writing rules: references/guidelines/decision-record-authoring.md (the single source of truth).
-Optional frontmatter: `based-on: requirements.md vX.Y.Z` when the DRs depend on a specific requirements version.
-Keep it equal to the latest upstream version, after checking the DRs against it (guideline E-6).
-Every DR section, including the last one, ends with `---` (guideline A-3).
+Writing rules: references/guidelines/decision-record-authoring.md (single source of truth).
+Optional frontmatter `based-on: requirements.md vX.Y.Z` if DRs depend on a requirements version.
+Keep `based-on` at the latest upstream version; update only after checking the DRs against it (E-6).
+Every DR section, including the last, ends with `---` (A-3).
 -->
 
 ---
@@ -37,16 +37,16 @@ Every DR section, including the last one, ends with `---` (guideline A-3).
 
 {{CONTEXT}}
 
-<!-- Facts of this project, verified against code or primary sources. Why decide now? (C-1, C-3) -->
+<!-- Project facts verified in code or primary sources. Why now? (C-1, C-3) -->
 
 ### Decision
 
 {{DECISION}}
 
-<!-- Use definitive statements (D-6). For several decisions on one theme, number them:
+<!-- State definitively (D-6). Number several decisions on one theme:
 1. 決定 1: ...
 2. 決定 2: ...
-Keep it at a level that survives swapping the implementation (D-4). -->
+Must survive swapping the implementation (D-4). -->
 
 ### Scope
 
@@ -88,9 +88,8 @@ Keep it at a level that survives swapping the implementation (D-4). -->
 ---
 
 <!--
-Append new DR sections right after the last DR (above `## Deleted Decision Records` if present,
-otherwise above `## Change History`).
-IDs are sequential and never reused: DR-01, DR-02, ... Deleted IDs are listed in a
+Append after the last DR (above `## Deleted Decision Records` if present, else above `## Change History`).
+IDs are sequential, never reused: DR-01, DR-02, ... List deleted IDs in a
 `## Deleted Decision Records` table (| ID | Title | Reason |) placed above `## Change History`.
 
 Versioning (SemVer, see docs/.deckrd/rules/deckrd-rule-document-versioning.md):
@@ -98,9 +97,8 @@ Versioning (SemVer, see docs/.deckrd/rules/deckrd-rule-document-versioning.md):
   PATCH — an existing DR's wording or rationale is clarified
   MAJOR — an accepted DR is superseded, reversed, or deleted
 
-Keep frontmatter `version` equal to the newest Change History row below.
-One version bump per commit: if an uncommitted bump already exists, merge into that row
-instead of adding another one (guideline E-4).
+Frontmatter `version` equals the newest Change History row.
+One version bump per commit: merge into an uncommitted row instead of adding one (E-4).
 -->
 
 ## Change History

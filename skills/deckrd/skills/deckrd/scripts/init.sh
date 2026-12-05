@@ -11,14 +11,12 @@
 # @brief Bootstrap and initialize DECKRD project structure
 # @description
 #   1. Bootstrap: create .local/deckrd/temp/ and .local/deckrd/workspaces/, then copy
-#      recursively claude-rules to .claude/rules/claude-rules/, the rules index to
+#      recursively: claude-rules to .claude/rules/claude-rules/, the rules index to
 #      .claude/rules/deckrd-rules/, docs templates to the docs directory (DECKRD_DOCS /
 #      DECKRD_DOCS_DIR, default docs/.deckrd/) except rules/, which always goes to
-#      docs/.deckrd/rules/, and
-#      local-deckrd (incl. workspaces/README.md) to .local/deckrd/. Only missing
-#      files are copied; existing files (outdated ones and user edits included) are never
-#      overwritten. With --force, every asset is overwritten, .gitignore files and user edits
-#      included (session.json is kept)
+#      docs/.deckrd/rules/, and local-deckrd (incl. workspaces/README.md) to
+#      .local/deckrd/. Only missing files are copied. With --force, every asset is
+#      overwritten, .gitignore and user edits included (session.json is kept)
 #   2. Create docs/.deckrd/ base directory structure
 #   3. Write .local/deckrd/.project.json with project settings
 #   4. Initialize .local/deckrd/session.json
@@ -177,15 +175,14 @@ make_directories() {
 
 ##
 # @description Install one asset target with copy_assets and report each copied file
-# @description Copies only the assets under src that are missing from dest (copy_assets
-#   --missing-only); an existing file is never overwritten and is not reported, even when it is
-#   older than and differs from its source
-# @description When OPTIONS[force] is true, copy_assets --force overwrites every file under src
-#   regardless of ASSET_KEEP_PATTERNS and the dest state, and each one is reported as copied
-# @description In every mode, a destination inside the source tree, or that is an existing
-#   directory, is skipped and not reported (see list_asset_files)
-# @description A missing src is not an error: dest is still created, the source is reported, and
-#   no done line is printed
+# @description Copies only the files missing from dest (--missing-only); existing files
+#   are neither overwritten nor reported
+# @description With OPTIONS[force] true, every file is overwritten and reported,
+#   regardless of ASSET_KEEP_PATTERNS and the dest state
+# @description A destination inside the source tree, or an existing directory, is
+#   always skipped (see list_asset_files)
+# @description A missing src is not an error: dest is created, the source is reported,
+#   and no done line is printed
 # @arg $1 string Label shown in the progress messages (e.g. `docs`)
 # @arg $2 string Source dir
 # @arg $3 string Destination dir
@@ -217,14 +214,12 @@ install_assets() {
 ##
 # @description Initialize all project directories and install assets
 # @description Order: DECKRD_LOCAL_TEMP and DECKRD_LOCAL_WORKSPACES (directories only), then each
-#   ASSET_TARGETS entry (`<label>|<src>|<dest>[|<exclude>]`, set by init_asset_dirs) copied recursively with
-#   install_assets (copy_assets + ASSET_KEEP_PATTERNS), then the BASE_SUBDIRS under DECKRD_DOCS_DIR
-# @description On re-run, only missing files are copied; an existing file is never overwritten,
-#   even when it is older than and differs from its source (refresh it with `update --update`);
-#   with --force (OPTIONS[force]) every asset is overwritten, `.gitignore` and user edits included
-#   (a destination inside the source tree or that is an existing directory is still skipped)
+#   ASSET_TARGETS entry (`<label>|<src>|<dest>[|<exclude>]`, set by init_asset_dirs) via
+#   install_assets, then the BASE_SUBDIRS under DECKRD_DOCS_DIR
+# @description Re-run copies only missing files (refresh outdated ones with `update --update`);
+#   OPTIONS[force] overwrites every asset (see install_assets)
 # @description workspaces/README.md goes to DECKRD_LOCAL_WORKSPACES through the local-deckrd copy;
-#   DECKRD_LOCAL_WORKSPACES is always ${DECKRD_LOCAL_DATA}/workspaces (bootstrap ignores an override)
+#   that directory is always ${DECKRD_LOCAL_DATA}/workspaces
 # @description Stops at the first failure without printing "Init complete."
 # @exitcode 0 All directories initialized
 # @exitcode 1 A directory could not be created or an asset could not be copied
@@ -318,13 +313,12 @@ _init_session_preserve() {
 ##
 # @description Initialize session.json.
 #   A new file records the programming language in `prog`, and the document
-#   language in `lang` only when --lang was given (OPTIONS_SET[lang]; unset counts as false).
-#   An existing file is kept; an older `lang` holding a programming language
-#   is moved to `prog` by session_migrate_lang_to_prog (libs/session.lib.sh).
-#   When --lang was given, `lang` is then set to that value (other keys kept);
-#   without --lang the file is otherwise untouched.
-#   Every write goes through a temporary file and mv (write_json_file), so
-#   a failure leaves neither a partial session.json nor a temporary file.
+#   A new file records the programming language in `prog`, and `lang` (document
+#   language) only when --lang was given.
+#   An existing file is kept; an older `lang` holding a programming language is
+#   moved to `prog` (session_migrate_lang_to_prog). With --lang, `lang` is then set
+#   (other keys kept); without it the file is otherwise untouched.
+#   Writes go through write_json_file, so a failure leaves no partial or temp file.
 # @stderr Progress messages; an `Error:` line when creating the new file, the
 #         migration, or the lang write fails ("Session created" is not printed
 #         when the new file cannot be written)

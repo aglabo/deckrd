@@ -3,10 +3,6 @@ title: "spec Phase 6: External API Decision Loop"
 description: Identify and confirm every external interface before generating specifications
 ---
 
-<!-- textlint-disable
-    ja-technical-writing/no-exclamation-question-mark,
-    ja-technical-writing/sentence-length,
-    ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
 ## Phase 6: External API Decision Loop (max 3 rounds)
@@ -19,27 +15,27 @@ description: Identify and confirm every external interface before generating spe
 
 ## Preconditions
 
-| 必要な入力                     | 生成元  | 欠けているとき                                       |
-| ------------------------------ | ------- | ---------------------------------------------------- |
-| `requirements/requirements.md` | `req`   | `req` を先に実行する                                 |
-| EXTERNAL DESIGN NOTES          | Phase 5 | Context Ledger から読む。無ければ Phase 5 を実行する |
+| Input                          | Source  | If missing                                 |
+| ------------------------------ | ------- | ------------------------------------------ |
+| `requirements/requirements.md` | `req`   | Run `req` first                            |
+| EXTERNAL DESIGN NOTES          | Phase 5 | Read from Context Ledger; else run Phase 5 |
 
 ## Steps
 
-Before generating specifications, identify and confirm all external interfaces.
+Identify and confirm all external interfaces before generating specifications.
 
 ### Step 6-1: Extract API Candidates
 
-Read `requirements/requirements.md` and identify candidates:
+From `requirements/requirements.md`, identify:
 
-- External services called (REST API, GraphQL, gRPC, message queue, etc.)
+- External services called (REST API / GraphQL / gRPC / message queue, etc.)
 - External services that call this module (webhooks, callbacks)
 - Shared data stores accessed by multiple modules (DB, cache, file storage)
 - CLI / SDK interfaces exposed to end users or other tools
 
 ### Step 6-2: Ask API Clarification Questions
 
-For each candidate, ask the user to confirm or decide:
+Ask the user to confirm or decide each candidate.
 
 **Rules**:
 
@@ -47,7 +43,7 @@ For each candidate, ask the user to confirm or decide:
 - Prefer concrete choices (A/B/C) or Yes/No over open-ended questions
 - Accumulate confirmed decisions as **API DECISIONS**
 
-Example question patterns:
+Example:
 
 ```bash
 [External API] The requirements mention sending email notifications.
@@ -61,14 +57,14 @@ Q3. Should failure to send email be fatal (block the operation) or non-fatal?
     A) Fatal  B) Non-fatal (log and continue)
 ```
 
-**Termination conditions** (stop as soon as either is met):
+**Termination conditions** (stop when either is met):
 
-1. User responds with "十分", "以上です", "OK", "done", or equivalent
+1. User responds with "十分" (enough) / "以上です" (that is all) / "OK" / "done" or equivalent
 2. All extracted API candidates have a confirmed decision (service, protocol, error handling policy)
 
 ### Step 6-3: Summarize API Decisions
 
-Compile confirmed decisions as **API DECISIONS** block:
+Compile as an **API DECISIONS** block:
 
 ```text
 API DECISIONS:

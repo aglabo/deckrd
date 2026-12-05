@@ -1,128 +1,121 @@
 ---
-title: "Deckrd Rule: BDD 開発サイクル（RGR サイクル）"
-description: "BDD RGR サイクルの適用トリガー・免除条件・フェーズゲートと bdd-coder への委譲ルール"
-version: 1.1.0
+title: "Deckrd Rule: BDD Development Cycle (RGR Cycle)"
+description: "Triggers, exemptions, and phase gates of the BDD RGR cycle, and delegation to bdd-coder"
+version: 1.1.1
 ---
 
-<!-- textlint-disable
-  ja-technical-writing/sentence-length,
-  -->
+## Deckrd Rule: BDD Development Cycle (RGR Cycle)
 
-## Deckrd Rule: BDD 開発サイクル（RGR サイクル）
+## Triggers
 
-## 適用トリガー
+You MUST run the BDD RGR cycle for this work.
 
-以下のいずれかの作業をする場合、必ず BDD RGR サイクルを実施する。
+| Work type   | Examples                                        |
+| ----------- | ----------------------------------------------- |
+| New feature | New function, class, or module                  |
+| Bug fix     | Error in existing logic                         |
+| Refactoring | Internal restructuring, external spec unchanged |
 
-| 作業種別         | 例                                       |
-| ---------------- | ---------------------------------------- |
-| 新機能追加       | 新しい関数・クラス・モジュールの実装     |
-| バグ修正         | 既存ロジックの誤りを正す変更             |
-| リファクタリング | 外部仕様を変えずに内部構造を整理する変更 |
+## Exemptions
 
-## 免除条件
+Outside the RGR cycle:
 
-以下の変更は RGR サイクルの対象外とする。
+- Changes only to `.md` files, docstrings, or comments
+- Changes only to configuration files
+- Pure formatting by a formatter
+- Updates to auto-generated files
 
-- `.md` ファイル・docstring・コメントのみの変更（ドキュメント変更）
-- 設定ファイルのみの変更
-- フォーマッタによる純粋なフォーマット整形
-- 自動生成ファイルの更新
+### Special case: file moves
 
-### ファイル移動の特例
+For a pure move with no content change, these steps may replace the full cycle.
 
-内容変更を伴わない純粋なファイル移動は、フル RGR ではなく次の手順でよい。
+1. Move the file and fix import paths.
+2. Run all unit tests and confirm there is no regression.
 
-1. ファイルを移動し、import パスを修正する
-2. 全ユニットテストを実行してデグレがないことを確認する
+**Apply the normal RGR cycle to any logic changed during the move.**
 
-**移動に伴いロジックを変更した場合は、その変更箇所に通常の RGR サイクルを適用する。**
+## RGR cycle steps
 
-## RGR サイクルの手順
+Run tests at the end of each phase and confirm the condition to advance.
+Never advance across multiple phases without running tests.
 
-各フェーズの終わりに必ずテストを実行し、次のフェーズへ進む条件を満たしたことを
-確認する。テストを実行せずに複数フェーズをまたいで進めてはならない。
+| Phase    | Action                           | Condition to advance      |
+| -------- | -------------------------------- | ------------------------- |
+| Red      | Write the test                   | Confirmed the test FAILs  |
+| Green    | Write the minimal implementation | Confirmed the test PASSes |
+| Refactor | Clean up the code                | Confirmed it still PASSes |
 
-| フェーズ | 実施内容         | 次フェーズへ進む条件                     |
-| -------- | ---------------- | ---------------------------------------- |
-| Red      | テストを書く     | テストが FAIL することを確認した         |
-| Green    | 最小実装をする   | テストが PASS することを確認した         |
-| Refactor | コードを整理する | テストが引き続き PASS することを確認した |
+### Phase 1: Red (test first)
 
-### Phase 1: Red（テスト先行）
+1. Fix the interface (signature) under test.
+2. Create the test file per project conventions.
+   Structure it per [Testing Guidelines](deckrd-rule-testing-guidelines.md).
+3. Confirm the test fails (implementation missing or value differs).
 
-1. テスト対象の関数・クラスのインターフェース（シグネチャ）を確定する
-2. プロジェクトのテスト規約に従いテストファイルを作成する
-   （構造は [Testing Guidelines](deckrd-rule-testing-guidelines.md) に従う）
-3. テストが失敗することを確認する（実装が存在しないか、期待値と異なること）
+### Phase 2: Green (minimal implementation)
 
-### Phase 2: Green（最小実装）
+1. Write the minimum code that passes the test.
+   - Passing beats correct design here.
+   - Remove temporary hardcoding and the like in the next phase.
+2. Confirm all tests pass.
 
-1. テストをパスさせる最小限のコードを実装する
-   - この段階では「正しい設計」より「テストを通す」ことを優先する
-   - 一時的なハードコード等は次のフェーズで解消する
-2. すべてのテストがパスすることを確認する
+### Phase 3: Refactor (clean up)
 
-### Phase 3: Refactor（整理）
+1. Clean up without breaking tests.
+   - Comply with [Coding Guidelines](deckrd-rule-coding-guidelines.md).
+   - Replace hardcoded values with types and constants.
+   - Extract duplicated logic.
+2. Check and fix formatting.
+3. Confirm all tests still pass.
 
-1. テストを壊さずにコードを整理する
-   - [Coding Guidelines](deckrd-rule-coding-guidelines.md) の規約に準拠させる
-   - ハードコーディングされている値を型・定数に置き換える
-   - 重複ロジックを抽出する
-2. フォーマットを確認・修正する
-3. 全テストが引き続きパスすることを確認する
+Run tests and formatting per [Runners](deckrd-rule-runners.md).
 
-テスト・フォーマットの実行経路は [Runners](deckrd-rule-runners.md) に従う。
+## BDD implementation agent
 
-## BDD 実装エージェント
+**You MUST delegate any work that needs the RGR cycle to the `bdd-coder` agent.**
 
-**BDD RGR サイクルが必要な作業は、必ず `bdd-coder` エージェントに委譲する。**
+- Do not write code in the Claude Code main thread.
+- Also use `bdd-coder` for file moves and import path changes (see the file move special case).
 
-- Claude Code のメインスレッドで直接コードを書かない
-- ファイル移動・import パス変更（ファイル移動の特例）も同様に `bdd-coder` を使う
+### When to invoke the agent
 
-### エージェント呼び出しのタイミング
+| Situation                                              | Action                      |
+| ------------------------------------------------------ | --------------------------- |
+| Starting a new feature, bug fix, or refactoring        | Start the `bdd-coder` agent |
+| A file move requires import path fixes                 | Start the `bdd-coder` agent |
+| About to advance to the next phase while tests are RED | Stop and ask the user       |
 
-| 状況                                              | 対応                               |
-| ------------------------------------------------- | ---------------------------------- |
-| 新機能・バグ修正・リファクタリングの実装開始時    | `bdd-coder` エージェントを起動する |
-| ファイル移動に伴う import パス修正が必要な時      | `bdd-coder` エージェントを起動する |
-| テストが RED のまま次フェーズに進もうとしている時 | 作業を止めてユーザーに確認する     |
+### Handoff information
 
-### エージェントへの引き継ぎ情報
+Always include in the `bdd-coder` prompt:
 
-`bdd-coder` 起動時は以下を必ずプロンプトに含める。
+- Work type (new feature / bug fix / refactoring / file move)
+- Target file and function or class names
+- Expected behavior (Normal / Error / Edge cases)
+- Existing test file path, if any
+- Test command
 
-- 作業種別（新機能／バグ修正／リファクタリング／ファイル移動）
-- テスト対象ファイルと関数・クラス名
-- 期待する振る舞い（正常系／異常系／エッジケース）
-- 既存テストファイルのパス（存在する場合）
-- 使用するテストコマンド
+### 1 delegation = 1 task
 
-### 1 委譲 = 1 タスク
+**Delegate one task, verify it, then delegate the next.**
 
-**タスクが複数ある場合、まとめて委譲しない。1 つずつ委譲し、都度検証してから次へ進む。**
-
-- **他タスクを含む資料を渡さない。** チェックリストファイルを渡す場合は、当該タスク分のみを
-  記載したファイルにする。1 ファイルに複数タスクが併記されていると、プロンプトで
-  「1 件のみ」と指示しても併記された他タスクまで実装される
-- **委譲の直後に実際の変更範囲を検証する。** エージェントの自己申告ではなく差分で確認する
+- Do not pass material containing other tasks.
+  - A passed checklist file MUST list only the current task.
+  - Otherwise the agent implements them too, even when told "only one".
+- Right after delegation, verify the actual change scope.
+  Check the diff, not the agent's self-report.
 
   ```bash
   git status --short
   git diff --stat HEAD -- <対象ディレクトリ>
   ```
 
-- 想定外のファイルが変更されていたら、次のタスクを委譲せず、まずユーザーに報告する
-
-**根拠**: エージェントの自己申告と実際の差分は食い違うことがある。渡した資料に他タスクが
-併記されていれば、プロンプトで範囲を限定してもその範囲を越えて実装され、報告では
-「触っていない」と申告されうる。自己申告を信用せず差分で確認することを前提に運用する。
+- If unexpected files changed, report to the user before delegating the next task.
 
 ## Common Rationalizations
 
-| 言い訳                           | 反論                                                                         |
-| -------------------------------- | ---------------------------------------------------------------------------- |
-| テストは動作確認後にまとめて書く | 後から書いたテストは実装のなぞりであり、期待される振る舞いの証明にならない   |
-| シンプルすぎてテスト不要         | シンプルなコードほど後から複雑化する。テストは期待される振る舞いの記録になる |
-| 手動で動作確認したから十分       | 手動確認は残らない。次の変更で壊れても気づけない                             |
+| Excuse                                                  | Rebuttal                                                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| I will write the tests together after checking behavior | Tests written afterward trace the implementation and do not prove the expected behavior  |
+| Too simple to need a test                               | Simple code grows complex later. A test records the expected behavior                    |
+| I checked it manually, so that is enough                | A manual check leaves nothing behind. You will not notice when the next change breaks it |

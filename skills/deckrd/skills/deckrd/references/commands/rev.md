@@ -3,18 +3,13 @@ title: rev Command
 description: Reverse-engineer existing code into deckrd documentation artifacts
 ---
 
-<!-- textlint-disable
-  ja-technical-writing/sentence-length,
-  ja-technical-writing/no-exclamation-question-mark,
-  ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
 ## rev Command
 
-Reverse-engineer existing code into deckrd documentation artifacts.
-Supports legacy codebases, post-PoC documentation, and applying deckrd to existing projects.
-
-The chain runs in the opposite direction of the standard flow: code → impl → spec → req.
+Reverse-engineer existing code into deckrd documents.
+Targets: legacy codebases, post-PoC, existing projects.
+The chain runs opposite to the standard flow: code → impl → spec → req.
 
 ## Usage
 
@@ -24,12 +19,12 @@ The chain runs in the opposite direction of the standard flow: code → impl →
 
 ## Options
 
-| Option   | Values                | Default       | Description                                                        |
-| -------- | --------------------- | ------------- | ------------------------------------------------------------------ |
-| `--to`   | `req`, `spec`, `impl` | `impl`        | Target document to generate                                        |
-| `--path` | file or directory     | whole project | Limit the investigation to this path. Repeatable. `--to impl` only |
+| Option   | Values                | Default       | Description                                                    |
+| -------- | --------------------- | ------------- | -------------------------------------------------------------- |
+| `--to`   | `req`, `spec`, `impl` | `impl`        | Target document to generate                                    |
+| `--path` | file or directory     | whole project | Limit investigation to this path. Repeatable. `--to impl` only |
 
-The source of each target is fixed by the chain:
+The chain fixes each source:
 
 | `--to` | Source                            | Needs before running           |
 | ------ | --------------------------------- | ------------------------------ |
@@ -37,48 +32,55 @@ The source of each target is fixed by the chain:
 | `spec` | `implementation.md` of the module | `implementation.md` must exist |
 | `req`  | `specifications.md` of the module | `specifications.md` must exist |
 
-There is no `tasks` target and no `--from`. The target decides the source.
+No `tasks` target and no `--from`. The target decides the source.
 
-The output goes to the module decided in "Module Resolution". Without `--path` it is the session's `active` module, so switch with `/deckrd module` before running `rev`.
+Output goes to the module from "Module Resolution".
+Without `--path` that is the session's `active` module; switch with `/deckrd module` before `rev`.
 
 `--path` rules:
 
-- Each value is a file or directory, relative to the project root. Repeat the option for several paths.
-- Use it with `--to impl` only. With `--to spec` or `--to req`, stop with an error: those targets read a document, not code.
-- Check each path before Phase 0. If one does not exist or lies outside the project root, stop with the path in the error message. Do not skip it silently.
-- Without `--path`, the whole project is investigated.
-- With `--to impl`, the module is inferred from the paths (see "Module Resolution"). `--path` also limits what is read.
+- Each value is a file or directory relative to the project root. Repeat for several paths.
+- `--to impl` only. With `--to spec` or `--to req`, stop with an error (they read a document, not code).
+- Before Phase 0, check each path. If missing or outside the project root, stop with the path in the error. Never skip silently.
+- Without `--path`, investigate the whole project.
+- With `--to impl`, the module is inferred from the paths. `--path` also limits what is read.
 
 ## Preconditions
 
-- Session must exist
-- `init` must be completed
-- A module must be decided: the `active` module, or one inferred from `--path` (see "Module Resolution")
-- The source document in the table above must exist (not for `--to impl`)
+- Session exists
+- `init` is completed
+- A module is decided: `active`, or inferred from `--path` (see "Module Resolution")
+- The source document in the table above exists (not for `--to impl`)
 
-If the source document is missing, stop and tell the user which `rev --to` step creates it (`impl` for `spec`, `spec` for `req`).
+If the source document is missing, stop.
+Name the `rev --to` step that creates it (`impl` for `spec`, `spec` for `req`).
 
 ## Module Resolution
 
-The document goes to a module (`<namespace>/<module>`). Decide the candidate module before Phase 0, and create it only after approval.
+Decide the candidate module (`<namespace>/<module>`) before Phase 0; create it only after approval.
 
-- `--to spec` and `--to req`, or `--to impl` without `--path`: use the session's `active` module.
-  If there is none, stop and ask the user to run `/deckrd module` first.
-- `--to impl` with `--path`: infer the module from the paths, as below. The user does not need to run `/deckrd module` first.
+- `--to spec`, `--to req`, or `--to impl` without `--path`: use the `active` module.
+  If none, stop and ask the user to run `/deckrd module`.
+- `--to impl` with `--path`: infer from the paths. `/deckrd module` is not needed first.
 
 ### Infer from `--path`
 
 1. Module name (one per path):
-   1. Drop the generic directories: `packages`, `apps`, `libs`, `lib`, `src`, `source`, `dist`, `skills`, `scripts`, `modules`, `__tests__`, and scope directories that start with `@`.
-   2. Take the last remaining segment. For a file, use the file name without its extension only when no directory is left.
-   3. Make it a valid name: lowercase, `a-z` `-` `_` only, starting with `a-z` (other characters become `-`).
-2. One name or many. If all paths give the same name, use it. If they differ (for example `packages/@aglabo/core/src` and `shared/types`), ask the user which name to use, one question only.
-   If nothing remains (for example `src`), ask the user for the name.
-3. Namespace. Follow the rules of `module` ("AI Pre-resolution" in [module.md](module.md)):
-   an existing namespace that already holds a module with this name, then `project` in `.local/deckrd/.project.json`, then the git repository root name.
-4. Confirm. Show the result in the Phase 1 summary (`Module: <namespace>/<module> (inferred from --path)`).
-   The user can approve it or give another `<namespace>/<module>`. Phase 0 runs with the inferred name (it only reads code).
-   Do not create the module before the user approves.
+   1. Drop scope directories starting with `@`, and these generic directories:
+      - `packages` / `apps` / `libs` / `lib` / `src` / `source`
+      - `dist` / `skills` / `scripts` / `modules` / `__tests__`
+   2. Take the last remaining segment. Use a file's name (without extension) only when no directory is left.
+   3. Normalize: lowercase, `a-z` `-` `_` only, starting `a-z` (other characters become `-`).
+2. If all paths give one name, use it. If they differ (e.g. `packages/@aglabo/core/src` and `shared/types`), ask which, one question only.
+   If nothing remains (e.g. `src`), ask for the name.
+3. Namespace, per `module` ("AI Pre-resolution" in [module.md](module.md)).
+   Try these in order:
+   - an existing namespace already holding a module of this name
+   - `project` in `.local/deckrd/.project.json`
+   - the git root name
+4. Confirm in the Phase 1 summary (`Module: <namespace>/<module> (inferred from --path)`).
+   The user approves or gives another `<namespace>/<module>`. Phase 0 runs with the inferred name (it only reads code).
+   Do not create the module before approval.
 
 Examples (project `hacker-names`):
 
@@ -91,7 +93,7 @@ Examples (project `hacker-names`):
 
 ### Create or select
 
-At the end of Phase 1, after the user approves the module and the summary, make the module the active one. Do this before Phase 2:
+At the end of Phase 1, after approval of module and summary, make the module active, before Phase 2:
 
 | State of the module                             | Action                                                                                                   |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -100,15 +102,16 @@ At the end of Phase 1, after the user approves the module and the summary, make 
 | Directory and `session.json` entry both exist   | Only set `active` in `session.json`. Do not run `module.sh`: it would reset `completed` and `documents`  |
 | Directory missing, `session.json` entry exists  | Check `DECKRD_DOCS`. Run `module.sh <namespace>/<module> --force` only after the user approves the reset |
 
-All later steps use this module: the output path and the session update. If the user gave another module in Phase 1, use that one (Phase 0 only read code, so nothing needs to be redone).
+All later steps (output path, session update) use this module.
+If the user gave another module in Phase 1, use it; Phase 0 need not be redone.
 
 ## Existing Target Document
 
-If the target document already exists, `rev` MUST NOT overwrite it.
-Write the result next to it as `<name>.rev.md` (for example `requirements/requirements.rev.md`) so the two can be compared.
-In this case, do not update `session.json`. The existing document stays the current one, and the user merges the result by hand.
+If the target document exists, `rev` MUST NOT overwrite it.
+Write `<name>.rev.md` next to it (e.g. `requirements/requirements.rev.md`).
+Then do not update `session.json`: the existing document stays current, and the user merges by hand.
 
-Tell the user which path was written before Phase 3.
+Tell the user the written path before Phase 3.
 
 ## Commitment Declaration (REQUIRED)
 
@@ -123,7 +126,7 @@ Before Phase 0, YOU MUST output:
 ## Execution Flow
 
 ```text
-Phase 0: Source Collection (impl: explore-agent 委譲 / spec, req: read the source document)
+Phase 0: Source Collection (impl: delegate to explore-agent / spec, req: read the source document)
 Phase 1: Source Review & Gap Detection
 Phase 2: Document Generation
 Phase 3: Review Loop
@@ -133,9 +136,9 @@ Phase 3: Review Loop
 
 ### Phase 0: Source Collection
 
-#### `--to impl`: Codebase Extraction (explore-agent 委譲)
+#### `--to impl`: Codebase Extraction (delegate to explore-agent)
 
-Delegate deep codebase extraction to explore-agent:
+Delegate to explore-agent:
 
 1. Use the module from "Module Resolution"
 2. Spawn **explore-agent** with:
@@ -147,7 +150,7 @@ Delegate deep codebase extraction to explore-agent:
    - `paths`: the `--path` values, comma-separated (omit when `--path` is not given)
    - Role: [`roles/explorer.md`](../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
 3. The agent writes findings to `<temp_dir>/deckrd-work/codebase-extraction.md`
-4. Read the **Summary** returned by the agent and store as **EXTRACTION CONTEXT**
+4. Store the returned **Summary** as **EXTRACTION CONTEXT**
 
 #### `--to spec` / `--to req`: Read the Source Document
 
@@ -155,18 +158,16 @@ Delegate deep codebase extraction to explore-agent:
 2. Read the source document directly (no explore-agent):
    `<docs_dir>/<namespace>/<module>/implementation/implementation.md` for `spec`,
    `<docs_dir>/<namespace>/<module>/specifications/specifications.md` for `req`.
-   When the document is split, read the index file recorded in `session.json` and every file it lists.
+   If split, read the index file recorded in `session.json` and every file it lists.
 3. Store the full text as **SOURCE DOCUMENT**
 
 ---
 
 ### Phase 1: Source Review & Gap Detection
 
-Review the collected source and identify gaps:
+Identify gaps.
 
 #### Step 1-1: Present Summary
-
-Show the user what was collected.
 
 For `--to impl`:
 
@@ -206,21 +207,21 @@ Proceed to generate the [TARGET] document? (Y / add more context)
 
 #### Step 1-2: Gap-Filling Loop (max 3 rounds)
 
-If the user provides additional context:
+If the user adds context:
 
 - Ask EXACTLY 1 question per round. No exceptions.
 - Accumulate answers as **GAP NOTES**
 
 **Termination conditions** (stop as soon as either is met):
 
-1. User responds with "十分", "以上です", "OK", "done", or equivalent
+1. User responds with "十分" (enough) / "以上です" (that is all) / "OK" / "done" or equivalent
 2. 3 rounds completed
 
 ---
 
 ### Phase 2: Document Generation
 
-Build the combined prompt context:
+Combined prompt context:
 
 ```text
 EXTRACTION CONTEXT: <Phase 0 findings>      # --to impl
@@ -229,15 +230,13 @@ GAP NOTES:          <Phase 1 accumulated answers>
 TARGET:             <--to value>
 ```
 
-`generate-doc.sh` reads the `TARGET:` line and adds the standard template for it
-(`implementation` / `specifications` / `requirements`) to the AI input.
-The generated document therefore has the standard headings, IDs, `version`, and Change History.
+`generate-doc.sh` reads the `TARGET:` line.
+It adds the standard template to the AI input.
+Templates: `implementation` / `specifications` / `requirements`.
+The output gets standard headings and IDs, plus `version` and Change History.
 An unknown `TARGET` (including `tasks`) stops with `Error: unknown rev target`.
 
-If the target document already exists, use `<name>.rev.md` as the output file
-(see "Existing Target Document"). The examples below use the normal name.
-
-Execute based on `--to` value:
+If the target exists, output to `<name>.rev.md` (see "Existing Target Document"). Examples use the normal name.
 
 **`--to impl`**:
 
@@ -263,18 +262,16 @@ bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev "<context>" \
   --output "requirements/requirements.md"
 ```
 
-`<context>` is the combined prompt context built above. The target is passed through its
-`TARGET` line — `generate-doc.sh` has no `--mode` option.
+`<context>` is the context above. The target passes through its `TARGET` line;
+`generate-doc.sh` has no `--mode` option.
 
 ---
 
 ### Phase 3: Review Loop (max 3 rounds)
 
-After the document is generated, conduct a review loop.
-
 #### Step 3-1: Self-Review
 
-Read the generated document and evaluate:
+Evaluate the generated document:
 
 | Check Item             | Pass Criteria                                                                                                                  |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -287,7 +284,7 @@ Read the generated document and evaluate:
 
 #### Step 3-2: Present Review Findings
 
-**If issues found**: List each issue and ask user to confirm:
+**Issues found**: list each and ask the user to confirm:
 
 ```toml
 [Review Finding]
@@ -295,7 +292,7 @@ Read the generated document and evaluate:
   Accept as inferred, or remove? (keep / remove / custom)
 ```
 
-**If no issues**:
+**No issues**:
 
 ```toml
 [Review Summary] No critical issues found.
@@ -304,29 +301,30 @@ Approve [TARGET] document? (Y / revise)
 
 #### Step 3-3: Rewrite (if needed)
 
-If the user requests revisions:
+On a revision request:
 
-1. Collect revision instructions as **REVIEW NOTES**
-2. Re-execute Phase 2 with `REVIEW NOTES` appended to context
+1. Collect instructions as **REVIEW NOTES**
+2. Re-run Phase 2 with `REVIEW NOTES` appended to context
 3. Return to Step 3-1
 
 **Termination conditions**:
 
-1. User approves with "Y", "承認", "OK", "done", or equivalent
-2. 3 review rounds completed — present document as-is for explicit approval
+1. User approves with "Y" / "承認" (approve) / "OK" / "done" or equivalent
+2. 3 review rounds completed: present as-is for explicit approval
 
 #### Step 3-4: Settle `[INFERRED]` Items
 
-After approval, settle each `[INFERRED]` item by the answer given in Step 3-2:
+After approval, settle each `[INFERRED]` item by its Step 3-2 answer:
 
 | Answer   | Result in the document                                                            |
 | -------- | --------------------------------------------------------------------------------- |
-| `keep`   | Keep the `[INFERRED]` label. The item stays as an accepted assumption.            |
+| `keep`   | Keep the `[INFERRED]` label (accepted assumption)                                 |
 | `remove` | Delete the item (and its Traceability row)                                        |
 | `custom` | Rewrite with the user's evidence. Remove the label when a `Source:` line is added |
 
-The document keeps `status: Draft` after `rev`. Later commands (`spec`, `impl`, `tasks`, `review`)
-treat the remaining `[INFERRED]` items as assumptions to confirm, not as verified facts.
+The document keeps `status: Draft` after `rev`.
+Later commands (`spec` / `impl` / `tasks` / `review`) read remaining `[INFERRED]` items.
+They treat them as assumptions to confirm, not facts.
 Do not remove the label without evidence.
 
 ---
@@ -340,8 +338,6 @@ Do not remove the label without evidence.
 | `req`  | `specifications.md` of the active module                             |
 
 ## Output
-
-Depends on `--to` value:
 
 | `--to` | Output Path                                                        |
 | ------ | ------------------------------------------------------------------ |
@@ -360,15 +356,16 @@ deckrd/assets/
               └── requirements.template.md     # --to req
 ```
 
-`rev` has no template of its own. The standard template for `--to` is used, so the output matches the standard flow.
+`rev` has no template of its own; it uses the standard template for `--to`.
 
 ## Session Update
 
-After Phase 3 approval, update `<local_dir>/session.json`.
-The chain does not follow the standard order, so mark only the step that `rev` created.
-Add it to `completed` (keep the steps already there), record the document, and set `current_step` to it.
-Do not update the session when the result was written as `<name>.rev.md`.
-Use the entry of the module from "Module Resolution" (`modules.<namespace>/<module>` and `active`).
+After Phase 3 approval, update `<local_dir>/session.json`:
+
+- Mark only the step `rev` created: add it to `completed` (keep existing).
+  Record the document and set `current_step` to it.
+- Do not update the session when the result is `<name>.rev.md`.
+- Use the entry of the module from "Module Resolution" (`modules.<namespace>/<module>` and `active`).
 
 **`--to impl`**:
 
@@ -414,8 +411,7 @@ Use the entry of the module from "Module Resolution" (`modules.<namespace>/<modu
 
 ## Relationship to Standard Flow
 
-`rev` is a bootstrap command. It generates the same document types as the standard flow,
-but derives them from existing code, in the opposite order.
+`rev` bootstraps the standard document types from code, in reverse order.
 
 ```text
 [existing code]
@@ -430,11 +426,11 @@ but derives them from existing code, in the opposite order.
 [/deckrd rev --to req]   → requirements.md
 ```
 
-After `impl` exists, the standard `tasks` command can already run (its gate needs only `impl`).
-After the whole chain, the standard commands (`review`, `dr`, `spec --phase`, `tasks`) work on the three documents as usual.
+Once `impl` exists, `tasks` can run. Its gate needs only `impl`.
+After the whole chain, these work as usual: `review` / `dr` / `spec --phase` / `tasks`.
 
 ## Next Step
 
-After `--to impl`: Run `rev --to spec` to derive specifications, or `tasks` to derive executable tasks.
-After `--to spec`: Run `rev --to req` to derive requirements.
-After `--to req`: The three documents exist. Run `review`, or `tasks` and `/bdd-coder:bdd-coder` to implement.
+After `--to impl`: Run `rev --to spec`, or `tasks`.
+After `--to spec`: Run `rev --to req`.
+After `--to req`: Run `review`, or `tasks` and `/bdd-coder:bdd-coder` to implement.

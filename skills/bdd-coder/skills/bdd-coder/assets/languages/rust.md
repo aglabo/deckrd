@@ -70,19 +70,16 @@ fn given_context_when_action_then_result() {
 
 ## Test Quality (Rust-specific)
 
-For canonical host-safety, idempotency, and mock discipline principles, see:
+Canonical host-safety, idempotency, and mock rules:
 [../test-quality.md](../test-quality.md)
 
-- Tempdir: Use the `tempfile` crate. `tempfile::tempdir()` returns a `TempDir`
-  that is automatically deleted when dropped.
+- Tempdir: Use `tempfile::tempdir()` (`tempfile` crate). Deleted on drop.
 - Clock injection: Accept `SystemTime` or `std::time::Instant` as a parameter.
   Do not call `SystemTime::now()` directly inside the function under test.
 - No filesystem side effects: Write test artifacts to `std::env::temp_dir()`.
   Never write to the project directory or `$HOME`.
 
 ## Project Detection
-
-Identifying files for Rust projects:
 
 - `Cargo.toml` — package manifest (required)
 - `Cargo.lock` — dependency lockfile

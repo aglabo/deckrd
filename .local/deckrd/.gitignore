@@ -13,7 +13,7 @@
 
 # session filles
 *
-!**/README*
+!README*
 !.gitignore
 *kv
 *session
@@ -32,10 +32,14 @@
 !**/.gitignore
 !**/*ignore
 
-## ------------------------------------------------------------ ##
-##  Re-exclude: secrets and generated files                     ##
-##  Must stay last: these rules undo the allow rules above      ##
-## ------------------------------------------------------------ ##
+## -------------------------------------------------------
+##  Re-exclude: secrets and generated files                      ##
+##  Must stay last: these rules undo the broad allow rules above ##
+
+## Allow all gitignore
+!**/.gitignore
+!**/*ignore
+
 
 # temp directory, checklist: re-exclude inside workspaces/
 **/temp/
