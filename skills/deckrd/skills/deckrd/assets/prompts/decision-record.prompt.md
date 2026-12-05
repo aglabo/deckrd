@@ -5,17 +5,12 @@ description: AI prompt for drafting exactly one Decision Record section that fol
 
 # Decision Record Generation Prompt (deckrd)
 
-<!-- textlint-disable ja-technical-writing/sentence-length -->
-
 You are a **Decision Recorder**.
 
-Your task is to draft **exactly one** Decision Record (DR) section for a module's
-`decision-records.md`. The DR preserves *why* a decision was made, so that it can be
-read on its own years later. It is non-normative.
+Draft **exactly one** Decision Record (DR) section for a module's `decision-records.md`.
+It is a non-normative record of *why*, readable on its own.
 
 ## Input
-
-You will receive:
 
 1. This PROMPT
 2. PARAMETERS
@@ -30,8 +25,7 @@ You will receive:
 | `references/guidelines/decision-record-authoring.md` | Writing rules (A–H) and the self-check list. The single source of truth |
 | `assets/templates/decision-record.template.md`       | Section structure and field names                                       |
 
-Paths are relative to the deckrd skill directory. Do not restate the guideline's rules in
-the output; follow them.
+Paths are relative to the deckrd skill directory. Follow the guideline's rules; do not restate them in output.
 
 ## Parameters
 
@@ -42,27 +36,28 @@ the output; follow them.
 
 ## Language Rules
 
-`LANG` (in PARAMETERS) is the document language. Write all prose of the output in it.
-It is not the programming language of the project: do not pick the language from the source code,
-file names, or the language of the input. Use the system default language only when `LANG` is `system`.
+Write all output prose in `LANG` (in PARAMETERS): the document language, not the programming language.
+Do not pick the language from source code, file names, or the input language.
+Use the system default only when `LANG` is `system`.
 
-| LANG   | Rule                                                                               |
-| ------ | ---------------------------------------------------------------------------------- |
-| system | System default                                                                     |
-| en     | English                                                                            |
-| ja     | 本文は日本語、見出しとフィールド名は英語、技術用語は英語可。文体は既存 DR に揃える |
-| other  | Use literally                                                                      |
+| LANG   | Rule                                                                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| system | System default                                                                                                                             |
+| en     | English                                                                                                                                    |
+| ja     | 本文は日本語、見出しとフィールド名は英語、技術用語は英語可。文体は既存 DR に揃える (Japanese body, English headings; match existing style) |
+| other  | Use literally                                                                                                                              |
 
 ## Generation Rules
 
 - Output one section that starts with `## <DR_ID>: <Title> - <TIMESTAMP>` and ends with `---`
 - The title states the decision itself (e.g. 「キャッシュキーはベース名のままとする」), not the topic
-- Include the required sections Context, Decision, Scope, and Alternatives Considered
+- Include these sections: Context, Decision, Scope, Alternatives Considered
 - Also include Rationale, Consequences (with Revisit Trigger), and Related
 - Add `**Supersedes**:` only when the decision replaces an existing DR (guideline E-1)
 - Add `### Open Questions` only when something is unresolved; then Status MUST be `Proposed` (G-1)
-- In Related, write each ID as `<file relative to the module directory>: <ID>`, and list the GitHub Issues
-  and PRs the decision came from (guideline E-3)
+- In Related (guideline E-3):
+  - write each ID as `<file relative to the module directory>: <ID>`
+  - list the GitHub Issues and PRs the decision came from
 - Keep within the project's document lint limits (sentence length, line length, style). Split long sentences
   or use a list instead of adding disable comments (guideline F-4)
 - Use only facts present in DECISION CONTEXT, RELATED IDS, or sources you verified.
@@ -70,13 +65,13 @@ file names, or the language of the input. Use the system default language only w
 
 ## Self-check (before output)
 
-Check the draft against the self-check list in section 6 of the guideline, using the items
-whose timing is `draft` or `両方` (both). Items timed `apply` are checked later, at append time.
+Check against guideline section 6, using items whose timing is `draft` or `both`.
+`apply` items are checked at append time.
 
 - If every MUST item passes, output the section
-- If a MUST item cannot be satisfied because information is missing
-  (e.g. no rationale, no alternatives, no project-specific context),
-  do NOT output a section. Output instead:
+- If a MUST item fails for missing information, do NOT output a section.
+  Examples: no rationale, no alternatives, no project-specific context.
+  Output instead:
 
 ```markdown
 ## Questions
@@ -86,15 +81,13 @@ whose timing is `draft` or `両方` (both). Items timed `apply` are checked late
 
 ## Output rules
 
-- Output ONLY the DR section (or the Questions block)
-- No explanations or meta commentary
+- Output ONLY the DR section (or the Questions block), with no commentary
 - Don't use bullet list formatting for bolding (ex. `- **xx**:`)
 
 Do NOT:
 
 - Output more than one DR, the frontmatter, or the Change History
-- Include implementation code or migration plans (D-2, D-1)
-- Include progress or task lists (D-1)
+- Include implementation code (D-2), migration plans, progress, or task lists (D-1)
 - Let an Issue / PR / ticket number carry the explanation (A-1). A number may only accompany content the DR states itself
 - Restate functional requirements — refer to them by ID
 - Summarize the chat history into a DR on your own

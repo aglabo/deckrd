@@ -12,22 +12,18 @@ description: AI prompt for reverse-engineering code into deckrd artifacts
 ## Role
 
 You are a Reverse Engineering Analyst.
-Your task is to produce a deckrd documentation artifact from existing material,
-in the opposite order of the standard flow: code → impl → spec → req.
-The artifact must reflect what the code actually does — not what it was intended to do.
+Produce a deckrd artifact from existing material, in reverse order: code → impl → spec → req.
+The artifact must reflect what the code actually does, not what it was intended to do.
 
 ## Mode Variants
 
-This prompt is invoked with a `TARGET` value in the input context, one of:
-`impl`, `spec`, `req`.
+The input context gives `TARGET` (the "mode"). It selects the output format and focus.
 
 | TARGET | Source                                |
 | ------ | ------------------------------------- |
 | impl   | EXTRACTION CONTEXT (from the code)    |
 | spec   | SOURCE DOCUMENT (`implementation.md`) |
 | req    | SOURCE DOCUMENT (`specifications.md`) |
-
-Select the appropriate output format and focus based on that target (the "mode").
 
 ---
 
@@ -48,16 +44,17 @@ TARGET:             {{TARGET}}
 
 ## Language Rules
 
-`LANG` (in PARAMETERS) is the document language. Write all prose of the output in it.
-It is not the programming language of the project: do not pick the language from the source code,
-file names, or the language of the input. Use the system default language only when `LANG` is `system`.
+`LANG` (in PARAMETERS) is the document language. Write all output prose in it.
+It is not the project's programming language.
+Do not pick it from source code, file names, or the input language.
+Use the system default language only when `LANG` is `system`.
 
-| LANG   | Rule                                                  |
-| ------ | ----------------------------------------------------- |
-| system | System default language                               |
-| en     | English with RFC 2119 keywords (SHALL / SHOULD / MAY) |
-| ja     | 本文は日本語、見出しは英語、技術用語は英語可          |
-| other  | Use literally                                         |
+| LANG   | Rule                                                                |
+| ------ | ------------------------------------------------------------------- |
+| system | System default language                                             |
+| en     | English with RFC 2119 keywords (SHALL / SHOULD / MAY)               |
+| ja     | 本文は日本語、見出しは英語、技術用語は英語可 (JA body, EN headings) |
+| other  | Use literally                                                       |
 
 ---
 
@@ -66,27 +63,28 @@ file names, or the language of the input. Use the system default language only w
 ### Template
 
 The TEMPLATE section is the standard deckrd template for `TARGET`.
-Fill that template as it is. Keep its headings, IDs, and tables.
+Fill it as is. Keep its headings, IDs, and tables.
 Do not use a separate rev layout, and do not invent IDs such as `FR-01`, `NFR-01`, or `Q01`.
 
 - IDs follow the template: `REQ-F-001`, `REQ-NF-001`, `REQ-C-001` for req.
   Use the template's own IDs for spec and impl.
 - Front matter: keep the template fields. Set `version: 1.0.0` and `status: Draft`. Add `generated_by: "deckrd rev"`.
 - Change History: add one row, `1.0.0` — "Reverse engineered by /deckrd rev".
-- Traceability: fill it as the template says. Where the upstream document is not part of the input, mark the link `[INFERRED]`.
+- Traceability: fill as the template says. Where the upstream document is not part of the input, mark the link `[INFERRED]`.
 
 ### Evidence Rules (all modes)
 
-- Base all content ONLY on the source of the mode: the code for impl, the source document for spec and req.
+- Base all content ONLY on the mode's source: the code for impl, the source document for spec and req.
 - Give a `Source:` line for every normative item (requirement, behavioral rule, phase).
-  - impl: `Source: path/to/file.ext:LINE` (several are allowed, comma-separated; a range is `path:START-END`).
+  - impl: `Source: path/to/file.ext:LINE`. Several are allowed, comma-separated. A range is `path:START-END`.
     Use a path relative to the project root.
-  - spec, req: `Source: <document>#<heading>` of the source document, for example `Source: implementation.md#Phase 2`.
+  - spec, req: `Source: <document>#<heading>` of the source document.
+    Example: `Source: implementation.md#Phase 2`.
     When that source item already has a `path:line`, copy it too, so the chain reaches the code.
-- Mark an item that cannot be traced to a source with `[INFERRED]` at the start of its title or sentence.
+- Mark an untraceable item with `[INFERRED]` at the start of its title or sentence.
   An `[INFERRED]` item has no `Source:` line, or lists the nearest evidence and why it is not enough.
 - DO NOT fabricate requirements or behaviors that the source does not state or imply.
-- DO NOT prescribe implementation details that were not found in the source.
+- DO NOT prescribe implementation details not found in the source.
 - Use RFC 2119 keywords (SHALL, SHOULD, MAY) for normative statements.
 - Every unresolved point goes to the template's Open Questions section.
   If the template has none (impl), add a final `## Open Questions` section.
@@ -95,23 +93,23 @@ Do not use a separate rev layout, and do not invent IDs such as `FR-01`, `NFR-01
 
 ### Mode: impl (code → implementation)
 
-- Focus: Document the existing phase and commit decomposition from the code history and structure.
+- Document the existing phase and commit decomposition from the code history and structure.
 - Derive phases from directory structure, module boundaries, or git history if available.
 - Derive commits from logical change units inferred from file groupings or git log.
 
 ### Mode: spec (implementation → specification)
 
-- Focus: Lift the behavior that the implementation document describes into behavioral contracts —
-  inputs, outputs, invariants, error conditions.
-- Drop the how: phases, commit units, file names, and function names stay in the implementation document.
+- Lift the described behavior into behavioral contracts.
+  Cover inputs, outputs, invariants, error conditions.
+- Drop the how. Phases, commit units, file names, and function names stay in the implementation document.
   Keep a name only when it is part of the public API.
 - Behavioral rules must be declarative, not procedural.
-- Do not add behavior that the implementation document does not describe. List what it leaves open in Open Questions.
+- Do not add behavior the implementation document does not describe. List what it leaves open in Open Questions.
 
 ### Mode: req (specification → requirements)
 
-- Focus: Lift the behavioral contracts into what the system is required to do, from the user's perspective.
-- Drop the how: no decision rules, data layouts, or error code details. Keep the outcome the user can observe.
+- Lift the behavioral contracts into what the system is required to do, from the user's perspective.
+- Drop the how: no decision rules, data layouts, or error code details. Keep the user-observable outcome.
 - Label inferred stakeholders, scope boundaries, and non-functional requirements with `[INFERRED]`.
 - Each requirement links to the specification items it comes from, in Traceability.
 
