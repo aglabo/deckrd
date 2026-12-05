@@ -10,8 +10,8 @@ source: specifications.md
 <!-- textlint-disable ja-technical-writing/max-comma -->
 <!-- markdownlint-disable no-duplicate-heading line-length -->
 
-> This document contains implementation tasks derived from specifications.
-> Each task corresponds to a single unit test case (`it()` block).
+> Implementation tasks derived from specifications.
+> Each task is one unit test case (`it()` block).
 
 ---
 
@@ -29,7 +29,7 @@ source: specifications.md
 
 ## T-01: {{TEST_TARGET_1}}
 
-### [正常] Normal Cases
+### [Normal] Normal Cases
 
 #### T-01-01: {{GIVEN_WHEN_SCENARIO_1}}
 
@@ -50,7 +50,7 @@ source: specifications.md
   - Scenario: Given {{PRECONDITION}}, When {{ACTION}}
   - Expected: Then {{ASSERTION}}
 
-### [異常] Error Cases
+### [Error] Error Cases
 
 #### T-01-03: {{ERROR_SCENARIO}}
 
@@ -59,7 +59,7 @@ source: specifications.md
   - Scenario: Given {{ERROR_PRECONDITION}}, When {{ACTION}}
   - Expected: Then {{ERROR_ASSERTION}}
 
-### [エッジケース] Edge Cases
+### [Edge] Edge Cases
 
 #### T-01-04: {{EDGE_CASE_SCENARIO}}
 
@@ -72,7 +72,7 @@ source: specifications.md
 
 ## T-02: {{TEST_TARGET_2}}
 
-### [正常] Normal Cases
+### [Normal] Normal Cases
 
 #### T-02-01: {{GIVEN_WHEN_SCENARIO}}
 
