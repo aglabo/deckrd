@@ -116,6 +116,7 @@ On every "Spawn", also pass three absolute paths. The Role resolves every path f
 - `local_dir`: the value of `DECKRD_LOCAL_DATA` (`.local/deckrd` under the project root).
 - `temp_dir`: the value of the environment variable `DECKRD_LOCAL_TEMP`, as an absolute path.
   When it is not set, it is `<local_dir>/temp`. A relative value starts at the project root.
+  Projects must not share one: an `N-` ID is unique only within one project.
 
 Check the environment variable before the first delegation.
 Every `<temp_dir>` in a reference file means this value.

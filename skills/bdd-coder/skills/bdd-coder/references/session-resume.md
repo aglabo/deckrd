@@ -91,6 +91,8 @@ had already chosen it. Treat it as a requested ID: tell the user, and let Phase 
 When `tasklist` is set, read its frontmatter before you continue, also when the recorded checklist is used.
 With `source: natural-language`, as for an `N-` ID run, spawn neither id-manager nor tasklist-builder,
 also in a multi-task run. There is no `tasks.md`, so Phase 5 does not write back to one and `add-gaps` does not run.
+The one exception is a list in the old format: first
+[migrate it](phases/tasklist-checklist.md#migrating-an-old-natural-language-list), which spawns both.
 With `source: tasks`, the resumed run is a Task ID input, and its `tasks_md` is the `tasks_md` of the frontmatter.
 Tell the user both values. So Phase 5 writes back to that `tasks.md`, and Phase 1b runs `add-gaps` on it
 for every checklist it builds, including those of later items in a resumed multi-task run.
