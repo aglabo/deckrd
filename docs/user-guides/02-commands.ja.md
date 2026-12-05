@@ -795,8 +795,6 @@ Phase 2: 標準テンプレートで文書を生成
 Phase 3: セルフレビューと承認 (最大 3 回)
 ```
 
-`impl` ができた時点で、通常の `tasks` も実行できます。
-
 ### 生成物の読み方
 
 - 出力は通常フローと同じ標準テンプレートです。`REQ-F-001` などの ID、`version`、Change History を持ちます。
@@ -904,11 +902,9 @@ init → module → req → [dr] → spec → impl → tasks → bdd-coder
 ```text
 /deckrd init <project> <type>
 /deckrd module <ns>/<mod>
-/deckrd rev --to req          ← ここから開始
-/deckrd spec
-/deckrd impl
-/deckrd tasks
-/bdd-coder:bdd-coder <task-id>
+/deckrd rev --to impl         ← ここから開始 (コード → impl)
+/deckrd rev --to spec         (impl → spec)
+/deckrd rev --to req          (spec → req)
 ```
 
 ### ドキュメント品質を高めてから次フェーズへ

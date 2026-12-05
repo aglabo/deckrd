@@ -294,8 +294,6 @@ req/spec/impl/tasks いずれのステップ中でも実行できます。
 /deckrd rev --to impl      # ここから開始（コード → impl）
 /deckrd rev --to spec      # impl → spec
 /deckrd rev --to req       # spec → req
-/deckrd tasks
-/bdd-coder:bdd-coder <task-id>
 ```
 
 ---
