@@ -210,7 +210,7 @@ Checklists are optional material. When the user chooses none, continue from the 
    | `req`  | `specifications/specifications*.md`            |
 
 3. Store the full text as **SOURCE DOCUMENT**
-4. Read the code and tests that its `Source:` lines point to, and their neighbours.
+4. Read the code and tests that its `Source:` lines point to, and the related code around them.
    Store the findings as **CODE EVIDENCE**, each with `path:line`.
    Delegate to explore-agent (as above, without `paths`) when there are many files.
 
