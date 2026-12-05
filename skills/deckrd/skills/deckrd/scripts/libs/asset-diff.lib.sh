@@ -73,21 +73,15 @@ ASSET_KEEP_PATTERNS=('.gitignore' '*/.gitignore')
 # a symlink is treated as deployed and is not listed. Read-only.
 #
 # In every mode, including `--force`, a source file is never listed when its
-# destination path is a real directory (not a symlink), or when its
-# destination resolves into the source tree at any level (self-deploy, e.g.
-# dest_dir or one of its subdirectories is a symlink to src_dir or to any
-# directory under it), or when it is a hard link to its own source file.
+# destination is a real directory (not a symlink), resolves into the source tree at
+# any level (self-deploy), or is a hard link to its source, or when its source
+# relative path matches ASSET_EXCLUDE.
 #
-# With `--force` as the first argument, list every other source file instead,
-# ignoring whether dest exists or is a symlink, its mtime and content, and the
-# keep patterns.
-# In every mode, a source relative path matching the ASSET_EXCLUDE glob is never
-# listed.
-# `--force` in any other position does not enable force mode.
+# `--force` (first argument only): list every other source file, ignoring dest
+# existence, symlinks, mtime, content, and keep patterns.
 #
-# With `--missing-only` as the first argument, list only the source files whose
-# destination does not exist; a destination that exists (file or symlink) is
-# excluded regardless of its mtime and content. Keep patterns still apply.
+# `--missing-only` (first argument only): list only files whose destination does not
+# exist (a file or symlink counts as existing). Keep patterns still apply.
 #
 # Usage: list_asset_files [--force | --missing-only] <src_dir> <dest_dir> [keep...]
 #
@@ -170,21 +164,15 @@ _list_deployable_files() {
 
 # _asset_dest_is_blocked - Check whether a destination must never be written (internal)
 #
-# Blocked when dest is a real directory (a symlink to a directory is not
-# blocked here), or when dest resolves into the source tree at any level: the
-# nearest existing ancestor of dest (`_asset_nearest_dir`; it starts at the
-# parent of dest, so a dest that is itself a symlink to a directory is judged
-# by where it sits, not where it points, and missing intermediate directories
-# are skipped) is the same directory (`-ef`) as one of the source tree
-# directories. Comparing file identity, not path strings,
-# catches a symlink anywhere above dest, a case-variant spelling, and
-# drive-letter paths, and never walks `..` (Git Bash folds `..` in a
-# drive-letter path textually, before any symlink is followed). In-process.
+# Blocked when dest is a real directory (not a symlink to one), or resolves into
+# the source tree: the nearest existing ancestor of dest (`_asset_nearest_dir`,
+# starting at the parent, so a symlinked dest is judged by where it sits) is the
+# same directory (`-ef`) as a source tree directory. File identity catches symlinks
+# above dest, case variants, and drive-letter paths, and never walks `..` (Git Bash
+# folds `..` in a drive-letter path before following symlinks).
 #
-# A dest containing `..` behind a missing directory may be blocked
-# conservatively: the strip-based walk drops the `..` together with the missing
-# part, so the judged ancestor can be deeper than the real one. This false
-# positive only skips a write, which is the safe side.
+# A dest with `..` behind a missing directory may be blocked conservatively; this
+# only skips a write.
 #
 # @arg $1 Destination file path
 # @arg $2+ Source tree directories: src_dir and every directory under it (none never blocks by location)
@@ -201,16 +189,11 @@ _asset_dest_is_blocked() {
 
 # _asset_nearest_dir - Find the nearest existing ancestor directory of a path (internal)
 #
-# Starts at the parent of the path (the path itself is never returned, even
-# when it is a directory or a symlink to one), then strips one `/component` at
-# a time (pure string operation, no `..` resolution) until it names a
-# directory. A `..` component is stripped like any other name, so for a path
-# with `..` behind a missing directory the result can be deeper than the real
-# ancestor (see `_asset_dest_is_blocked`). It never strips past the first
-# component:
-# a relative path is walked as `./<path>`, so it stops at `./`; an absolute
-# path stops at `/` or at a drive root such as `C:/`. Every iteration shortens
-# the path, so the walk always ends. Runs in-process, no subshell.
+# Starts at the parent (never returns the path itself), then strips one
+# `/component` at a time (string operation, `..` not resolved) until it names a
+# directory, so with `..` behind a missing directory the result can be deeper than
+# the real ancestor. Stops at `./` for a relative path (walked as `./<path>`), and
+# at `/` or a drive root such as `C:/`. No subshell.
 #
 # @arg $1 Path (need not exist)
 # @set REPLY The nearest existing ancestor directory, with a trailing `/`

@@ -35,9 +35,8 @@ readonly _ASSET_COPY_LOADED=1
 #   --missing-only  missing files only; keep patterns apply
 #   --force         every file; keep patterns are ignored
 #
-# A destination symlink is never written through: it is not listed except in `--force`
-# mode, where copy_asset_file replaces it with a regular file. Except in `--force` mode,
-# sync_asset_mtimes runs afterwards (a `--force` copy already has the source's mtime).
+# A destination symlink is never written through: only `--force` lists it, and
+# copy_asset_file replaces it. Without `--force`, sync_asset_mtimes runs afterwards.
 #
 # Usage: copy_assets [--force | --missing-only] <src_dir> <dest_dir> [keep...]
 #

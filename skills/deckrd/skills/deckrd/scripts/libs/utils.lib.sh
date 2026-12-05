@@ -17,15 +17,11 @@ readonly _UTILS_LOADED=1
 
 # jq_read - Run jq and normalize output line endings to LF
 #
-# Wrapper around jq that strips CR characters from output, ensuring
-# consistent LF-only line endings on all platforms (including Windows).
+# Strips CR from jq output for LF-only line endings on all platforms.
 #
-# @note The pipeline runs in a subshell with pipefail enabled, so a jq failure
-#       is reported regardless of the caller's shell options, and the caller's
-#       own pipefail setting is left untouched.
-# @note tr -d '\r' removes every CR byte, including a legitimate CR inside a
-#       JSON string value. This project only reads paths, names and timestamps,
-#       so no such value is expected, but the stripping is unconditional.
+# @note pipefail runs in a subshell: a jq failure is reported regardless of the
+#       caller's options, which stay untouched.
+# @note Every CR byte is removed, even one inside a JSON string value.
 # @arg ... All arguments are passed through to jq
 # @stdin  Passed through to jq if no file argument is given
 # @stdout jq output with CRLF normalized to LF
@@ -41,12 +37,9 @@ jq_read() {
 
 # write_json_file - Replace a file with jq_read output via a temp file
 #
-# Writes the jq_read output to a temp file created with
-# `mktemp "<target>.tmp.XXXXXX"` in the same directory, then moves it over the
-# target with `mv -f`. The target can also be a jq input file: jq reads it in
-# full before it is replaced. On failure the target is left as it was and the
-# temp file is removed. A target that is an existing directory (or a symlink to
-# one) is rejected before mktemp and jq run, so no temp file is created.
+# The temp file is `<target>.tmp.XXXXXX` in the same directory, moved with `mv -f`.
+# The target may also be a jq input file. On failure the target is unchanged and the
+# temp file is removed. A directory target (or symlink to one) is rejected first.
 #
 # @arg $1 Target file path (created if it does not exist)
 # @arg ... Arguments passed to jq_read
@@ -68,18 +61,13 @@ write_json_file() {
 
 # normalize_dir_path - Normalize a directory path to `/` separators
 #
-# Replaces every `\` with `/`, collapses repeated `/` into one (except a leading
-# UNC `//`), then strips a single trailing `/` (e.g. `C:\Users\x\` -> `C:/Users/x`,
-# `/a//b/` -> `/a/b`).
-# The path is not resolved: it need not exist, and `.`/`..` are kept as-is.
+# Turns `\` into `/`, collapses repeated `/` (except a leading UNC `//`), and strips
+# one trailing `/` (`/a//b/` -> `/a/b`). The path need not exist; `.`/`..` are kept.
 #
-# @note The root `/` is kept as `/`. A drive root such as `C:\` or `C:/` becomes
-#       `C:`; callers append `/<rel>`, so `C:` + `/x` gives `C:/x`.
-# @note A leading `//` (UNC, e.g. `\\server\share` or `//server/share`) is kept:
-#       collapsing it would name a different local path under Git Bash/MSYS.
-#       Three or more leading `/` collapse to one (POSIX), and a bare `//` gives `/`.
-# @note The trailing-`/` rule needs a character before the `/`, which keeps the root.
-#       The path is treated as a single line: it must not contain a newline.
+# @note `/` stays `/`. `C:\` becomes `C:`; callers append `/<rel>`.
+# @note A leading `//` (UNC) is kept: collapsing it would name another path under MSYS.
+#       Three or more leading `/` collapse to one; a bare `//` gives `/`.
+# @note The path must not contain a newline.
 # @arg $1 Directory path, optional (a missing argument is treated as empty)
 # @stdout Normalized path followed by a newline (an empty line for empty input)
 # @return 0 always
