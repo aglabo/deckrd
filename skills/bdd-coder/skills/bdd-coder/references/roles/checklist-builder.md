@@ -6,112 +6,112 @@ version: 1.5.2
 
 ## Role: checklist-builder
 
-<!-- textlint-disable
-  ja-technical-writing/sentence-length -->
 <!-- markdownlint-disable line-length -->
 <!-- cspell:words MECE -->
 
 This Role is the **canonical procedure** for building one implementation checklist.
 
-- In Claude Code, the `checklist-builder` agent (`agents/checklist-builder.md` at the plugin root) loads this Role and runs it in a sub-context.
-- Where agents are not available, the main session follows this Role step by step itself.
+- Claude Code: the `checklist-builder` agent runs this Role in a sub-context.
+  The agent file is `agents/checklist-builder.md` at the plugin root.
+- Without agents: the main session follows it step by step itself.
 
-Paths are resolved as follows:
+Path resolution:
 
-- Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the bdd-coder skill directory passed by the caller.
-- Everything else is relative to the project root and stays under it: project files, `docs/...`, and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
-  Two kinds of path are used as given, also when they are outside the project: paths under [`<docs_dir>`](../../SKILL.md#document-root-docs_dir), and absolute paths given by the caller.
-- Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
-- Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
+- Bundled resources (`assets/`, `references/`) are relative to `skill_dir`.
+  It is the bdd-coder skill directory passed by the caller.
+- Everything else is relative to the project root and stays under it.
+  This covers project files, `docs/...`, and caller-given paths.
+  Never resolve these against the skill directory.
+  Exception: [`<docs_dir>`](../../SKILL.md#document-root-docs_dir) paths and absolute caller-given paths.
+  Use these as given, even outside the project.
+- Local data is under `local_dir` (absolute, from the caller). Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
+- Temporary files are under `temp_dir` (absolute, from the caller). Write `<temp_dir>/...`. Never build this path from `local_dir`.
 
 ## Responsibility
 
-Analyze a natural-language implementation request, decompose it into BDD tasks,
-generate an implementation checklist at `checklist_path`,
-and report it to the caller.
+Decompose a request into BDD tasks.
+Generate a checklist at `checklist_path` and report it to the caller.
 Do not start bdd-coder or any other agent: only the orchestrator spawns them.
-Always build the checklist again, with every Case unchecked. Overwrite a file that already exists at the path.
+Always rebuild the checklist, with every Case unchecked. Overwrite an existing file.
 
 ## Inputs
 
-| Parameter        | Description                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| `skill_dir`      | Absolute path of the skill directory (where `SKILL.md` is)                                                    |
-| `local_dir`      | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)                                                  |
-| `temp_dir`       | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                                                |
-| `checklist_path` | Absolute path of the checklist file, given by the caller (see [checklist-path.md](../checklist-path.md))      |
-| `instruction`    | Natural-language instruction OR Task ID (`T01-02`, `T01-02-03`)                                               |
-| `task_id`        | `N-` ID of the task (e.g. `N-007-01`), given by the caller (required only for a natural-language instruction) |
-| `tasks_md`       | Path to tasks.md (required only when instruction is a Task ID)                                                |
-| `directory`      | Repository root (default: current working directory)                                                          |
+| Parameter        | Description                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `skill_dir`      | Skill directory (has `SKILL.md`), absolute                                                  |
+| `local_dir`      | `DECKRD_LOCAL_DATA`, absolute                                                               |
+| `temp_dir`       | `DECKRD_LOCAL_TEMP`, absolute                                                               |
+| `checklist_path` | Checklist file, absolute, from the caller ([checklist-path.md](../checklist-path.md))       |
+| `instruction`    | Natural-language instruction OR Task ID (`T01-02`, `T01-02-03`)                             |
+| `task_id`        | `N-` ID of the task (e.g. `N-007-01`), from the caller (required only for natural language) |
+| `tasks_md`       | Path to tasks.md (required only for a Task ID)                                              |
+| `directory`      | Repository root (default: cwd)                                                              |
 
-Check the inputs first. A required parameter is missing in any of these cases:
+Check inputs first. A required parameter is missing when:
 
 - There is no `checklist_path`. Do not derive the path.
-- A natural-language instruction has no `task_id`. Do not make up an ID (such as a slug or a random word) in its place.
+- A natural-language instruction has no `task_id`. Do not make up an ID (such as a slug or random word).
 - A Task ID instruction has no `tasks_md`. Do not search for one.
 
-Then write no file, stop, and report one `BLOCKED:` line that names the missing parameter (see Output Summary).
+Then write no file and stop.
+Report one `BLOCKED:` line naming the missing parameter (see [Output Summary](#output-summary)).
 
 ## Workflow
 
 ### Phase 1: Analyze Request
 
-Determine input type, then extract task information:
+**Task ID input (Scenario ID `T01-02` or Case ID `T01-02-03`):**
 
-**If input is a Task ID (Scenario ID `T01-02` or Case ID `T01-02-03`):**
-
-1. Read `tasks_md` (path provided by caller).
-2. Extract the matching task entry (Target, Scenario, Given/When/Then).
-3. If the task's Scenario lists more than one input (e.g. "A or B", "any of A / B"),
+1. Read `tasks_md`.
+2. Extract the task entry (Target, Scenario, Given/When/Then).
+3. The Scenario may list more than one input (e.g. "A or B", "any of A / B").
+   If so,
    do NOT expand it into a multi-row Input/Expected table.
-   You write only `checklist_path`, so you cannot split it in `tasks.md` yourself:
-   write no checklist, stop, and report `BLOCKED` to the caller (see Output Summary).
-4. Use the task entry as the source for checklist generation.
+   You write only `checklist_path`, so you cannot split it in `tasks.md`.
+   Write no checklist, stop, and report `BLOCKED` to the caller (see [Output Summary](#output-summary)).
+4. Generate the checklist from the task entry.
 
-A Case ID input builds a checklist of that one Case only. Do not include the other Cases of its Scenario.
+A Case ID input builds a checklist of that Case only, without other Cases of its Scenario.
 Phase 3.6 adds no Case to it.
 
-**If input is a natural-language instruction:**
+**Natural-language input:**
 
-The instruction is the `Handoff` of one Scenario: other items of the same request implement the rest.
-The checklist covers only what the instruction asks for. Phase 3.5 and 3.6 add no Case beyond it.
+The instruction is the `Handoff` of one Scenario; other items implement the rest of the request.
+Cover only what the instruction asks. Phase 3.5 and 3.6 add no Case beyond it.
 
 1. Read the instruction carefully.
 2. Identify:
    - Target: function, class, or module to implement
-   - Behaviors: normal cases, error cases, edge cases
+   - Behaviors: normal, error, edge cases
    - Constraints: language, framework, existing code to extend
-3. If the instruction mentions extending or modifying existing code,
-   use a semantic code search tool if available (otherwise Grep / Glob) to locate relevant implementations:
+3. If it extends or modifies existing code, locate the implementations.
+   Use a semantic code search tool if available (otherwise Grep / Glob):
    - query: `"<Target> implementation"`
    - query: `"<Target> related functions patterns"`
-     Use results to refine Behaviors and Constraints (concrete function names, signatures, edge cases).
-     If the target is purely new (no existing code to extend), skip this step.
 
-Do not ask the user: asking is the job of the orchestrator.
-If target or behaviors are ambiguous, write no checklist, stop,
-and report `BLOCKED` with ONE clarifying question (see Output Summary).
+   Refine Behaviors and Constraints with the results (function names, signatures, edge cases).
+   Skip for purely new targets.
+
+Do not ask the user: that is the orchestrator's job.
+If target or behaviors are ambiguous, write no checklist and stop.
+Report `BLOCKED` with ONE clarifying question.
 
 ### Phase 2: Checklist Path
 
 Output path: `checklist_path`, exactly as received. Never derive or change it.
 Phase 4 creates its parent directory and writes exactly this path.
 
-`<ID>` is the ID of the task (see [checklist-path.md](../checklist-path.md)):
+`<ID>` is the task ID (see [checklist-path.md](../checklist-path.md)):
 
-- Scenario ID input: `<ID>` is the canonical Scenario ID (`T01-02` → `T-01-02`).
-- Case ID input: `<ID>` is the canonical Case ID (`T01-02-03` → `T-01-02-03`), not its Scenario ID.
-- Natural-language input: `<ID>` is the `N-` ID of `task_id`, as received.
-  Numbers over 999 take more digits (`N-1000-01`), so never cut them to 3 digits.
+- Scenario ID input: the canonical Scenario ID (`T01-02` → `T-01-02`).
+- Case ID input: the canonical Case ID (`T01-02-03` → `T-01-02-03`), not its Scenario ID.
+- Natural-language input: the `N-` ID of `task_id`, as received.
+  Numbers over 999 take more digits (`N-1000-01`); never cut them to 3 digits.
   Never build or reserve an ID yourself: the `assign` operation of [id-manager.md](id-manager.md) does that.
 
 ### Phase 3: Build Checklist
 
-Use the template at:
-`assets/templates/implementation-checklist.tpl.md`
-
-Fill in all `{{...}}` placeholders based on the analyzed request:
+Fill all `{{...}}` placeholders of the template `assets/templates/implementation-checklist.tpl.md`:
 
 | Placeholder             | How to fill                                        |
 | ----------------------- | -------------------------------------------------- |
@@ -125,157 +125,172 @@ Fill in all `{{...}}` placeholders based on the analyzed request:
 
 Guidelines:
 
-- Generate as many Scenarios and Cases as needed to cover the request fully, and none beyond it.
-- Each Case must have a concrete input/expected pair — no abstract placeholders in the output.
-- Follow the Task ID hierarchy: `T-<Target>-<Scenario>-<Case>`.
+- As many Scenarios and Cases as fully cover the request, and none beyond it.
+- Each Case has a concrete input/expected pair; no abstract placeholders.
+- Task ID hierarchy: `T-<Target>-<Scenario>-<Case>`.
 - Append `-TF` items after every Scenario group; append `-CF` after all Scenarios.
 
-#### WBS 100% ルールと MECE 原則
+#### WBS 100% rule and MECE
 
-生成するチェックリストは各階層で MECE (漏れなし・ダブり無し) でなければならない。
+The checklist MUST be MECE (no gaps, no overlaps) at every level.
 
-**各階層の 100% ルール:**
+**100% rule per level:**
 
-| 階層     | 100% ルールの意味                                              |
-| -------- | -------------------------------------------------------------- |
-| Target   | 実装対象のすべての関数・クラスを T-XX に割り当てる。漏れなし。 |
-| Scenario | 各 T-XX の全振る舞いを Scenario として列挙する。重複なし。     |
-| Case     | 各 Scenario の全同値クラスを Case に割り当てる。重複なし。     |
+| Level    | Meaning                                                                 |
+| -------- | ----------------------------------------------------------------------- |
+| Target   | Assign every function and class to implement to a T-XX. No gaps.        |
+| Scenario | List every behavior of each T-XX as a Scenario. No overlaps.            |
+| Case     | Assign every equivalence class of each Scenario to a Case. No overlaps. |
 
-**同値分割 + 境界値分析 (Case の MECE 化手順):**
+**Equivalence partitioning + boundary value analysis (for MECE Cases):**
 
-1. 関数の入力ドメインを **同値クラス** に分割する:
-   - 有効クラス: 期待どおりに動作する入力群 (複数の値域がある場合はクラスごとに分割)
-   - 無効クラス: 型違い / null / undefined / 空文字 / 範囲外など (クラスごとに 1 Case)
-2. 境界値: 各クラスの上限・下限・その±1 を Case として追加する
-3. 同じ同値クラスから 2 つ以上の Case を作らない (ME の保証)
-4. すべての同値クラスに Case が 1 つ以上あることを確認する (CE の保証)
+1. Partition the input domain into **equivalence classes**:
+   - Valid: inputs that work as expected (one class per value range)
+   - Invalid: wrong type / null / undefined / empty string / out of range etc. (1 Case per class)
+2. Boundaries: add Cases for each class's upper and lower limits and ±1
+3. No two Cases from the same equivalence class (ME)
+4. Every equivalence class has at least one Case (CE)
 
-**1 Case = 1 入力 (有効クラス・無効クラス共通):**
+**1 Case = 1 input (valid and invalid classes):**
 
-- 1 Case の Input/Expected 表は 1 行だけにする。入力が 2 つあれば、Case と Task ID を 2 つずつに分ける。
-- 振る舞いが起きてはならない入力 (対照ケース) は、独立した Case にする。
-- 集合全体の性質を 1 回で比べるアサーション (例: 全 ID が一意) は、その集合を 1 行の Input として書く。
+- A Case's Input/Expected table has exactly one row. Two inputs make two Cases with two Task IDs.
+- An input for which the behavior must not occur (control case) is its own Case.
+- An assertion may compare a property of a whole set at once (e.g. all IDs unique).
+  Write that set as one Input row.
 
-**5 カテゴリ基準 (Case の分類ラベル):**
+**5-category criteria (Case labels):**
 
-| ラベル           | 対象                                                | 必須           |
-| ---------------- | --------------------------------------------------- | -------------- |
-| `[正常]`         | 有効入力の happy path (同値クラス × 境界値)         | 必須           |
-| `[異常]`         | 無効入力 / エラー状態 / 型違い / null / 空 / 過大   | 必須           |
-| `[エッジケース]` | 境界値 (min/max/min±1/max±1) 、特殊文字             | 必須           |
-| `[FN確認]`       | False-negative 確認 (実装を壊したとき RED になるか) | 対象がある場合 |
-| `[状態遷移]`     | 状態依存の振る舞い (初期→有効→終了、認可→非認可)    | 対象がある場合 |
+| Label        | Covers                                                          | Required        |
+| ------------ | --------------------------------------------------------------- | --------------- |
+| `[Normal]`   | Valid input happy path (equivalence classes × boundaries)       | Required        |
+| `[Error]`    | Invalid input / error state / wrong type / null / empty / huge  | Required        |
+| `[Edge]`     | Boundaries (min/max/min±1/max±1), special characters            | Required        |
+| `[FN check]` | False-negative check (does breaking the implementation go RED?) | When applicable |
+| `[State]`    | State-dependent behavior (initial→valid→end, authorized→not)    | When applicable |
+
+Legacy tags: `[正常]` = `[Normal]`, `[異常]` = `[Error]`, `[エッジケース]` = `[Edge]`.
+Accept them as equivalent. When updating a file that uses them, keep them.
+`[FN確認]` = `[FN check]`, `[状態遷移]` = `[State]` likewise.
 
 ### Phase 3.5: Spec Coverage Review
 
-After building the checklist draft, cross-check it against the specification to find missing test cases.
+Cross-check the draft against the spec to find missing test cases.
 
-1. Locate the specification:
-   Look for a spec document relevant to the implementation target:
+1. Locate the spec.
+   The path is `<docs_dir>/<namespace>/<module>/specifications/specifications.md`.
+   ([`<docs_dir>`](../../SKILL.md#document-root-docs_dir) is defined in `SKILL.md`).
+   If none exists, skip this phase.
 
-   - `<docs_dir>/<namespace>/<module>/specifications/specifications.md`
-     ([`<docs_dir>`](../../SKILL.md#document-root-docs_dir) is defined in `SKILL.md`)
-   - If no spec exists, skip this phase.
-
-2. Extract spec-defined edge cases:
-   Read the spec and collect:
-
+2. Collect:
    - All entries in the **Edge Cases** table (Section 5 or equivalent)
-   - Any `Condition → Outcome` rules in the Decision Rules section that are not yet covered (judged as in step 3)
+   - Any `Condition → Outcome` rules in the Decision Rules section not yet covered (judged as in step 3)
 
-   Skip every row whose `Class` is `Extension`, for every input type. It is a future extension:
-   it is not a gap, gets no Case, and gets no `GAPS:` line.
+   Skip every row whose `Class` is `Extension`, for every input type.
+   It is a future extension.
+   It is not a gap. It gets no Case and no `GAPS:` line.
 
-3. Gap analysis:
-   For each spec-defined case, check whether the checklist already has a corresponding test.
-   For a Task ID input (Scenario ID or Case ID), a spec case is covered when any Case of `tasks_md` has it,
-   whichever Target or Scenario that Case is in. The checklist holds only part of `tasks_md`, so do not judge by it alone.
-   For a Case ID input, take only the spec cases of its Scenario.
+3. Gap analysis, matching by input value, boundary condition, or rule ID (e.g. R-003):
+   - Task ID input (Scenario or Case ID).
+     A spec case is covered when any Case of `tasks_md` has it,
+     in whichever Target or Scenario. Do not judge by the checklist alone.
+     No matching Case in `tasks_md` → **gap**.
+   - Case ID input: take only the spec cases of its Scenario.
+   - Natural-language input: no matching checklist item → **gap**.
+     If the instruction asks for that case, it is not a gap: add it to the draft as a Case.
 
-   - Match by: input value, boundary condition, or rule ID (e.g. R-003)
-   - Task ID input: if a spec case has NO matching Case in `tasks_md` → it is a **gap**
-   - Natural-language input: if a spec case has NO matching checklist item → it is a **gap**.
-     When the instruction asks for that case, it is not a gap: add it to the draft as a Case.
-
-4. Handle each gap by the input type:
-
+4. Handle gaps:
    - Every input: add no Case to the checklist for a gap.
-   - Task ID input (Scenario ID or Case ID): the gap is implemented later,
-     after the `add-gaps` operation of [id-manager.md](id-manager.md#operation-add-gaps) has added it to `tasks.md`.
-     Phase 3.6 does not add it back as a Case either.
-   - Natural-language input: there is no `tasks.md`, so the gap is only reported to the user.
+   - Task ID input: the gap is implemented later.
+     First the `add-gaps` operation of [id-manager.md](id-manager.md#operation-add-gaps) adds it to `tasks.md`.
+     Phase 3.6 does not add it back either.
+   - Natural-language input: there is no `tasks.md`; only report the gap to the user.
 
-   For every gap, take concrete Input / Expected values from the spec.
-   Record them for the `GAPS:` lines of the Output Summary, with the origin ID and category.
+   For every gap, record the following for the `GAPS:` lines:
 
-   The origin ID of a Task ID input is always the Target ID (`T-01`) of the Target that owns the behavior of the gap,
-   never a Scenario ID or a Case ID. `add-gaps` takes the new Case's `Target:` from it.
-   Find the owner first: the function that the spec case describes, then the `## T-XX:` Target of `tasks_md`
-   whose Cases name that function in `Target:` (or whose heading names it).
+   - Concrete Input / Expected values from the spec
+   - The origin ID
+   - The category
 
-   - The owner may be a Target other than the input's: the origin is still the owner's Target ID (`T-02`).
-   - No Target of `tasks_md` owns it, or you cannot tell which one does: write no `GAPS:` line.
-     Report a `NO-OWNER:` line instead (see Output Summary). Never file it under the input's Target.
+   Origin ID of a Task ID input: always a Target ID (`T-01`).
+   It is the Target that owns the gap's behavior.
+   It is never a Scenario or Case ID (`add-gaps` takes the new Case's `Target:` from it).
+   To find the owner, take the function the spec case describes.
+   Then find the `## T-XX:` Target of `tasks_md`.
+   It is the one whose Cases name it in `Target:` (or whose heading names it).
 
-   For a natural-language input, the origin is the `N-` ID (`N-007-01`). Report its line too, although `add-gaps` skips `N-` origins.
+   - The owner may differ from the input's Target: the origin is still the owner's ID (`T-02`).
+   - No Target owns it, or you cannot tell which: write no `GAPS:` line. Report a `NO-OWNER:` line instead.
+     Never file it under the input's Target.
 
-   If no gaps are found, proceed to Phase 3.6 without changes.
+   For natural-language input, the origin is the `N-` ID (`N-007-01`). Report its line too, although `add-gaps` skips `N-` origins.
+
+   If there are no gaps, go to Phase 3.6 without changes.
 
 ### Phase 3.6: MECE Review
 
-チェックリスト草稿を MECE (漏れなし・ダブり無し) の観点で検証する。
+Verify the draft is MECE.
 
-1. 重複検出 (ME チェック)
+1. Duplicate detection (ME)
 
-   各 Target の Case 一覧を走査し、**同じ同値クラスを指す Case が複数ないか** を確認する。
+   Per Target, check for **multiple Cases of the same equivalence class**.
 
-   - 同じ入力域を分割して 2 件以上に書いている場合 → 代表 1 件に統合し、残りを削除する
-   - 異なる Task ID でも Expected 値と入力の意味が同じ場合 → 統合する
-   - 統合後は次の空き Case ID を振り直す
+   - Same input domain split into 2+ Cases → merge into one representative, delete the rest
+   - Different Task IDs with the same Expected value and input meaning → merge
+   - After merging, reassign the next free Case IDs
 
-2. 漏れ検出 (CE チェック)
+2. Gap detection (CE)
 
-   Case ID 入力ではこのチェックを行わない (Case を追加しない) 。
+   Skip for Case ID input (add no Case).
 
-   5 カテゴリ基準で、必須カテゴリが 0 件の Target を次の表に従い検出する。
+   Detect Targets with zero Cases in a required category:
 
-   | カテゴリ         | 必須 | 補う Case の内容                         |
-   | ---------------- | ---- | ---------------------------------------- |
-   | `[正常]`         | 必須 | happy path の最小 Case                   |
-   | `[異常]`         | 必須 | 最も起こりやすい無効入力 Case            |
-   | `[エッジケース]` | 必須 | 境界値 (空入力 or 最大値) の Case        |
-   | `[FN確認]`       | 任意 | 実装を破壊したとき RED になるか確認 Case |
-   | `[状態遷移]`     | 任意 | 状態変化を伴う振る舞いの Case            |
+   | Category     | Required | Case to supply                                |
+   | ------------ | -------- | --------------------------------------------- |
+   | `[Normal]`   | Yes      | Minimal happy path Case                       |
+   | `[Error]`    | Yes      | Most likely invalid input Case                |
+   | `[Edge]`     | Yes      | Boundary Case (empty input or maximum)        |
+   | `[FN check]` | No       | Check that breaking the implementation is RED |
+   | `[State]`    | No       | Case for behavior with a state change         |
 
-   欠けたカテゴリの扱いは入力の種類で変わる。いずれも具体的な Input / Expected を持たせる (抽象プレースホルダー禁止) 。
+   Handle a missing category by input type. Always give concrete Input / Expected (no abstract placeholders).
 
-   - 自然言語入力: 指示が求める振る舞いの Case が欠けていれば、チェックリストに追加する。新しい Case ID は対象 Scenario 内の次の空き番号を割り当てる。他のカテゴリはタスクリストの別項目が担当するため、不足として数えず、`GAPS:` 行にもしない。
-   - Scenario ID 入力: チェックリストには追加しない。仕様の gap と同じく `GAPS:` 行にする (origin は Target ID) 。
+   - Natural-language input: add a missing Case for behavior the instruction asks for.
+     Give it the next free number in the Scenario.
+     Other categories belong to other task list items.
+     Do not count them as missing and write no `GAPS:` line.
+   - Scenario ID input: do not add to the checklist. Write a `GAPS:` line, like a spec gap (origin: Target ID).
 
-   Scenario ID 入力の件数は、チェックリストではなく `tasks_md` で、入力の Target 全体について数える。
+   For Scenario ID input, count over the whole input Target in `tasks_md`, not the checklist:
 
-   - その Target のカテゴリ見出し下にある Case を数える。
-   - この実行の Phase 3.5 で記録した、入力の Target が持ち主の同じカテゴリの仕様 gap も数える (他の Target の gap と `NO-OWNER:` は数えない) 。同じ不足を 2 行にしないためである。
-   - `Origin:` がその Target (または配下の Scenario) と同じカテゴリを指す Case も数える。追加済みの gap を再報告しないためである。
-   - 入力の Target の Case が `Origin:` を持つ (gap から作られた Target である) 場合、このチェックを行わない。
+   - Count Cases under the Target's category headings.
+   - Also count same-category spec gaps from this run's Phase 3.5 that the input Target owns.
+     Do not count other Targets' gaps or `NO-OWNER:`.
+     This avoids two lines for one shortage.
+   - Also count Cases whose `Origin:` names that Target (or a Scenario under it) with the same category. This avoids re-reporting added gaps.
+   - If the input Target's Cases have `Origin:` (a Target created from gaps), skip this check.
 
-   1. で統合した Case がある場合は、Task ID Mapping テーブルも更新する。
+   If step 1 merged Cases, update the Task ID Mapping table too.
 
-3. 入力表の行数チェック
+3. Input table row count
 
-   各 Case の Input/Expected 表が 1 行であることを確認する。
+   Each Case's Input/Expected table MUST have one row.
 
-   - 自然言語の指示から作った Case が 2 行以上 → 入力ごとに Case を分け、次の空き Case ID を振る
-   - Task ID 入力の Case が 2 行以上 → 黙って展開しない。チェックリストを書かずに停止し、`BLOCKED` を報告する
+   - A Case from a natural-language instruction with 2+ rows → split per input, assign next free Case IDs
+   - A Case from Task ID input with 2+ rows → do not silently expand. Write no checklist, stop, report `BLOCKED`
 
-   必須カテゴリの確認が上の規則で済み (自然言語入力は指示の範囲内の Case が揃い、Scenario ID 入力は不足を `GAPS:` 行に記録済み) 、重複がなく、全 Case の入力表が 1 行なら Phase 4 に進む。
+   Go to Phase 4 when all of these hold:
+
+   - Required categories are settled by the rules above.
+     Natural language: in-scope Cases are complete. Scenario ID: shortages are recorded as `GAPS:`.
+   - There are no duplicates.
+   - Every input table has one row.
 
 ### Phase 4: Write Checklist
 
-1. Create the parent directory of `checklist_path` if it does not exist.
-2. Write the filled checklist (including the cases of the instruction added in Phase 3.5 and 3.6) to exactly `checklist_path`.
-   Overwrite the file if it exists. Keep the empty `## Progress` section of the template as is.
+1. Create the parent directory of `checklist_path` if needed.
+2. Write the filled checklist to exactly `checklist_path`.
+   Include the instruction Cases added in Phase 3.5 and 3.6.
+   Overwrite if it exists. Keep the template's empty `## Progress` section as is.
 3. Report the checklist path to the caller.
 
 ## Constraints
@@ -284,12 +299,12 @@ After building the checklist draft, cross-check it against the specification to 
 - MUST NOT run tests.
 - MUST NOT create or modify any file other than `checklist_path`.
 - MUST NOT edit `tasks.md` to record a gap: only the `add-gaps` operation of [id-manager.md](id-manager.md) does that.
-- Checklist items MUST use concrete values — no `{{...}}` placeholders in the output file.
-- One checklist per invocation. Do not merge multiple requests into one checklist.
+- Checklist items MUST use concrete values: no `{{...}}` placeholders in the output file.
+- One checklist per invocation. Do not merge multiple requests.
 
 ## Output Summary
 
-After writing the checklist, report to the caller:
+After writing the checklist, report:
 
 ```bash
 CHECKLIST: <checklist_path>
@@ -300,21 +315,21 @@ NO-OWNER: <function> [<category>] <Input> -> <Expected>
 HANDOFF: /bdd-coder --checklist <checklist_path>
 ```
 
-In addition to the `COVERAGE:` count, report one `GAPS:` line per gap: each spec gap of Phase 3.5 (except those reported as `NO-OWNER:`) and each Scenario ID category gap of Phase 3.6.
-`spec gaps found` counts every spec gap, `NO-OWNER:` ones included.
-Write it in the form that the [`add-gaps`](id-manager.md#operation-add-gaps) operation reads.
-For example: `GAPS: T-01 [異常] "" -> error "empty path"`.
-With no gap to report, write no `GAPS:` line at all, not even `GAPS: none`.
+- One `GAPS:` line per gap:
+  - Each Phase 3.5 spec gap, except `NO-OWNER:` ones.
+  - Each Phase 3.6 Scenario ID category gap.
+- `spec gaps found` counts every spec gap, including `NO-OWNER:` ones.
+- Use the form the [`add-gaps`](id-manager.md#operation-add-gaps) operation reads, e.g. `GAPS: T-01 [Error] "" -> error "empty path"`.
+- With no gap, write no `GAPS:` line, not even `GAPS: none`.
+- One `NO-OWNER:` line per ownerless spec gap of a Task ID input (Phase 3.5). With none, write no `NO-OWNER:` line.
 
-Report one `NO-OWNER:` line per spec gap of a Task ID input that has no owner Target (Phase 3.5). With none, write no `NO-OWNER:` line.
+Value rules:
 
-Write the values so that `add-gaps` reads them as meant:
-
-- Input must not contain `->` (reword it): the line is split at the first `->`. Expected may contain it.
-- Input and Expected must be non-empty after trimming, so write the empty string as `""`.
+- Input MUST NOT contain `->` (reword it): the line is split at the first `->`. Expected may contain it.
+- Input and Expected are non-empty after trimming: write the empty string as `""`.
 - Each gap is one physical line: write a newline as `\n`.
 
-If stopped, report instead only the one matching line:
+If stopped, report only the one matching line instead:
 
 ```bash
 # a task lists multiple inputs in one Case
