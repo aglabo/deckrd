@@ -71,7 +71,7 @@ The target-level group declares the group ID.
 
 Given, When, and Then groups have no ID (see [5. Test IDs](#5-test-ids)).
 
-**Always write the task ID in square brackets**.
+**Always write the task ID in square brackets.**
 A bare `T-01-02` after a space is read as a group ID, and the ID check fails.
 
 | Category                  | Case name prefix |
@@ -139,8 +139,7 @@ test case ID    T-<scope>-<target>-<seq>[-<branch>]
 
   Conditions: bdd-coder's `references/test-id-check-syntax.md`.
 - Table-driven tests may use `it.each` / `test.each` (`ts` / `js`) or `forEach`.
-  In them, and in loops, end the written ID with `-`.
-  Then add the branch variable
+  In them, and in loops, end the written ID with `-` and add the branch variable
   (`T-CFG-GI-03-%s`, `T-CFG-GI-03-${branch}`).
 - Do not use other derived forms such as `it.skip` or `it.only.each`; their IDs are not checked.
 
