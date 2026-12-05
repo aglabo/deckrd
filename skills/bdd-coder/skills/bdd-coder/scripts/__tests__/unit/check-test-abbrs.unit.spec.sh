@@ -21,8 +21,10 @@ _USAGE='Usage: check-test-abbrs.sh [-h|--help]'
 _P1='docs/.deckrd/a/m/workspaces/module/module.md'
 _P2='docs/.deckrd/b/n/workspaces/module/module.md'
 _P3='docs/.deckrd/c/o/workspaces/module/module.md'
-# Heading of the abbreviation table
+# Legacy heading of the abbreviation table
 _HEADING='## テスト対象の略語'
+# English heading of the abbreviation table
+_EN_HEADING='## Test target abbreviations'
 # Row for abbreviation AA
 _AA_ROW='| `AA` | x |'
 # Content of a declaration whose table has only AA
@@ -228,6 +230,11 @@ Describe 'T-ABR-ABCK: check_abbrs()'
         '03' 'a heading with a trailing tab' 1 1 "${_HEADING}"$'\t\n'"$_AA_ROW"
         '04' 'a CRLF declaration' 1 1 "${_HEADING}"$'\r\n'"${_AA_ROW}"$'\r'
         '05' 'no heading with trailing text' 1 2 "${_HEADING} (旧)"$'\n'"$_AA_ROW" "$_AA_TABLE"
+        '06' 'a table under the English heading' 1 1 "${_EN_HEADING}"$'\n'"$_AA_ROW"
+        '07' 'a table under either heading' 2 2 "${_EN_HEADING}"$'\n'"$_AA_ROW" "${_HEADING}"$'\n| `BB` | x |'
+        '08' 'an English heading with a trailing space and tab' 1 1 "${_EN_HEADING}"$' \t\n'"$_AA_ROW"
+        '09' 'a CRLF declaration with an English heading' 1 1 "${_EN_HEADING}"$'\r\n'"${_AA_ROW}"$'\r'
+        '10' 'no English heading with trailing text' 1 2 "${_EN_HEADING} (old)"$'\n'"$_AA_ROW" "$_AA_TABLE"
       End
 
       It "Then: [Normal] T-ABR-ABCK-01-$1: reads $2"
@@ -277,6 +284,22 @@ Describe 'T-ABR-ABCK: check_abbrs()'
 
       It "Then: [Error] T-ABR-ABCK-03-$1: reports a duplicate $2"
         _write_decls "${@:4}"
+        When run _run_check
+        The status should be failure
+        The output should equal ''
+        The stderr should equal "$3"
+      End
+    End
+
+    Describe 'a duplicate across the headings'
+      # Branch number, description, expected error output, content of P1, content of P2
+      Parameters
+        '01' 'in two declarations' "${_DUP} AA: ${_P1}, ${_P2}" "${_EN_HEADING}"$'\n'"$_AA_ROW" "$_AA_TABLE"
+        '02' 'in one declaration' "$_DUP_P1" "${_AA_TABLE}"$'\n'"${_EN_HEADING}"$'\n'"$_AA_ROW"
+      End
+
+      It "Then: [Error] T-ABR-ABCK-12-$1: reports a duplicate $2"
+        _write_texts "${@:4}"
         When run _run_check
         The status should be failure
         The output should equal ''
