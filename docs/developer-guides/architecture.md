@@ -4,7 +4,7 @@ description: "High-level architecture and design principles of the deckrd projec
 category: "developer-guides"
 tags: ["architecture", "design", "overview"]
 created: "2026-01-14"
-version: "0.6.1"
+version: "0.7.0"
 authors:
   - atsushifx <https://github.com/atsushifx>
 changes:
@@ -15,6 +15,7 @@ changes:
   - 0.5.1   2026-09-09  Convert bold-label lists to tables for textlint
   - 0.6.0   2026-09-24  Drop codex-mcp from Layer 3; Codex moves to the CLI
   - 0.6.1   2026-11-10  Align session schema with the implementation; gitleaks to betterleaks
+  - 0.7.0   2026-12-05  Split the bdd-coder flow: natural-language input stops after its N- task list
 copyright:
   - Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
   - This software is released under the MIT License.
@@ -178,14 +179,25 @@ Session State (.local/deckrd/session.json)
 
 ### BDD Implementation Workflow (bdd-coder)
 
+A natural-language request is only broken down, and no code is changed:
+
 ```text
-tasks.md or natural-language request
+/bdd-coder:bdd-coder <instruction>  (orchestrator)
     ↓
-/bdd-coder:bdd-coder <task-id | instruction>  (orchestrator)
+tasklist-builder (decompose) → Targets and Scenarios
     ↓
-id-manager → Task IDs
+id-manager → N- IDs
     ↓
-tasklist-builder → task list
+tasklist-builder → task list (printed, then stop)
+```
+
+A Task ID is implemented. For a `T-` ID, id-manager and tasklist-builder build the task list from `tasks.md`.
+An `N-` ID reads the list written above.
+
+```text
+/bdd-coder:bdd-coder <task-id>  (orchestrator)
+    ↓
+task list
     ↓
 checklist-builder → implementation checklist of one item
     ↓
