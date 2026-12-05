@@ -68,6 +68,7 @@ For `impl`, `spec` and `req` that is the session's `active` module; switch with 
 - Session exists
 - `init` is completed
 - A module is decided: inferred from `--path` for `tasks`, else `active` (see "Module Resolution")
+- The target document does not exist yet (see "Existing Target Document")
 - The source document in the table above exists (not for `--to tasks`)
 
 If the source document is missing, stop.
@@ -123,13 +124,25 @@ At the end of Phase 1, after approval of module and summary, make the module act
 All later steps (output path, session update) use this module.
 If the user gave another module in Phase 1, use it; Phase 0 need not be redone.
 
-## Existing Target Document
+## Existing Target Document (fail fast)
 
-If the target document exists, `rev` MUST NOT overwrite it.
-Write `<name>.rev.md` next to it (e.g. `requirements/requirements.rev.md`).
-Then do not update `session.json`: the existing document stays current, and the user merges by hand.
+`rev` creates only a document that does not exist yet.
+If the target document exists, stop with an error before Phase 0.
 
-Tell the user the written path before Phase 3.
+| `--to`  | Existing when any of these files exists |
+| ------- | --------------------------------------- |
+| `tasks` | `tasks/tasks*.md`                       |
+| `impl`  | `implementation/implementation*.md`     |
+| `spec`  | `specifications/specifications*.md`     |
+| `req`   | `requirements/requirements*.md`         |
+
+- Split files such as `specifications-<area>.md` count. Old `*.rev.md` drafts do not.
+- Name the existing file in the error. Write nothing.
+- Never overwrite it, and never write a second copy next to it. `--force` does not change this.
+- To generate it again, the user moves or deletes the file first.
+- With `--to tasks`, check as soon as the module is decided.
+
+`generate-doc.sh` checks the same before it runs the AI.
 
 ## Commitment Declaration (REQUIRED)
 
@@ -270,7 +283,7 @@ Templates: `tasks` / `implementation` / `specifications` / `requirements`.
 The output gets standard headings and IDs, plus `version` and Change History.
 A missing `TARGET` stops the script, and so does an unknown one.
 
-If the target exists, output to `<name>.rev.md` (see "Existing Target Document"). Examples use the normal name.
+The script stops when the target exists (see "Existing Target Document").
 
 **`--to tasks`**:
 
@@ -411,7 +424,6 @@ After Phase 3 approval, update `<local_dir>/session.json`:
 
 - Mark only the step `rev` created: add it to `completed` (keep existing).
   Record the document and set `current_step` to it.
-- Do not update the session when the result is `<name>.rev.md`.
 - Use the entry of the module from "Module Resolution" (`modules.<namespace>/<module>` and `active`).
 
 `completed` and `documents` grow in chain order:
