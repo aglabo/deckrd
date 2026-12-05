@@ -26,10 +26,10 @@ Bootstrap and initialize a DECKRD project.
 
 | Option                        | Default      | Description                                                                                            |
 | ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
-| `--prog <lang>`, `--language` | `typescript` | Programming language: `typescript`, `go`, `python`, `rust`, `shell` (alias: `bash`)                    |
+| `--prog <lang>`, `--language` | `typescript` | Language: `typescript`, `go`, `python`, `rust`, `shell` (alias: `bash`)                                |
 | `--lang <lang>`               | `system`     | Document language: `system`, `en`, `ja`, or any language name. Saved to `session.json` only when given |
 | `--ai-model <model>`          | `sonnet`     | AI model: `claude-*`, `haiku`, `sonnet`, `opus`, `gpt-*`, `o1-*`, `<provider>/<model>`                 |
-| `--force`                     | —            | Overwrite every asset file, including `.gitignore` files and user edits                                |
+| `--force`                     | —            | Overwrite all assets, including `.gitignore` and user edits                                            |
 | `-h`, `--help`                | —            | Show usage information                                                                                 |
 
 <!-- markdownlint-enable line-length MD060 -->
@@ -40,16 +40,13 @@ Bootstrap and initialize a DECKRD project.
 # Minimum (defaults: typescript, sonnet)
 /deckrd init myapp webapp
 
-# Specify the programming language
-/deckrd init myapp lib --prog go
-
-# Write documents in Japanese
+# Language, Japanese documents
 /deckrd init myapp lib --prog go --lang ja
 
-# Specify both programming language and AI model
+# Language and AI model
 /deckrd init myapp webapp --prog typescript --ai-model claude-sonnet-4-5
 
-# Reset every deployed asset to the bundled version
+# Reset all deployed assets to bundled versions
 /deckrd init myapp webapp --force
 ```
 
@@ -57,62 +54,54 @@ Bootstrap and initialize a DECKRD project.
 
 ### Phase 0: Bootstrap (always runs)
 
-Copies deckrd assets into the project. Each source directory is copied recursively.
-`list_asset_files` in `scripts/libs/asset-diff.lib.sh` picks the files to copy.
-`copy_assets` in `scripts/libs/asset-copy.lib.sh` copies them. `init` runs them in missing-only
-mode (`copy_assets --missing-only`). `update` uses the same routines but also refreshes outdated
-files. Each source file is handled as follows:
+Copies each asset source directory recursively into the project.
+`list_asset_files` (`scripts/libs/asset-diff.lib.sh`) picks files.
+`copy_assets` (`scripts/libs/asset-copy.lib.sh`) copies them.
+`init` uses `copy_assets --missing-only`. `update` uses the same routines and also refreshes outdated files.
 
-- A `.org` suffix is dropped from the file name (`.gitignore.org` → `.gitignore`)
-- A file missing from the destination is copied (`copied:`)
-- A copied file keeps the mtime of its source
-- A file that already exists is never overwritten and is not reported.
-  This holds even when the file is older than its source.
-  It also holds when the file differs from the source, was edited by the user, or is a `.gitignore`.
+Per source file:
 
-Re-running `init` does not refresh outdated files. To refresh outdated files only, run
-[`/deckrd update --update`](update.md). To refresh every file, run
-`/deckrd init <project> <project-type> --force`.
+- Drop a `.org` suffix (`.gitignore.org` → `.gitignore`)
+- Copy if missing at the destination (`copied:`), keeping the source mtime
+- Never overwrite or report an existing file.
+  This holds even if it is older, different, user-edited, or a `.gitignore`.
 
-With `--force`, every source file is copied (`copied:`), whether or not it is deployed.
-This includes `.gitignore` files and files edited by the user.
-The only exceptions are the destinations listed below.
-`.project.json` is rewritten as usual, and an existing `session.json` is still kept.
+Re-running `init` does not refresh outdated files.
+Outdated only: [`/deckrd update --update`](update.md). All: `/deckrd init <project> <project-type> --force`.
 
-Two kinds of destination are skipped in every mode, `--force` included, and are not reported:
+`--force` copies every source file (`copied:`), deployed or not.
+This includes `.gitignore` and user-edited files.
+Only the skipped destinations below are excepted.
+`.project.json` is rewritten as usual. An existing `session.json` is still kept.
+
+Skipped in every mode, `--force` included, and not reported:
 
 - A destination inside the source tree.
   Its nearest existing parent is compared by file identity with every source tree directory.
-  This catches a symbolic link at any level.
-  An example is `docs/.deckrd/rules` linked to `assets/inits/docs/rules`.
-  No asset file is copied onto itself or into the source tree.
-  Missing parent directories may still be created there
-- A destination path that is an existing directory (not a symbolic link). The directory is left
-  untouched
+  This catches symlinks at any level (e.g. `docs/.deckrd/rules` linked to `assets/inits/docs/rules`).
+  No asset is copied onto itself or into the source tree.
+  Missing parent directories may still be created there.
+- A destination path that is an existing directory (not a symlink). It stays untouched.
 
-The destinations are resolved from the project root. It is `PROJECT_ROOT` when set.
-Otherwise it is the git top-level directory, or the current directory outside git.
+Destinations resolve from the project root.
+It is `PROJECT_ROOT` if set, else git top level, else the current directory.
 
 > [!CAUTION]
-> Outside git, run `init` from the project root or set `PROJECT_ROOT`. deckrd does not search
-> parent directories for an existing project. Run from a subdirectory, `init` creates a second
-> `docs/.deckrd` and `.local/deckrd` there.
+> Outside git, run `init` from the project root or set `PROJECT_ROOT`.
+> deckrd does not search parent directories.
+> From a subdirectory, `init` creates a second `docs/.deckrd` and `.local/deckrd` there.
 
 Each target ends with `[init/<label>] done: N copied`.
-A missing source directory is reported as `source not found, skipping` and is not an error.
+A missing source directory prints `source not found, skipping` and is not an error.
 
 1. **claude-rules** → `.claude/rules/claude-rules/`
 
-   The one exception to "no rule bodies under `.claude/rules/`". A rule belongs
-   here only when its trigger fires *before* the rule could be read on demand:
-   `claude-rule-command-execute.md` governs how a slash command is dispatched,
-   so reading it after the command was already mis-dispatched is too late.
-   Keep every file here short — it is injected verbatim into every session.
-   Any rule whose trigger is "before writing code" belongs in `docs/.deckrd/rules/`.
-
-   It gets its own subdirectory for the same reason the index does. Everything
-   deckrd installs stays separable from the rules a target project writes.
-   Those live directly under `.claude/rules/`.
+   - The only exception to "no rule bodies under `.claude/rules/`".
+     A rule belongs here only if its trigger fires *before* it could be read on demand.
+     `claude-rule-command-execute.md` governs slash command dispatch.
+   - Keep every file here short: it is injected verbatim into every session.
+   - A rule triggered "before writing code" belongs in `docs/.deckrd/rules/`.
+   - The subdirectory keeps deckrd's files separate from project rules directly under `.claude/rules/`.
 
    ```bash
    assets/inits/claude-rules/*  →  .claude/rules/claude-rules/  (missing only)
@@ -120,23 +109,21 @@ A missing source directory is reported as `source not found, skipping` and is no
 
 2. **deckrd-rules index** → `.claude/rules/deckrd-rules/`
 
-   Only the index goes under `.claude/rules/deckrd-rules/`. Claude Code finds
-   every `.md` there recursively and injects it into the session verbatim.
-   Rule bodies stay out of it and are read on demand from `docs/.deckrd/rules/`.
+   - Only the index goes here. Claude Code injects every `.md` here, recursively, verbatim.
+   - Rule bodies stay out; read them on demand from `docs/.deckrd/rules/`.
 
    ```bash
    assets/inits/deckrd-rules-index/deckrd-rules-index.md
      →  .claude/rules/deckrd-rules/  (missing only)
    ```
 
-   This asset dir intentionally carries no `.gitignore.org`, unlike
-   `docs/rules/`: the index is meant to be tracked by the target project.
+   This asset dir intentionally has no `.gitignore.org` (unlike `docs/rules/`).
+   The target project should track the index.
 
 3. **docs templates and deckrd-rules (bodies)** → docs directory and `docs/.deckrd/rules/`
 
-   The rule bodies live in `docs/rules/` and always land in `docs/.deckrd/rules/`.
-   The other docs assets go to the docs directory.
-   Set it with `DECKRD_DOCS` or `DECKRD_DOCS_DIR`; the default is `docs/.deckrd/`.
+   - Rule bodies (`docs/rules/`) always go to `docs/.deckrd/rules/`.
+   - Other docs assets go to the docs directory: `DECKRD_DOCS` or `DECKRD_DOCS_DIR`, default `docs/.deckrd/`.
 
    ```bash
    assets/inits/docs/** (except rules/)  →  docs directory       (recursive, missing only)
@@ -145,10 +132,9 @@ A missing source directory is reported as `source not found, skipping` and is no
 
 4. **local data and workspaces README** → `.local/deckrd/`
 
-   The workspaces README lives in `local-deckrd/workspaces/` and lands in
-   `.local/deckrd/workspaces/README.md`. This path is fixed:
-   `DECKRD_LOCAL_WORKSPACES` is always `${DECKRD_LOCAL_DATA}/workspaces`, and a value
-   set in the environment is ignored.
+   - `local-deckrd/workspaces/` README goes to `.local/deckrd/workspaces/README.md`.
+   - The path is fixed: `DECKRD_LOCAL_WORKSPACES` is always `${DECKRD_LOCAL_DATA}/workspaces`.
+     An environment value is ignored.
 
    ```bash
    assets/inits/local-deckrd/**  →  .local/deckrd/  (recursive, missing only)
@@ -156,10 +142,10 @@ A missing source directory is reported as `source not found, skipping` and is no
 
 #### Migrating a project initialized before the rule consolidation
 
-Re-running `init` only adds missing files. To refresh outdated files that still exist in the
-bundle, run [`/deckrd update --update`](update.md). `/deckrd init <project> <project-type> --force` also works, but it
-overwrites user edits too. Files removed from the bundle are not handled by either. Delete these
-first, then re-run `/deckrd init`:
+Re-running `init` only adds missing files.
+Refresh outdated bundled files with [`/deckrd update --update`](update.md).
+`/deckrd init <project> <project-type> --force` also works but overwrites user edits.
+Neither handles files removed from the bundle. Delete these first, then re-run `/deckrd init`:
 
 - `docs/.deckrd/rules/deckrd-rule-traceability.md`
 - `docs/.deckrd/rules/deckrd-rule-id-system.md`
@@ -168,9 +154,8 @@ first, then re-run `/deckrd init`:
 - `docs/.deckrd/rules/deckrd-rule-commit-linkage.md`
 - `.claude/rules/deckrd-rules/deckrd-rules-index.md`
 
-The index must go too. It is the only one of these injected into the session.
-An old copy keeps pointing Claude at the five deleted bodies. It never mentions
-`deckrd-rule-document-model.md`, even after the new body was copied in.
+The index must go too: the old copy is injected into the session.
+It points at the five deleted files and never mentions `deckrd-rule-document-model.md`.
 
 ### Phase 1: Create base directory structure
 
@@ -195,12 +180,12 @@ Creates or updates `.local/deckrd/.project.json`:
 }
 ```
 
-- Existing file: `created_at` is preserved, all other fields updated.
-- The programming language is stored in `prog`. An older `language` key is dropped when the file is rewritten.
+- Existing file: preserve `created_at`, update all other fields.
+- Language is stored in `prog`. A rewrite drops an older `language` key.
 
 ### Phase 3: Initialize session.json
 
-Creates `.local/deckrd/session.json` if it does not exist:
+Creates `.local/deckrd/session.json` if missing:
 
 ```json
 {
@@ -214,11 +199,11 @@ Creates `.local/deckrd/session.json` if it does not exist:
 }
 ```
 
-- No active module is set — run `module` next to initialize a module.
-- `lang` is written only when `--lang` is given. Without it the key is omitted and document generation uses `system`.
+- No active module is set; run `module` next.
+- `lang` is written only with `--lang`. Otherwise the key is omitted and generation uses `system`.
 - An existing session file is preserved.
-  An old `lang` that holds a programming language is moved to `prog` ([Session Management](../session.md)).
-  When `--lang` is given, `lang` is then set to that value; other keys are kept.
+  An old `lang` holding a programming language moves to `prog` ([Session Management](../session.md)).
+  With `--lang`, `lang` is then set to it; other keys are kept.
 
 ## Script
 
@@ -230,4 +215,4 @@ bash "<DECKRD_SKILL_DIR>/scripts/init.sh" <project> <project-type> [OPTIONS]
 
 ## Next Step
 
-Profile and session are ready. Run `/deckrd module <namespace>/<module>` to create a module.
+Run `/deckrd module <namespace>/<module>` to create a module.
