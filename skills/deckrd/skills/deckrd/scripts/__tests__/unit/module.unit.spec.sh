@@ -1850,6 +1850,65 @@ Describe "module.sh"
         End
       End
     End
+
+    Describe "Given: a new module without module.md"
+      Before "setup_deckrd_tmpdir"
+      After "teardown_deckrd_tmpdir"
+
+      # shellcheck disable=SC2329
+      expected_module_meta() {
+        cat <<'EOF'
+---
+title: my-mod
+test_scope: MM
+owns:
+  - # TODO: list the source/test roots this module owns (globs and multiple entries allowed)
+---
+
+## my-mod
+
+(Describe the module here.)
+
+## Test target abbreviations
+
+| Abbreviation | Target |
+| ------------ | ------ |
+|              |        |
+EOF
+      }
+
+      Describe "When: run module.sh with the module path"
+        It "[Normal] T-CLI-MMT-16: Should: write module.md in English"
+          When run bash "$SCRIPT" my-ns/my-mod
+          The status should equal 0
+          The output should include "module.md"
+          The contents of file "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should equal "$(expected_module_meta)"
+        End
+      End
+    End
+
+    Describe "Given: an existing module.md with its own body"
+      # shellcheck disable=SC2329
+      existing_module_meta() { printf '%s
+' "---" "title: my-mod" "test_scope: ZZ" "---" "custom body"; }
+      # shellcheck disable=SC2329
+      setup_existing_module_meta() {
+        setup_deckrd_tmpdir
+        mkdir -p "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module"
+        existing_module_meta >"${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md"
+      }
+      Before "setup_existing_module_meta"
+      After "teardown_deckrd_tmpdir"
+
+      Describe "When: run module.sh with --force"
+        It "[Edge] T-CLI-MMT-17: Should: leave module.md untouched"
+          When run bash "$SCRIPT" my-ns/my-mod --force
+          The status should equal 0
+          The output should include "kept existing test_scope"
+          The contents of file "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should equal "$(existing_module_meta)"
+        End
+      End
+    End
   End
 
   Describe "T-CLI-MSW: main switch mode (switching to an existing module)"

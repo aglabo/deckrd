@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # src: ./skills/deckrd/scripts/project.sh
-# @(#) : deckrd プロジェクト設定スクリプト
+# @(#) : deckrd project configuration script
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
 #
