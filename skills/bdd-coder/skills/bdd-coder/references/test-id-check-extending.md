@@ -42,9 +42,9 @@ check_tsjs_line() {
   count_line_declaration "$1" "$2" "$_TSJS_GROUP_PATTERN" "$_TSJS_CASE_PATTERN" "$_TSJS_CASE_START_PATTERN" "${3-}"
 }
 
-LANG_FILES[ts]='*.spec.ts *.spec.tsx'
+LANG_FILES[ts]='*.spec.ts *.spec.tsx *.test.ts *.test.tsx'
 LANG_HANDLER[ts]=check_tsjs_line
-LANG_FILES[js]='*.spec.js *.spec.jsx *.spec.mjs *.spec.cjs'
+LANG_FILES[js]='*.spec.js *.spec.jsx *.spec.mjs *.spec.cjs *.test.js *.test.jsx *.test.mjs *.test.cjs'
 LANG_HANDLER[js]=check_tsjs_line
 ```
 
@@ -60,14 +60,14 @@ Handler contract:
 - Must return 0, else the checker stops with no message (`set -e`).
 - Everything that differs between languages belongs in the plugin. Libraries do not branch on language.
 
-| Function                  | Library              | Use                                                                                                     |
-| ------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------- |
-| `count_line_declaration`  | `declaration.lib.sh` | Read a line with three patterns and count it. Optional 6th argument (next line) reads a wrapped title   |
-| `read_declaration`        | `declaration.lib.sh` | Read a line as a declaration, without counting it                                                       |
-| `count_group_declaration` | `declaration.lib.sh` | Count a group ID. A title without one adds nothing                                                      |
-| `count_case_declaration`  | `declaration.lib.sh` | Count a case ID, or report that there is none                                                           |
-| `parse_title_id`          | `test-id.lib.sh`     | Read a title's ID and group/case kind. Set `_ID_TRAILING_HYPHEN` if the ID as written ends with `-`     |
-| `track_loop_block`        | `test-id.lib.sh`     | Track `for` blocks. Optional 2nd argument is the line comment marker; without it, no comment is dropped |
+| Function                  | Library              | Use                                                                                                                  |
+| ------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `count_line_declaration`  | `declaration.lib.sh` | Read a line with three patterns and count it. Optional 6th argument (next line) reads a wrapped title                |
+| `read_declaration`        | `declaration.lib.sh` | Read a line as a declaration, without counting it                                                                    |
+| `count_group_declaration` | `declaration.lib.sh` | Count a group ID. A title without one adds nothing                                                                   |
+| `count_case_declaration`  | `declaration.lib.sh` | Count a case ID, or report that there is none                                                                        |
+| `parse_title_id`          | `test-id.lib.sh`     | Read a title's ID and group/case kind. Set `_ID_TRAILING_HYPHEN` if the ID as written ends with `-`                  |
+| `track_loop_block`        | `test-id.lib.sh`     | Track `for` and `forEach` blocks.Optional 2nd argument is the line comment marker; without it, no comment is dropped |
 
 - The three patterns are extended regular expressions. They match, in order:
   - a group declaration
