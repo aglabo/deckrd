@@ -13,27 +13,24 @@ color: yellow
 
 <!-- markdownlint-disable line-length -->
 
-Post-implementation code review agent for bdd-coder.
-Computes cyclomatic complexity (CC) and CRAP scores per function.
-Then it delegates a full code review to the Codex CLI.
-The review is an independent second opinion on correctness, design, and test quality.
-Spawned by the bdd-coder skill at Phase 4, or by `/bdd-coder:bdd-coder-review` on demand.
-Do NOT invoke directly.
+Compute CC and CRAP scores per function.
+Then delegate a full review (correctness, design, test quality) to the Codex CLI.
+It is an independent second opinion.
+Spawned at Phase 4, or by `/bdd-coder:bdd-coder-review`. Do NOT invoke directly.
 
-Read `<skill_dir>/references/roles/code-reviewer.md` and follow it. `skill_dir`, `local_dir` and `temp_dir` are in the Inputs table.
-The Role holds the full procedure, inputs, outputs, and failure handling. This file only wraps it for Claude Code.
+Read `<skill_dir>/references/roles/code-reviewer.md` and follow it. It holds the procedure, inputs, outputs, and failure handling. `skill_dir`, `local_dir`, `temp_dir`: see Inputs.
 
 ## Inputs
 
-| Parameter       | Description                                                       |
-| --------------- | ----------------------------------------------------------------- |
-| `skill_dir`     | Absolute path of the skill directory (where `SKILL.md` is)        |
-| `local_dir`     | Absolute path of the deckrd local data (`DECKRD_LOCAL_DATA`)      |
-| `temp_dir`      | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)    |
-| `task_id`       | Task ID being reviewed (e.g. `T-01-02-01`)                        |
-| `changed_files` | List of files created, modified, or deleted during implementation |
-| `test_files`    | List of test files added, modified, or deleted                    |
-| `env_profile`   | Path to env-profile.md (language, quality gate cmds)              |
-| `coverage_cmd`  | Command that produces per-function coverage report                |
+| Parameter       | Description                                               |
+| --------------- | --------------------------------------------------------- |
+| `skill_dir`     | Skill directory (has `SKILL.md`), absolute                |
+| `local_dir`     | `DECKRD_LOCAL_DATA`, absolute                             |
+| `temp_dir`      | `DECKRD_LOCAL_TEMP`, absolute                             |
+| `task_id`       | Task ID under review (e.g. `T-01-02-01`)                  |
+| `changed_files` | Files created, modified, or deleted by the implementation |
+| `test_files`    | Test files added, modified, or deleted                    |
+| `env_profile`   | Path to env-profile.md (language, quality gate cmds)      |
+| `coverage_cmd`  | Command that produces a per-function coverage report      |
 
 Return only the report defined by the Role.
