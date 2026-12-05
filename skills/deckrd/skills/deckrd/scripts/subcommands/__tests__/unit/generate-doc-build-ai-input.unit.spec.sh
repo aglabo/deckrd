@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# generate-doc-build-ai-input.unit.spec.sh - ShellSpec unit tests for build_ai_input in generate-doc.sh
+#
+# Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
+#
+# This software is released under the MIT License.
+# https://opensource.org/licenses/MIT
+
+# shellcheck disable=SC1090,SC1091,SC2287
+
+_RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
+. "$_RUNTIME_BOOTSTRAP" --no-finalize
+unset _RUNTIME_BOOTSTRAP
+
+Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
+
+# shellcheck source=../generate-doc.sh
+. "${SUBCOMMANDS_DIR}/generate-doc.sh"
+
+Describe "T-SUB-BAI: generate-doc.sh build_ai_input"
+
+  ##
+  # @description Create the prompt and template files and point SESSION_FILE into the tmpdir
+  setup_build_ai_input() {
+    setup_deckrd_tmpdir
+    printf '%s\n' "test prompt" > "${DECKRD_TMPDIR}/prompt.md"
+    printf '%s\n' "test template" > "${DECKRD_TMPDIR}/template.md"
+    SESSION_FILE="${DECKRD_TMPDIR}/session.json"
+  }
+
+  ##
+  # @description Run build_ai_input with the tmpdir files, lang `en` and a context
+  run_build_ai_input() {
+    build_ai_input "${DECKRD_TMPDIR}/prompt.md" "${DECKRD_TMPDIR}/template.md" en "ctx"
+  }
+
+  Before "setup_build_ai_input"
+  After "teardown_deckrd_tmpdir"
+
+  Describe "Given: a session with an active module"
+    Describe "When: build_ai_input is called"
+      Before "printf '%s\n' '{\"active\":\"deckrd/args\"}' > \"\$SESSION_FILE\""
+
+      It "Then: [Normal] T-SUB-BAI-01: a MODULE line follows the LANG line"
+        When call run_build_ai_input
+        The status should equal 0
+        The output should include "$(printf 'LANG: en\nMODULE: deckrd/args')"
+      End
+    End
+  End
+
+  Describe "Given: no session file"
+    Describe "When: build_ai_input is called"
+      Before "SESSION_FILE=\"\${DECKRD_TMPDIR}/missing.json\""
+
+      It "Then: [Error] T-SUB-BAI-02: no MODULE line and nothing on stderr"
+        When call run_build_ai_input
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "LANG: en"
+        The output should not include "MODULE:"
+      End
+    End
+  End
+
+  Describe "Given: a session file without an active module"
+    Describe "When: build_ai_input is called"
+      Parameters
+        "the .active key is missing"  '{"lang":"en"}'
+        ".active is an empty string"  '{"active":""}'
+      End
+
+      It "Then: [Edge] T-SUB-BAI-03: no MODULE line when $1"
+        printf '%s\n' "$2" > "$SESSION_FILE"
+        When call run_build_ai_input
+        The status should equal 0
+        The output should include "LANG: en"
+        The output should not include "MODULE:"
+      End
+    End
+  End
+
+End
