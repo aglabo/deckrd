@@ -149,12 +149,6 @@ meta:
      │
      ▼
 /deckrd rev --to req    (spec → req)
-     │
-     ▼  ← impl ができた時点で tasks も実行できる
-/deckrd tasks
-     │
-     ▼
-/bdd-coder:bdd-coder <task-id>
 ```
 
 ---
