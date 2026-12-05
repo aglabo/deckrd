@@ -2,7 +2,8 @@
 
 Checks that test cases carry test IDs and belong to their group.
 Also checks for duplicate IDs.
-In `ts`, `js`, and `dart`, a case ID in a `for` block must also end with `-`.
+This applies to `ts`, `js`, and `dart`.
+There, a case ID in a loop or an each table must also end with `-`.
 Its branch follows there.
 It reads one simple test style; it is not a language parser.
 
@@ -30,13 +31,13 @@ describe('T-CFG-GI: getInstance', ...)
   it('[Normal] T-CFG-GI-01: returns the same instance', ...)
 ```
 
-| `--lang`       | Files                                              | Group keyword                       | Case keyword             |
-| -------------- | -------------------------------------------------- | ----------------------------------- | ------------------------ |
-| `sh` (default) | `*.spec.sh`                                        | `Describe` `Context` `ExampleGroup` | `It` `Example` `Specify` |
-| `ts`           | `*.spec.ts` `*.spec.tsx`                           | `describe(`                         | `it(` `test(`            |
-| `js`           | `*.spec.js` `*.spec.jsx` `*.spec.mjs` `*.spec.cjs` | `describe(`                         | `it(` `test(`            |
-| `dart`         | `*.spec.dart`                                      | `group(`                            | `test(` `testWidgets(`   |
-| `go`           | `*_test.go`                                        | `t.Run(`                            | `t.Run(`                 |
+| `--lang`       | Files                                                                                                 | Group keyword                       | Case keyword             |
+| -------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------ |
+| `sh` (default) | `*.spec.sh`                                                                                           | `Describe` `Context` `ExampleGroup` | `It` `Example` `Specify` |
+| `ts`           | `*.spec.ts` `*.spec.tsx` `*.test.ts` `*.test.tsx`                                                     | `describe(`                         | `it(` `test(`            |
+| `js`           | `*.spec.js` `*.spec.jsx` `*.spec.mjs` `*.spec.cjs` `*.test.js` `*.test.jsx` `*.test.mjs` `*.test.cjs` | `describe(`                         | `it(` `test(`            |
+| `dart`         | `*.spec.dart`                                                                                         | `group(`                            | `test(` `testWidgets(`   |
+| `go`           | `*_test.go`                                                                                           | `t.Run(`                            | `t.Run(`                 |
 
 - Group ID: `T-` plus two or more `-`-joined segments of uppercase letters and digits.
 - Case ID: the group ID declared last in the file plus `-NN` or `-NN-NN`.
@@ -50,21 +51,24 @@ ID as written:
 
 ```text
 Outside a loop block                 : T-([A-Z0-9]+-)+[A-Z0-9]+-?   the last - is optional
-In a for block (ts, js, dart only)   : T-([A-Z0-9]+-)+[A-Z0-9]+-    the last - is required
+In a loop (ts, js, dart), each table : T-([A-Z0-9]+-)+[A-Z0-9]+-    the last - is required
 ```
 
 ## What is checked
 
-| No | Error                                                                        | Fix                                                |
-| -- | ---------------------------------------------------------------------------- | -------------------------------------------------- |
-| 1  | A case declaration whose title holds no case ID                              | Write the case ID literally in the title           |
-| 2  | A case ID that is not the group ID declared last in the file plus `-NN[-NN]` | Match the case ID to the group above it            |
-| 3  | A group ID or a case ID declared twice among the checked files               | Use another sequence number or target abbreviation |
-| 4  | A selected language with no test file, or with no group ID                   | Check `--lang` and the file names                  |
-| 5  | A listing that fails, or a test file that cannot be read                     | Check the path and its permissions                 |
-| 6  | In `ts`, `js`, `dart`: a case ID in a `for` block that does not end with `-` | End the ID with `-` and add the branch variable    |
+| No | Error                                                                              | Fix                                                |
+| -- | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 1  | A case declaration whose title holds no case ID                                    | Write the case ID literally in the title           |
+| 2  | A case ID that is not the group ID declared last in the file plus `-NN[-NN]`       | Match the case ID to the group above it            |
+| 3  | A group ID or a case ID declared twice among the checked files                     | Use another sequence number or target abbreviation |
+| 4  | A selected language with no test file, or with no group ID                         | Check `--lang` and the file names                  |
+| 5  | A listing that fails, or a test file that cannot be read                           | Check the path and its permissions                 |
+| 6  | In `ts`, `js`, `dart`: a case ID in a `for` or `forEach` block without a final `-` | End the ID with `-` and add the branch variable    |
+| 7  | In `ts`, `js`: a case ID in an `it.each` / `test.each` title without a final `-`   | End the ID with `-` and add the table variable     |
+| 8  | In `ts`, `js`: an `it.each` / `test.each` form the checker cannot read             | Use a supported form                               |
 
-- Errors 1, 2, 3, 6 name the file and line (the keyword line for a wrapped declaration). Error 4 names the language.
+- Errors 4 and 5 aside, errors name the file and line (the keyword line for a wrapped declaration).
+  Error 4 names the language.
   Error 5 names the file or language.
 - Error 6 reads `case ID without a variable branch in a loop: <ID>`.
 - Exits 1 after reporting all errors. Without errors, exits 0 with counts of files, group IDs, and case IDs.
