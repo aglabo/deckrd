@@ -255,7 +255,7 @@ Workflow Progress:
 
 **Prerequisites**: `init` completed. `--to` is required. The chain is code → tasks → impl → spec → req; each step needs the previous step's document and checks it against the code, which is the truth. `--to tasks` requires `--path`: it analyzes the code under it and infers the module (`<namespace>/<module>`) to write to, after the user confirms.
 
-**Output**: the standard document for `--to`, built from its standard template with `Source: path:line` evidence and `[INFERRED]` labels. An existing target document is not overwritten; the result goes to `<name>.rev.md`.
+**Output**: the standard document for `--to`, built from its standard template with `Source: path:line` evidence and `[INFERRED]` labels. `rev` fails before generating when the target document already exists, including split files.
 
 ### /deckrd update
 
