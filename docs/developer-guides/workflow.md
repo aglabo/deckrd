@@ -433,8 +433,6 @@ Reserved `N-` IDs are kept as directories, so that they are never reused:
 
 Progress is recorded in the `## Progress` section of each checklist.
 There is no separate progress file.
-The same section lists the files changed for the checklist, which scopes the code review across runs.
-A checklist is finished only after the write-back sets `write_back: done` in its frontmatter.
 
 The `bdd_coder` entry of `.local/deckrd/session.json` records the work in progress,
 including the task list and checklist in use. `--resume` continues from it.
