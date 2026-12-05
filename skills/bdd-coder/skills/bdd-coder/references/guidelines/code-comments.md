@@ -5,7 +5,7 @@ version: 1.0.0
 ---
 
 <!-- markdownlint-disable line-length -->
-<!-- cspell:words noqa -->
+<!-- cspell:words noqa jnchito -->
 
 ## Code Comment Guideline
 
