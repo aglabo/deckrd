@@ -34,7 +34,7 @@ When the caller passes no `skill_dir`, use `${CLAUDE_PLUGIN_ROOT}/skills/bdd-cod
 | `temp_dir`    | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                             |
 | `tasks`       | The output of id-manager `resolve` (whole or partial), or of `assign` for natural language |
 | `instruction` | The natural-language request, for `decompose`. Never given together with `tasks`           |
-| `answers`     | The user's answers to the questions of an earlier `decompose`                              |
+| `answers`     | Every question already asked with its answer, and earlier context the request relies on    |
 | `tasks_md`    | Path to `tasks.md`. Required with `resolve` output                                         |
 
 Return only the summary defined by the Role.

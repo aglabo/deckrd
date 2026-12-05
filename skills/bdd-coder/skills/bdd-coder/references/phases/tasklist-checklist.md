@@ -46,7 +46,10 @@ A natural-language input is **broken down only**: it writes the task list, print
 
 1. Spawn **tasklist-builder** to [decompose](../roles/tasklist-builder.md#operation-decompose) the request,
    with `skill_dir`, `local_dir`, `temp_dir`, and `instruction` (the request as given). No `tasks`.
+   It sees nothing else of the conversation. So also pass `answers` when you asked the user anything before Phase 0,
+   or when the request relies on something said earlier.
    On `STATUS: questions`, ask the user those questions, and spawn it again with the same `instruction` and `answers`.
+   `answers` is cumulative: every question asked so far, each with its answer, and the earlier context it relies on.
 2. Tell the user the `OMITTED:` lines, if any.
 3. Spawn **id-manager** with `operation: assign`, and `tasks` (the hierarchy). No `input`, no `tasks_md`.
 4. Spawn **tasklist-builder** with `tasks` (the `assign` output, unchanged). No `tasks_md`.
@@ -206,7 +209,8 @@ A Scenario or a range end that the list does not have, or a reversed range, ends
 - Scenario: that item. It runs even when it is `done`: tell the user first.
 - Range and `N-007-*`: drop the items that are not `pending`, and tell the user which ones were skipped.
   With no item left, report "nothing to run" and end the session (Phase 6).
-- `N-007`: select among the `pending` items of the Target by [Item selection](#item-selection).
+- `N-007`: select among the `pending` items of the Target by the list rules of [Item selection](#item-selection).
+  Use only its choice: write no session entry and pass nothing on until [Dependencies](#dependencies) passes.
   First [restore](../session-resume.md#resume) the item of an interrupted run, if it applies.
 
 Run several items in the order of the task list (`L-` order), which puts dependencies first.
@@ -230,8 +234,9 @@ For a natural-language item, `instruction` is the `Handoff` body, add `task_id` 
 such as `N-007-01`), and pass no `tasks_md`.
 It writes exactly that file, and always builds it again with every Case unchecked.
 
-Do Step 1 for every input, before you spawn it. Do Steps 2 and 3 for a Task ID input only, and only
-after it returns the checklist path: on `BLOCKED` or any other early end, uncheck nothing.
+Do Step 1 for every input, before you spawn it. Do Steps 2 and 3 for a Task ID input only, and Step 4 for an item of
+a `source: natural-language` list only. Do Steps 2 to 4 only after it returns the checklist path:
+on `BLOCKED` or any other early end, uncheck nothing.
 
 1. If a checklist already exists at the path, and it or one of its
    [Target checklists](../checklist-path.md#target-checklists) has a checked item or a `state:` other than `todo`,
@@ -245,6 +250,8 @@ after it returns the checklist path: on `BLOCKED` or any other early end, unchec
    For a Case ID, it is `<Case ID>.tasklist.md` in the same directory.
    If it exists and the item whose `Handoff` is this task
    (`TXX-YY` or `TXX-YY-ZZ`) is `done`, set it to `- [ ]` and `Status: pending`, so the list agrees with `tasks.md`.
+   Do not touch other items.
+4. If the selected item is `done`, set it to `- [ ]` and `Status: pending`, so a failed re-run does not stay `done`.
    Do not touch other items.
 
 When the path is returned (or given by `--checklist`), keep it as **CHECKLIST PATH**,

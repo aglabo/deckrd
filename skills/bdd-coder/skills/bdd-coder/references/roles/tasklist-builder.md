@@ -59,7 +59,7 @@ The Role does **not**: ask the user, spawn other agents, build checklists, choos
 | `temp_dir`    | Absolute path of the temporary directory (`DECKRD_LOCAL_TEMP`)                             |
 | `tasks`       | The output of id-manager `resolve` (whole or partial), or of `assign` for natural language |
 | `instruction` | The natural-language request, for `decompose`. Never given together with `tasks`           |
-| `answers`     | The user's answers to the questions of an earlier `decompose`                              |
+| `answers`     | Every question already asked with its answer, and earlier context the request relies on    |
 | `tasks_md`    | Path to `tasks.md`. Required with `resolve` output                                         |
 | `tasklist`    | An old natural-language task list to migrate ([Step 3a](#step-3a-migrate-an-old-list))     |
 
@@ -100,10 +100,11 @@ A Case ID input has its own task list, `<Case ID>.tasklist.md`: a Case item neve
 
 ## Operation: decompose
 
-Run this instead of the [Procedure](#procedure) when `instruction` is given. It writes no file and assigns no ID.
+Run this instead of the [Procedure](#procedure) when `instruction` is given. It assigns no ID, and writes no file but the prompt of step 6.
 With both `instruction` and `tasks`, return `status: invalid-input`.
 
 1. Read the code that the request touches, so that the Scenarios fit what exists.
+   `answers` is part of the request: apply it like `instruction`, and do not ask the same question again.
 2. If the request, with `answers`, does not decide a behavior or an expected outcome, return only the questions:
 
    ```text
@@ -134,9 +135,18 @@ With both `instruction` and `tasks`, return `status: invalid-input`.
 5. Check the 100% rule: every Target, behavior, and constraint of the request,
    including the answers and the derived Scenarios,
    is in at least one `Handoff`, and no two Scenarios cover the same behavior.
-6. Optionally, when there are several Targets or you doubt the coverage, ask for a second opinion with
-   `codex exec --sandbox read-only`, giving it only the request and the hierarchy.
-   Apply only the findings that the request or the code supports. If `codex` is not available, go on without it.
+6. Optionally, when there are several Targets or you doubt the coverage, ask `codex` for a second opinion,
+   giving it only the request, `answers`, and the hierarchy.
+   The request may hold shell syntax such as backquotes or `$(...)`, so never put any of this text on a command line.
+   Write the prompt with the Write tool to a new file under `<temp_dir>/deckrd-work/`, pass it on stdin,
+   and delete the file afterwards:
+
+   ```bash
+   codex exec -s read-only - <"<prompt file>"
+   ```
+
+   Apply only the findings that the request or the code supports. `answers` wins over any finding.
+   If `codex` is not available, go on without it.
 7. Return the omitted categories, then the hierarchy in the form of
    [the phase file](../phases/tasklist-checklist.md#natural-language-input):
 
@@ -356,7 +366,7 @@ DETAIL: <what was wrong with the input>
 
 ## Constraints
 
-- `decompose` writes nothing.
+- `decompose` writes only the prompt file of its step 6, and deletes it.
 - Write only to a directory from [Where task lists live](#where-task-lists-live), or to the given `tasklist`. Never read `tasks.md` to resolve tasks. Never edit `tasks.md` or `session.json`.
 - Never write code or run tests.
 - One task list per invocation.
