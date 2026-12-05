@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: BDD Development Cycle (RGR Cycle)"
-description: "Triggers, exemptions, and phase gates of the BDD RGR cycle, and delegation to bdd-coder"
-version: 1.1.1
+description: "Triggers, exemptions, and phase gates of the BDD RGR cycle, and delegation to the bdd-coder skill"
+version: 1.2.0
 ---
 
 ## Deckrd Rule: BDD Development Cycle (RGR Cycle)
@@ -70,24 +70,29 @@ Never advance across multiple phases without running tests.
 
 Run tests and formatting per [Runners](deckrd-rule-runners.md).
 
-## BDD implementation agent
+## BDD implementation skill
 
-**You MUST delegate any work that needs the RGR cycle to the `bdd-coder` agent.**
+**You MUST run any work that needs the RGR cycle through the `/bdd-coder:bdd-coder` skill.**
 
-- Do not write code in the Claude Code main thread.
-- Also use `bdd-coder` for file moves and import path changes (see the file move special case).
+- Do not write code outside the skill.
+- Also use the skill for file moves and import path changes (see the file move special case).
+- Do not start the `bdd-coder` agent directly.
+  The skill builds the checklist, starts the agent, and runs the code review.
 
-### When to invoke the agent
+### When to invoke the skill
 
-| Situation                                              | Action                      |
-| ------------------------------------------------------ | --------------------------- |
-| Starting a new feature, bug fix, or refactoring        | Start the `bdd-coder` agent |
-| A file move requires import path fixes                 | Start the `bdd-coder` agent |
-| About to advance to the next phase while tests are RED | Stop and ask the user       |
+| Situation                                              | Action                        |
+| ------------------------------------------------------ | ----------------------------- |
+| Starting a new feature, bug fix, or refactoring        | Invoke `/bdd-coder:bdd-coder` |
+| A file move requires import path fixes                 | Invoke `/bdd-coder:bdd-coder` |
+| About to advance to the next phase while tests are RED | Stop and ask the user         |
 
-### Handoff information
+### Input to the skill
 
-Always include in the `bdd-coder` prompt:
+Pass a Task ID, or a natural-language instruction.
+
+A natural-language instruction only produces a task list with `N-` IDs.
+Run one of those IDs to implement it. Include in the instruction:
 
 - Work type (new feature / bug fix / refactoring / file move)
 - Target file and function or class names
@@ -101,9 +106,9 @@ Always include in the `bdd-coder` prompt:
 
 - Do not pass material containing other tasks.
   - A passed checklist file MUST list only the current task.
-  - Otherwise the agent implements them too, even when told "only one".
+  - Otherwise bdd-coder implements them too, even when told "only one".
 - Right after delegation, verify the actual change scope.
-  Check the diff, not the agent's self-report.
+  Check the diff, not bdd-coder's self-report.
 
   ```bash
   git status --short

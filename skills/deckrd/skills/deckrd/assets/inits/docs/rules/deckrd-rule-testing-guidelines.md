@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: Test Code Guidelines (General)"
 description: "Rules for test hierarchy, table-driven tests, test data, test IDs, and file layout"
-version: 3.1.3
+version: 4.0.0
 ---
 
 ## Deckrd Rule: Test Code Guidelines (General)
@@ -57,36 +57,39 @@ Naming: "Naming internal symbols" in [Coding Guidelines](deckrd-rule-coding-guid
 
 ## 4. Hierarchy and category labels
 
-4 levels, without Given: target → function → category → case.
+The canonical structure is bdd-coder's: target → Given → When → Then → case.
 
-| Level    | Content                      | Name example                                                          |
-| -------- | ---------------------------- | --------------------------------------------------------------------- |
-| Target   | Class or function under test | `GlobalConfig` / `normalize`                                          |
-| Function | Method or feature unit       | `<group ID>: getInstance`                                             |
-| Category | Normal / Error / Edge cases  | `When: 正常系` (Normal)                                               |
-| Case     | A single behavior            | `[Normal] <test case ID>: the second call returns the same reference` |
+| Level  | Content                      | Name example                                                          |
+| ------ | ---------------------------- | --------------------------------------------------------------------- |
+| Target | Function or class under test | `<group ID>: getInstance`                                             |
+| Given  | Precondition                 | `Given: no instance exists`                                           |
+| When   | Operation                    | `When: getInstance is called twice`                                   |
+| Then   | Expected result and task     | `Then: [T-01-02] - returns one instance`                              |
+| Case   | A single behavior            | `[Normal] <test case ID>: the second call returns the same reference` |
 
-Function-level groups declare the test ID.
+The target-level group declares the group ID.
 
-Target-level and category-level groups have no ID (see [5. Test IDs](#5-test-ids)).
+Given, When, and Then groups have no ID (see [5. Test IDs](#5-test-ids)).
 
-| Category                  | Category group name               | Case name prefix |
-| ------------------------- | --------------------------------- | ---------------- |
-| 正常系 (Normal)           | `When: 正常系` (Normal)           | `[Normal]`       |
-| 異常系 (Error)            | `When: 異常系` (Error)            | `[Error]`        |
-| エッジケース (Edge cases) | `When: エッジケース` (Edge cases) | `[Edge]`         |
+**Always write the task ID in square brackets.**
+A bare `T-01-02` after a space is read as a group ID, and the ID check fails.
+
+| Category                  | Case name prefix |
+| ------------------------- | ---------------- |
+| 正常系 (Normal)           | `[Normal]`       |
+| 異常系 (Error)            | `[Error]`        |
+| エッジケース (Edge cases) | `[Edge]`         |
 
 ```text
-group "GlobalConfig"                     -- target
-  group "T-CFG-GI: getInstance"          -- function (declares the group ID)
-    group "When: 正常系"                 -- category (Normal)
-      case "[Normal] T-CFG-GI-01: two gets return the same reference"
-    group "When: 異常系"                 -- category (Error)
-      case "[Error] T-CFG-GI-04: invalid config -> raises a config error"
+group "T-CFG-GI: getInstance"                      -- target (declares the group ID)
+  group "Given: no instance exists"
+    group "When: getInstance is called twice"
+      group "Then: [T-01-02] - returns one instance"
+        case "[Normal] T-CFG-GI-01: returns the same reference"
 ```
 
-- With only one category, you may omit that level. Keep the case name prefix.
-- With one target and no separate function level, the top group holds the group ID.
+In `go`, every `t.Run(` line needs an ID.
+Write Given, When, and Then in the case title instead of separate groups.
 
 ## 5. Test IDs
 
@@ -124,7 +127,7 @@ test case ID    T-<scope>-<target>-<seq>[-<branch>]
 - `scope`: 2-4 uppercase letters or digits (convention; the ID check ignores length).
 - `target`: uppercase letters or digits.
 - Digits help resolve a clash with an existing abbreviation (e.g. `T-CF2-GI2`).
-- **Start the function-level group name with the group ID:** `<group ID>: <name>`
+- **Start the target-level group name with the group ID:** `<group ID>: <name>`
 - **Always start the case name, after the category prefix, with the test case ID.**
 - Write a declaration on one line.
   Start with the keyword, then the title string literal containing the ID.
@@ -135,8 +138,10 @@ test case ID    T-<scope>-<target>-<seq>[-<branch>]
   - `test(` / `testWidgets(` in `dart`
 
   Conditions: bdd-coder's `references/test-id-check-syntax.md`.
-- Do not use derived forms such as `it.each`; their IDs are not checked.
-  Use a loop and branch numbers.
+- Table-driven tests may use `it.each` / `test.each` (`ts` / `js`) or `forEach`.
+  In them, and in loops, end the written ID with `-` and add the branch variable
+  (`T-CFG-GI-03-%s`, `T-CFG-GI-03-${branch}`).
+- Do not use other derived forms such as `it.skip` or `it.only.each`; their IDs are not checked.
 
 ```text
 group "T-CFG-GI: getInstance"
@@ -273,6 +278,8 @@ Do not hand-maintain prefix lists or ID ledgers. Derive them from code.
 
 - In bdd-coder, use `check-test-ids.sh` (ID check) and `check-test-abbrs.sh` (abbreviation check).
   Usage: bdd-coder's `references/test-id-check.md` and `references/test-abbr-check.md`.
+- bdd-coder runs both checks in its quality gate.
+  When you edit `module.md` by hand, run the abbreviation check yourself.
 - With other means too, extract only from declaration lines (including wrapped title lines).
   Match IDs as whole tokens.
 - Fail if extraction yields 0 results. Do not discard standard error output.
