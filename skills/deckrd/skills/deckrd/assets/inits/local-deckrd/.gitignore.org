@@ -42,6 +42,15 @@
 **/.env
 **/.env.*
 
+# private keys, API keys
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*apikey*
+**/*api-key*
+**/*api_key*
+
 # logs, patches
 *.log
 *.diff
