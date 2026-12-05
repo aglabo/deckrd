@@ -256,6 +256,39 @@ Describe 'T-RUN-PTS: check_tsjs_line'
         The stderr should equal ''
       End
     End
+
+    Describe 'each tables with a tail after the closing )('
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      # Branch number, description, lines after the group declaration
+      Parameters
+        '01' 'trailing blanks after ])(' $'it.each([\n  [1],\n])(   \n  \'T-CFG-GI-03-: a\', f)'
+        '02' 'a // comment after ])(' $'it.each([\n  [1],\n])( // c\n  \'T-CFG-GI-03-: a\', f)'
+        '03' 'a /* */ comment after ])(' $'it.each([\n  [1],\n])( /* c */\n  \'T-CFG-GI-03-: a\', f)'
+        '04' 'a // comment after the closing `( of a template table' $'it.each`\n  a\n`( // c\n  \'T-CFG-GI-03-: a\', f)'
+      End
+
+      It "Then: [Normal] T-RUN-PTS-41-$1: reads the title after $2"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" "$3"
+        The status should be success
+        The output should equal '1 1 0'
+        The stderr should equal ''
+      End
+    End
+
+    Describe 'each keyword lines that hold an earlier )('
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      It "Then: [Normal] T-RUN-PTS-43: reads the title after a line-ending )("
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" \
+          $'it.each(buildCases(table)(opts))(\n  \'T-CFG-GI-03-: a\', f)'
+        The status should be success
+        The output should equal '1 1 0'
+        The stderr should equal ''
+      End
+    End
   End
 
   Describe 'When: error cases'
@@ -331,6 +364,53 @@ Describe 'T-RUN-PTS: check_tsjs_line'
           "describe('T-CFG-XX: x', f)" "it('T-CFG-XX-01: x', f)"
         The status should be success
         The output should equal '2 1 1'
+        The stderr should equal 'Error: a.spec.ts:2: no case ID'
+      End
+    End
+
+    Describe 'each tables abandoned while open'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      It "Then: [Error] T-RUN-PTS-39-01: reports an unsupported close once and checks the later lines"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" \
+          $'it.each([\n  [1],\n].filter(Boolean))(\'T-CFG-GI-01-: a\', f)' \
+          "it('T-CFG-GI-02: b', f)" "it('T-CFG-GI-02: c', f)" "it('no id', f)" \
+          $'it.each([\n  [1],\n])(\'T-CFG-GI-03-: d\', f)'
+        The status should be success
+        The output should equal '1 3 3'
+        The line 1 of stderr should equal 'Error: a.spec.ts:2: unsupported it.each form'
+        The line 2 of stderr should equal 'Error: a.spec.ts:6: duplicate ID: T-CFG-GI-02'
+        The line 3 of stderr should equal 'Error: a.spec.ts:7: no case ID'
+        The lines of stderr should equal 3
+      End
+
+      # Branch number, description, lines after the group declaration, counts
+      Parameters
+        '02' 'a closing bracket shallower than the keyword line' $'  it.each([\n    [1],\n}' '1 0 1'
+        '03' 'an it line at the keyword indent' $'it.each([\n  [1],\nit(\'T-CFG-GI-02: b\', f)' '1 1 1'
+        '04' 'a test line shallower than the keyword line' $'  it.each([\n    [1],\ntest(\'T-CFG-GI-02: b\', f)' '1 1 1'
+        '05' 'a describe line, whose group takes effect' $'it.each([\n  [1],\ndescribe(\'T-CFG-XX: y\', f)\nit(\'T-CFG-XX-01: b\', f)' '2 1 1'
+        '06' 'an it.each line, which opens a new table' $'it.each([\n  [1],\nit.each([\n  [2],\n])(\'T-CFG-GI-03-: c\', f)' '1 1 1'
+      End
+
+      It "Then: [Error] T-RUN-PTS-39-$1: abandons the table at $2"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" "$3"
+        The status should be success
+        The output should equal "$4"
+        The stderr should equal 'Error: a.spec.ts:2: unsupported it.each form'
+      End
+    End
+
+    Describe 'each tables whose closing line has a comment with a case ID'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      It "Then: [Error] T-RUN-PTS-42: reports a title without a case ID on the next line"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" \
+          $'it.each([\n  [1],\n])( // T-CFG-GI-09-\n  \'sample\', f)'
+        The status should be success
+        The output should equal '1 0 1'
         The stderr should equal 'Error: a.spec.ts:2: no case ID'
       End
     End
@@ -526,6 +606,24 @@ Describe 'T-RUN-PTS: check_tsjs_line'
       End
 
       It "Then: [Edge] T-RUN-PTS-35-$1: reads $2"
+        When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" "$3"
+        The status should be success
+        The output should equal '1 1 0'
+        The stderr should equal ''
+      End
+    End
+
+    Describe 'each tables with rows that do not abandon them'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      # Branch number, description, lines after the group declaration
+      Parameters
+        '01' 'nested brackets and objects at a deeper indent' $'it.each([\n  [\n    { a: [1] },\n  ],\n  {\n  },\n])(\'T-CFG-GI-03-%s\', f)'
+        '02' 'row strings that hold it(' $'it.each([\n  \'it(x)\',\n\'it(y)\',\n])(\'T-CFG-GI-03-%s\', f)'
+      End
+
+      It "Then: [Edge] T-RUN-PTS-40-$1: reads $2"
         When call _check_file ts a.spec.ts "$_EACH_DESCRIBE_LINE" "$3"
         The status should be success
         The output should equal '1 1 0'
