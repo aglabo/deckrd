@@ -12,12 +12,13 @@ set -euo pipefail
 #
 # @description Check the arguments of find_n_tasklist
 # @arg $1 string The temp directory
-# @arg $2 string The natural task ID
+# @arg $2 string The natural task ID. Its digits are ASCII 0-9 only, in any locale
 # @stderr The rejected argument
 # @exitcode 0 The directory is not empty and the ID is N-NNN or N-NNN-NN
 # @exitcode 1 Otherwise
 #
 _check_args() {
+  local LC_ALL=C
   [[ -n $1 ]] || {
     echo 'Error: the temp directory is required' >&2
     return 1
@@ -29,22 +30,43 @@ _check_args() {
 }
 
 #
+# @description Check that a path that is not a directory can be taken as absent:
+#   an unsearchable directory above it hides whether it exists
+# @arg $1 string The path
+# @exitcode 0 The nearest existing ancestor is searchable or not a directory
+# @exitcode 2 The nearest existing ancestor is an unsearchable directory
+#
+_check_absent() {
+  local ancestor="$1"
+  until [[ -e $ancestor || $ancestor == [./] ]]; do
+    ancestor="$(dirname -- "$ancestor")"
+  done
+  [[ ! -d $ancestor || -x $ancestor ]] || return 2
+}
+
+#
 # @description Print the *.tasklist.md files under a directory that have a
 #   "  - Task ID: `<ID>`" line starting at the line head. A Target ID (N-NNN)
 #   matches the lines of its Scenarios (N-NNN-NN) only. The line end is not
-#   anchored, so CRLF files match too
+#   anchored, so CRLF files match too. Symlinks to directories and files are
+#   followed, and --include applies to the name of the link. A broken symlink
+#   named *.tasklist.md fails the search
 # @arg $1 string The task list directory, which may not exist
 # @arg $2 string The checked natural task ID
 # @stdout The matching paths, one per file
 # @stderr The messages of grep
 # @exitcode 0 The search ran, or the directory does not exist
-# @exitcode 2 or more grep failed, with its exit code
+# @exitcode 2 or more grep failed, with its exit code, or the directory cannot
+#   be checked because a directory above it is unsearchable (2)
 #
 _list_matches() {
   local pattern="$2"
   [[ $2 == N-*-* ]] || pattern="$2-[0-9][0-9]"
-  [[ -d $1 ]] || return 0
-  grep -rl --include='*.tasklist.md' "^  - Task ID: \`${pattern}\`" "$1" || {
+  [[ -d $1 ]] || {
+    _check_absent "$1"
+    return
+  }
+  grep -Rl --include='*.tasklist.md' "^  - Task ID: \`${pattern}\`" "$1" || {
     local status=$?
     [[ $status -eq 1 ]] || return "$status"
   }
@@ -64,7 +86,8 @@ _list_matches() {
 # @exitcode 1 An argument is rejected, or there are more than two arguments
 # @exitcode 2 No file has the ID, so the request has to be decomposed again
 # @exitcode 3 More than one file has the ID
-# @exitcode 4 The search failed, so whether a file has the ID is unknown
+# @exitcode 4 The search failed, such as on an unreadable or unsearchable
+#   directory, so whether a file has the ID is unknown
 #
 find_n_tasklist() {
   [[ $# -le 2 ]] || {
