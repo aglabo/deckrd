@@ -537,8 +537,8 @@ output_result() {
 main() {
   local session_file="${SESSION_FILE}"
 
-  # config 初期化（デフォルト + セッション読込）
-  # session.json が読めないときは既定値で続行せず中断する（理由は config_init が出力する）。
+  # Initialize config (defaults + session).
+  # An unreadable session.json aborts; config_init prints the reason
   config_init "$session_file" || exit 1
 
   parse_options "$@"
@@ -561,9 +561,9 @@ main() {
     exit 1
   fi
 
-  # @keyword モード: prompt/template パスを解決
+  # @keyword mode: resolve the prompt/template paths
   if [[ $prompt_mode -eq 1 ]]; then
-    # 別名 (impl 等) を正本の長名へ正規化してからアセットを解決する
+    # Normalize aliases (e.g. impl) to the long name before resolving assets
     local asset_type paths
     asset_type=$(get_prompt_file "@${doc_type}") || exit 1
     paths=$(resolve_doc_paths "$asset_type") || exit 1
