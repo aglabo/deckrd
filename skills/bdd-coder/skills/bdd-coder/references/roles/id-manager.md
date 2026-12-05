@@ -135,7 +135,7 @@ A line there such as `- Scenario: x` is not a Scenario: it gets no ID.
 
 Never number IDs yourself (such as "largest existing number + 1"). Only the script reserves Target IDs.
 
-The script fails if it exits with any code other than 0.
+Any exit code other than 0 means that the script failed.
 It also fails if it does not print `<count>` lines that are each an ID.
 An ID is `N-` and 3 or more digits.
 Then return [failed](#failed) with its error or output.

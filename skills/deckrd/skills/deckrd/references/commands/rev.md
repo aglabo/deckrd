@@ -41,7 +41,7 @@ Without `--path` that is the session's `active` module; switch with `/deckrd mod
 
 - Each value is a file or directory relative to the project root. Repeat for several paths.
 - `--to impl` only. With `--to spec` or `--to req`, stop with an error (they read a document, not code).
-- Check each path before Phase 0. If missing or outside the project root, stop with the path in the error. Never skip silently.
+- Before Phase 0, check each path. If missing or outside the project root, stop with the path in the error. Never skip silently.
 - Without `--path`, investigate the whole project.
 - With `--to impl`, the module is inferred from the paths. `--path` also limits what is read.
 

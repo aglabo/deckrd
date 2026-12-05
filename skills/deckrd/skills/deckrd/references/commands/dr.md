@@ -313,7 +313,7 @@ Omit a metadata line that has no value (`supersedes`, `supplements`).
 
 A DR MUST NOT leave document lint errors in the text it wrote (guideline F-4).
 After every successful write to `decision-records.md`, the writing agent runs this section.
-That is dr-writer apply step 7 or dr-refiner apply step 6.
+That is step 7 of dr-writer apply, or step 6 of dr-refiner apply.
 The agent runs the project's document formatter and linters on that file.
 It fixes lint errors inside **the range this run wrote**:
 
