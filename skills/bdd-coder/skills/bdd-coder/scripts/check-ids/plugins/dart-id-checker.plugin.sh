@@ -30,10 +30,11 @@ declare -g _DART_CASE_START_PATTERN='^[[:blank:]]*(test|testWidgets)[(]'
 #   spaces and tabs, with a string literal, that literal is the title, and errors
 #   point at the line of the keyword. A wrapped group( is not read.
 #   Every line, a declaration or not, first goes to track_loop_block with the line
-#   comment marker '//', so call it with each line of a file in order. In a for
-#   block, a case ID needs a variable branch: the ID must be written with a
-#   trailing '-', as `T-A-B-01-${name}`. Which lines make a for block, and the
-#   known limits, are those of track_loop_block
+#   comment marker '//', so call it with each line of a file in order. In a loop
+#   block (a for block or a forEach callback block), a case ID needs a variable
+#   branch: the ID must be written with a trailing '-', as `T-A-B-01-${name}`.
+#   Which lines make a loop block, and the known limits, are those of
+#   track_loop_block
 # @arg $1 string The file and line number of an error
 # @arg $2 string The line
 # @arg $3 string The next line (optional)

@@ -25,6 +25,9 @@ declare -g _BOM=$'\xEF\xBB\xBF'
 #   next file.
 #   Source report.lib.sh and test-id.lib.sh before the call, for report_error,
 #   group_id_reset and loop_block_reset.
+#   After the last line, the function named <handler>_end is called with no
+#   arguments, when it is defined, so a handler can report what the file left open.
+#   It must return 0 and clear the state of the handler.
 #   The handler must return 0, otherwise the checker stops with no message (set -e)
 # @arg $1 string The root directory
 # @arg $2 string The file, relative to the root
@@ -57,4 +60,7 @@ read_file_lines() {
     # lines[number] is the next line, unset after the last one
     "$3" "${2}:${number}" "$line" "${@:4}" "${lines[number]-}"
   done
+  local status=$?
+  ! declare -F -- "${3}_end" > /dev/null || "${3}_end"
+  return "$status"
 }
