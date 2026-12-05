@@ -4,7 +4,7 @@ description: "Detailed documentation of the deckrd plugin architecture and imple
 category: "developer-guides"
 tags: ["plugins", "skills", "architecture", "modular"]
 created: "2026-01-14"
-version: "0.6.3"
+version: "0.7.0"
 authors:
   - atsushifx <https://github.com/atsushifx>
 changes:
@@ -16,6 +16,7 @@ changes:
   - 0.6.1   2026-11-10  Fix session example, bootstrap path, set options, version examples; gitleaks to betterleaks
   - 0.6.2   2026-11-30  Add the temp_dir path argument and the cautions for DECKRD_LOCAL_TEMP
   - 0.6.3   2026-12-04  Add the N- ID format and reservation to id-manager, and the gap handling of checklist-builder
+  - 0.7.0   2026-12-05  Move the natural-language breakdown to tasklist-builder (decompose); stop after the task list
 copyright:
   - Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
   - This software is released under the MIT License.
@@ -290,6 +291,9 @@ Take care when you override `DECKRD_LOCAL_TEMP`:
 
 - If the directory is deleted, `--resume` cannot continue.
 - Another directory inside the project needs its own ignore setting.
+- Do not share it between projects.
+  An `N-` ID is unique only within one `local_dir`.
+  A shared directory can give another project's task list.
 
 #### Orchestrator (`SKILL.md` and command references)
 
@@ -310,14 +314,21 @@ Steps live in the Role file `references/roles/explorer.md`.
 
 ### Agent Types in bdd-coder
 
-A natural-language input or a Task ID input passes through these in order:
+A Task ID input passes through these in order:
 
 ```text
 bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder -> bdd-coder agent
 ```
 
-The orchestrator (the bdd-coder skill) interprets a natural-language request and asks the user.
-It then splits the request into Targets and Scenarios.
+A natural-language input only builds a task list with `N-` IDs, and stops:
+
+```text
+bdd-coder (orchestrator) -> tasklist-builder (decompose) -> id-manager -> tasklist-builder
+```
+
+An `N-` ID run starts at checklist-builder.
+It reads the list that `scripts/find-n-tasklist.sh` finds.
+
 These agents never spawn each other. In this flow, only the orchestrator spawns them.
 `/deckrd tasks` also launches id-manager and tasklist-builder to create detailed task lists.
 
@@ -348,7 +359,10 @@ Steps live in the Role file `references/roles/id-manager.md`. Never invoked dire
 **Purpose**: Turns the tasks with IDs from id-manager into a task list. Each item makes one checklist.
 It also decides the `<scope>` and the checklist path of each item.
 
-**Entry point**: bdd-coder skill Phase 1a, after id-manager and before checklist-builder.
+Its `decompose` operation splits a natural-language request into Targets and Scenarios.
+It returns the questions that only the user can answer, and the orchestrator asks them.
+
+**Entry point**: bdd-coder skill Phase 1a: `decompose` before id-manager, and the task list after it.
 `/deckrd tasks` is another entry point, after id-manager.
 Writes `<temp_dir>/tasklist/<ns>/<module>/<name>.tasklist.md`.
 Example: `<temp_dir>/tasklist/deckrd/libs/T-01.tasklist.md`.

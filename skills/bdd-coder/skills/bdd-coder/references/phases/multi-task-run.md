@@ -12,6 +12,12 @@ Runs several Scenarios in one invocation, one after another. Each Scenario is st
 
 Quote `T01-*` in a shell so that it is not expanded as a glob.
 
+The `N-` forms (`N-007-01..03`, `N-007-*`) select by
+[`N-` ID input](tasklist-checklist.md#n--id-input) instead of
+[Resolve the selection](#resolve-the-selection-before-any-code-is-written).
+Then write the session entry as in its step 5,
+and [run the queue](#run-the-queue).
+
 ## Resolve the selection (before any code is written)
 
 1. Run [Phase 1a](tasklist-checklist.md#phase-1a-tasklist-build) with the input as given (`T01-01..03` or `T01-*`).
@@ -34,6 +40,8 @@ Quote `T01-*` in a shell so that it is not expanded as a glob.
 
 On `--resume`, read the task list first. If an item from `queue[index]` on has no `Checklist` field,
 the list has the old format: reconcile it before you run any item.
+
+For a list with `source: natural-language`, skip these three steps: read the list yourself and spawn no Role.
 
 1. Run [Phase 1a](tasklist-checklist.md#phase-1a-tasklist-build) as for
    [`--tasklist`](tasklist-checklist.md#--tasklist) with `source: tasks`, including its

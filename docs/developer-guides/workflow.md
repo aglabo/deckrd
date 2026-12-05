@@ -4,7 +4,7 @@ description: "Document-driven and issue-driven development workflow for deckrd p
 category: "developer-guides"
 tags: ["workflow", "deckrd", "idd-framework", "development"]
 created: "2026-01-14"
-version: "0.4.2"
+version: "0.5.0"
 authors:
   - atsushifx <https://github.com/atsushifx>
 changes:
@@ -13,6 +13,7 @@ changes:
   - 0.4.0   2026-06-19  Rename deckrd-coder to bdd-coder, update command references
   - 0.4.1   2026-11-10  Align session schema, init/module steps and output paths with the implementation; gitleaks to betterleaks
   - 0.4.2   2026-12-04  Correct the --tasklist route; add N- ID forms, the gap route and the ID reservation directory
+  - 0.5.0   2026-12-05  Stop natural-language input after its task list; add the N- ID runs
 copyright:
   - Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
   - This software is released under the MIT License.
@@ -145,18 +146,38 @@ Implement tasks from `tasks.md` using a strict Red-Green-Refactor BDD cycle.
 ```bash
 # Implement a single task
 /bdd-coder:bdd-coder T01-01
+
+# Break a request down into a task list with N- IDs, without changing code
+/bdd-coder:bdd-coder "implement config file parser"
+
+# Implement from that list: a Scenario, a range, every pending one, or one picked from a Target
+/bdd-coder:bdd-coder N-007-02
+/bdd-coder:bdd-coder N-007-01..03
+/bdd-coder:bdd-coder 'N-007-*'
+/bdd-coder:bdd-coder N-007
 ```
 
-A natural-language input or a Task ID input passes through these in order:
+A natural-language input only builds the task list, prints it, and stops:
+
+```text
+bdd-coder (orchestrator) -> tasklist-builder (decompose) -> id-manager -> tasklist-builder
+```
+
+An `N-` ID reads that list, so it starts at checklist-builder.
+It runs nothing when a dependency of a selected Scenario is not done,
+unless that dependency is selected and runs earlier in the same run.
+
+A Task ID input passes through these in order:
 
 ```text
 bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder -> bdd-coder agent
 ```
 
-- bdd-coder (orchestrator): interprets a natural-language request, asks the user, and splits it into Targets and Scenarios.
+- bdd-coder (orchestrator): asks the user the questions that tasklist-builder returns.
   It selects one task-list item and passes only that item on.
 - id-manager: resolves a Task ID against `tasks.md`, or reserves and assigns `N-` IDs to natural-language tasks.
-- tasklist-builder: lists the tasks as a task list, and decides the `<scope>` and checklist path of each item.
+- tasklist-builder: splits a natural-language request into Targets and Scenarios.
+  It lists the tasks as a task list, and decides the `<scope>` and checklist path of each item.
 - checklist-builder: creates and reviews the checklist of one item.
 - bdd-coder agent: runs RED → GREEN → REFACTOR per test assertion.
 

@@ -26,15 +26,21 @@ deckrd ワークフローと統合された BDD コーディングスキルで�
 # 止まった項目から再開
 /bdd-coder:bdd-coder --resume
 
-# 自然言語で指示
-"グリーティング関数を実装して"
-"implement config file parser"
+# 自然言語で指示: コードは変更せず、N- ID のタスク一覧を表示して停止する
+/bdd-coder:bdd-coder "implement config file parser"
+
+# 表示された ID を指定して実装 (範囲 N-007-01..03、全指定 'N-007-*'、Target N-007 も可)
+/bdd-coder:bdd-coder N-007-02
 
 # 既存チェックリストを使用
 /bdd-coder:bdd-coder T01-02 --checklist .local/deckrd/temp/checklist/deckrd/libs/T-01-02.checklist.md
 ```
 
 ## 実行フェーズ
+
+自然言語の入力は Phase 1 でタスク一覧を表示し、Phase 2〜5 を実行せずに終了する。
+`N-` ID の依存先が未完了で、同じ実行で先に実行する対象にも含まれない場合は、何も実行せず、先に実行する ID を表示する。
+一覧は一時ディレクトリに置くため、削除した場合は依頼を分解し直す。
 
 | Phase | 内容                                                                                                                                                       | 担当エージェント                                  |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -45,6 +51,18 @@ deckrd ワークフローと統合された BDD コーディングスキルで�
 | 4     | グローバル品質ゲート (Lint・型チェック・テスト・CRAP・コードレビュー)                                                                                      | bdd-coder + code-reviewer                         |
 | 5     | 完了確認                                                                                                                                                   | bdd-coder                                         |
 | 6     | セッション終了 (コミットはユーザーが手動実施)                                                                                                              | bdd-coder                                         |
+
+## `N-` ID 検索の制限
+
+`find-n-tasklist.sh` は `<temp_dir>/tasklist/` 配下を、symlink を辿って検索する。
+通常の運用では symlink を作らないが、手動で置いた場合は次の制限がある。
+
+| 状況                                               | 結果                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------- |
+| `tasklist/` 内を指す symlink が `tasklist/` にある | 同じ一覧が 2 件と数えられ、終了コード 3 (複数一致) になる            |
+| `tasklist` 自体が壊れた symlink である             | 終了コード 4 (検索失敗) ではなく 2 (未検出) になり、再分解を案内する |
+
+どちらも、該当の symlink を削除または修復してから、同じ ID を指定し直す。
 
 ## 構成
 
@@ -64,6 +82,7 @@ skills/bdd-coder/skills/bdd-coder/
 │   └── pressure-scenarios.md        # BDD 規律を試すプレッシャーシナリオ
 ├── scripts/
 │   ├── reserve-n-id.sh               # 自然言語タスクの `N-` ID を予約
+│   ├── find-n-tasklist.sh            # `N-` ID を持つタスクリストを検索
 │   └── libs/                         # 共通 Shell ライブラリ
 └── references/
     ├── workflow.md                   # Phase の遷移と Phase 0 / 2 / 6
@@ -92,7 +111,7 @@ skills/bdd-coder/skills/bdd-coder/
 
 - `implementer.md` — Red-Green-Refactor 実装エージェント
 - `id-manager.md` — Task ID を解決し、`N-` ID を採番し、不足を `tasks.md` に追加する (Task ID 入力時) エージェント
-- `tasklist-builder.md` — 自然言語・Target ID をタスクリストに分解するエージェント
+- `tasklist-builder.md` — 自然言語の依頼を Scenario に分解し、タスクリストを作るエージェント
 - `checklist-builder.md` — BDD チェックリスト生成エージェント
 - `explorer.md` — 開発環境検出エージェント
 - `code-reviewer.md` — CC/CRAP 算出・codex CLI コードレビューエージェント

@@ -89,18 +89,24 @@ With `queue` not set and `checklist` `null`, run the recorded item even when it 
 had already chosen it. Treat it as a requested ID: tell the user, and let Phase 1b reopen it after the build.
 
 When `tasklist` is set, read its frontmatter before you continue, also when the recorded checklist is used.
+With `source: natural-language`, as for an `N-` ID run, spawn neither id-manager nor tasklist-builder,
+also in a multi-task run. There is no `tasks.md`, so Phase 5 does not write back to one and `add-gaps` does not run.
+The one exception is a list in the old format: first
+[migrate it](phases/tasklist-checklist.md#migrating-an-old-natural-language-list), which spawns both.
 With `source: tasks`, the resumed run is a Task ID input, and its `tasks_md` is the `tasks_md` of the frontmatter.
 Tell the user both values. So Phase 5 writes back to that `tasks.md`, and Phase 1b runs `add-gaps` on it
 for every checklist it builds, including those of later items in a resumed multi-task run.
 Using a recorded checklist as `--checklist` skips only its build, not the write-back.
 
-A Target ID or `--tasklist` also restores the selected item. After Phase 1a (or after reading `--tasklist`),
-select the recorded item without asking, and tell the user, if all of these hold:
+A Target ID (`T01` or `N-007`) or `--tasklist` also restores the selected item. After Phase 1a (or after reading
+the task list of `--tasklist` or `N-007`), select the recorded item without asking, and tell the user,
+if all of these hold:
 
 - `bdd_coder.tasklist` equals TASKLIST PATH
 - `status` is `in-progress`
 - the recorded `item` is still `pending` in the task list
 - `--item` is not given, or names the recorded `item` (an explicit `--item` always wins)
+- for `N-007`, the recorded `item` is a Scenario of that Target (a list can hold several Targets)
 
 Run Phase 1b for the restored item even when the recorded checklist exists: it rebuilds the checklist,
 with every Case unchecked, and discards its progress (see [checklist-path.md](checklist-path.md#rebuild-and-resume)).

@@ -10,7 +10,11 @@ description: bdd-coder の Phase ごとの実行内容、遷移条件、参照�
 ## Usage
 
 ```bash
-/bdd-coder:bdd-coder "implement config file parser"  # 自然言語
+/bdd-coder:bdd-coder "implement config file parser"  # 自然言語: N- ID のタスク一覧を表示して停止
+/bdd-coder:bdd-coder N-007-02                        # 一覧の Scenario を実装
+/bdd-coder:bdd-coder N-007-01..03                    # 範囲指定
+/bdd-coder:bdd-coder 'N-007-*'                       # Target 配下の pending をすべて
+/bdd-coder:bdd-coder N-007                           # Target の pending から 1 件選ぶ
 /bdd-coder:bdd-coder T01                             # Target ID: Scenario ごとの項目から 1 件選ぶ
 /bdd-coder:bdd-coder T01-02                          # Scenario ID
 /bdd-coder:bdd-coder T01-02-03                       # Case ID: その Case だけ
@@ -33,7 +37,7 @@ description: bdd-coder の Phase ごとの実行内容、遷移条件、参照�
 | 5     | 完了判定と書き戻し           | レポート出力              | 複数タスク実行で次の項目がある → 1b                                            | [write-back.md](phases/write-back.md)                 |
 | 6     | セッション終了               | —                         | —                                                                              | 下の Phase 6                                          |
 
-- 範囲指定と `T01-*`: [multi-task-run.md](phases/multi-task-run.md)
+- 範囲指定と `T01-*` / `N-007-*`: [multi-task-run.md](phases/multi-task-run.md)
 - session.json の保存と `--resume`: [session-resume.md](session-resume.md)
 
 よくある停止:
@@ -57,7 +61,8 @@ description: bdd-coder の Phase ごとの実行内容、遷移条件、参照�
 
 ## Phase 1: Role の順序
 
-自然言語と Task ID の入力は、orchestrator が id-manager、tasklist-builder、checklist-builder の順に起動する。
+Task ID の入力は、orchestrator が id-manager、tasklist-builder、checklist-builder の順に起動する。
+自然言語の入力は、tasklist-builder (`decompose`)、id-manager、tasklist-builder の順に起動し、タスク一覧を表示して停止する。
 
 id-manager の operation は 3 つある。
 
@@ -67,6 +72,7 @@ id-manager の operation は 3 つある。
 | `assign`   | Phase 1a: 自然言語の入力、tasklist-builder の前  | `DETAIL` を報告して Phase 6                                          |
 | `add-gaps` | Phase 1b: Task ID の checklist に `GAPS:` がある | `DETAIL` を報告して続行。`tasks.md` を復元できなかった場合は Phase 6 |
 
+tasklist-builder の `STATUS: questions` は、利用者に質問して `decompose` を再実行する。
 曖昧な指示の `BLOCKED` は、利用者に質問して checklist-builder を再実行する。
 
 id-manager、tasklist-builder、checklist-builder のすべてを飛ばす入力は、次の 2 つだけ。

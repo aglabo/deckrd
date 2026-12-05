@@ -2,7 +2,8 @@
 name: bdd-coder
 description: >
   Implements code with strict BDD (Red-Green-Refactor).
-  - Use for any coding instruction: natural language, Task ID (T01-02), or a task list
+  - Use for any coding instruction: natural language, Task ID (T01-02, N-007-02), or a task list
+  - Natural language only prints a task list with N- IDs and stops; run an ID to implement it
   - One task per delegation; a range (T01-01..03) or all Scenarios of a Target (T01-*) runs its tasks one by one
   - Never commits or pushes
 license: MIT
@@ -33,9 +34,9 @@ No announcement = violation. Restart with announcement.
 Before Phase 0, ask all questions in one message if any of these are unclear:
 task scope or acceptance criteria, specs, implementation approach, or dependencies.
 
-A natural-language instruction is yours to handle: interpret it, ask the user about anything unclear,
-and split it into Targets and their Scenarios
-([format](references/phases/tasklist-checklist.md#natural-language-input)). No Role does this for you.
+A natural-language instruction is broken down into a task list, and the run stops there.
+tasklist-builder splits it and returns any questions, which you ask the user
+([flow](references/phases/tasklist-checklist.md#natural-language-input)).
 
 Once Phase 1 starts, stop asking scope questions.
 The exception is a checklist-builder `BLOCKED` for an ambiguous instruction ([Phase 1b](references/phases/tasklist-checklist.md#blocked)).
@@ -44,6 +45,7 @@ Choosing which task-list item to run is not a scope question and is asked in Pha
 ## Execution Flow
 
 Phases run in this order. No skipping.
+The one exception: a natural-language input skips Phases 2 to 5 after its task list is printed.
 Read [workflow.md](references/workflow.md) first, then **Read a phase's file before you enter it**.
 Do not run a phase from memory.
 
@@ -57,17 +59,25 @@ Do not run a phase from memory.
 | 5     | Done Check + Write-back            | (this skill)                                      | [write-back.md](references/phases/write-back.md)                 |
 | 6     | Session End                        | (this skill)                                      | [workflow.md](references/workflow.md)                            |
 
-A natural-language input or a Task ID input passes through these in order:
+A Task ID input passes through these in order:
 
 ```text
 bdd-coder (orchestrator) -> id-manager -> tasklist-builder -> checklist-builder -> bdd-coder agent
 ```
 
+A natural-language input passes through these, and stops:
+
+```text
+bdd-coder (orchestrator) -> tasklist-builder (decompose) -> id-manager -> tasklist-builder -> print and stop
+```
+
 Only two inputs skip all of id-manager, tasklist-builder, and checklist-builder:
 `--checklist <path>`, and `--resume` with a recorded checklist.
+An `N-` ID skips id-manager and tasklist-builder: its task list already exists
+([`N-` ID input](references/phases/tasklist-checklist.md#n--id-input)).
 Other routes are in [Input routing](references/phases/tasklist-checklist.md#input-routing).
 
-- Range (`T01-01..03`) or `T01-*`: [multi-task-run.md](references/phases/multi-task-run.md)
+- Range (`T01-01..03`, `N-007-01..03`) or all (`T01-*`, `N-007-*`): [multi-task-run.md](references/phases/multi-task-run.md)
 - Writing the session entry, or `--resume`: [session-resume.md](references/session-resume.md).
   Do not write `session.json` from memory.
 - Checklist path, `<scope>`, and what a rebuild discards: [checklist-path.md](references/checklist-path.md)
@@ -106,6 +116,7 @@ On every "Spawn", also pass three absolute paths. The Role resolves every path f
 - `local_dir`: the value of `DECKRD_LOCAL_DATA` (`.local/deckrd` under the project root).
 - `temp_dir`: the value of the environment variable `DECKRD_LOCAL_TEMP`, as an absolute path.
   When it is not set, it is `<local_dir>/temp`. A relative value starts at the project root.
+  Projects must not share one: an `N-` ID is unique only within one project.
 
 Check the environment variable before the first delegation.
 Every `<temp_dir>` in a reference file means this value.

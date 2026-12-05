@@ -70,7 +70,8 @@ Every other key is kept.
 
 ### `bdd_coder` (written by bdd-coder)
 
-The bdd-coder skill adds this entry when it builds a task list or a checklist.
+The bdd-coder skill adds this entry when it selects an item to run, or builds a checklist.
+A natural-language input, which only prints its task list, writes no entry.
 `/bdd-coder:bdd-coder --resume` reads it to restore an interrupted session.
 deckrd commands do not read or write it. They must keep it when they rewrite `session.json`.
 
