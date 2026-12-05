@@ -51,7 +51,8 @@ Progress:
    New block only if Given/When differs, intent changes, or naming breaks.
 5. Language-agnostic: Phase 1 auto-detects framework, language, toolchain. No manual configuration.
 6. No commit: never run `git add` or `git commit`.
-7. Test hierarchy: `describe(Target) > describe(Given) > describe(When) > describe(Then: [TaskID]) > it(assertion)`
+7. Test hierarchy, from the outside in:
+   `describe(Target) > describe(Given) > describe(When) > describe(Then: [TaskID]) > it(assertion)`.
 
 ## Test Hierarchy Routing
 
@@ -73,7 +74,7 @@ The test ID check reads these titles.
 - Table-driven case: end the written ID with `-` and the branch variable (`T-CFG-GI-03-%s`).
 - Always bracket the task ID. A bare `T-01-02` is read as a group ID.
 - `scope`: `test_scope` from the module's `module.md`; otherwise follow the existing tests.
-- `target`: reuse the abbreviation already used for it; otherwise pick an unused one
+- `target`: reuse the abbreviation already used for it. Otherwise pick an unused one
   and add it to the module's abbreviation table when that file exists.
 - `go`: every `t.Run(` line needs an ID, so write Given/When/Then in the case title.
 
