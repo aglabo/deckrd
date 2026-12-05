@@ -18,7 +18,7 @@ Each task is one unit test case (`it()` block) in BDD.
 ## Preconditions
 
 - Session exists with an active module
-- `spec` is completed for the active module
+- `impl` is completed for the active module
 - `specifications/specifications*.md` matches at least one file
 
 ## Regeneration (`--force`)

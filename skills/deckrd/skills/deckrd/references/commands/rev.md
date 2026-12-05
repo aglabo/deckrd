@@ -426,11 +426,10 @@ After Phase 3 approval, update `<local_dir>/session.json`:
 [/deckrd rev --to req]   → requirements.md
 ```
 
-Once `impl` exists, `tasks` can run. Its gate needs only `impl`.
 After the whole chain, these work as usual: `review` / `dr` / `spec --phase` / `tasks`.
 
 ## Next Step
 
-After `--to impl`: Run `rev --to spec`, or `tasks`.
+After `--to impl`: Run `rev --to spec`.
 After `--to spec`: Run `rev --to req`.
-After `--to req`: Run `review`, or `tasks` and `/bdd-coder:bdd-coder` to implement.
+After `--to req`: Run `review`.
