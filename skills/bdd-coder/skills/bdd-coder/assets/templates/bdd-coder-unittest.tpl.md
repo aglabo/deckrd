@@ -2,7 +2,7 @@
 name: BDD Coder test case template
 description: >
   Reference template for bdd-coder test implementation.
-  Covers append-first principle, 4-level test hierarchy, and RED-GREEN-REFACTOR patterns.
+  Covers append-first principle, test hierarchy with test IDs, and RED-GREEN-REFACTOR patterns.
 meta:
   author: atsushifx <https://github.com/atsuishifx>
   license: MIT
@@ -62,32 +62,34 @@ Identify assertions in these categories:
 ## Test Structure Example (TypeScript/Vitest)
 
 ```typescript
-describe('Given: runtime parameter provided', () => {
-  describe('When: checking normal values', () => {
-    describe('Then: Task T01-02 - Detect platform from runtime', () => {
-      // Append-first pattern: it.each for grouped assertions
-      it.each<[string, PlatformType]>([
-        ['windows', 'windows'], // Normal case 1
-        ['macos', 'darwin'], // Normal case 2
-        ['linux', 'linux'], // Normal case 3
-      ])('Should: return %s for %s runtime', (input, expected) => {
-        const result = getRawOSPlatform(input as AGRuntimeType);
-        expect(result).toBe(expected);
+describe('T-PF-OS: getRawOSPlatform', () => {
+  describe('Given: runtime parameter provided', () => {
+    describe('When: checking normal values', () => {
+      describe('Then: [T-01-02] - Detect platform from runtime', () => {
+        // Append-first pattern: it.each for grouped assertions
+        it.each<[string, string, PlatformType]>([
+          ['01', 'windows', 'windows'],
+          ['02', 'macos', 'darwin'],
+          ['03', 'linux', 'linux'],
+        ])('[Normal] T-PF-OS-01-%s: returns the platform for %s', (_branch, input, expected) => {
+          const result = getRawOSPlatform(input as AGRuntimeType);
+          expect(result).toBe(expected);
+        });
       });
     });
-  });
 
-  describe('When: checking invalid values', () => {
-    describe('Then: Task T01-02 - Detect platform from runtime', () => {
-      // Separate Then block for different When context
-      it.each<[unknown]>([
-        [null], // Invalid case 1
-        [undefined], // Invalid case 2
-        [123], // Invalid case 3
-        ['invalid'], // Invalid case 4
-      ])('Should: return undefined for invalid input %s', (input) => {
-        const result = getRawOSPlatform(input as unknown as AGRuntimeType);
-        expect(result).toBeUndefined();
+    describe('When: checking invalid values', () => {
+      describe('Then: [T-01-02] - Detect platform from runtime', () => {
+        // Separate Then block for different When context
+        it.each<[string, unknown]>([
+          ['01', null],
+          ['02', undefined],
+          ['03', 123],
+          ['04', 'invalid'],
+        ])('[Error] T-PF-OS-02-%s: returns undefined for %s', (_branch, input) => {
+          const result = getRawOSPlatform(input as unknown as AGRuntimeType);
+          expect(result).toBeUndefined();
+        });
       });
     });
   });
