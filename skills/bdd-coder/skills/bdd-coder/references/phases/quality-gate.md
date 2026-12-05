@@ -8,13 +8,31 @@ Run each command now and read its full output; remembered or summarized results 
 | Lint       | 0 errors                                             |
 | Type check | 0 errors                                             |
 | Tests      | ALL PASS (with coverage)                             |
+| Test IDs   | `check-test-ids.sh` exits 0                          |
+| Abbrs      | `check-test-abbrs.sh` exits 0                        |
 | Review     | code-reviewer returns `PASS` or `PASS_WITH_WARNINGS` |
 
 On failure, analyze, fix, and re-run. After 3 failures, ask the user instead of continuing.
 
+## Test ID and abbreviation checks
+
+```bash
+bash "<skill_dir>/scripts/check-test-ids.sh" --lang <lang>[,<lang>...]
+bash "<skill_dir>/scripts/check-test-abbrs.sh"
+```
+
+- Both scan the whole repository. See [test-id-check.md](../test-id-check.md)
+  and [test-abbr-check.md](../test-abbr-check.md).
+- Violations in existing tests also fail the gate. Fix the test titles in this run, then re-run.
+  Change only IDs and titles, not test behavior. Run the tests again afterward.
+  List the fixed files in the Phase 5 report.
+- Skip the ID check when no test language is `sh`, `ts`, `js`, `dart`, or `go`.
+- Skip the abbreviation check when no `module.md` declares an abbreviation.
+- Report every skipped check with its reason. Never report a skipped check as passed.
+
 ## Code review
 
-After the first three gates pass, spawn **code-reviewer** **ONCE** ([Role](../roles/code-reviewer.md)).
+After every gate above Review passes, spawn **code-reviewer** **ONCE** ([Role](../roles/code-reviewer.md)).
 It is one aggregate review over every file changed in Phase 3, not one per task.
 In a [multi-task run](multi-task-run.md), run Phase 4 once per item, over that item's files.
 
