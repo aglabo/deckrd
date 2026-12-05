@@ -459,6 +459,28 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
     End
   End
 
+  Describe "Given: a subprocess run with no arguments"
+    Describe "When: error case"
+      It "Then: [Error] T-SUB-MAINF-53: no doc type -> exit 1, required message on stderr and usage on stdout"
+        When run _run_main_capturing_ai_input </dev/null
+        The status should equal 1
+        The stderr should equal 'Error: prompt or @keyword is required'
+        The output should include 'Usage:'
+      End
+    End
+  End
+
+  Describe "Given: a subprocess run with a doc type without @"
+    Describe "When: error case"
+      It "Then: [Error] T-SUB-MAINF-54: requirements -> exit 1, no prompt file on stderr and the AI is not run"
+        When run _run_main_capturing_ai_input requirements </dev/null
+        The status should equal 1
+        The stderr should equal 'Error: No prompt file resolved. Use @<type> to specify document type.'
+        The path "$(_capture_file_path)" should not be exist
+      End
+    End
+  End
+
   Describe "Given: a subprocess run with an @-prefixed doc type"
     Describe "When: normal case (alias / long name)"
       It "Then: [Normal] T-SUB-MAINF-05: @impl -> resolves implementation.prompt.md and exits 0"
