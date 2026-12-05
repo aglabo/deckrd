@@ -29,9 +29,9 @@ description: Reference table of all deckrd commands
 
 ## Alternative Paths
 
-| Command                                         | Description                                 |
-| ----------------------------------------------- | ------------------------------------------- |
-| `rev [--to req\|spec\|impl] [--path <path>]...` | Reverse-engineer code into deckrd documents |
+| Command                                              | Description                                 |
+| ---------------------------------------------------- | ------------------------------------------- |
+| `rev --to tasks\|impl\|spec\|req [--path <path>]...` | Reverse-engineer code into deckrd documents |
 
 ## Utility
 
