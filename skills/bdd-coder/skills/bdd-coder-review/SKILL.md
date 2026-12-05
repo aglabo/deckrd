@@ -11,38 +11,32 @@ metadata:
 argument-hint: "[task_id] [--branch [<base>] | <paths...>] [--coverage-cmd <cmd>]"
 ---
 
-<!-- textlint-disable
-  ja-technical-writing/sentence-length -->
-
 # /bdd-coder:bdd-coder-review — Code Review via code-reviewer
 
 ## Overview
 
-Spawn the **code-reviewer** agent against already-written code.
+Spawn **code-reviewer** against already-written code.
+It computes CC / CRAP scores per function.
+It gets a codex second opinion on correctness, test quality, and design.
 
-The agent computes CC / CRAP scores per function and gets a codex second opinion
-on correctness, test quality, and design.
-Use it when the user says any of:
+Use it when the user wants a review after `/bdd-coder:bdd-coder` finished.
+Also use it when the user says any of:
 
 - "review the code"
 - "コードレビューして"
 - "review what bdd-coder implemented"
 - "check CRAP scores"
 
-Also use it when the user wants a review after `/bdd-coder:bdd-coder` finished.
-This skill is read-only: it never edits code and never commits.
+Rules:
 
-This skill is a thin dispatcher: it resolves the five inputs code-reviewer requires,
-spawns the agent, and presents the returned report. It MUST NOT compute CRAP itself,
-redefine review criteria, or fix any finding.
+- Read-only: never edit code, never commit.
+- Thin dispatcher. Resolve the five inputs code-reviewer requires.
+  Spawn it and present the returned report.
+- MUST NOT compute CRAP itself, redefine review criteria, or fix any finding.
+- Scope is **aggregate**: review the whole resolved diff in one invocation. No per-task loop.
+- Phase 4 of `/bdd-coder:bdd-coder` already runs this review. Manual invocation is unnecessary there.
 
-Review criteria, CRAP formula, thresholds, and the report format live in the Role:
-[roles/code-reviewer.md](../bdd-coder/references/roles/code-reviewer.md).
-
-Scope is **aggregate**: the whole resolved diff is reviewed in a single invocation.
-This skill does not loop per task.
-
-Inside `/bdd-coder:bdd-coder`, Phase 4 already runs this review; invoking it manually is unnecessary there.
+Criteria, CRAP formula, thresholds, report format: [roles/code-reviewer.md](../bdd-coder/references/roles/code-reviewer.md).
 
 ## Usage
 
@@ -52,21 +46,20 @@ Inside `/bdd-coder:bdd-coder`, Phase 4 already runs this review; invoking it man
 
 ### Arguments
 
-| Argument         | Required | Description                                                                          |
-| ---------------- | -------- | ------------------------------------------------------------------------------------ |
-| `task_id`        | No       | Task ID for the report header (e.g. `T-01-02-01`). Resolved automatically if omitted |
-| `--branch`       | No       | Review the whole branch (`<base>...HEAD`). Takes an optional base branch name        |
-| `<paths...>`     | No       | Explicit file paths to review. Overrides git-diff resolution                         |
-| `--coverage-cmd` | No       | Coverage command to use when ENV PROFILE has none                                    |
+| Argument         | Required | Description                                                                 |
+| ---------------- | -------- | --------------------------------------------------------------------------- |
+| `task_id`        | No       | Task ID for the report header (e.g. `T-01-02-01`). Auto-resolved if omitted |
+| `--branch`       | No       | Review the whole branch (`<base>...HEAD`). Optional base branch name        |
+| `<paths...>`     | No       | Explicit files to review. Overrides git-diff resolution                     |
+| `--coverage-cmd` | No       | Coverage command when ENV PROFILE has none                                  |
 
 ## Execution Steps
 
-`local_dir` is the value of `DECKRD_LOCAL_DATA` (`.local/deckrd` by default), as an absolute path.
-Every `<local_dir>` below means this value.
+Both directories are absolute paths:
 
-`temp_dir` is the value of the environment variable `DECKRD_LOCAL_TEMP`, as an absolute path.
-When it is not set, it is `<local_dir>/temp`. A relative value starts at the project root.
-Check the environment variable first. Every `<temp_dir>` below means this value.
+- `local_dir`: the value of `DECKRD_LOCAL_DATA` (`.local/deckrd` by default). `<local_dir>` means this value.
+- `temp_dir`: the environment variable `DECKRD_LOCAL_TEMP` (check it first). If unset, `<local_dir>/temp`.
+  A relative value starts at the project root. `<temp_dir>` means this value.
 
 ### Step 1: Resolve review targets
 
@@ -76,25 +69,14 @@ Check the environment variable first. Every `<temp_dir>` below means this value.
 | `--branch`           | `git diff <base>...HEAD --name-only`, where `<base>` is resolved below                                              |
 | Default              | `git diff --name-only`, `git diff --name-only --cached`, and `git ls-files --others --exclude-standard`, all merged |
 
-The default merges three sources so nothing is silently under-reviewed:
-
-| Source                                     | Covers                                             |
-| ------------------------------------------ | -------------------------------------------------- |
-| `git diff --name-only`                     | Unstaged edits                                     |
-| `git diff --name-only --cached`            | Staged edits (a partially staged tree needs both)  |
-| `git ls-files --others --exclude-standard` | New, not-yet-added files, ignoring gitignored ones |
-
-The third source matters most: right after `/bdd-coder:bdd-coder`, a brand-new
-implementation or test file is untracked, and the first two commands do not list it.
-
-Deduplicate the merged list. **Keep deleted paths.** A deletion is a substantive change —
-removed validation or removed test coverage — and code-reviewer inspects its patch with
-`git diff -- <path>` instead of reading the file. Never filter a path just because it is
-gone from disk.
+- The default covers unstaged edits, staged edits, and new untracked files (not gitignored). Use all three.
+- Deduplicate the merged list.
+- **Keep deleted paths.** Never filter a path because it is gone from disk.
+  code-reviewer inspects its patch with `git diff -- <path>`.
 
 #### Resolving `<base>` for `--branch`
 
-Do not hard-code `main`. Resolve in this order and stop at the first hit:
+Never hard-code `main`. Resolve in this order and stop at the first hit:
 
 | Order | Source                                                                                  |
 | ----- | --------------------------------------------------------------------------------------- |
@@ -103,17 +85,15 @@ Do not hard-code `main`. Resolve in this order and stop at the first hit:
 | 3     | `git config --get init.defaultBranch`                                                   |
 | 4     | The first of `main`, `master`, `develop` that `git rev-parse --verify` resolves         |
 
-`origin/HEAD` is unset in many repositories, so steps 3 and 4 are the normal path, not a
-rare fallback. If no candidate resolves, report the failure and ask the user for the base
-branch — never guess.
+If no candidate resolves, report the failure and ask the user for the base branch. Never guess.
 
-If the resolved list is empty: report `No changes to review` with the resolution method used, and stop.
+If the resolved list is empty, stop.
+Report `No changes to review` with the resolution method used.
 
 ### Step 2: Split into `changed_files` and `test_files`
 
 If `<temp_dir>/deckrd-work/env-profile.md` exists, follow its test-file convention.
-
-If it does not, fall back to the common conventions below and **state in the report which rule was used**:
+Otherwise use the table below and **state in the report which rule was used**:
 
 | Language   | Test file pattern                      |
 | ---------- | -------------------------------------- |
@@ -124,11 +104,14 @@ If it does not, fall back to the common conventions below and **state in the rep
 
 ### Step 3: Resolve `task_id`
 
-Argument → the task ID in the file name of `bdd_coder.checklist` in `<local_dir>/session.json`
-(`.../T-01-02.checklist.md` → `T-01-02`) → `N/A`, in that order.
-If `bdd_coder` is missing or `checklist` is `null`, use `N/A`.
+Use the first available:
 
-`N/A` is normal, not an error: an aggregate review spanning several tasks has no single task ID.
+1. The argument.
+2. Otherwise, take `bdd_coder.checklist` in `<local_dir>/session.json`.
+   Use the task ID in its file name (`.../T-01-02.checklist.md` → `T-01-02`).
+3. Otherwise `N/A`. This includes a missing `bdd_coder` or a `null` `checklist`.
+
+`N/A` is not an error.
 
 ### Step 4: Resolve `env_profile` and `coverage_cmd`
 
@@ -137,9 +120,10 @@ If `bdd_coder` is missing or `checklist` is `null`, use `N/A`.
 | `env_profile`  | `<temp_dir>/deckrd-work/env-profile.md` if present, else `N/A`      |
 | `coverage_cmd` | `--coverage-cmd` argument → coverage command in ENV PROFILE → `N/A` |
 
-Do NOT spawn explore-agent and do NOT define degraded behaviour here. When coverage is
-unavailable, code-reviewer applies its own fallback: CC-only classification reported as `cov=N/A`
-(never `coverage = 0`). See [roles/code-reviewer.md](../bdd-coder/references/roles/code-reviewer.md) — Phase 1.3.
+Do NOT spawn explore-agent and do NOT define degraded behaviour here.
+Without coverage, code-reviewer applies its own fallback.
+It classifies by CC only and reports `cov=N/A` (never `coverage = 0`).
+See [roles/code-reviewer.md](../bdd-coder/references/roles/code-reviewer.md) — Phase 1.3.
 
 ### Step 5: Spawn code-reviewer
 
@@ -157,7 +141,7 @@ Spawn **code-reviewer** with:
 Role: [roles/code-reviewer.md](../bdd-coder/references/roles/code-reviewer.md)
 
 If you can start a subagent, hand it the Role file and let it run.
-If you cannot, follow the same Role file yourself, step by step.
+Otherwise follow the same Role file yourself, step by step.
 
 ### Step 6: Present the report
 
@@ -182,5 +166,4 @@ Never fix findings automatically, and never run `git add` or `git commit`.
 
 ## Reference
 
-呼び出し例・使いどころ・関連ドキュメントは [usage.md](references/usage.md) にあります。
-どの引数形式で呼ぶか迷ったときに読んでください。
+Unsure which argument form to use? Read [usage.md](references/usage.md) (examples, when to use, related documents).
