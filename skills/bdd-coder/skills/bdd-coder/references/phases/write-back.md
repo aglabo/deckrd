@@ -1,6 +1,3 @@
-<!-- textlint-disable
-  ja-technical-writing/sentence-length -->
-
 # Phase 5: Done Check and Write-back
 
 Start only when every bdd-coder reported `DONE` / `DONE_WITH_CONCERNS` and Phase 4 passed.
@@ -8,9 +5,9 @@ A resumed run that [skipped Phase 3](../session-resume.md#resume) needs only a p
 
 ## Step 1: Completion per Case
 
-The source of truth is the **Phase 3 status report**, not any file's checkbox state:
-nothing completes a Case in `tasks.md` before this phase, and a checklist can lag behind an interrupted run.
-The only earlier change is that [Phase 1b](tasklist-checklist.md#phase-1b-checklist-build) unchecks the Cases of a task
+The source of truth is the **Phase 3 status report**, not any file's checkbox state.
+Nothing completes a Case in `tasks.md` before this phase.
+The only earlier change: [Phase 1b](tasklist-checklist.md#phase-1b-checklist-build) unchecks the Cases of a task
 whose checklist it has built.
 
 | Phase 3 status                 | Case result                 |
@@ -20,12 +17,13 @@ whose checklist it has built.
 
 Checklist items (`[T-XX-YY-ZZ-R]`, `-G`, `-F`) may corroborate but MUST NOT override the report.
 
-The one exception is a resumed run that skipped Phase 3. It has no status report, so every Case of the
-recorded checklist is completed: [Resume](../session-resume.md#resume) skips Phase 3 only when that is proven.
+The one exception is a resumed run that skipped Phase 3. It has no status report.
+So every Case of the recorded checklist is completed.
+[Resume](../session-resume.md#resume) skips Phase 3 only when proven.
 
 ## Step 2: Case checkboxes in tasks.md (Task ID input only)
 
-A Task ID input includes `--tasklist` and `--resume` runs of a task list with `source: tasks`
+A Task ID input includes `--tasklist` and `--resume` runs of a `source: tasks` task list
 ([Resume](../session-resume.md#resume)).
 
 In the `tasks_md` of the run (its form is in [Phase 1a](tasklist-checklist.md#phase-1a-tasklist-build)):
@@ -38,8 +36,8 @@ In the `tasks_md` of the run (its form is in [Phase 1a](tasklist-checklist.md#ph
 
 ## Step 3: Task Summary
 
-Recalculate the Status column **only** for the Test Targets implemented in this invocation,
-by counting their `**T-XX-YY-ZZ**` Case lines.
+Recalculate the Status column **only** for the Test Targets implemented in this invocation.
+Do it by counting their `**T-XX-YY-ZZ**` Case lines.
 
 | Checked Cases | Status                                                            |
 | ------------- | ----------------------------------------------------------------- |
@@ -55,15 +53,17 @@ Change nothing else in `tasks.md`.
 
 1. For every completed Case, confirm its `-R` / `-G` / `-F` items are `[x]`. Check any that were left,
    and list them in the Step 5 report.
-2. Check the refactor gates here, not in bdd-coder (a split Target hides parts of a Scenario from each instance):
+2. Check the refactor gates here, not in bdd-coder:
    - `[T-XX-YY-TF]` when every Case of the Scenario has `-R` / `-G` / `-F` checked
    - `[T-XX-CF]` when every Scenario of the Target has `-TF` checked
-   - For a Task ID input, "every Case" and "every Scenario" are those of `tasks.md`, not only those in the checklist:
-     each gate also needs every Case line under its Scenario or Target to be `- [x]` after Step 2.
+   - For a Task ID input, "every Case" and "every Scenario" are those of `tasks.md`.
+     They are not only those in the checklist. Each gate also has a `tasks.md` condition.
+     After Step 2, every Case line under its Scenario or Target must be `- [x]`.
      So a Case ID run leaves `[T-XX-YY-TF]` unchecked until the whole Scenario is complete
    - A gate that does not hold yet stays unchecked; that is not an error
-3. Set the Test Target status: update the per-target status field if the file has one;
-   otherwise add `<!-- status: done -->` or `<!-- status: in-progress -->` below the target heading.
+3. Set the Test Target status.
+   Update the per-target status field if the file has one.
+   Otherwise add `<!-- status: done -->` or `<!-- status: in-progress -->` below the target heading.
 
 ## Step 4b: Task list (only when TASKLIST PATH was used)
 
@@ -81,8 +81,10 @@ If every Case of this invocation is completed, set `status: done` in the
 [session entry](../session-resume.md#session-entry). Otherwise leave `in-progress` and add
 `/bdd-coder:bdd-coder --resume` to the report.
 
-In a [multi-task run](multi-task-run.md), "this invocation" means the current item. While later items remain
-in `queue`, advance `index` and `item` and set `checklist` to `null` instead; set `status: done` only after the last one.
+In a [multi-task run](multi-task-run.md), "this invocation" means the current item. While later items remain in
+`queue`, do this instead.
+Advance `index` and `item`, and set `checklist` to `null`.
+Set `status: done` only after the last.
 
 ## Step 5: Report
 
