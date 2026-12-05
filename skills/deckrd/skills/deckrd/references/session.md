@@ -11,8 +11,7 @@ description: Session file location, schema, and state transition rules
 .local/deckrd/session.json
 ```
 
-> **Note**: The `DECKRD_LOCAL_DATA` environment variable overrides the default location.
-> Default: `<repo-root>/.local/deckrd`
+The `DECKRD_LOCAL_DATA` environment variable overrides it. Default: `<repo-root>/.local/deckrd`
 
 ## Session Schema
 
@@ -55,25 +54,22 @@ description: Session file location, schema, and state transition rules
 
 ### `prog` and `lang`
 
-`prog` holds the programming language that `init` received with `--prog` (alias `--language`).
-bdd-coder reads it to choose its language rules.
-`lang` holds the document language that `init` received with `--lang`.
-`generate-doc.sh` passes it to the AI as `LANG:` unless `--lang` is given on the command.
-When `lang` is absent, `system` is used.
-In every deckrd command and script, `--lang` means the document language only.
+- `prog`: programming language from `init --prog` (alias `--language`). bdd-coder reads it to choose language rules.
+- `lang`: document language from `init --lang`. Absent: `system`.
+  `generate-doc.sh` passes it to the AI as `LANG:` unless the command gives `--lang`.
+- In every deckrd command and script, `--lang` means the document language only.
 
 Older session files stored the programming language in `lang`.
-`init` (when the session already exists) and `update` move such a value to `prog`.
-They do this only when `prog` is absent and `lang` is a supported programming language.
-The supported values are the same as `init --prog` (`bash` included).
+`init` (when the session already exists) and `update` move it to `prog`.
+They do so only when `prog` is absent and `lang` is a language `init --prog` supports (`bash` included).
 Every other key is kept.
 
 ### `bdd_coder` (written by bdd-coder)
 
-The bdd-coder skill adds this entry when it selects an item to run, or builds a checklist.
+bdd-coder adds this entry when it selects an item to run or builds a checklist.
 A natural-language input, which only prints its task list, writes no entry.
 `/bdd-coder:bdd-coder --resume` reads it to restore an interrupted session.
-deckrd commands do not read or write it. They must keep it when they rewrite `session.json`.
+deckrd commands do not read or write it. They MUST keep it when they rewrite `session.json`.
 
 ```json
 {
@@ -111,9 +107,8 @@ Write rules and the resume procedure: bdd-coder `references/session-resume.md`.
                                          (stays in the current step, append-only DRs)
 ```
 
-Note: The `dr` command does NOT advance the step.
-`dr --add` appends Decision Records while remaining in the current step.
-It is allowed in `req`, `spec`, `impl` and `tasks`.
+`dr` does NOT advance the step.
+`dr --add` appends Decision Records while staying in the current step (`req`, `spec`, `impl` or `tasks`).
 
 ## Session Operations
 
@@ -132,83 +127,64 @@ It is allowed in `req`, `spec`, `impl` and `tasks`.
 
 ### After module command
 
+`active` becomes the module, and `modules` gains:
+
 ```json
-{
-  "active": "agt-kind/is-collection",
-  "prog": "typescript",
-  "ai_model": "sonnet",
-  "modules": {
-    "agt-kind/is-collection": {
-      "current_step": "module",
-      "completed": ["module"],
-      "documents": {},
-      "test_scope": "IC"
-    }
-  }
+"agt-kind/is-collection": {
+  "current_step": "module",
+  "completed": ["module"],
+  "documents": {},
+  "test_scope": "IC"
 }
 ```
 
 ### Update Session (after each command)
 
-After `req` command:
+After `req`, that entry has:
 
 ```json
-{
-  "active": "agt-kind/is-collection",
-  "prog": "typescript",
-  "ai_model": "sonnet",
-  "modules": {
-    "agt-kind/is-collection": {
-      "current_step": "req",
-      "completed": ["module", "req"],
-      "documents": {
-        "requirements": "requirements.md"
-      }
-    }
-  }
-}
+"current_step": "req",
+"completed": ["module", "req"],
+"documents": { "requirements": "requirements.md" }
 ```
 
 ### Switch Active Module
-
-To work on a different module:
 
 ```bash
 /deckrd module <other-namespace>/<other-module>
 ```
 
 If the module directory does not exist, `module` creates it and makes it active.
-If the directory already exists, `module` only switches `active` to it:
+If it exists, `module` only switches `active`:
 
 - `active` and `updated_at` are the only fields written
 - the module's `current_step`, `completed`, `documents` and `test_scope` are kept
 - other modules' entries, the module directory and `module.md` are not touched
-- `--test-scope` cannot be given: the scope of an existing module cannot be changed by switching
+- `--test-scope` cannot be given: switching cannot change an existing module's scope
 
 Switching fails with exit 1 if `session.json` does not exist.
-It also fails if `session.json` has no entry for the module.
-An example is a module directory created by hand.
-Register the module with `/deckrd module <namespace>/<module> --force`.
+It also fails without an entry for the module (e.g. a directory created by hand).
+Register it with `/deckrd module <namespace>/<module> --force`.
 
 `module --force` is not a way to switch.
-It re-initializes the module's session entry, so the recorded progress is lost:
+It re-initializes the module's session entry, so recorded progress is lost:
 
 - `current_step` becomes `"module"`
 - `completed` becomes `["module"]`
 - `documents` becomes `{}`
 
-The existing files and `module.md` are kept.
+Existing files and `module.md` are kept.
 
 ## Document Path Resolution
 
-For the active module, documents are located at:
+Active module documents:
 
 ```bash
 <docs_dir>/<namespace>/<module>/<document-type>/<filename>
 ```
 
-`DECKRD_DOCS_DIR` is exported by `bootstrap.lib.sh`.
-[Document Root](../SKILL.md#document-root-docs_dir) says how to get `<docs_dir>`.
+`bootstrap.lib.sh` exports `DECKRD_DOCS_DIR`.
+For `<docs_dir>`, see [Document Root](../SKILL.md#document-root-docs_dir).
 
 Default (`DECKRD_DOCS_DIR` = `<repo-root>/docs/.deckrd`):
 
