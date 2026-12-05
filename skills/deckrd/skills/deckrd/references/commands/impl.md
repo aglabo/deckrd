@@ -16,7 +16,7 @@ Use an interactive wall-hitting workflow.
 /deckrd impl [<spec-path>]
 ```
 
-`<spec-path>` is optional; default `@specifications/specifications.md`.
+`<spec-path>` is optional; default `@specifications/specifications*.md`.
 
 ## Preconditions
 
@@ -276,7 +276,7 @@ PRIOR ART:                 <Phase B>
 CONFIRMED IMPLEMENTATION:  <Phase D>
 PHASE PLAN:                <Phase E>
 COMMIT PLAN:               <Phase F>
-SPECIFICATIONS:            @specifications/specifications.md
+SPECIFICATIONS:            @specifications/specifications*.md
 ```
 
 In the generated file, `based-on` MUST read `specifications.md v<SPEC VERSION>`.
@@ -286,7 +286,8 @@ Execute:
 
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation \
-  @specifications/specifications.md \
+  "@specifications/specifications*.md" \
+  "<accumulated context: every other field of the block above>" \
   --lang <DOC_LANG> \
   --output "implementation/implementation.md"
 # When split: use implementation-1.md, implementation-2.md, ...
@@ -372,11 +373,12 @@ deckrd/assets/
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation @specifications/specifications.md --lang <DOC_LANG> --output "implementation/implementation.md"
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation "@specifications/specifications*.md" --lang <DOC_LANG> --output "implementation/implementation.md"
 ```
 
 > **Note**: `@` resolves to the active module's document path:
-> `<docs_dir>/<namespace>/<module>/specifications/specifications.md`
+> `<docs_dir>/<namespace>/<module>/specifications/specifications*.md`
+> The glob covers both a single file and split files.
 
 ## Session Update
 
