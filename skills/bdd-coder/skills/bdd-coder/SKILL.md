@@ -44,8 +44,11 @@ Choosing which task-list item to run is not a scope question and is asked in Pha
 
 ## Execution Flow
 
-Phases run in this order. No skipping.
-The one exception: a natural-language input skips Phases 2 to 5 after its task list is printed.
+Phases run in this order. No skipping. There are two exceptions:
+
+- A natural-language input skips Phases 2 to 5 after its task list is printed.
+- A `--resume` run whose Phase 3 is already finished skips Phase 3 ([Resume](references/session-resume.md#resume)).
+
 Read [workflow.md](references/workflow.md) first, then **Read a phase's file before you enter it**.
 Do not run a phase from memory.
 
