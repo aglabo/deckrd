@@ -164,7 +164,8 @@ bdd-coder (orchestrator) -> tasklist-builder (decompose) -> id-manager -> taskli
 ```
 
 An `N-` ID reads that list, so it starts at checklist-builder.
-It runs nothing while a dependency of a selected Scenario is not done.
+It runs nothing when a dependency of a selected Scenario is not done,
+unless that dependency is selected and runs earlier in the same run.
 
 A Task ID input passes through these in order:
 

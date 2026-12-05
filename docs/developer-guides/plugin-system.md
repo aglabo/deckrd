@@ -291,6 +291,9 @@ Take care when you override `DECKRD_LOCAL_TEMP`:
 
 - If the directory is deleted, `--resume` cannot continue.
 - Another directory inside the project needs its own ignore setting.
+- Do not share it between projects.
+  An `N-` ID is unique only within one `local_dir`.
+  A shared directory can give another project's task list.
 
 #### Orchestrator (`SKILL.md` and command references)
 
