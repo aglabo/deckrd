@@ -116,17 +116,17 @@ Either revise the affected DRs and requirements in the same change, or stop the 
 
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @universal-dictionary \
-  @requirements/requirements.md \
+  "@requirements/requirements.md" \
+  "@universal-dictionary.md" \
+  "@decision-records.md" \
+  "<DICTIONARY TERMS, CONFIRMED DESIGN, EXTERNAL DESIGN NOTES, API / FUNCTION DECISIONS>" \
   --lang <DOC_LANG> \
   --output "universal-dictionary.md"
 ```
 
-Pass as context:
-
-- DICTIONARY TERMS / the existing dictionary (EXISTING DICTIONARY)
-- CONFIRMED DESIGN / EXTERNAL DESIGN NOTES
-- API DECISIONS / FUNCTION DECISIONS
-- `decision-records.md`
+Each context is its own argument.
+`@universal-dictionary.md` is the existing dictionary (EXISTING DICTIONARY).
+Drop it, or `@decision-records.md`, only when that file does not exist.
 
 `generate-doc.sh` overwrites the output. Existing UD content must be carried over from the passed existing dictionary.
 This covers headings, definitions, and deprecation records.

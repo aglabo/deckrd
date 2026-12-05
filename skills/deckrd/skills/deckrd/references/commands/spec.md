@@ -142,13 +142,27 @@ deckrd/assets/
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications @requirements/requirements.md --lang <DOC_LANG> --output "specifications/specifications.md"
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @universal-dictionary @requirements/requirements.md --lang <DOC_LANG> --output "universal-dictionary.md"
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications \
+  "@requirements/requirements.md" \
+  "@universal-dictionary.md" \
+  --lang <DOC_LANG> \
+  --output "specifications/specifications.md"
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @universal-dictionary \
+  "@requirements/requirements.md" \
+  "@universal-dictionary.md" \
+  "@decision-records.md" \
+  --lang <DOC_LANG> \
+  --output "universal-dictionary.md"
 ```
 
 > **Note**:
 > `@` resolves to the active module's document path:
 > `<docs_dir>/<namespace>/<module>/requirements/requirements.md`
+
+Drop `@universal-dictionary.md` or `@decision-records.md` only when that file does not exist.
+A missing file stops the script.
+The dictionary output is overwritten, so always pass the existing one.
+The phases add more context: [Generate](spec-phases/10-generate.md), [Dictionary](spec-phases/09-dictionary.md).
 
 ## Session Update
 

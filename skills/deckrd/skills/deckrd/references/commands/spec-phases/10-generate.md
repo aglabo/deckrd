@@ -53,12 +53,16 @@ For **each file** in SPLIT PLAN, execute:
 
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications \
-  @requirements/requirements.md \
+  "@requirements/requirements.md" \
+  "@universal-dictionary.md" \
+  "<accumulated context: every other field of the block above>" \
   --lang <DOC_LANG> \
   --output "specifications/<filename>"
 ```
 
 Pass all accumulated context, so the spec reflects the real codebase and confirmed decisions.
+Each context is its own argument.
+Drop `@universal-dictionary.md` when the file does not exist.
 
 ## Output
 
