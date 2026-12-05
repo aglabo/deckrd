@@ -83,7 +83,7 @@ The caller, not this Role, does the following:
    - Confirm claims about code or current behavior by searching and reading the code.
      Use semantic code search if available, else text search.
    - Read every REQ / SPEC passage the draft will refer to. Match targets, scopes, and numbers; ask the user on conflict.
-   - Mark unconfirmable items as unverified, or ask.
+   - Mark items you cannot confirm as unverified, or ask.
 6. Draft the section by following the prompt. If `feedback` is given, apply it to the previous draft.
    - Prompt parameters: `DR_ID`, `PHASE`, `LANG`, `TIMESTAMP` (current local time)
 7. Self-check against guideline section 6. Use the items whose timing is `draft` or `both`.
