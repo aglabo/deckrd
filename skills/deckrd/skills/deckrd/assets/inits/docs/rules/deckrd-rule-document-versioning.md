@@ -1,28 +1,25 @@
 ---
-title: "Deckrd Rule: ドキュメントのバージョニング"
-description: "Deckrd ドキュメントの SemVer 採番規則と Change History の同期"
-version: 1.1.0
+title: "Deckrd Rule: Document Versioning"
+description: "SemVer rules for Deckrd documents and synchronization with Change History"
+version: 1.1.1
 ---
 
-<!-- textlint-disable
-  ja-technical-writing/sentence-length,
-  ja-technical-writing/max-comma,
-  -->
+## Deckrd Rule: Document Versioning
 
-## Deckrd Rule: ドキュメントのバージョニング
+Version Deckrd documents that have a Change History with SemVer.
 
-Change History を持つ Deckrd ドキュメントは SemVer でバージョン管理する。
-
-対象:
+Targets:
 
 - `requirements.md`
 - `specifications.md`
 - `implementation.md`
 - `decision-records.md`
+- `universal-dictionary.md`
 
-## 書式
+## Format
 
-バージョンは `MAJOR.MINOR.PATCH` の 3 部構成でなければならない。
+The version MUST have three parts: `MAJOR.MINOR.PATCH`. The first version is `1.0.0`.
+`version: 1.0` is invalid.
 
 ```yaml
 ---
@@ -30,30 +27,25 @@ version: 1.0.0
 ---
 ```
 
-`version: 1.0` は不正とする。2 部構成のバージョンは frontmatter と Change History テーブルの
-対応を崩すため、3 部構成に修正する。
+## Increment rules
 
-初版は `1.0.0` とする。
+The only criterion is "**does what gets built change?**". Size and count of edits do not matter.
 
-## 増分の規則
+| Part  | Example       | Changes                                                                            |
+| ----- | ------------- | ---------------------------------------------------------------------------------- |
+| MAJOR | 1.4.2 → 2.0.0 | Removing requirements, discarding an adopted policy, redefining scope              |
+| MINOR | 1.4.2 → 1.5.0 | Adding requirements, acceptance criteria, or DRs; decisions settling what to build |
+| PATCH | 1.4.2 → 1.4.3 | Clarification, added rationale, Open Question, typo; no change in substance        |
 
-判断基準は「**作られるものが変わるか**」の一点だけとする。
+A review that only records findings is PATCH. Turning a finding into a decision is MINOR.
 
-| 部    | 例            | 該当する変更                                                  |
-| ----- | ------------- | ------------------------------------------------------------- |
-| MAJOR | 1.4.2 → 2.0.0 | 要件の削除、採用済み方針の破棄、スコープの再定義              |
-| MINOR | 1.4.2 → 1.5.0 | 要件・受け入れ基準・DR の追加、実装対象を確定させる決定       |
-| PATCH | 1.4.2 → 1.4.3 | 明確化、根拠の補足、Open Question、誤字。実質が変わらないもの |
+## Synchronization
 
-指摘を記録しただけのレビューは PATCH。その指摘を決定に落とし込んだ時点で MINOR。
+Frontmatter `version` MUST match the latest Change History row.
+Add one row for each version bump.
 
-## 同期
-
-frontmatter の `version` は、Change History テーブルの最新行と一致しなければならない。
-バージョンを上げるたびに、Change History に必ず 1 行追加する。
-
-コマンドのレビューループ中の再生成では上げない。ユーザーが承認するまでドキュメントは
-`1.0.0` のままとし、承認後の変更からバージョンを上げる。
+Do not bump on regeneration inside a command's review loop.
+The document stays `1.0.0` until the user approves. Bump from changes made after approval.
 
 ```markdown
 | Date       | Version | Description       |
@@ -63,42 +55,41 @@ frontmatter の `version` は、Change History テーブルの最新行と一致
 | 2026-08-12 | 1.1.0   | Add REQ-F-004     |
 ```
 
-### 1 コミット 1 版
+### One version per commit
 
-版は 1 コミットにつき 1 つだけ上げる。コミットしていない版上げがすでにあるときは、新しい行を足さない。
+Bump only once per commit. If an uncommitted bump exists, do not add a row.
 
-1. コミット済みの版（`git show HEAD:<file>` の frontmatter）を基準にする
-2. コミットしていない変更とこれから行う変更のうち、最も大きい増分で、基準から 1 回だけ上げる
-3. コミット済みの最終行より後の行を、1 行にまとめる。Description には両方の変更を書く
+1. Base on the committed version (frontmatter of `git show HEAD:<file>`).
+2. Bump once from the base by the largest increment among uncommitted and upcoming changes.
+3. Merge rows after the last committed row into one. Write both changes in Description.
 
 ```markdown
-<!-- コミット済み: 2.2.0。コミット前に refine を 2 回実行した -->
+<!-- committed: 2.2.0. refine ran twice before committing -->
 
-| 2026-11-09 | 2.2.1 | Refine DR-01..DR-16: clarify wording | ← OK（1 行）
+| 2026-11-09 | 2.2.1 | Refine DR-01..DR-16: clarify wording | ← OK (1 row)
 
-| 2026-11-09 | 2.2.1 | Refine DR-03..DR-16: clarify wording | ← NG（2 行）
+| 2026-11-09 | 2.2.1 | Refine DR-03..DR-16: clarify wording | ← NG (2 rows)
 | 2026-11-09 | 2.2.2 | Refine DR-01..DR-16: clarify wording |
 ```
 
-ファイルがまだコミットされていなければ、`1.0.0` のままとし、初版の行に変更を書き足す。
-git で管理していないファイルは、この節を適用しない。
+If the file is not committed yet, keep `1.0.0` and add the changes to the initial row.
+This section does not apply to files not managed by git.
 
-## ドキュメント間の参照
+## References between documents
 
-下流ドキュメントは、上流のバージョンを frontmatter で参照する。
+A downstream document references the upstream version in frontmatter.
 
 ```yaml
 based-on: requirements.md v1.2.0
 ```
 
-参照するバージョンは 3 部構成であり、かつ上流ドキュメントの Change History に
-実在しなければならない。
+The referenced version MUST have three parts and exist in the upstream Change History.
 
 ## Common Rationalizations
 
-| 言い訳                                   | 反論                                                              |
-| ---------------------------------------- | ----------------------------------------------------------------- |
-| 小さな編集だから PATCH でいい            | 基準は大きさではない。要件を 1 つ追加すれば 1 行でも MINOR である |
-| 編集が多いから MINOR に上げる            | 要件を 1 つも追加しない明確化が 100 個あっても PATCH のままである |
-| バージョンは単なるラベルだ               | 下流ドキュメントがこれを指して固定している。誤ると追跡が壊れる    |
-| 履歴テーブルは後でまとめて辻褄を合わせる | 記録のないバージョン更新は、参照がどの版を指すのか判別不能にする  |
+| Excuse                                     | Rebuttal                                                                                |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| It is a small edit, so PATCH is fine       | Size is not the criterion. Adding one requirement is MINOR even if it is one line       |
+| There are many edits, so I will bump MINOR | A hundred clarifications that add no requirement are still PATCH                        |
+| A version is just a label                  | Downstream documents pin to it. A wrong one breaks traceability                         |
+| I will reconcile the history table later   | An unrecorded version bump makes it impossible to tell which revision a reference means |
