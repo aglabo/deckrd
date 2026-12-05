@@ -55,7 +55,7 @@ This specification cites them by UD-ID and does not redefine them.
 
 ### 2.3 External Design Summary
 
-> **Source**: Derived from the external design dialogue (Phase E) and user-confirmed design direction (Phase D).
+> **Source**: External design dialogue (Phase E) and confirmed design direction (Phase D).
 
 #### Feature Decomposition
 
@@ -92,7 +92,7 @@ This specification cites them by UD-ID and does not redefine them.
 
 ### 2.4 Non-Goals
 
-> **Derivation**: All items below originate from REQUIREMENTS Section "Out of Scope".
+> **Derivation**: All items come from REQUIREMENTS "Out of Scope".
 
 - {{NON_GOAL_1}} ← REQ: Out of Scope #1
 - {{NON_GOAL_2}} ← REQ: Out of Scope #2
@@ -106,8 +106,8 @@ This specification cites them by UD-ID and does not redefine them.
 | ----- | -------- | --------- | -------------- | ------ |
 | DD-01 | ...      | ...       | R-01           | Active |
 
-> **Note**: Decisions listed here derive from REQUIREMENTS Design Decisions.
-> If promoting to formal Decision Record, use `/deckrd dr --add`.
+> **Note**: These derive from REQUIREMENTS Design Decisions.
+> To promote one to a Decision Record, use `/deckrd dr --add`.
 
 **Status Values:**
 
@@ -119,8 +119,8 @@ This specification cites them by UD-ID and does not redefine them.
 
 ### 2.6 Related Decision Records
 
-> **Reference**: This section lists formal DRs that affect this specification.
-> DRs are maintained in `decision-records.md` and are authoritative.
+> **Reference**: Formal DRs affecting this specification.
+> `decision-records.md` is authoritative.
 
 | DR-ID | Title        | Phase | Impact on This Spec    |
 | ----- | ------------ | ----- | ---------------------- |
@@ -131,8 +131,8 @@ This specification cites them by UD-ID and does not redefine them.
 
 ### 2.7 DD to DR Promotion Criteria
 
-> **Purpose**: Guidelines for determining when a DD should be promoted to a formal DR.
-> Promotion is a **human judgment** — these criteria inform, not automate.
+> **Purpose**: When to promote a DD to a formal DR.
+> Promotion is a **human judgment**; these criteria do not automate it.
 
 **Consider promoting a DD when:**
 
@@ -171,8 +171,8 @@ This specification cites them by UD-ID and does not redefine them.
 | {{OUTCOME_2}}   | Guarantee | {{OUTCOME_MEANING_2}}   |
 | {{EXTENSION_1}} | Extension | {{CONSTRAINT_KEPT_NOW}} |
 
-<!-- Extension rows: state the anticipated change and the constraint the current design keeps.
-     Add them only when REQUIREMENTS (Out of Scope / future) or the confirmed design is the source. -->
+<!-- Extension rows: anticipated change + constraint the current design keeps.
+     Add only if sourced from REQUIREMENTS (Out of Scope / future) or the confirmed design. -->
 
 ---
 
