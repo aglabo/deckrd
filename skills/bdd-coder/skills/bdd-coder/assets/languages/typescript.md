@@ -33,12 +33,16 @@ language: typescript
 ### Test Structure
 
 ```typescript
-describe('Given <context>', () => {
-  describe('When <action>', () => {
-    it('Then <expected result>', () => {
-      // Arrange
-      // Act
-      // Assert
+describe('T-<scope>-<target>: <target>', () => {
+  describe('Given: <context>', () => {
+    describe('When: <action>', () => {
+      describe('Then: [<task ID>] - <title>', () => {
+        it('[Normal] T-<scope>-<target>-01: <behavior>', () => {
+          // Arrange
+          // Act
+          // Assert
+        });
+      });
     });
   });
 });

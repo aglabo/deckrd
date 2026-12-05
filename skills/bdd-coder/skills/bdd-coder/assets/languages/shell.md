@@ -36,11 +36,17 @@ aliases:
 ### Test Structure
 
 ```bash
-Describe "Given <context>"
-  It "[Normal] When <action> Then <expected result>"
-    When call function_name arg1 arg2
-    The status should equal 0
-    The output should include "expected"
+Describe "T-<scope>-<target>: <target>"
+  Describe "Given: <context>"
+    Describe "When: <action>"
+      Describe "Then: [<task ID>] - <title>"
+        It "[Normal] T-<scope>-<target>-01: <behavior>"
+          When call function_name arg1 arg2
+          The status should equal 0
+          The output should include "expected"
+        End
+      End
+    End
   End
 End
 ```
