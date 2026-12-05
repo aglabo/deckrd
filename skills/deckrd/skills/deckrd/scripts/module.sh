@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # src: ./skills/deckrd/scripts/module.sh
-# @(#) : deckrd モジュールディレクトリ初期化スクリプト
+# @(#) : deckrd module directory initialization script
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
 #
@@ -455,18 +455,18 @@ create_module_meta() {
 title: ${module}
 test_scope: ${scope}
 owns:
-  - # TODO: このモジュールが所有するソース・テストのルートを書く（glob 可・複数可）
+  - # TODO: list the source/test roots this module owns (globs and multiple entries allowed)
 ---
 
 ## ${module}
 
-（モジュールの概要をここに書く）
+(Describe the module here.)
 
-## テスト対象の略語
+## Test target abbreviations
 
-| 略語 | 対象 |
-| ---- | ---- |
-|      |      |
+| Abbreviation | Target |
+| ------------ | ------ |
+|              |        |
 EOF
 
   echo "Module meta: ${meta_file}"
