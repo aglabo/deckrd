@@ -14,6 +14,7 @@
 # session filles
 *
 !**/README*
+!**/README*
 !.gitignore
 *kv
 *session
@@ -27,6 +28,10 @@
 ## ------------------------------------------------------------ ##
 !/workspaces/
 !/workspaces/**
+
+## Allow all gitignore
+!**/.gitignore
+!**/*ignore
 
 ## -------------------------------------------------------
 ##  Re-exclude: secrets and generated files                      ##
