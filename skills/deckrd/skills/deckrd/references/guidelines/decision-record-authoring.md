@@ -297,7 +297,7 @@ When adding a DR, always update the frontmatter `version` and the Change History
 - A DR MUST NOT contradict the latest content of the requirements / specifications it references.
 - When writing or reviewing, read the referenced passages.
   Confirm targets, scopes, and numbers match.
-- On a contradiction, ask the user which is correct. If the DR was miswritten, fix the wording.
+- On a contradiction, ask the user which is correct. If the DR was written wrongly, fix the wording.
   If the decision differs from the spec, supersede with a new DR or fix the spec.
 
 #### E-6 SHOULD: Keep `based-on` at the latest upstream version
@@ -477,11 +477,11 @@ MUST NOT invent evidence, reasons, or scope without the user's answer (section 5
 
 ### 7.3 Classify findings
 
-| Class       | Meaning                                                                                                                                            | Handling                                                                                             |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `rewrite`   | Fixable within 7.2                                                                                                                                 | Rewrite                                                                                              |
-| `ask`       | Fix needs information not in the DR (missing D-3, D-7, C-2, G-2, and others), or the DR conflicts with a reference and cannot settle it (E-5, C-4) | Ask the user. If the DR was miswritten, fix within 7.2. If the decision differs, move to `supersede` |
-| `supersede` | Fixing would change a 7.1 item (such as D-4 implementation detail inside a decision)                                                               | Do not rewrite. Report: add a new DR with `/deckrd dr --add` and supersede                           |
+| Class       | Meaning                                                                                                                                            | Handling                                                                                                  |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `rewrite`   | Fixable within 7.2                                                                                                                                 | Rewrite                                                                                                   |
+| `ask`       | Fix needs information not in the DR (missing D-3, D-7, C-2, G-2, and others), or the DR conflicts with a reference and cannot settle it (E-5, C-4) | Ask the user. If the DR was written wrongly, fix within 7.2. If the decision differs, move to `supersede` |
+| `supersede` | Fixing would change a 7.1 item (such as D-4 implementation detail inside a decision)                                                               | Do not rewrite. Report: add a new DR with `/deckrd dr --add` and supersede                                |
 
 - When in doubt, choose `supersede`.
 - For an E-5 / C-4 `ask`, quote the passages of both the DR and the reference.
