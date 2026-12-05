@@ -6,6 +6,12 @@ Read [session-resume.md](../session-resume.md) before any of these:
 - writing the session entry
 - handling `--resume`
 - restoring a selected item
+Pick exactly one task and get its checklist.
+Read [session-resume.md](../session-resume.md) before any of these:
+
+- writing the session entry
+- handling `--resume`
+- restoring a selected item
 
 ## Input routing
 
@@ -115,7 +121,7 @@ On `updated`, show the `CHANGED` line before selecting.
 Scenario ID or Case ID input:
 
 - Take the item whose `Handoff` is the requested ID (`T-01-02` → `T01-02`). Do not move to another item.
-- Do not use `NEXT`: with a partial `resolve` output, it can point to an item that was not requested.
+- Do not use `NEXT`: with a partial `resolve` output, it can point to an unrequested item.
 - The requested item runs even when `done`: tell the user, then pass that item to Phase 1b.
 - Uncheck nothing here.
   [Phase 1b](#phase-1b-checklist-build) reopens the task only after the checklist is built.

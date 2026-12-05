@@ -1,6 +1,6 @@
 # Phase 4: Quality Gate
 
-Run the global gates, then the code review. All must pass before Phase 5 starts.
+Run the global gates, then the code review. All must pass before Phase 5.
 Run each command now and read its full output; remembered or summarized results do not count.
 
 | Gate       | Must pass                                            |
@@ -45,7 +45,7 @@ bash "<skill_dir>/scripts/check-test-abbrs.sh"
 
 ## Code review
 
-After every gate above Review passes, spawn **code-reviewer** **ONCE** ([Role](../roles/code-reviewer.md)).
+After the first three gates pass, spawn **code-reviewer** **ONCE** ([Role](../roles/code-reviewer.md)).
 It is one aggregate review over every file changed in Phase 3, not one per task.
 In a [multi-task run](multi-task-run.md), run Phase 4 once per item, over that item's files.
 
