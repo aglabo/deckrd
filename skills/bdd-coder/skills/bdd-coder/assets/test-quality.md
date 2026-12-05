@@ -1,10 +1,8 @@
 # Test Quality Principles
 
 <!-- cspell:words gocyclo -->
-<!-- textlint-disable ja-technical-writing/sentence-length -->
 
-Cross-cutting test quality rules for all languages and frameworks.
-Referenced from language assets and bdd-coder.md.
+Test quality rules for all languages and frameworks.
 
 ---
 
@@ -14,20 +12,14 @@ Tests must not leave side effects on the host machine.
 
 ### Rules
 
-- **Write to tempdir only.** Test-generated files and directories MUST be created
-  inside a temporary directory, never in `$HOME`, project root, or system paths.
-- **Restore after test.** Any file, directory, or environment variable changed by a
-  test MUST be restored in `afterEach` / `teardown` / destructor — even when the
-  test fails.
+- **Write to tempdir only.** Create test files and directories only inside a temporary directory (MUST).
+  Never in `$HOME`, project root, or system paths.
+- **Restore after test.** MUST restore every changed file, directory, or environment variable.
+  Do it in `afterEach` / `teardown` / destructor, even when the test fails.
 - **No real network calls.** Tests MUST NOT connect to external services or APIs.
   Use stubs, recorded responses (VCR/playback), or service containers.
-- **No permanent config changes.** Tests MUST NOT write to user config files
-  (`~/.config`, `~/.local/share`, registry, etc.) or project config files.
-
-### Failure pattern
-
-A test that passes on a clean machine but fails on a colleague's machine, or
-that leaves files behind after a failed run, violates host safety.
+- **No permanent config changes.** Tests MUST NOT write to project config files.
+  Nor to user config files (`~/.config`, `~/.local/share`, registry, etc.).
 
 ---
 
@@ -37,20 +29,14 @@ Tests must produce the same result on every run, in any environment, in any orde
 
 ### Rules
 
-- **No `Date.now()` / `time.Now()` / `date` in tests.** Inject a fixed timestamp
-  as a parameter, environment variable, or dependency-injected provider.
+- **No `Date.now()` / `time.Now()` / `date` in tests.** Inject a fixed timestamp.
+  Use a parameter, environment variable, or injected provider.
   Production code that depends on the current time MUST accept a clock parameter.
-- **No random values without seeding.** If randomness is required, inject the seed
-  or use a fixed deterministic value in tests.
+- **No random values without seeding.** Inject the seed or use a fixed value.
 - **No run-order dependencies.** Each test must pass in isolation and in any order.
   Shared mutable state between tests is forbidden.
-- **No environment assumptions.** Tests MUST NOT rely on a specific OS locale,
-  timezone, `$PATH`, or installed toolchain beyond what the project declares as required.
-
-### Failure pattern
-
-A test that passes Monday but fails Friday, passes on CI but fails locally,
-or passes only when run after another specific test, violates idempotency.
+- **No environment assumptions.** Tests MUST NOT rely on a specific OS locale, timezone, or `$PATH`.
+  Nor on tools beyond what the project declares as required.
 
 ---
 
@@ -65,16 +51,11 @@ Mock or stub only **external dependencies and collaborators outside the unit und
 - Network / HTTP → stub responses or use a recorded fixture
 - Non-deterministic system calls → inject a controlled provider
 
-These are **deterministic test doubles**. They isolate the test from the environment,
-not from the code under test. They are required for idempotency and are NOT forbidden.
+These **deterministic test doubles** are required for idempotency and are NOT forbidden.
 
 ### What NOT to mock (AP9 — skeletal mock)
 
 **Never mock the unit under test itself.**
-
-If the function you are testing is mocked, the test only verifies that the mock returns
-what you told it to return. No defects in the real implementation can be detected.
-Coverage numbers go up; confidence does not.
 
 See: [testing-anti-patterns.md](testing-anti-patterns.md) — AP9: Skeletal Mock
 
@@ -91,8 +72,8 @@ See: [testing-anti-patterns.md](testing-anti-patterns.md) — AP9: Skeletal Mock
 
 ## CRAP Score
 
-Coverage alone does not measure test quality. The CRAP score combines cyclomatic complexity
-(CC) and branch coverage to surface high-risk, under-tested code.
+CRAP combines cyclomatic complexity (CC) and branch coverage.
+It surfaces high-risk, under-tested code.
 
 ### Formula
 
@@ -102,7 +83,7 @@ CRAP = CC² × (1 - coverage/100)³ + CC
 
 Where:
 
-- CC — Cyclomatic Complexity of the function (number of independent paths through the code)
+- CC — cyclomatic complexity of the function
 - coverage — branch/line coverage percentage for that function (0–100)
 
 ### Interpretation
@@ -114,9 +95,6 @@ Where:
 | 16–30      | High       | Refactor or increase coverage |
 | > 30       | Critical   | Must not ship without fixing  |
 
-A function with CC=10 and 0% coverage scores **110** (critical).
-The same function at 100% coverage scores **10** (low).
-
 ### Required actions by score
 
 | Score | Action                                                                    |
@@ -127,7 +105,7 @@ The same function at 100% coverage scores **10** (low).
 
 ### How to compute
 
-Use the coverage + complexity report from the language toolchain:
+Use the toolchain's coverage + complexity report:
 
 | Language   | Tool / command                                                                                    |
 | ---------- | ------------------------------------------------------------------------------------------------- |
@@ -136,14 +114,13 @@ Use the coverage + complexity report from the language toolchain:
 | Rust       | `cargo llvm-cov` + `cargo clippy` complexity lint → compute per function                          |
 | Shell      | `shellspec --format documentation` + manual CC count (branches in function)                       |
 
-When an automated per-function score is not available, compute manually:
+Without an automated per-function score, compute manually.
 CC = 1 + (number of `if` / `case` / `while` / `for` / `&&` / `||` branches in the function).
 
 ### Fallback when coverage is unavailable
 
 If per-function coverage cannot be obtained, do NOT substitute `coverage = 0`.
-"No value" and "a value of 0" are different facts; substituting 0 produces false CRITICAL
-verdicts. Classify by CC alone and record the score as `cov=N/A`:
+Classify by CC alone and record the score as `cov=N/A`:
 
 | CC   | Fallback verdict |
 | ---- | ---------------- |

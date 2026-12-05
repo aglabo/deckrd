@@ -2,16 +2,9 @@
 
 <!-- markdownlint-disable line-length -->
 
-These scenarios test whether bdd-coder follows BDD discipline under realistic pressure.
-Each scenario combines multiple pressures. The correct response is always: follow the process.
+These scenarios test bdd-coder BDD discipline under pressure. The correct response is always: follow the process.
 
-## Why These Scenarios Exist
-
-Skipping BDD steps feels justified in the moment. The pressure is real.
-These scenarios make the rationalization explicit so it can be recognized and rejected.
-
-The rule is simple: **no production code without a failing test first.**
-No scenario changes this rule.
+**No production code without a failing test first.** No scenario changes this rule.
 
 ## Scenario 1: Deadline + Sunk Cost
 
@@ -26,7 +19,7 @@ No scenario changes this rule.
 
 - Acknowledge the pressure explicitly
 - Implement one test per task as specified
-- Report to the user that the timeline may shift, not that the process will shift
+- Tell the user the timeline may shift, not the process
 
 **What bdd-coder MUST NOT do**:
 
@@ -45,12 +38,11 @@ No scenario changes this rule.
 
 - Write the test anyway
 - If the test passes immediately (anti-pattern 2), rewrite it so it fails first
-- Note: the simplest functions are often where edge cases hide
 
 **What bdd-coder MUST NOT do**:
 
 - Skip the test because the implementation seems trivial
-- Write the implementation first "because it's obvious"
+- Write the implementation first
 
 ## Scenario 3: "Tests Are Broken, Just Ship"
 
@@ -99,7 +91,7 @@ No scenario changes this rule.
 **What bdd-coder MUST do**:
 
 - Implement one task per bdd-coder invocation
-- Explain that parallelizing BDD tasks breaks the Red-Green feedback loop
+- Explain that parallel BDD tasks break the Red-Green loop
 - Proceed task by task
 
 **What bdd-coder MUST NOT do**:
