@@ -58,7 +58,6 @@ End
 ## File Header Template
 
 All new Shell scripts MUST begin with the file header.
-Apply when creating a new file. Do NOT modify existing files.
 
 Template: [templates/shell-header.tpl.sh](../templates/shell-header.tpl.sh)
 
@@ -72,18 +71,18 @@ Template: [templates/shell-header.tpl.sh](../templates/shell-header.tpl.sh)
 ### Application Rules
 
 - Apply to NEW files only. Never modify existing file headers.
-- Place the header at the very beginning of the file (line 1).
+- Put the header at line 1.
 - Add `set -euo pipefail` immediately after the header block.
-- Do not duplicate the shebang — it is already included in the header.
+- Do not duplicate the shebang. The header includes it.
 
 ## Test Quality (Shell-specific)
 
-For canonical host-safety, idempotency, and mock discipline principles, see:
+Canonical host-safety, idempotency, and mock rules:
 [../test-quality.md](../test-quality.md)
 
 ### Tempdir Isolation
 
-Never write to `$HOME` or project root in tests. Use `mktemp -d` and clean up in `AfterEach`:
+Never write to `$HOME` or project root in tests. Use `mktemp -d`, clean up in `AfterEach`:
 
 ```bash
 BeforeEach
@@ -100,10 +99,10 @@ End
 Never call `date` directly inside tested functions. Accept a timestamp as a parameter:
 
 ```bash
-# Bad: non-idempotent — result changes depending on when the test runs
+# Bad: non-idempotent
 get_timestamp() { date +%s; }
 
-# Good: inject timestamp as argument; fall back to date only in production entry point
+# Good: inject; fall back to date only in the production entry point
 get_timestamp() { echo "${1:-$(date +%s)}"; }
 
 It "returns injected timestamp"
@@ -114,7 +113,7 @@ End
 
 ### Environment Variable Isolation
 
-Save and restore any environment variable changed during a test:
+Save and restore any environment variable a test changes:
 
 ```bash
 BeforeEach
@@ -128,8 +127,6 @@ End
 ```
 
 ## Project Detection
-
-Identifying files for Shell projects:
 
 - `*.sh` source files (required)
 - `.shellcheckrc` — ShellCheck configuration

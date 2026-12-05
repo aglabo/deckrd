@@ -54,17 +54,15 @@ func TestFunctionName(t *testing.T) {
 
 ## Test Quality (Go-specific)
 
-For canonical host-safety, idempotency, and mock discipline principles, see:
+Canonical host-safety, idempotency, and mock rules:
 [../test-quality.md](../test-quality.md)
 
-- Tempdir: Use `t.TempDir()` — automatically cleaned up after each test, even on failure.
-- Env vars: Use `t.Setenv("VAR", "val")` — automatically restored after the test.
+- Tempdir: Use `t.TempDir()` — auto-cleaned, even on failure.
+- Env vars: Use `t.Setenv("VAR", "val")` — auto-restored.
 - Clock injection: Accept `time.Time` or `func() time.Time` as a parameter.
   Do not call `time.Now()` directly in the function under test.
 
 ## Project Detection
-
-Identifying files for Go projects:
 
 - `go.mod` — module definition (required)
 - `go.sum` — dependency checksums

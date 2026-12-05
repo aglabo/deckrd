@@ -55,7 +55,7 @@ describe('Given <context>', () => {
 
 ## Test Quality (TypeScript-specific)
 
-For canonical host-safety, idempotency, and mock discipline principles, see:
+Canonical host-safety, idempotency, and mock rules:
 [../test-quality.md](../test-quality.md)
 
 ### Clock Injection (Vitest)
@@ -80,8 +80,6 @@ afterEach(() => rmSync(_testDir, { recursive: true, force: true }));
 ```
 
 ## Project Detection
-
-Identifying files for TypeScript projects:
 
 - `package.json` — project manifest (required)
 - `tsconfig.json` — TypeScript configuration (required)
