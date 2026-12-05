@@ -26,7 +26,7 @@ bash "<skill_dir>/scripts/check-test-abbrs.sh"
 - Violations in existing tests also fail the gate. Fix the test titles in this run, then re-run.
   Change only IDs and titles, not test behavior. Run the tests again afterward.
   List the fixed files in the Phase 5 report.
-- Skip the ID check when no test language is `sh`, `ts`, `js`, `dart`, or `go`.
+- Skip the ID check when the tests use none of these languages: `sh` / `ts` / `js` / `dart` / `go`.
 - Skip the abbreviation check when no `module.md` declares an abbreviation.
 - Report every skipped check with its reason. Never report a skipped check as passed.
 
