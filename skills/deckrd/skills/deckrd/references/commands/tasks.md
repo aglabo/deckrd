@@ -375,7 +375,12 @@ To implement tasks using BDD:
 /bdd-coder:bdd-coder <task-id>
 ```
 
-Or give a natural-language instruction — `checklist-builder` will generate a checklist automatically.
+Or give a natural-language instruction. bdd-coder changes no code then: it prints a task list with `N-` IDs and stops.
+Run an ID from that list to implement it:
+
+```bash
+/bdd-coder:bdd-coder <N- ID>
+```
 
 ### Branching before implementation
 

@@ -122,7 +122,10 @@ With both `instruction` and `tasks`, return `status: invalid-input`.
    | `[エッジケース]` | Edge     | Boundary values, empty or large input |
 
    - Make at least one Scenario per category, and one per distinct behavior when a category has several.
-   - Derive the Error and Edge Scenarios even when the request names only the normal behavior. Do not ask first.
+   - Derive the Error and Edge Scenarios even when the request names only the normal behavior.
+     Do not ask whether to add them.
+   - Give every Scenario a title that no other Scenario has, under any Target: `Depends-on` refers to titles.
+     When two would be equal, name the Target in both (`[正常] parseConfig reads a valid TOML file`).
    - End the title of a Scenario that the request does not name with a space and `(derived)`.
    - Omit a category only when it cannot apply to the Target, and report it as an `OMITTED:` line.
    - An Error or Edge Scenario depends on the Normal Scenario that creates the code it tests.
@@ -132,7 +135,10 @@ With both `instruction` and `tasks`, return `status: invalid-input`.
    - Include every behavior and constraint of the request that applies to the Scenario.
      Repeat a shared constraint (such as "never throws") in every `Handoff` that it applies to.
    - Do not refer to another `Handoff` or item (such as "as above" or "same as `parseConfig`").
-5. Check the 100% rule: every Target, behavior, and constraint of the request,
+   - Do not invent an expected outcome, also for a derived Scenario. When the request, `answers`, and the code
+     do not decide it, return `STATUS: questions` (the form of step 2) instead of the hierarchy.
+5. Check the titles and the 100% rule: no two Scenarios have the same title,
+   each `Depends-on` value is exactly one of those titles, and every Target, behavior, and constraint of the request,
    including the answers and the derived Scenarios,
    is in at least one `Handoff`, and no two Scenarios cover the same behavior.
 6. Optionally, when there are several Targets or you doubt the coverage, ask `codex` for a second opinion,

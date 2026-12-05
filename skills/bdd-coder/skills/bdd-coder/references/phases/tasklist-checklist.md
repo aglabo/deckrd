@@ -185,10 +185,11 @@ Quote `N-007-*` in a shell so that it is not expanded as a glob.
 
 ### Find the task list
 
-Run this with the Scenario ID for the Scenario form, and with the Target ID (`N-007`) for the other forms:
+Run this with the Target ID (`N-007`) for every form, also for a Scenario or a range:
+a Scenario that the list does not have must not read as a missing list.
 
 ```bash
-bash "<skill_dir>/scripts/find-n-tasklist.sh" "<temp_dir>" <ID>
+bash "<skill_dir>/scripts/find-n-tasklist.sh" "<temp_dir>" <Target ID>
 ```
 
 | Exit code | Handling                                                                            |
@@ -205,6 +206,7 @@ On any code other than 0, end the session (Phase 6).
 
 Read the task list yourself, and match items by their `Task ID`.
 A Scenario or a range end that the list does not have, or a reversed range, ends the session (Phase 6).
+For a missing one, show the `Task ID`s that the Target has. Do not ask for a new breakdown.
 
 - Scenario: that item. It runs even when it is `done`: tell the user first.
 - Range and `N-007-*`: drop the items that are not `pending`, and tell the user which ones were skipped.
