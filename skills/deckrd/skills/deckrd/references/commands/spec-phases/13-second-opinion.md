@@ -3,10 +3,6 @@ title: "spec Phase 13: Second Opinion via Codex"
 description: Get an independent review of the specifications before transitioning to impl
 ---
 
-<!-- textlint-disable
-    ja-technical-writing/no-exclamation-question-mark,
-    ja-technical-writing/sentence-length,
-    ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
 ## Phase 13: Second Opinion via Codex
@@ -19,21 +15,21 @@ description: Get an independent review of the specifications before transitionin
 
 ## Preconditions
 
-| 必要な入力                  | 生成元   | 欠けているとき          |
-| --------------------------- | -------- | ----------------------- |
-| 版上げ済みの specifications | Phase 12 | Phase 12 を先に実行する |
+| Input                         | Source   | If missing         |
+| ----------------------------- | -------- | ------------------ |
+| Version-bumped specifications | Phase 12 | Run Phase 12 first |
 
 ## Steps
 
-After Phase 12 completes, invoke `/deckrd:deckrd-review spec` before transitioning to `impl`.
+After Phase 12, invoke `/deckrd:deckrd-review spec` before `impl`.
 
-This step is **REQUIRED** when the specifications:
+**REQUIRED** when the specifications:
 
 - Reference external systems or third-party APIs heavily
 - Define data persistence or schema contracts
 - Introduce new module boundaries or public interfaces
 
-In all other cases, this step is **RECOMMENDED** before every `spec → impl` transition.
+Otherwise **RECOMMENDED** before every `spec → impl` transition.
 
 **Execution:**
 
@@ -41,13 +37,13 @@ In all other cases, this step is **RECOMMENDED** before every `spec → impl` tr
 /deckrd:deckrd-review spec
 ```
 
-Focus: balanced review — correctness, completeness, consistency across behavioral contracts.
+Focus: balanced (correctness, completeness, consistency of behavioral contracts).
 
 **Handling findings:**
 
-- Accept: Note which findings to act on before running `impl`
-- Reject: Always provide a rationale — silent rejection is not allowed
-- If findings require revisions, return to Phase 10 and regenerate; then re-run Phases 11-13
+- Accept: note which findings to act on before running `impl`
+- Reject: always give a rationale; silent rejection is not allowed
+- Revisions required: return to Phase 10, regenerate, then re-run Phases 11-13
 
 See `docs/.deckrd/rules/deckrd-rule-second-opinion.md` for the full rule.
 
@@ -57,6 +53,6 @@ Accepted findings recorded, and the decision to proceed to `impl`.
 
 ## Next Phase
 
-最終フェーズ。`spec.md` の Session Update に戻る。
+Final phase. Return to Session Update in `spec.md`.
 
 [spec Command](../spec.md)

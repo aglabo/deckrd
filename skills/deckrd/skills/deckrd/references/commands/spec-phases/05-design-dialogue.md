@@ -3,10 +3,6 @@ title: "spec Phase 5: External Design Dialogue"
 description: Formalize the external specification through a structured internal design dialogue
 ---
 
-<!-- textlint-disable
-    ja-technical-writing/no-exclamation-question-mark,
-    ja-technical-writing/sentence-length,
-    ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
 ## Phase 5: External Design Dialogue
@@ -19,27 +15,26 @@ description: Formalize the external specification through a structured internal 
 
 ## Preconditions
 
-| 必要な入力       | 生成元  | 欠けているとき                                       |
-| ---------------- | ------- | ---------------------------------------------------- |
-| CONFIRMED DESIGN | Phase 4 | Context Ledger から読む。無ければ Phase 4 を実行する |
+| Input            | Source  | If missing                                 |
+| ---------------- | ------- | ------------------------------------------ |
+| CONFIRMED DESIGN | Phase 4 | Read from Context Ledger; else run Phase 4 |
 
 ## Steps
 
-Conduct an internal design reasoning session to formalize the external specification.
-This phase is a structured self-dialogue: reason through each question explicitly.
+Formalize the external specification by self-dialogue; reason through each question explicitly.
 
 ### Step 5-1: Component Boundary Analysis
 
-For each behavioral unit in CONFIRMED DESIGN, reason through:
+For each unit in CONFIRMED DESIGN:
 
-- What is the single responsibility of this unit?
-- What must it receive as input (type, format, constraints)?
-- What must it produce as output (type, format, success/failure semantics)?
+- What is its single responsibility?
+- What input must it receive (type, format, constraints)?
+- What output must it produce (type, format, success/failure semantics)?
 - What observable side effects does it have?
 
 ### Step 5-2: Interface Contract Definition
 
-For each unit, define the external contract:
+Per unit:
 
 ```bash
 Unit: <name>
@@ -51,14 +46,14 @@ Unit: <name>
 
 ### Step 5-3: Cross-Unit Interaction Analysis
 
-Identify how the units interact:
+Identify:
 
 - Data flow between units (output of A → input of B)
 - Ordering constraints (B must run after A)
 - Shared state or resources
 - Failure propagation (if A fails, what happens to B?)
 
-Express cross-unit interactions as an ASCII component diagram:
+Express interactions as an ASCII component diagram:
 
 ```text
 +----------+     +----------+     +----------+
@@ -74,11 +69,11 @@ Express cross-unit interactions as an ASCII component diagram:
 - Use `+--+` for box corners, `|` for vertical sides, `-` for horizontal sides
 - Use `-->` for directed data flow
 - Branch vertically with `|` pipe and `v` arrow
-- ASCII diagrams ONLY — Mermaid, PlantUML, and SVG are PROHIBITED
+- ASCII diagrams ONLY. Mermaid, PlantUML, and SVG are PROHIBITED
 
 ### Step 5-4: Edge Case Enumeration
 
-For each unit, enumerate edge cases:
+Per unit:
 
 - Boundary values (empty input, maximum size, null)
 - Concurrent access (if applicable)
@@ -87,7 +82,7 @@ For each unit, enumerate edge cases:
 
 ### Step 5-5: External Design Summary
 
-Compile the dialogue results into **EXTERNAL DESIGN NOTES**:
+Compile into **EXTERNAL DESIGN NOTES**:
 
 ```text
 EXTERNAL DESIGN NOTES:

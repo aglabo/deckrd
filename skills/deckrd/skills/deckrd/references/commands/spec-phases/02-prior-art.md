@@ -3,13 +3,9 @@ title: "spec Phase 2: PoC / Reference PR Check"
 description: Survey prior art — proof-of-concept code, related branches, and earlier decisions
 ---
 
-<!-- textlint-disable
-    ja-technical-writing/no-exclamation-question-mark,
-    ja-technical-writing/sentence-length,
-    ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
-## Phase 2: PoC / Reference PR Check (explore-agent 委譲)
+## Phase 2: PoC / Reference PR Check (delegate to explore-agent)
 
 ## Standalone Invocation
 
@@ -19,9 +15,9 @@ description: Survey prior art — proof-of-concept code, related branches, and e
 
 ## Preconditions
 
-| 必要な入力  | 生成元  | 欠けているとき                                       |
-| ----------- | ------- | ---------------------------------------------------- |
-| REQ SUMMARY | Phase 1 | Context Ledger から読む。無ければ Phase 1 を実行する |
+| Input       | Source  | If missing                                 |
+| ----------- | ------- | ------------------------------------------ |
+| REQ SUMMARY | Phase 1 | Read from Context Ledger; else run Phase 1 |
 
 ## Steps
 
@@ -33,9 +29,9 @@ Spawn **explore-agent** (non-blocking, parallel with Step 1-2) with:
 - `focus`: feature keywords from REQ SUMMARY
 - Role: [`roles/explorer.md`](../../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
 
-The agent writes findings to `<temp_dir>/deckrd-work/prior-art.md`.
+It writes findings to `<temp_dir>/deckrd-work/prior-art.md`.
 
-Store the agent Summary as **PRIOR ART** when it completes:
+On completion, store its Summary as **PRIOR ART**:
 
 ```text
 PRIOR ART:
@@ -46,7 +42,7 @@ PRIOR ART:
 
 If nothing is found, record `PRIOR ART: none` and continue.
 
-> **Note**: Proceed to Phase 3 only after **both** the Step 1-2 agent and this agent have completed.
+> **Note**: Proceed to Phase 3 only after **both** the Step 1-2 agent and this agent complete.
 
 ## Output
 

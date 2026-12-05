@@ -3,10 +3,6 @@ title: "spec Phase 9: Universal Dictionary"
 description: Extract the module's terms and concepts and create or update universal-dictionary.md before the specifications are generated
 ---
 
-<!-- textlint-disable
-    ja-technical-writing/no-exclamation-question-mark,
-    ja-technical-writing/sentence-length,
-    ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
 ## Phase 9: Universal Dictionary
@@ -19,57 +15,69 @@ description: Extract the module's terms and concepts and create or update univer
 
 ## Preconditions
 
-| 必要な入力                                          | 生成元    | 欠けているとき                                          |
-| --------------------------------------------------- | --------- | ------------------------------------------------------- |
-| `requirements/requirements.md`                      | `req`     | `req` を先に実行する                                    |
-| REQ SUMMARY / CONFIRMED DESIGN                      | Phase 1-4 | Context Ledger から読む。無ければ該当フェーズを実行する |
-| EXTERNAL DESIGN NOTES / API・FUNCTION DECISIONS     | Phase 5-7 | Context Ledger から読む。無い場合は省略して進めてよい   |
-| `decision-records.md`（モジュール直下、存在すれば） | `dr`      | 無ければ省略する                                        |
+| Input                                           | Source    | If missing                                    |
+| ----------------------------------------------- | --------- | --------------------------------------------- |
+| `requirements/requirements.md`                  | `req`     | Run `req` first                               |
+| REQ SUMMARY / CONFIRMED DESIGN                  | Phase 1-4 | Read from Context Ledger; else run that phase |
+| EXTERNAL DESIGN NOTES / API・FUNCTION DECISIONS | Phase 5-7 | Read from Context Ledger; MAY omit if absent  |
+| `decision-records.md` (module root, if present) | `dr`      | Omit if absent                                |
 
 ## Rule
 
-辞書の構造・UD-ID の採番・版・整合性検証は `docs/.deckrd/rules/deckrd-rule-document-model.md` の
-「用語の ID (UD)」と「universal-dictionary.md (概念の正本)」に従う。**このフェーズの開始前に Read すること。**
+For dictionary rules, follow these sections of `docs/.deckrd/rules/deckrd-rule-document-model.md`.
+They cover structure, UD-ID assignment, versioning, and consistency verification:
 
-辞書はモジュール直下に置く。
+- 「Term IDs (UD)」 (legacy: 「用語の ID (UD)」)
+- 「universal-dictionary.md (concept source of truth)」 (legacy: 「universal-dictionary.md (概念の正本)」)
+
+**Read them before starting this phase.**
+
+The dictionary sits at the module root:
 
 ```bash
 <docs_dir>/<namespace>/<module>/universal-dictionary.md
 ```
 
-辞書は既定で作成する。ただし置くかどうかはルール上任意であり、Step 9-3 でユーザーがスキップを選べる。
+Create it by default. The rules make it optional: the user may skip it in Step 9-3.
 
 ## Steps
 
 ### Step 9-1: Read the Existing Dictionary
 
-`universal-dictionary.md` が存在する場合:
+If `universal-dictionary.md` exists:
 
-- frontmatter の `version` と `## Change History` の表全体を **DICTIONARY BASELINE** として保存する
-- 既存の UD-ID と用語の一覧を控える（Step 9-5 の消失チェックに使う）
+- Save its frontmatter `version` and entire `## Change History` table as **DICTIONARY BASELINE**
+- Note the existing UD-IDs and terms (for the Step 9-5 loss check)
 
-存在しない場合は初回作成とし、baseline は無い。
+Otherwise this is first creation, with no baseline.
 
 ### Step 9-2: Extract Term Candidates
 
-REQ SUMMARY・CONFIRMED DESIGN・EXTERNAL DESIGN NOTES・API DECISIONS・FUNCTION DECISIONS・
-`decision-records.md` から用語と概念を抽出する。対象は、複数の文書・工程が同じ意味を共有すべきものとする。
+Extract terms and concepts whose meaning multiple documents or steps should share.
+Sources:
 
-候補ごとに、ルールの「新しい概念を見つけたとき」の手順で既存の UD と照合し、次のいずれかに分類する。
+- REQ SUMMARY / CONFIRMED DESIGN / EXTERNAL DESIGN NOTES
+- API DECISIONS / FUNCTION DECISIONS
+- `decision-records.md`
 
-| 分類     | 意味                                     | 扱い                                                                |
-| -------- | ---------------------------------------- | ------------------------------------------------------------------- |
-| 再利用   | 既存の UD に同じ概念がある               | 既存の UD-ID をそのまま使う                                         |
-| 新規     | 既存の UD に該当がなく、再利用もできない | 用語にふさわしい章を選び、その章コードの最大番号の次で UD-ID を発行 |
-| 意味変更 | 既存の UD の定義の意味が変わる           | 参照元を列挙して影響を評価する                                      |
-| 不整合   | 辞書と Accepted の DR の記述が食い違う   | 読み替えず、辞書の不整合節に記録                                    |
+Match each candidate against existing UDs.
+Follow the rule's 「When you find a new concept」 procedure.
+(legacy: 「新しい概念を見つけたとき」)
+Then classify:
 
-抽出しないもの:
+| Class        | Meaning                                       | Handling                                                              |
+| ------------ | --------------------------------------------- | --------------------------------------------------------------------- |
+| Reuse        | An existing UD has the concept                | Use its UD-ID                                                         |
+| New          | No existing UD fits or can be reused          | Pick the fitting chapter; assign the next number after its code's max |
+| Changed      | The meaning of an existing definition changes | List referrers and assess impact                                      |
+| Inconsistent | Dictionary and an Accepted DR disagree        | Do not reinterpret; record in the dictionary's inconsistency section  |
 
-- 1 つの文書の中だけで完結する一般語
-- 関数名・型名・ファイルパスなど実装の識別子
+Do not extract:
 
-意味変更の候補は、参照元を列挙して影響を受ける文書を控える。
+- General words used within a single document only
+- Implementation identifiers (function names, type names, file paths)
+
+For Changed candidates, list referrers and note affected documents:
 
 ```bash
 grep -rn "UD-<章コード>-<NNN>" --include=*.md "<docs_dir>/<namespace>/<module>/"
@@ -77,7 +85,7 @@ grep -rn "UD-<章コード>-<NNN>" --include=*.md "<docs_dir>/<namespace>/<modul
 
 ### Step 9-3: Confirm with the User
 
-候補の一覧をユーザーに提示し、承認を得る。
+Present the candidates and get approval.
 
 ```text
 [Universal Dictionary] <namespace>/<module>
@@ -95,13 +103,14 @@ INCONSISTENT:
 Create / update universal-dictionary.md with these terms? (Y / edit / skip)
 ```
 
-- `Y`: 承認した一覧を **DICTIONARY TERMS** として確定する
-- `edit`: ユーザーの指摘を反映して再提示する（最大 2 回）
-- `skip`: 辞書を作成・更新しない。ledger に `DICTIONARY TERMS: skipped` と記録して Phase 10 へ進む。
-  既存の辞書がある場合は、Phase 10 でそのまま参照に使う
+- `Y`: fix the approved list as **DICTIONARY TERMS**
+- `edit`: apply the user's comments and re-present (max 2 times)
+- `skip`: do not create or update. Record `DICTIONARY TERMS: skipped` in the ledger.
+  Go to Phase 10.
+  Phase 10 still references an existing dictionary
 
-意味変更を含む場合、辞書だけを直して済ませてはならない。影響を受ける DR・要件の改訂を
-同じ変更単位で行うか、辞書の改訂を止めるかをユーザーに確認する。
+With a Changed term, MUST NOT fix only the dictionary. Ask the user to choose.
+Either revise the affected DRs and requirements in the same change, or stop the dictionary revision.
 
 ### Step 9-4: Generate the Dictionary
 
@@ -112,31 +121,35 @@ bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @universal-diction
   --output "universal-dictionary.md"
 ```
 
-DICTIONARY TERMS、既存の辞書（EXISTING DICTIONARY）、CONFIRMED DESIGN、EXTERNAL DESIGN NOTES、
-API DECISIONS、FUNCTION DECISIONS、`decision-records.md` を文脈として渡す。
+Pass as context:
 
-`generate-doc.sh` は出力ファイルを上書きする。既存の UD 見出し・定義・廃止の記録は、
-文脈として渡した既存の辞書から引き継がせる。
+- DICTIONARY TERMS / the existing dictionary (EXISTING DICTIONARY)
+- CONFIRMED DESIGN / EXTERNAL DESIGN NOTES
+- API DECISIONS / FUNCTION DECISIONS
+- `decision-records.md`
+
+`generate-doc.sh` overwrites the output. Existing UD content must be carried over from the passed existing dictionary.
+This covers headings, definitions, and deprecation records.
 
 ### Step 9-5: Machine Check
 
-UD-ID の重複を検出する。出力は空でなければならない。
+Detect duplicate UD-IDs. Output MUST be empty.
 
 ```bash
 grep -oE "^#{2,6} UD-[A-Z][A-Z0-9]{1,5}-[0-9]{3} " "<docs_dir>/<namespace>/<module>/universal-dictionary.md" \
   | awk '{print $2}' | sort | uniq -d
 ```
 
-Step 9-1 で控えた既存の UD-ID が、すべて見出しとして残っていることを確かめる。
-廃止した用語も見出しは残す。消えた UD-ID があれば Step 9-4 からやり直す。
+Confirm every UD-ID noted in Step 9-1 remains as a heading; deprecated terms keep their headings.
+If any UD-ID is gone, redo from Step 9-4.
 
-版上げはここでは行わない。Phase 12 でユーザーの承認後に行う。
+Do not version bump here; Phase 12 does it after user approval.
 
 ## Output
 
-- `universal-dictionary.md`（スキップした場合は作成・更新しない）
-- Context Ledger に **DICTIONARY TERMS** と **DICTIONARY BASELINE** を追記する。
-  意味変更があれば、影響を受ける文書の一覧を DICTIONARY TERMS に含める
+- `universal-dictionary.md` (not created or updated if skipped)
+- Append **DICTIONARY TERMS** and **DICTIONARY BASELINE** to the Context Ledger.
+  With Changed terms, include the affected documents in DICTIONARY TERMS
 
 ## Next Phase
 

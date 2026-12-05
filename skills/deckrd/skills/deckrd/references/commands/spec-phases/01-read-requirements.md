@@ -3,10 +3,6 @@ title: "spec Phase 1: Requirements Reading & Codebase Investigation"
 description: Read the requirements document and survey the codebase before drafting a design
 ---
 
-<!-- textlint-disable
-    ja-technical-writing/no-exclamation-question-mark,
-    ja-technical-writing/sentence-length,
-    ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
 ## Phase 1: Requirements Reading & Codebase Investigation
@@ -19,15 +15,15 @@ description: Read the requirements document and survey the codebase before draft
 
 ## Preconditions
 
-| 必要な入力                     | 生成元 | 欠けているとき       |
-| ------------------------------ | ------ | -------------------- |
-| `requirements/requirements.md` | `req`  | `req` を先に実行する |
+| Input                          | Source | If missing      |
+| ------------------------------ | ------ | --------------- |
+| `requirements/requirements.md` | `req`  | Run `req` first |
 
 ## Steps
 
 ### Step 1-1: Read Requirements
 
-Read `requirements/requirements.md` in full and extract:
+Read all of `requirements/requirements.md` and extract:
 
 - Feature overview and goals
 - All Functional Requirements (FR-xx) and their intent
@@ -36,9 +32,9 @@ Read `requirements/requirements.md` in full and extract:
 - Open Questions inherited from the req phase
 - Frontmatter `version` (three-part; required)
 
-Store extracted summary as **REQ SUMMARY** and the version as **REQ VERSION**.
+Store the summary as **REQ SUMMARY**, the version as **REQ VERSION**.
 
-### Step 1-2: Investigate Codebase (explore-agent 委譲)
+### Step 1-2: Investigate Codebase (delegate to explore-agent)
 
 Spawn **explore-agent** (non-blocking) with:
 
@@ -49,10 +45,10 @@ Spawn **explore-agent** (non-blocking) with:
 - `focus`: feature keywords from REQ SUMMARY
 - Role: [`roles/explorer.md`](../../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
 
-The agent writes findings to `<temp_dir>/deckrd-work/codebase-context.md`.
-Proceed to Phase 2 immediately in parallel — do NOT wait for this agent.
+It writes findings to `<temp_dir>/deckrd-work/codebase-context.md`.
+Start Phase 2 immediately in parallel; do NOT wait.
 
-Store the agent Summary as **CODEBASE CONTEXT** when it completes:
+On completion, store its Summary as **CODEBASE CONTEXT**:
 
 ```text
 CODEBASE CONTEXT:
@@ -64,8 +60,8 @@ CODEBASE CONTEXT:
 
 ## Output
 
-Create the ledger directory before the first write — Phase 1 is the first writer, and
-this two-level module path does not exist on a fresh module:
+Before the first write, create the ledger directory.
+Phase 1 writes first; the directory is absent on a fresh module.
 
 ```bash
 mkdir -p "<temp_dir>/deckrd-work/<namespace>/<module>"
