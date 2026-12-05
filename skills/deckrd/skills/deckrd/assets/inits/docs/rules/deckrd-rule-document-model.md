@@ -177,7 +177,7 @@ Move it to `workspaces/module/module.md`.
 
 `workspaces/` (sibling of `requirements/`) holds module notes for later sessions.
 Examples: work notes, drafts, research results, design notes.
-Do not put regenerable things (checklists, phase intermediates) there. Put them in `.local/deckrd/temp/`
+Do not put things you can generate again (checklists, phase intermediates) there. Put them in `.local/deckrd/temp/`
 (see [Three layers of working files](#three-layers-of-working-files)).
 
 `workspaces/` contents are not part of the design chain.
@@ -360,7 +360,7 @@ Placement:
 Almost all intermediate files from commands or agents are temporary.
 `codebase-context.md`, `prior-art.md`, `codebase-extraction.md`, and `env-profile.md` are machine-generated.
 
-**Put only regenerable things in the temporary layer.** Lost files are not restored.
+**Put only things you can generate again in the temporary layer.** Lost files are not restored.
 
 - `DECKRD_LOCAL_TEMP` and `DECKRD_LOCAL_WORKSPACES` point to the two directories under `.local/deckrd/`.
 - An environment variable may override `DECKRD_LOCAL_TEMP`; use that value.
