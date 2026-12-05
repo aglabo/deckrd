@@ -14,6 +14,9 @@
 #   Runs an AI prompt with auto-loaded prompt and template files.
 #   Supports multiple AI providers (OpenAI, Anthropic, OpenCode).
 #
+#   Arguments are parsed by libs/args.lib.sh. Several contexts are joined in order
+#   into one input; with two or more, each @file part gets a FILE label.
+#
 #   An existing --output file is overwritten, except for tasks, which needs --force.
 #   After tasks is written with --force and --output, the bdd-coder progress of the active module
 #   (T- task lists, T- checklists, and the bdd_coder session entry pointing at them) is deleted.
@@ -34,7 +37,7 @@
 #   or the old bdd-coder progress cannot be cleared (tasks.md is already written)
 #
 # @author atsushifx
-# @version 0.1.2
+# @version 0.1.3
 # @license MIT
 
 # shellcheck disable=SC1091
@@ -61,6 +64,7 @@ validate_env || exit 1
 . "${DECKRD_LIB_DIR}/config.lib.sh"
 . "${DECKRD_LIB_DIR}/ai-runner.lib.sh"
 . "${DECKRD_LIB_DIR}/normalize-doc-type.lib.sh"
+. "${DECKRD_LIB_DIR}/args.lib.sh"
 
 # ============================================================================
 # deckrd Path Initialization
@@ -88,14 +92,21 @@ resolve_deckrd_base() {
 # @description Show usage information
 show_usage() {
   cat << EOF
-Usage: generate-doc.sh @<type> [context] [OPTIONS]
+Usage: generate-doc.sh @<type> [context...] [OPTIONS]
 
 Execute AI prompt with auto-loaded prompt and template files.
 
 Arguments:
   @<type>           Document type (required): ${LONG_TYPES[*]}
-  [context]         Context/input text or @filepath for file content
+  [context...]      Context/input text or @filepath for file content
                     If starts with @, reads content from the specified file
+                    Several may be given; they are joined in order, one per line.
+                    With two or more, each @file content follows the line
+                    ----- FILE: <path> -----
+                    The path may be a glob (*, ?, [...]); each matched file
+                    follows its own FILE line, and no match is an error.
+                    Matches ending in .rev.md (rev drafts) are skipped.
+                    Example: "@specifications/specifications*.md"
 
 Document Types (long names are canonical; short names are aliases):
   requirements     Generate requirements document (alias: req)
@@ -148,104 +159,146 @@ EOF
 }
 
 ##
-# @description Parse command-line options
-parse_options() {
-  local positional_count=0
+# @description Write one config key only when its option was given, so session defaults survive
+# @arg $1 string Option key in OPTIONS_SET
+# @arg $2 string Config key
+# @arg $3 string Value to store
+# @return 0 always
+set_config_if_given() {
+  [[ -n ${OPTIONS_SET[$1]:-} ]] || return 0
+  config_set "$2" "$3"
+}
 
-  while [[ $# -gt 0 ]]; do
-    case "$1" in
-      -h | --help)
-        show_usage
-        exit 0
-        ;;
-      --ai-model)
-        if [[ -z ${2:-} ]]; then
-          echo "Error: --ai-model requires a model name" >&2
-          exit 1
-        fi
-        local _validated
-        _validated=$(validate_ai_model "$2") || {
-          echo "$_validated" >&2
-          exit 1
-        }
-        config_set "ai_model" "$2"
-        shift 2
-        ;;
-      --ai-model=*)
-        local _model="${1#*=}"
-        local _validated
-        _validated=$(validate_ai_model "$_model") || {
-          echo "$_validated" >&2
-          exit 1
-        }
-        config_set "ai_model" "$_model"
-        shift
-        ;;
-      --lang)
-        if [[ -z ${2:-} ]]; then
-          echo "Error: --lang requires a value" >&2
-          exit 1
-        fi
-        config_set "lang" "$2"
-        shift 2
-        ;;
-      --lang=*)
-        config_set "lang" "${1#*=}"
-        shift
-        ;;
-      --output)
-        if [[ -z ${2:-} ]]; then
-          echo "Error: --output requires a file path" >&2
-          exit 1
-        fi
-        config_set "output_file" "$2"
-        shift 2
-        ;;
-      --output=*)
-        config_set "output_file" "${1#*=}"
-        shift
-        ;;
-      --force)
-        config_set "force" "1"
-        shift
-        ;;
-      --verbose)
-        config_set "verbose" "1"
-        shift
-        ;;
-      -*)
-        echo "Error: Unknown option: $1" >&2
-        show_usage
-        exit 1
-        ;;
-      *)
-        if [[ $positional_count -eq 0 ]]; then
-          if [[ $1 == @* ]]; then
-            config_set "doc_type" "${1:1}"
-            config_set "prompt_mode" "1"
-          else
-            config_set "doc_type" "$1"
-            config_set "prompt_mode" "0"
-          fi
-        elif [[ $positional_count -eq 1 ]]; then
-          config_set "context_input" "$1"
-        else
-          echo "Error: Too many positional arguments" >&2
-          show_usage
-          exit 1
-        fi
-        positional_count=$((positional_count + 1))
-        shift
-        ;;
-    esac
+##
+# @description Store the doc type and the prompt mode
+#   With a leading @ the doc type is stored without it and prompt_mode=1,
+#   otherwise as is with prompt_mode=0.
+# @arg $1 string Doc type argument
+set_doc_type() {
+  if [[ $1 == @* ]]; then
+    config_set "doc_type" "${1:1}"
+    config_set "prompt_mode" "1"
+  else
+    config_set "doc_type" "$1"
+    config_set "prompt_mode" "0"
+  fi
+}
+
+##
+# @description Map the parse_args result onto the config store
+# @var OPTIONS     Parsed values
+# @var OPTIONS_SET `true` for each option given on the command line
+# @var ARGS_REST   Contexts; the first one is stored as context_input (main joins them all)
+# @stderr `Error:` line for an unknown AI model
+# @exitcode 1 Unknown AI model (exits the shell)
+# @return 0 on success
+apply_parsed_options() {
+  if [[ -n ${OPTIONS_SET[ai_model]:-} ]]; then
+    validate_ai_model "${OPTIONS[ai_model]}" > /dev/null || exit 1
+    config_set "ai_model" "${OPTIONS[ai_model]}"
+  fi
+
+  set_config_if_given lang lang "${OPTIONS[lang]}"
+  set_config_if_given output output_file "${OPTIONS[output]}"
+  set_config_if_given force force 1
+  set_config_if_given verbose verbose 1
+
+  if [[ -n ${OPTIONS_SET[doc_type]:-} ]]; then
+    set_doc_type "${OPTIONS[doc_type]}"
+  fi
+
+  if ((${#ARGS_REST[@]} > 0)); then
+    config_set "context_input" "${ARGS_REST[0]}"
+  fi
+}
+
+##
+# @description Parse command-line options into the config store (libs/args.lib.sh)
+#   The first positional is the doc type (see set_doc_type); further positionals
+#   are contexts. An empty option value (e.g. --lang=) is an error.
+# @arg $@ string Command-line arguments (see show_usage)
+# @set ARGS_REST Context arguments, in order
+# @stdout Usage (on -h / --help or parse errors)
+# @stderr `Error:` lines for parse errors and unknown AI models
+# @exitcode 0 Usage shown by -h / --help (exits the shell)
+# @exitcode 1 Parse error or unknown AI model (exits the shell)
+# @return 0 on success
+parse_options() {
+  args_init
+  args_flag force --force
+  args_flag verbose --verbose
+  args_value ai_model "" --ai-model
+  args_value lang "" --lang
+  args_value output "" --output
+  args_positional doc_type
+  args_rest
+
+  parse_args "$@" || {
+    echo "Error: ${ARGS_ERROR}" >&2
+    show_usage
+    exit 1
+  }
+
+  if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
+    show_usage
+    exit 0
+  fi
+
+  apply_parsed_options
+}
+
+##
+# @description Check whether a context argument is an @ glob
+#   Only the part after @ is examined for *, ? and [.
+# @arg $1 string Context input
+# @return 0 glob, 1 otherwise
+is_glob_context() {
+  [[ $1 == @*[*?[]* ]]
+}
+
+##
+# @description Report a context path that matches no file
+# @arg $1 string Full path or pattern
+# @stderr `Error:` line and the DECKRD_BASE line
+# @return 0 always
+report_context_not_found() {
+  echo "Error: Context file not found: $1" >&2
+  echo "  (DECKRD_BASE: ${DECKRD_BASE})" >&2
+}
+
+##
+# @description Print every file matching a glob under DECKRD_BASE, each after its FILE label
+#   Matches ending in .rev.md (unmerged drafts written by rev) are skipped and do not
+#   count as a match.
+# @arg $1 string Glob relative to DECKRD_BASE
+# @stdout "----- FILE: <relative path> -----" and the content, per match in glob order
+# @stderr `Error:` line when no file is left to print; cat's message when a read fails
+# @return 0 success, 1 when no file is left to print or reading a match fails
+#   (stops at that match; stdout already holds its label and the earlier matches)
+resolve_context_glob() {
+  # Empty IFS: expand the pattern without word splitting; the quoted base stays literal
+  local IFS=
+  local match content found=0
+  for match in "${DECKRD_BASE}/"$1; do
+    # An unmatched pattern stays as is, so it is skipped here too
+    [[ -f $match && $match != *.rev.md ]] || continue
+    found=1
+    printf -- '----- FILE: %s -----\n' "${match#"${DECKRD_BASE}/"}"
+    content=$(cat "$match") || return 1
+    printf '%s\n' "$content"
   done
+
+  if ((! found)); then
+    report_context_not_found "${DECKRD_BASE}/$1"
+    return 1
+  fi
 }
 
 ##
 # @description Resolve context input (handle @filepath syntax)
 # @arg $1 string Context input
 # @stdout Resolved context content
-# @note @filepath is resolved relative to DECKRD_BASE
+# @note @filepath is resolved relative to DECKRD_BASE; a glob goes to resolve_context_glob
 resolve_context() {
   local input="$1"
 
@@ -254,13 +307,14 @@ resolve_context() {
     return 0
   fi
 
-  if [[ $input == @* ]]; then
+  if is_glob_context "$input"; then
+    resolve_context_glob "${input:1}"
+  elif [[ $input == @* ]]; then
     local relative_path="${input:1}"
     local filepath="${DECKRD_BASE}/${relative_path}"
 
     if [[ ! -f $filepath ]]; then
-      echo "Error: Context file not found: $filepath" >&2
-      echo "  (DECKRD_BASE: ${DECKRD_BASE})" >&2
+      report_context_not_found "$filepath"
       return 1
     fi
 
@@ -268,6 +322,32 @@ resolve_context() {
   else
     echo "$input"
   fi
+}
+
+##
+# @description Resolve every context argument and join them in order
+#   Each argument goes through resolve_context. With two or more arguments, an @file part
+#   is preceded by the line "----- FILE: <path after @> -----"; free text gets no label.
+#   An @ glob part gets no extra label (resolve_context_glob labels each file).
+#   Stops at the first argument that fails to resolve.
+# @arg $@ string Context inputs
+# @stdout Resolved parts, joined by newlines
+# @stderr `Error:` lines of resolve_context
+# @return 0 success, 1 when a context cannot be resolved
+resolve_contexts() {
+  local arg part
+  local parts=()
+
+  for arg in "$@"; do
+    part=$(resolve_context "$arg") || return 1
+    # A glob part already carries its own labels
+    if (($# > 1)) && [[ $arg == @* ]] && ! is_glob_context "$arg"; then
+      parts+=("----- FILE: ${arg:1} -----")
+    fi
+    parts+=("$part")
+  done
+
+  printf '%s\n' "${parts[@]}"
 }
 
 ##
@@ -374,12 +454,14 @@ resolve_rev_template() {
 # @arg $2 string Template file path
 # @arg $3 string Language setting
 # @arg $4 string Context input
-# @stdout Combined content
+# @var SESSION_FILE Session file read for the active module (.active); may be missing
+# @stdout Combined content; PARAMETERS has a MODULE line after LANG only with an active module
 build_ai_input() {
   local prompt_path="$1"
   local template_path="$2"
   local lang="$3"
   local context="$4"
+  local module=""
 
   echo "===== PROMPT ====="
   cat "$prompt_path"
@@ -391,6 +473,12 @@ build_ai_input() {
 
   echo "===== PARAMETERS ====="
   echo "LANG: ${lang}"
+  if [[ -f $SESSION_FILE ]]; then
+    module=$(jq_read -r '.active // empty' "$SESSION_FILE")
+  fi
+  if [[ -n $module ]]; then
+    echo "MODULE: ${module}"
+  fi
   echo ""
 
   if [[ -n $context ]]; then
@@ -571,10 +659,10 @@ main() {
     config_set "template_path" "$(echo "$paths" | tail -1)"
   fi
 
+  # ARGS_REST[*] is empty with no context or a single empty one: read stdin then
   local context_input
-  context_input=$(config_get "context_input")
-  if [[ -n $context_input ]]; then
-    context_input=$(resolve_context "$context_input") || exit 1
+  if [[ -n ${ARGS_REST[*]} ]]; then
+    context_input=$(resolve_contexts "${ARGS_REST[@]}") || exit 1
     config_set "context_input" "$context_input"
   elif [[ ! -t 0 ]]; then
     config_set "context_input" "$(cat)"
