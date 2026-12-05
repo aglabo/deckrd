@@ -9,12 +9,12 @@ owns:
 
 ## shared-copies
 
-bdd-coder が deckrd (正本) からコピーして持つ共有ライブラリと辞書を持つ。
+Shared libraries and dictionary that bdd-coder copies from deckrd (the original).
 
-## テスト対象の略語
+## Test target abbreviations
 
-| 略語  | 対象                         |
-| ----- | ---------------------------- |
-| `SCL` | bdd-coder の共有コピーの配置 |
-| `SCS` | bdd-coder 単体コピーの起動   |
-| `SCT` | spec の `_compare_copy`      |
+| Abbr  | Target                                   |
+| ----- | ---------------------------------------- |
+| `SCL` | Placement of the bdd-coder shared copies |
+| `SCS` | Startup of a standalone bdd-coder copy   |
+| `SCT` | `_compare_copy` of the spec              |

@@ -13,34 +13,34 @@ owns:
 
 ## test-ids
 
-bdd-coder のテスト ID 検査スクリプト `check-test-ids.sh` と、その言語テーブル、言語プラグイン、専用ライブラリを持つ。
+`check-test-ids.sh`, the bdd-coder test ID checker. Includes its language table, plugins, and libraries.
 
-## テスト対象の略語
+## Test target abbreviations
 
-| 略語   | 対象                                                    |
-| ------ | ------------------------------------------------------- |
-| `CCD`  | declaration.lib.sh の `count_case_declaration`          |
-| `CDI`  | test-id.lib.sh の `check_declared_id`                   |
-| `CGD`  | declaration.lib.sh の `count_group_declaration`         |
-| `CLD2` | declaration.lib.sh の `count_line_declaration`          |
-| `CLI`  | check-test-ids.sh のコマンドライン                      |
-| `CNA`  | report.lib.sh の `counts_add`                           |
-| `CNI`  | report.lib.sh の `counts_init`                          |
-| `CNS`  | report.lib.sh の `counts_summary`                       |
-| `DCL`  | check-test-ids.sh の宣言の行の判定とエラー報告          |
-| `DII`  | test-id.lib.sh の `declared_ids_init`                   |
-| `FLR`  | check-test-ids.sh の 0 件の言語と、列挙・読み込みの失敗 |
-| `GRR`  | test-id.lib.sh の `group_id_reset`                      |
-| `LBR`  | test-id.lib.sh の `loop_block_reset`                    |
-| `LNG`  | 言語プラグインのファイル名と行の読み方                  |
-| `LST`  | check-test-ids.sh のファイル列挙とスキャンルート        |
-| `PDA`  | dart プラグインの `check_dart_line`                     |
-| `PGO`  | go プラグインの `check_go_line`                         |
-| `PLG`  | check-test-ids.sh の言語プラグイン                      |
-| `PSH`  | sh プラグインの `check_sh_line`                         |
-| `PTS`  | tsjs プラグインの `check_tsjs_line`                     |
-| `RDC`  | declaration.lib.sh の `read_declaration`                |
-| `RER`  | report.lib.sh の `report_error`                         |
-| `RFL`  | file-reader.lib.sh の `read_file_lines`                 |
-| `TIP`  | test-id.lib.sh の `parse_title_id`                      |
-| `TLB`  | test-id.lib.sh の `track_loop_block`                    |
+| Abbr   | Target                                                           |
+| ------ | ---------------------------------------------------------------- |
+| `CCD`  | `count_case_declaration` (declaration.lib.sh)                    |
+| `CDI`  | `check_declared_id` (test-id.lib.sh)                             |
+| `CGD`  | `count_group_declaration` (declaration.lib.sh)                   |
+| `CLD2` | `count_line_declaration` (declaration.lib.sh)                    |
+| `CLI`  | check-test-ids.sh command line                                   |
+| `CNA`  | `counts_add` (report.lib.sh)                                     |
+| `CNI`  | `counts_init` (report.lib.sh)                                    |
+| `CNS`  | `counts_summary` (report.lib.sh)                                 |
+| `DCL`  | check-test-ids.sh declaration line detection and error report    |
+| `DII`  | `declared_ids_init` (test-id.lib.sh)                             |
+| `FLR`  | check-test-ids.sh languages with no files, listing/read failures |
+| `GRR`  | `group_id_reset` (test-id.lib.sh)                                |
+| `LBR`  | `loop_block_reset` (test-id.lib.sh)                              |
+| `LNG`  | File names and line reading of language plugins                  |
+| `LST`  | check-test-ids.sh file listing and scan root                     |
+| `PDA`  | `check_dart_line` (dart plugin)                                  |
+| `PGO`  | `check_go_line` (go plugin)                                      |
+| `PLG`  | check-test-ids.sh language plugins                               |
+| `PSH`  | `check_sh_line` (sh plugin)                                      |
+| `PTS`  | `check_tsjs_line` (tsjs plugin)                                  |
+| `RDC`  | `read_declaration` (declaration.lib.sh)                          |
+| `RER`  | `report_error` (report.lib.sh)                                   |
+| `RFL`  | `read_file_lines` (file-reader.lib.sh)                           |
+| `TIP`  | `parse_title_id` (test-id.lib.sh)                                |
+| `TLB`  | `track_loop_block` (test-id.lib.sh)                              |

@@ -8,11 +8,11 @@ owns:
 
 ## test-abbrs
 
-bdd-coder のテスト対象の略語の重複検査スクリプト `check-test-abbrs.sh` を持つ。
+`check-test-abbrs.sh`, the duplicate checker for bdd-coder test target abbreviations.
 
-## テスト対象の略語
+## Test target abbreviations
 
-| 略語   | 対象                                |
+| Abbr   | Target                              |
 | ------ | ----------------------------------- |
 | `ABCK` | `check_abbrs` (check-test-abbrs.sh) |
 | `ABMN` | `main` (check-test-abbrs.sh)        |
