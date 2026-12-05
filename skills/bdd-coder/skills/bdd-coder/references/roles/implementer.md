@@ -312,10 +312,9 @@ CHANGED_FILES: <comma-separated paths, or "none">
 NOTES: <required if not DONE>
 ```
 
-`CHANGED_FILES` lists every file this task created, modified, or deleted, implementation
-and test alike. The caller unions these lists across tasks to scope the session code
-review, so a missing path means code that is not reviewed. Report paths relative to the repository
-root, and include newly created files even though they are still untracked.
+`CHANGED_FILES` lists every file this task created, modified, or deleted.
+Include implementation, tests, and untracked new files.
+Paths are relative to the repository root. Code at a missing path is not reviewed.
 
 ## Completion Checklist
 
