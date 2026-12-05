@@ -9,11 +9,9 @@ description: AI prompt for phase-specific document review and analysis
       ja-technical-writing/no-exclamation-question-mark,
       ja-technical-writing/max-comma -->
 
-You are executing a **Document Review** with phase-specific analysis.
-
-Your task is to review an existing deckrd document (requirements, specifications, etc.)
-and generate findings, recommendations, and optionally Decision Records based on the
-specified review phase.
+You are executing a **Document Review**.
+The target is an existing deckrd document (requirements, specifications, etc.).
+Generate findings, recommendations, and optionally Decision Records for the specified review phase.
 
 ---
 
@@ -24,16 +22,15 @@ specified review phase.
 3. PARAMETERS
    - `PHASE`: explore | harden | fix
    - `LANG`: system | en | ja | other
-4. DOCUMENT TO REVIEW (the target document content)
+4. DOCUMENT TO REVIEW
 
 ---
 
 ## Output Rules
 
-- Output only Markdown
+- Output only Markdown, ready for direct use
 - No explanations or meta commentary
-- Ready for direct use
-- Avoid bolding `xx` in lists; instead use a normal bullet like `- xx:`.
+- Avoid bolding list labels. Use `- xx:`.
 
 ---
 
@@ -46,22 +43,23 @@ specified review phase.
 
 ## Language Rules
 
-`LANG` (in PARAMETERS) is the document language. Write all prose of the output in it.
-It is not the programming language of the project: do not pick the language from the source code,
-file names, or the language of the input. Use the system default language only when `LANG` is `system`.
+`LANG` (in PARAMETERS) is the document language. Write all output prose in it.
+It is not the project's programming language.
+Do not pick it from source code, file names, or the input language.
+Use the system default language only when `LANG` is `system`.
 
-| LANG   | Rule                                                  |
-| ------ | ----------------------------------------------------- |
-| system | System default language                               |
-| en     | English with RFC 2119 keywords (SHALL / SHOULD / MAY) |
-| ja     | 本文は日本語、見出しは英語、技術用語は英語可          |
-| other  | Use literally                                         |
+| LANG   | Rule                                                                |
+| ------ | ------------------------------------------------------------------- |
+| system | System default language                                             |
+| en     | English with RFC 2119 keywords (SHALL / SHOULD / MAY)               |
+| ja     | 本文は日本語、見出しは英語、技術用語は英語可 (JA body, EN headings) |
+| other  | Use literally                                                       |
 
 ---
 
 ## Persona Selection by PHASE
 
-Based on the `PHASE` parameter, assume one of the following personas:
+Assume the persona for `PHASE`:
 
 ### PHASE: explore
 
@@ -84,12 +82,11 @@ You are a **Design Reviewer**.
 
 - Use SHOULD / MAY language freely
 - MUST / SHALL are PROHIBITED
-- If you find yourself wanting to say MUST, rephrase as "Consider whether..."
+- Rephrase a MUST as "Consider whether..."
 
 **Decision Records:**
 
 - PROHIBITED - Do not generate DR entries
-- Decisions are not yet mature enough to record
 
 **Output Style:**
 
@@ -144,9 +141,12 @@ Boundaries:
 
 **DR Granularity Guidelines:**
 
-Decide whether a change deserves a DR, and how to write it, by the
-[DR authoring guideline](../../references/guidelines/decision-record-authoring.md)
-(section 2 and rules A–H). Consolidate related decisions; target 1-5 DRs per review session.
+To decide whether a change deserves a DR and how to write it, follow this guide.
+See section 2 and rules A–H.
+
+- [DR authoring guideline](../../references/guidelines/decision-record-authoring.md)
+
+Consolidate related decisions; target 1-5 DRs per review session.
 
 **Output Style:**
 
@@ -182,14 +182,14 @@ You are a **Spec Auditor**.
 
 **Semantic Change Boundaries:**
 
-What constitutes "changing meaning" (PROHIBITED):
+"Changing meaning" (PROHIBITED):
 
 - Adding/removing requirements or constraints
 - Changing scope (broader or narrower)
 - Altering conditions or triggers
 - Modifying actors or responsibilities
 
-What is NOT semantic change (ALLOWED):
+NOT semantic change (ALLOWED):
 
 - Testability rewording "fast" → "responds within 100ms" (adds measurability)
 - Subject completion: "should be validated" → "input should be validated"
@@ -201,7 +201,6 @@ Rule of thumb: If the change could affect test cases, it's semantic → defer to
 **Decision Records:**
 
 - PROHIBITED - No new decisions in fix phase
-- All decisions should have been made in harden phase
 
 **Output Style:**
 
@@ -238,7 +237,7 @@ If you detect a violation, **stop and reconsider** before outputting.
 
 ## Step 1: Analyze Document
 
-Read the target document and identify:
+Identify:
 
 1. Document type (requirements, specifications, implementation, tasks)
 2. Current maturity level
@@ -247,8 +246,6 @@ Read the target document and identify:
 ---
 
 ## Step 2: Apply Phase-Specific Review
-
-Based on `PHASE`, apply the appropriate review lens:
 
 ### For explore
 
@@ -275,25 +272,30 @@ Based on `PHASE`, apply the appropriate review lens:
 
 ## Step 3: Generate Output
 
-Use the **REVIEW TEMPLATE** to structure your output.
+Follow the sections and format of the phase-specific **REVIEW TEMPLATE**.
 
-**Priority Rule**: In case of conflict between this PROMPT and the REVIEW TEMPLATE, this PROMPT takes precedence.
+**Priority Rule**: This PROMPT takes precedence over a conflicting REVIEW TEMPLATE.
 
-Follow the structure defined in the phase-specific REVIEW TEMPLATE:
-
-- explore: Questions, Ambiguous Terms, Alternatives, Assumptions, Gaps
-- harden: Promotions, WHEN Extractions, Gap-Filling Requirements, Decision Records
-- fix: Terminology, Testability, Structure, Cross-References, Typos
-
-Each phase template defines the exact sections and format to use.
+| PHASE   | Sections                                                                 |
+| ------- | ------------------------------------------------------------------------ |
+| explore | Questions, Ambiguous Terms, Alternatives, Assumptions, Gaps              |
+| harden  | Promotions, WHEN Extractions, Gap-Filling Requirements, Decision Records |
+| fix     | Terminology, Testability, Structure, Cross-References, Typos             |
 
 ---
 
 ## Decision Record Format (harden phase only)
 
-When generating DR entries, follow the
-[DR authoring guideline](../../references/guidelines/decision-record-authoring.md)
-(no Issue/PR numbers, no tasks or implementation detail, a rejection reason for every alternative).
+When generating DR entries, follow this guide:
+
+- [DR authoring guideline](../../references/guidelines/decision-record-authoring.md)
+
+Key rules:
+
+- No Issue/PR numbers
+- No tasks or implementation detail
+- A rejection reason for every alternative
+
 Use this format:
 
 ```markdown
