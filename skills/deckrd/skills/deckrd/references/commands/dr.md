@@ -5,17 +5,14 @@ description: Manage Decision Records for the active module
 
 ## dr Command
 
-<!-- textlint-disable
-  ja-technical-writing/sentence-length,
-  ja-technical-writing/max-comma -->
 <!-- markdownlint-disable line-length -->
 
 Manage Decision Records (DR) for the active module.
 
-Decision Records are non-normative, append-only records of decisions
-made during any phase of the development process (req, spec, impl, tasks).
-The only exception to append-only is `--refine`, which rewrites the wording of existing DRs
-without changing what was decided.
+DRs are non-normative, append-only records of decisions.
+They can come from any phase (req, spec, impl, tasks).
+The only exception to append-only is `--refine`.
+It rewrites wording without changing what was decided.
 
 ## Usage
 
@@ -101,10 +98,10 @@ The DR text is written by the **dr-writer** agent, not by the main session.
 /deckrd dr --refine [DR-ID ...]
 ```
 
-Reviews existing DRs against the [DR authoring guideline](../guidelines/decision-record-authoring.md),
-including its readability rules (H), and rewrites them so that a reader who was not part of the
-decision can follow them. **What was decided does not change.** Guideline section 7 defines what
-may and may not change.
+Review existing DRs against the [DR authoring guideline](../guidelines/decision-record-authoring.md).
+Include readability rules (H).
+Rewrite them for readers who were not part of the decision.
+**What was decided does not change.** Guideline section 7 defines what may change.
 
 **Preconditions (STRICT):**
 
@@ -112,7 +109,7 @@ may and may not change.
 - `session.active` must be set
 - `session.modules[active]` must exist
 - `<modulePath>/decision-records.md` must exist
-- `current_step` is not checked. DRs can be refined during any step
+- `current_step` is not checked (any step)
 
 **Arguments:**
 
@@ -163,10 +160,8 @@ The rewrite is done by the **dr-refiner** agent, not by the main session.
 
 ## Writing Guideline
 
-Every DR MUST follow the [DR authoring guideline](../guidelines/decision-record-authoring.md).
-It is the single source of truth for what a DR contains and what it leaves out
-(no tasks or progress, no implementation detail, explicit scope and non-decisions,
-a rejection reason for every alternative, and so on). Do not restate its rules here.
+Every DR MUST follow the [DR authoring guideline](../guidelines/decision-record-authoring.md),
+the single source of truth for DR content. Do not restate its rules here.
 
 | Asset                                                                                              | Role                                |
 | -------------------------------------------------------------------------------------------------- | ----------------------------------- |
@@ -180,9 +175,13 @@ a rejection reason for every alternative, and so on). Do not restate its rules h
 
 After the preconditions pass (and the tasks-step confirmation, if any):
 
-1. Collect the decision. Ask the user what was decided, why, which alternatives were
-   considered, and which REQ / SPEC / DR it relates to. Use only what the user states
-   (or explicitly points to). Do NOT summarize the chat history on your own.
+1. Collect the decision. Ask:
+   - what was decided, and why
+   - which alternatives were considered
+   - which REQ / SPEC / DR it relates to
+
+   Use only what the user states or explicitly points to.
+   Do NOT summarize the chat history on your own.
 2. Draft. Spawn **dr-writer** with:
    - `skill_dir`, `local_dir`, `temp_dir`: absolute paths, see "Path arguments" in SKILL.md
    - `mode`: `draft`
@@ -192,21 +191,24 @@ After the preconditions pass (and the tasks-step confirmation, if any):
    - `decision_context`: the decision collected in step 1
    - Agent definition: [`agents/dr-writer.md`](../../../../agents/dr-writer.md)
 3. Handle the result.
-   - `status: questions` → ask the user those questions, then go back to step 2 with the answers added to `decision_context`
+   - `status: questions` → ask the user those questions. Then go back to step 2, adding the answers to `decision_context`
    - `status: drafted` → show the draft file content and the self-check summary to the user
 4. Get approval. Ask: `Append this DR? (yes / edit / no):`
    - `edit` → collect the corrections and re-run step 2 with `feedback`
    - `no` → delete the draft file and exit without touching `decision-records.md`
    - `yes` → continue
-5. Apply. Spawn **dr-writer** with `skill_dir`, `local_dir`, `temp_dir`, `mode: apply`, `module_id`, `module_path`, and `draft_file`.
+5. Apply. Spawn **dr-writer** with:
+   - `skill_dir`, `local_dir`, `temp_dir`
+   - `mode: apply`, `module_id`, `module_path`, `draft_file`
    - `status: id-conflict` → re-run step 2 (the file changed meanwhile)
    - `status: malformed` → report the error; do not fix the file automatically
-6. Report the DR-ID, the file path, the version change, and any warnings. dr-writer runs
-   [Format and Lint](#format-and-lint) as part of apply: show its result, each lint fix as before → after,
-   and any lint error left outside the new DR.
+6. Report the DR-ID, file path, version change, and warnings.
+   Apply runs [Format and Lint](#format-and-lint). Show:
+   - its result
+   - each lint fix as before → after
+   - lint errors left outside the new DR
 
-Where agents are not available, the main session runs the same steps of the
-[dr-writer Role](../roles/dr-writer.md) itself, in the same order.
+Without agents, the main session runs the [dr-writer Role](../roles/dr-writer.md) steps itself, in order.
 
 ## Refine Mode Flow
 
@@ -227,36 +229,39 @@ After the preconditions and the argument check pass:
    - a diff between the original section and the refined section
    - the findings table (rule ID, class, note)
 
-   Then list the `supersede` findings. These are not rewritten. Suggest `/deckrd dr --add` for each,
-   to record the changed decision as a new DR that supersedes the old one.
+   Then list the `supersede` findings (not rewritten). For each, suggest `/deckrd dr --add`
+   to record the changed decision as a new superseding DR.
 4. Get approval. Ask: `Apply refinements? (yes / edit / no):`
    - `edit` → collect the corrections (including "exclude DR-NN") and re-run step 1 with `feedback`
    - `no` → delete the draft file and exit without touching `decision-records.md`
    - `yes` → continue
-5. Apply. Spawn **dr-refiner** with `skill_dir`, `local_dir`, `temp_dir`, `mode: apply`, `module_id`, `module_path`, and `draft_file`.
+5. Apply. Spawn **dr-refiner** with:
+   - `skill_dir`, `local_dir`, `temp_dir`
+   - `mode: apply`, `module_id`, `module_path`, `draft_file`
    - `status: conflict` → the file changed after the draft; re-run step 1
    - `status: malformed` → report the error; do not fix the file automatically
-6. Report the refined DR-IDs, the file path, the version change, and the `supersede` findings again.
-   dr-refiner runs [Format and Lint](#format-and-lint) as part of apply: show its result, each lint fix
-   as before → after, and any lint error left outside the target DRs.
+6. Report the refined DR-IDs, file path, version change, and the `supersede` findings again.
+   Apply runs [Format and Lint](#format-and-lint). Show:
+   - its result
+   - each lint fix as before → after
+   - lint errors left outside the target DRs
 
-Where agents are not available, the main session runs the same steps of the
-[dr-refiner Role](../roles/dr-refiner.md) itself, in the same order.
+Without agents, the main session runs the [dr-refiner Role](../roles/dr-refiner.md) steps itself, in order.
 
 ## Draft File Format
 
-dr-writer and dr-refiner write their drafts in this Markdown format, and read them back in apply mode
-by these rules only. Both agents MUST follow it exactly.
+dr-writer and dr-refiner MUST write drafts in exactly this format.
+Apply mode reads them by these rules only.
 
-- **Level-1 headings (lines starting with `#` and a space) are the only delimiters.** A DR section never contains a level-1 heading,
-  so this split is safe. Do not use `---` or `###` as delimiters: DR sections contain both
-  (the template ends a section with `---`, and `### Context` and the others are level-3 headings)
-- The file starts with `# Draft: <mode> <module_id>` (`<mode>` is `add` or `refine`), followed by a
-  metadata list, and ends with `# EOF`. A file without `# EOF` is incomplete; apply returns `status: malformed`
+- **Only level-1 headings are delimiters.** They are lines starting with `#` and a space.
+  Do not use `---` or `###` as delimiters: DR sections contain both
+- The file starts with `# Draft: <mode> <module_id>`. `<mode>` is `add` or `refine`.
+  A metadata list follows. The file ends with `# EOF`. A file without `# EOF` is incomplete; apply returns `status: malformed`
 - Each block runs from its level-1 heading up to, not including, the next level-1 heading.
   Trim blank lines at both ends of a block
 - A `# DR-NN Refined` or `# DR-NN Draft` block holds exactly one DR section, verbatim: it starts with
   `## DR-NN:` and contains no other level-2 DR heading. Apply copies this block as is
+- A DR section MUST NOT contain a level-1 heading.
 
 `--add` (dr-writer, `dr-draft-<module>-<DR_ID>.md`):
 
@@ -275,7 +280,8 @@ by these rules only. Both agents MUST follow it exactly.
 # EOF
 ```
 
-`--refine` (dr-refiner, `dr-refine-<module>.md`), one `Findings` block and one `Refined` block per refined DR, in file order:
+`--refine` (dr-refiner, `dr-refine-<module>.md`).
+Write one `Findings` and one `Refined` block per refined DR, in file order:
 
 ```markdown
 # Draft: refine <module_id>
@@ -306,74 +312,85 @@ Omit a metadata line that has no value (`supersedes`, `supplements`).
 ## Format and Lint
 
 A DR MUST NOT leave document lint errors in the text it wrote (guideline F-4).
-After every successful write to `decision-records.md`, the writing agent (dr-writer apply step 7,
-dr-refiner apply step 6) runs the project's document formatter and document linters on that file,
-and fixes the lint errors inside **the range this run wrote**:
+After every successful write to `decision-records.md`, the writing agent runs this section.
+That is dr-writer apply step 7 or dr-refiner apply step 6.
+The agent runs the project's document formatter and linters on that file.
+It fixes lint errors inside **the range this run wrote**:
 
 | Mode       | Range this run wrote                                                               |
 | ---------- | ---------------------------------------------------------------------------------- |
 | `--add`    | The new DR section, the new Change History row, the Status line of a superseded DR |
 | `--refine` | The target DR sections and the new Change History row                              |
 
-1. Find the commands. Use the "フォーマット修正" and "リント（文書）" rows of
-   `docs/.deckrd/rules/deckrd-rule-runners.md`. If the rows are empty, look them up in the
-   project's task definitions (`package.json` scripts, `Makefile`, `justfile`, `Taskfile`, and so on),
-   as that rule requires. Never call the underlying tools or `runners/run-*.sh` directly.
-   - Example (this repository): `dprint fmt <file>`, then `pnpm run lint:markdown <file>` and `pnpm run lint:text <file>`
-2. Format first. Run the formatter on `decision-records.md` only. It fixes layout, such as
-   the column widths of the Change History table.
-3. Then lint. Run every document linter on `decision-records.md` only.
+1. Find the commands. Use the "Format fix" and "Lint (docs)" rows (legacy names: "フォーマット修正", "リント（文書）") of
+   `docs/.deckrd/rules/deckrd-rule-runners.md`. If the rows are empty, look them up in the project's
+   task definitions (`package.json` scripts, `Makefile`, `justfile`, `Taskfile`, and so on), as that rule requires.
+   Never call the underlying tools or `runners/run-*.sh` directly.
+   - Example (this repository):
+     - `dprint fmt <file>`
+     - then `pnpm run lint:markdown <file>` and `pnpm run lint:text <file>`
+2. Format first, on `decision-records.md` only.
+3. Then run every document linter on `decision-records.md` only.
 4. Fix the errors inside the range this run wrote.
-   - Change the wording only: split a long sentence, move items into a list, match the file's style.
+   - Change wording only: split a long sentence, move items into a list, match the file's style.
      What was decided MUST NOT change (for `--refine`, R-1 to R-7 of guideline 7.1 still hold)
-   - Keep the role of each sentence: a fact stays a fact, a reference stays a reference, a decision stays a decision.
-     Never introduce decision wording (`〜とする`, `〜しなければならない`, `MUST`) that the approved text did not have.
+   - Keep each sentence's role (fact, reference, decision).
+     Never introduce decision wording (`〜とする`, `〜しなければならない`, `MUST`) absent from the approved text.
      For example, "the string is defined in the spec table" MUST NOT become "the string is `X`" with `〜とする`
-   - Never add lint disable comments, and never change the project's lint settings
-   - Re-run the formatter and the linters after each round. Stop after 3 rounds
-5. Report the result to the caller.
+   - Never add lint disable comments or change the project's lint settings
+   - Re-run formatter and linters after each round. Stop after 3 rounds
+5. Report to the caller.
    - All pass → `format: done, lint: pass`, with each fix as before → after
-   - Errors remain inside the range after 3 rounds → `lint: errors remain`, with each error (rule and location).
+   - Errors remain in the range after 3 rounds → `lint: errors remain`.
+     List each error (rule and location).
      The caller shows them to the user, who decides whether to run `--refine` or edit by hand
-   - Errors outside the range (other DRs, older rows) → report them only. Do not touch text this run did not write
-   - No formatter or linter is defined for the project → skip that step and report it as a warning
-     (`format/lint not run: no command defined`). Do not treat it as a failure
+   - Errors outside the range (other DRs, older rows) → report only. Do not touch text this run did not write
+   - No formatter or linter defined → skip that step. Warn
+     (`format/lint not run: no command defined`). Not a failure
 
-The write itself is already done at this point. A remaining lint error does not roll back the DR,
-the version, or the Change History row.
+A remaining lint error does not roll back the DR, the version, or the Change History row.
 
 ## Decision Records File
 
 **Location:** `<modulePath>/decision-records.md` (one file per module).
 
-**If the file does NOT exist**, dr-writer creates it from the template in apply mode:
-frontmatter `version: 1.0.0` and a Change History with one row,
+**If the file does NOT exist**, dr-writer creates it in apply mode.
+It uses the template.
+Set frontmatter `version: 1.0.0`.
+Add a Change History with one row,
 `Initial release with DR-01: <title>`. A file created in this run does NOT get a version bump.
 
 **If the file exists** and `front_matter.module !== moduleId`: emit WARNING only, do NOT auto-fix.
 
 ## DR-ID Strategy
 
-DR-IDs are sequential per module and never reused: DR-01, DR-02, ...
+DR-IDs are sequential per module, never reused: DR-01, DR-02, ...
 
 1. Scan the existing `decision-records.md`
-2. Collect numbers from headings matching `## DR-<number>` and from the ID column of `## Deleted Decision Records`, if present
+2. Collect numbers from:
+   - headings matching `## DR-<number>`
+   - the ID column of `## Deleted Decision Records`, if present
 3. New DR-ID = max + 1
 
 dr-writer computes the ID in draft mode and re-checks it in apply mode.
 
 ## Append Rules
 
-- **Append only** for DR sections: append right after the **LAST DR section**
-  (above `## Deleted Decision Records` if present, otherwise above `## Change History`)
+- **Append only** for DR sections. Append right after the **LAST DR section**:
+  - above `## Deleted Decision Records` if present
+  - otherwise above `## Change History`
 - Exceptions (the only edits allowed to existing content):
   - frontmatter `version` and the Change History table MUST be updated
-  - when a new **Accepted** DR supersedes an existing one, the `**Status**:` line of the replaced DR is
-    updated to `Superseded by DR-<ID>` or `Partially superseded by DR-<ID>（<scope>）`.
+  - a new **Accepted** DR may supersede an existing one.
+    Then update the replaced DR's `**Status**:` line to one of:
+    - `Superseded by DR-<ID>`
+    - `Partially superseded by DR-<ID>（<scope>）`
+
     Nothing else in that DR changes (guideline E-1)
   - `--refine` may rewrite the body of existing DRs within guideline section 7: wording only.
     The decisions and the `**Phase**`, `**Status**`, and `**Supersedes**` lines never change
-- A `Proposed` DR is finalized by adding a new `Accepted` DR that supersedes it, never by editing it (guideline G-1)
+- Finalize a `Proposed` DR with a new `Accepted` DR that supersedes it.
+  Never edit it (guideline G-1)
 - One DR per run
 - Capture only finalized decisions. Unresolved items make the DR `Proposed` (guideline G-1)
 
@@ -381,9 +398,7 @@ dr-writer computes the ID in draft mode and re-checks it in apply mode.
 
 Bump only when `decision-records.md` existed before this run.
 
-**File created in this run** — no bump. It stays at `1.0.0` with the initial row
-seeded at creation. Bumping here would start the document at `1.1.0` and
-contradict the rule that the initial release is `1.0.0`.
+**File created in this run** — no bump. It stays at `1.0.0` with the initial row seeded at creation.
 
 **File already existed:**
 
@@ -393,19 +408,20 @@ contradict the rule that the initial release is `1.0.0`.
 | Add an `Accepted` DR that supersedes another | MAJOR | `Add DR-<ID>: <title> (supersedes DR-<NN>)`  |
 | Refine one or more DRs (`--refine`)          | PATCH | `Refine DR-<NN>[, DR-<NN>]: clarify wording` |
 
-Add exactly one Change History row and keep frontmatter `version` equal to it.
-`--refine` bumps PATCH once per run, however many DRs it rewrites. A run that changes nothing does not bump.
+Add exactly one Change History row; frontmatter `version` equals it.
+`--refine` bumps PATCH once per run, however many DRs. A run that changes nothing does not bump.
 See docs/.deckrd/rules/deckrd-rule-document-versioning.md.
 
-**One bump per commit (guideline E-4).** Before bumping, both agents compare the file with its committed state:
+**One bump per commit (guideline E-4).** Before bumping, both agents compare it with the committed file:
 
-1. Read the committed file with `git show HEAD:<path to decision-records.md>`. If git is not available or the file is not tracked, skip this procedure and bump as above
-2. File not in `HEAD` (created but not yet committed) → keep `1.0.0` and add this change to the initial row
+1. Read `git show HEAD:<path to decision-records.md>`. If git is unavailable or the file is untracked, skip this procedure and bump as above
+2. File not in `HEAD` (created, not committed) → keep `1.0.0`.
+   Add this change to the initial row
    (for example `Initial release with DR-01, DR-02`). Do not bump
 3. Working-tree `version` equals the committed one → no pending bump; bump as above
-4. Working-tree `version` is higher → a bump is pending. Do not add a row. Take the largest of the pending
-   increment and this run's increment, apply it once to the committed version, and replace every row after
-   the committed last row with exactly one row that describes both changes:
+4. Working-tree `version` is higher → a bump is pending. Do not add a row. Apply the larger of the pending
+   and this run's increments once to the committed version. Replace every row after the committed last row
+   with exactly one row describing both changes:
 
    | Pending row                    | This run       | Result                                                    |
    | ------------------------------ | -------------- | --------------------------------------------------------- |
@@ -444,20 +460,7 @@ List DR-IDs in file order and merge duplicates. Never remove a committed row.
 
 ## Non-Goals
 
-- Do NOT auto-summarize chat history
 - Do NOT generate DRs implicitly
 - Do NOT support DR deletion
-- Do NOT edit existing DRs except: frontmatter `version`, Change History, the Status line of a
-  superseded DR, and wording-only rewrites by `--refine`
 - Do NOT change a decision with `--refine`. Record a changed decision as a new DR with `--add`
-- Do NOT skip confirmation for tasks step
 - Do NOT skip the user's approval of the draft (both `--add` and `--refine`)
-
-## Workflow Integration
-
-DRs can be created during any step when explicitly requested.
-Confirmation is required for the `tasks` step.
-
-```bash
-init ──> req (DR allowed) ──> spec (DR allowed) ──> impl (DR allowed) ──> tasks (DR allowed with confirmation)
-```

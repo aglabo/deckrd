@@ -7,7 +7,7 @@ description: Configure project settings including name and programming language
 
 ## project Command
 
-Configure project settings (project name and programming language).
+Configure project name and programming language.
 
 ## Usage
 
@@ -20,21 +20,21 @@ Configure project settings (project name and programming language).
 | Parameter                     | Required | Description                                                                                                 |
 | ----------------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
 | `--project <name>`            | Yes      | Project name                                                                                                |
-| `--project-type <type>`       | No       | Project type (e.g. `webapp`, `lib`, `cli`). When omitted on an existing file, the stored value is kept      |
+| `--project-type <type>`       | No       | Type (e.g. `webapp`, `lib`, `cli`). Omitted on existing file: stored value kept                             |
 | `--prog <lang>`, `--language` | No       | Programming language (default: `typescript`): `go`, `typescript`, `python`, `rust`, `shell` (alias: `bash`) |
-| `--ai-model <model>`          | No       | AI model (default: `sonnet`). When left at the default on an existing file, the stored model is kept        |
+| `--ai-model <model>`          | No       | AI model (default: `sonnet`). Default on existing file: stored model kept                                   |
 | `-h`, `--help`                | No       | Show usage information                                                                                      |
 
 `--lang` is not accepted (`Error: Unknown option: --lang`).
-`--lang` always means the document language in deckrd; set it with `/deckrd init --lang <lang>`.
+`--lang` always means document language; set it with `/deckrd init --lang <lang>`.
 
 ## Actions
 
 1. Validate `--project` and `--prog` parameters (exit 1 if missing or unsupported)
-2. Create `.local/deckrd/` directory if it does not exist
+2. Create `.local/deckrd/` if missing
 3. Write or update `.local/deckrd/.project.json`:
-   - New file: write all fields including `created_at` and `updated_at`
-   - Existing file: preserve `created_at`, update `updated_at` only
+   - New: write all fields, including `created_at` and `updated_at`
+   - Existing: preserve `created_at`, update `updated_at` only
 
 ## Project Schema
 
@@ -49,7 +49,7 @@ Configure project settings (project name and programming language).
 }
 ```
 
-> **Note**: `project_type` and `ai_model` are set by `/deckrd init` and updated by `/deckrd project`.
+> **Note**: `/deckrd init` sets `project_type` and `ai_model`; `/deckrd project` updates them.
 
 ## Output
 
@@ -83,8 +83,8 @@ bash "<DECKRD_SKILL_DIR>/scripts/project.sh" --project <name> --prog <lang>
 
 ## Notes
 
-- Project settings are stored at `.local/deckrd/.project.json`, together with `.local/deckrd/session.json`
-- This command is project-scoped and does not interact with session state
-- Can be run at any time, before or after `init`
-- `bdd-coder` reads this project settings in Phase 0 to load language-specific rules
-- Older files store the programming language in `language`. `project` rewrites the file with `prog` and drops `language`
+- Settings: `.local/deckrd/.project.json`, next to `.local/deckrd/session.json`
+- Project-scoped; does not touch session state
+- Runs before or after `init`
+- `bdd-coder` reads these settings in Phase 0 to load language rules
+- Older files store the language in `language`. `project` rewrites it as `prog` and drops `language`
