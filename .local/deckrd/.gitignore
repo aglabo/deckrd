@@ -13,8 +13,7 @@
 
 # session filles
 *
-!**/README*
-!**/README*
+!README*
 !.gitignore
 *kv
 *session
