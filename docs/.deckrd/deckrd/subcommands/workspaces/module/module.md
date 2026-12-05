@@ -7,23 +7,23 @@ owns:
 
 ## subcommands
 
-deckrd プラグインのサブコマンドスクリプト。ドキュメントを生成する `generate-doc.sh` を持つ。
+deckrd subcommand scripts: `generate-doc.sh`, which generates documents.
 
-## テスト対象の略語
+## Test target abbreviations
 
-| 略語    | 対象                                                    |
-| ------- | ------------------------------------------------------- |
-| `EP`    | `execute_prompt` の `run_ai` 呼び出し (generate-doc.sh) |
-| `GDAV`  | `DECKRD_ASSETS_DIR` 自前定義の除去 (generate-doc.sh)    |
-| `GPF`   | `get_prompt_file` (generate-doc.sh)                     |
-| `LD`    | generate-doc.sh 経由の ai-runner 読み込み               |
-| `MAINF` | `main` (generate-doc.sh, functional)                    |
-| `MAINS` | `main` (generate-doc.sh, system)                        |
-| `PO`    | `parse_options` の verbose フラグ (generate-doc.sh)     |
-| `POF`   | `parse_options` の force フラグ (generate-doc.sh)       |
-| `RDB`   | `resolve_deckrd_base` (generate-doc.sh)                 |
-| `RDP`   | `resolve_doc_paths` (generate-doc.sh)                   |
-| `RTP`   | `reset_tasks_progress` (generate-doc.sh)                |
-| `SU`    | `show_usage` (generate-doc.sh)                          |
-| `VAM`   | `validate_ai_model` (generate-doc.sh から利用)          |
-| `VE`    | `validate_env` の呼び出し配線 (generate-doc.sh)         |
+| Abbr    | Target                                                       |
+| ------- | ------------------------------------------------------------ |
+| `EP`    | `run_ai` call in `execute_prompt` (generate-doc.sh)          |
+| `GDAV`  | `DECKRD_ASSETS_DIR` own definition removed (generate-doc.sh) |
+| `GPF`   | `get_prompt_file` (generate-doc.sh)                          |
+| `LD`    | Loading ai-runner via generate-doc.sh                        |
+| `MAINF` | `main` (generate-doc.sh, functional)                         |
+| `MAINS` | `main` (generate-doc.sh, system)                             |
+| `PO`    | `parse_options` verbose flag (generate-doc.sh)               |
+| `POF`   | `parse_options` force flag (generate-doc.sh)                 |
+| `RDB`   | `resolve_deckrd_base` (generate-doc.sh)                      |
+| `RDP`   | `resolve_doc_paths` (generate-doc.sh)                        |
+| `RTP`   | `reset_tasks_progress` (generate-doc.sh)                     |
+| `SU`    | `show_usage` (generate-doc.sh)                               |
+| `VAM`   | `validate_ai_model` (used from generate-doc.sh)              |
+| `VE`    | `validate_env` call wiring (generate-doc.sh)                 |
