@@ -20,10 +20,8 @@ readonly _BOOTSTRAP_LOADED=1
 #
 # Priority: env var (already set) > git rev-parse > pwd
 #
-# @note Outside git, the current directory is used as is: there is no upward search for an
-#   existing `.local/deckrd`. Run deckrd from the project root, or set PROJECT_ROOT.
-#   From a subdirectory, `update` fails with "session not found" and `init` creates a
-#   second `docs/.deckrd` and `.local/deckrd` there. This is intended.
+# @note Outside git the current directory is used, without searching upward for
+#   `.local/deckrd` (intended). Run deckrd from the project root or set PROJECT_ROOT.
 #
 # @stdout Resolved PROJECT_ROOT path
 # @return 0 always
@@ -37,8 +35,7 @@ _resolve_project_root() {
 
 # _is_readonly - Check whether a variable is readonly
 #
-# Callers check up front because a readonly assignment error would abort the caller's
-# whole command without a usable status.
+# Checked up front: a readonly assignment error would abort the caller's command.
 #
 # @arg $1 string Variable name
 # @return 0 if the variable is readonly, 1 otherwise (including an unset name)
@@ -48,14 +45,11 @@ _is_readonly() {
 
 # _absolutize_project_root - Make a relative PROJECT_ROOT absolute against the current directory
 #
-# Callers prefix relative paths with PROJECT_ROOT and compare paths against it, so a
-# relative root would be applied twice or match the wrong paths.
-# Absolute values are kept as is: POSIX "/...", Windows "C:/..." or "C:\...", and values
-# starting with a backslash. "." becomes the current directory and a leading "./" is
-# dropped. ".." is kept in the result (".../cwd/.."): removing it as text could name
-# another directory than the filesystem does when a symlink is involved.
-# A readonly PROJECT_ROOT is accepted only when it is absolute; a relative one fails
-# fast (see _is_readonly).
+# A relative root would be applied twice or match the wrong paths.
+# Absolute values are kept: "/...", "C:/...", "C:\...", or a leading backslash.
+# "." becomes the cwd and a leading "./" is dropped. ".." is kept, as removing it
+# as text could name another directory through a symlink.
+# A readonly relative PROJECT_ROOT fails (see _is_readonly).
 #
 # @set PROJECT_ROOT The absolute path
 # @stderr Mismatch message for a readonly relative PROJECT_ROOT
@@ -102,13 +96,8 @@ _init_project_root() {
 
 # _resolve_deckrd_root - Resolve the deckrd skill root relative to this file's location
 #
-# Resolves to the root of the skill whose scripts/libs/ holds this file (through a link,
-# the linking skill's root), regardless of the caller's path.
-# Resolution is relative to BASH_SOURCE[0] (this file), independent of PROJECT_ROOT.
-#
-# BASH_SOURCE[0] path: .../skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh
-# dirname -> .../skills/deckrd/skills/deckrd/scripts/libs/
-# ../..   -> .../skills/deckrd/skills/deckrd/ (= SKILL_ROOT)
+# The root of the skill whose scripts/libs/ holds this file (through a link, the
+# linking skill), from BASH_SOURCE[0], independent of PROJECT_ROOT and the caller.
 #
 # @stdout Resolved skill root path (used for SKILL_ROOT and DECKRD_ROOT)
 # @return 0 always
@@ -149,14 +138,10 @@ resolve_deckrd_docs_dir() {
 
 # _init_skill_root - Set SKILL_ROOT, the root of the skill that sourced this library
 #
-# Always computed from BASH_SOURCE of this file (independent of PROJECT_ROOT and the
-# caller path); relies on the layout <SKILL_ROOT>/scripts/libs/*.lib.sh.
-# Skills share this library through links, so a value inherited from a parent
-# process may belong to another skill: any pre-set value is ignored, and the
-# variable is not exported (export -n also drops an inherited export, and
-# works on readonly variables).
-# A readonly SKILL_ROOT is accepted only when it equals the computed value;
-# a mismatch fails fast (see _is_readonly).
+# Computed from BASH_SOURCE of this file (layout <SKILL_ROOT>/scripts/libs/*.lib.sh).
+# Skills share this library through links, so a pre-set value is ignored and the
+# variable is not exported (export -n also drops an inherited export).
+# A readonly SKILL_ROOT must equal the computed value (see _is_readonly).
 #
 # @stderr Mismatch message for a readonly SKILL_ROOT
 # @return 0 on success, 1 if a readonly SKILL_ROOT differs from the computed value
@@ -176,13 +161,10 @@ _init_skill_root() {
 
 # _init_deckrd_dirs - Set DECKRD_ROOT and the skill directories under it
 #
-# DECKRD_ROOT is kept for compatibility: when unset (or empty) it takes the computed
-# SKILL_ROOT; a pre-set DECKRD_ROOT flows into DECKRD_SCRIPTS_DIR, DECKRD_ASSETS_DIR
-# and DECKRD_LIB_DIR. Setting DECKRD_ROOT never changes SKILL_ROOT.
-# These four are skill-dependent: computed values are not exported, so a child process
-# that sources another skill's linked copy of this library computes its own.
-# Explicit env overrides are honored and keep their export (no export -n).
-# An empty value is not an override: it is replaced by the default and unexported.
+# DECKRD_ROOT (kept for compatibility) defaults to SKILL_ROOT; a pre-set value flows
+# into DECKRD_SCRIPTS_DIR, DECKRD_ASSETS_DIR and DECKRD_LIB_DIR, never into SKILL_ROOT.
+# These four are skill-dependent: computed values are not exported.
+# Env overrides keep their export; an empty value is replaced and unexported.
 #
 # @return 0 always
 _init_deckrd_dirs() {
@@ -271,10 +253,8 @@ bootstrap_init() {
 # bootstrap_finalize - Lock all runtime variables as readonly
 #
 # Must be called after bootstrap_init().
-# SYMBOL is locked unconditionally: if pre-set by the caller, it was already
-# exported and will be made readonly here. SYMBOL stays mutable only when the
-# library is sourced with --no-finalize. This makes the readonly contract
-# consistent across all variables.
+# Call after bootstrap_init().
+# SYMBOL is locked too, even when pre-set; it stays mutable only with --no-finalize.
 #
 # @return 0 always
 bootstrap_finalize() {
