@@ -41,42 +41,37 @@ Progress:
 
 ## Core Principles
 
-1. 1 invocation = 1 Target, 1 RGR cycle per Case. Phase 2 splits the Target into Cases and assertions; each gets its own cycle.
-   Read setup (role file, checklist, ENV PROFILE, target files) once per invocation.
-2. `## Progress` is the single source of truth. Fill it in Phase 2 and update it at every step; resume depends on it.
-   Every update writes BOTH the `state:` word and the checkbox marker. `state: done` left as `- [ ]` is incomplete.
-3. Strict RED → GREEN → REFACTOR → next assertion. No skipping, no parallelization.
-4. Append-first. 2nd+ assertions in the same Given/When context MUST append to the existing test block.
-   Use `it.each` or more expects.
-   New block only if Given/When differs, intent changes, or naming breaks.
-5. Language-agnostic: Phase 1 auto-detects framework, language, toolchain. No manual configuration.
-6. No commit: never run `git add` or `git commit`.
-7. Test hierarchy, from the outside in:
-   `describe(Target) > describe(Given) > describe(When) > describe(Then: [TaskID]) > it(assertion)`.
+1. 1 invocation = 1 Target, 1 RGR cycle per Case — Phase 2 splits the Target into Cases and assertions.
+   Each goes through its own RED-GREEN-REFACTOR cycle. Setup (role file, checklist, ENV PROFILE and target files)
+   is read once per invocation, not once per Case.
+
+2. `## Progress` of the checklist is the single source of truth — filled in Phase 2,
+   updated at every step. Resume capability depends entirely on this section.
+   Every progress update writes BOTH the `state:` word and the checkbox marker;
+   a `state: done` item left as `- [ ]` is an incomplete update.
+
+3. Strict RED → GREEN → REFACTOR → next assertion — no skipping, no parallelization.
+
+4. Append-first — 2nd+ assertions in the same Given/When context MUST append to the
+   existing test block (via `it.each` or additional expects), not create a new one.
+   Exception: new block only if Given/When differs, intent changes, or naming breaks.
+
+5. Language-agnostic auto-detection — Phase 1 detects framework, language, toolchain.
+   No manual configuration required.
+
+6. No commit policy — agent never runs `git add` or `git commit`.
+
+7. 4-level test hierarchy — `describe(Given) > describe(When) > describe(Then: TaskID) > it(assertion)`
 
 ## Test Hierarchy Routing
 
-For task `T-<xx>-<yy>-<zz>`:
+When processing task `T<xx>-<yy>-<zz>`:
 
-1. Extract Given, When, Then from tasks.md (`N-` task ID: from the passed task description)
-2. Find or create `describe('<group ID>: <target>')`
-3. Find or create `describe('Given: <Given>')` under the target
-4. Find or create `describe('When: <When>')` under Given
-5. Find or create `describe('Then: [T-<xx>-<yy>] - <title>')` under When
-6. Append the assertion to the existing `it/it.each`; create a leaf `it` for the first assertion
-
-### Test IDs
-
-The test ID check reads these titles.
-
-- Group ID: `T-<scope>-<target>`, declared once per target on the target-level group.
-- Case title: `[Normal|Error|Edge] <group ID>-<seq>: <behavior>`.
-- Table-driven case: end the written ID with `-` and the branch variable (`T-CFG-GI-03-%s`).
-- Always bracket the task ID. A bare `T-01-02` is read as a group ID.
-- `scope`: `test_scope` from the module's `module.md`; otherwise follow the existing tests.
-- `target`: reuse the abbreviation already used for it. Otherwise pick an unused one
-  and add it to the module's abbreviation table when that file exists.
-- `go`: every `t.Run(` line needs an ID, so write Given/When/Then in the case title.
+1. Extract Given, When, Then from tasks.md (for an `N-` task ID, from the passed task description)
+2. Find or create `describe('Given: <Given>')`
+3. Find or create `describe('When: <When>')` under Given
+4. Find or create `describe('Then: Task T<xx>-<yy> - <title>')` under When
+5. Append assertion to existing `it/it.each`, or create leaf `it` if first assertion
 
 ## Workflow
 
@@ -317,9 +312,10 @@ CHANGED_FILES: <comma-separated paths, or "none">
 NOTES: <required if not DONE>
 ```
 
-`CHANGED_FILES` lists every file this task created, modified, or deleted.
-Include implementation, tests, and untracked new files.
-Paths are relative to the repository root. Code at a missing path is not reviewed.
+`CHANGED_FILES` lists every file this task created, modified, or deleted, implementation
+and test alike. The caller unions these lists across tasks to scope the session code
+review, so a missing path means code that is not reviewed. Report paths relative to the repository
+root, and include newly created files even though they are still untracked.
 
 ## Completion Checklist
 
