@@ -2,7 +2,8 @@
 
 Checks that test cases carry test IDs and belong to their group.
 Also checks for duplicate IDs.
-In `ts`, `js`, and `dart`, a case ID in a `for` block must also end with `-`.
+This applies to `ts`, `js`, and `dart`.
+There, a case ID in a loop or an each table must also end with `-`.
 Its branch follows there.
 It reads one simple test style; it is not a language parser.
 
@@ -66,7 +67,8 @@ In a loop (ts, js, dart), each table : T-([A-Z0-9]+-)+[A-Z0-9]+-    the last - i
 | 7  | In `ts`, `js`: a case ID in an `it.each` / `test.each` title without a final `-`   | End the ID with `-` and add the table variable     |
 | 8  | In `ts`, `js`: an `it.each` / `test.each` form the checker cannot read             | Use a supported form                               |
 
-- Errors 1, 2, 3, 6 name the file and line (the keyword line for a wrapped declaration). Error 4 names the language.
+- Errors 4 and 5 aside, errors name the file and line (the keyword line for a wrapped declaration).
+  Error 4 names the language.
   Error 5 names the file or language.
 - Error 6 reads `case ID without a variable branch in a loop: <ID>`.
 - Exits 1 after reporting all errors. Without errors, exits 0 with counts of files, group IDs, and case IDs.
