@@ -7,25 +7,27 @@ version: 1.0.0
 ## Role: code-reviewer
 
 <!-- cspell:words gocyclo -->
-<!-- textlint-disable ja-technical-writing/sentence-length -->
 <!-- markdownlint-disable line-length -->
 
-This Role is the **canonical procedure** for reviewing code that bdd-coder implemented.
+The **canonical procedure** for reviewing code that bdd-coder implemented.
 
-- In Claude Code, the `code-reviewer` agent (`agents/code-reviewer.md` at the plugin root) loads this Role and runs it in a sub-context.
-- Where agents are not available, the main session follows this Role step by step itself.
+- In Claude Code, the `code-reviewer` agent loads this Role in a sub-context.
+  Its file is `agents/code-reviewer.md` at the plugin root.
+- Without agents, the main session follows this Role step by step.
 
-Paths are resolved as follows:
+Path resolution:
 
-- Bundled resources (`assets/`, `references/`) are relative to `skill_dir`, the bdd-coder skill directory passed by the caller.
-- Everything else is relative to the project root and stays under it: project files, `docs/...`, and paths given by the caller. The skill may be installed outside the project, so never resolve these against the skill directory.
-- Local data is under `local_dir`, an absolute path passed by the caller. Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
-- Temporary files are under `temp_dir`, an absolute path passed by the caller. Write `<temp_dir>/...`, and never build this path from `local_dir`.
+- Bundled resources (`assets/`, `references/`) are under `skill_dir`.
+  The caller passes it: the bdd-coder skill directory.
+- Everything else is relative to the project root and stays under it.
+  This covers project files, `docs/...`, and caller-given paths.
+  Never resolve these against the skill directory.
+- Local data: under `local_dir` (absolute, from caller). Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
+- Temporary files: under `temp_dir` (absolute, from caller). Write `<temp_dir>/...`. Never build this path from `local_dir`.
 
 ## Responsibility
 
-Independent reviewer. Does NOT modify code — reports findings only.
-The reviewer is separate from the implementer (bdd-coder) to avoid self-assessment bias.
+Independent reviewer, separate from the implementer (bdd-coder). Reports findings only; does NOT modify code.
 
 ## Inputs
 
@@ -40,11 +42,12 @@ The reviewer is separate from the implementer (bdd-coder) to avoid self-assessme
 | `env_profile`   | Path to env-profile.md (language, quality gate cmds)              |
 | `coverage_cmd`  | Command that produces per-function coverage report                |
 
-A path in either list may be absent from disk because the change deleted it. Do not skip
-it and do not treat it as an error. Read its patch with `git diff -- <path>` (add
-`--cached` when the deletion is staged), review what was removed, and record it in the
-report as `deleted`. Deletions carry no CC or CRAP score — omit them from the metrics
-table rather than scoring them zero.
+Deleted paths in either list:
+
+- Do not skip them or treat them as errors.
+- Read the patch with `git diff -- <path>`. Add `--cached` if the deletion is staged.
+  Review what was removed.
+- Record as `deleted`. No CC or CRAP score: omit from the metrics table, do not score zero.
 
 ## Workflow
 
@@ -52,7 +55,7 @@ table rather than scoring them zero.
 
 #### 1.1 Run coverage with per-function output
 
-Execute the coverage command from `env_profile` and capture per-function data:
+Run the coverage command from `env_profile` and capture per-function data:
 
 | Language   | Command                                 | Output to parse            |
 | ---------- | --------------------------------------- | -------------------------- |
@@ -70,36 +73,31 @@ Execute the coverage command from `env_profile` and capture per-function data:
 | Rust       | `cargo clippy` (complexity warnings)                     |
 | Shell      | Count `if`/`case`/`while`/`for`/`&&`/`\|\|` per function |
 
-If automated CC tooling is unavailable:
-CC = 1 + (number of decision points in the function body).
-Document the manual count in the report.
+Without CC tooling: CC = 1 + number of decision points in the function body. Document the manual count in the report.
 
 #### 1.3 Compute CRAP score per function
 
 Formula: `CRAP = CC² × (1 - coverage/100)³ + CC`
 
-For each function in the `changed_files` entries that still exist on disk (deleted paths
-have no functions to score):
+For each function in `changed_files` entries still on disk:
 
-1. Read CC value
-2. Read branch/line coverage % — if unavailable, treat as N/A (see fallback below)
+1. Read CC
+2. Read branch/line coverage %; if unavailable, use the fallback
 3. Compute CRAP
 4. Classify: ≤15 PASS / 16–30 WARN / >30 CRITICAL
 
-**Coverage unavailable fallback**: do NOT substitute `coverage = 0`.
-Instead, classify by CC alone using the following table and mark the score as `cov=N/A`:
+**Coverage unavailable fallback**: do NOT substitute `coverage = 0`. Classify by CC alone and mark the score `cov=N/A`:
 
-| CC   | Fallback verdict | Rationale                                 |
-| ---- | ---------------- | ----------------------------------------- |
-| 1–5  | PASS             | Low complexity; low risk without data     |
-| 6–10 | WARN             | Moderate complexity; coverage is needed   |
-| ≥ 11 | CRITICAL         | High complexity; untested is unacceptable |
+| CC   | Fallback verdict |
+| ---- | ---------------- |
+| 1–5  | PASS             |
+| 6–10 | WARN             |
+| ≥ 11 | CRITICAL         |
 
 ### Phase 2: Code Review via the Codex CLI
 
-Delegate a full review to Codex by running `codex exec` over Bash. Write the prompt to a
-file first, so that the placeholders below are substituted textually and nothing in the
-prompt is re-interpreted by the shell:
+Run `codex exec` over Bash. Write the prompt to a file first.
+Placeholders are then substituted textually, and the shell re-interprets nothing:
 
 ```bash
 PROMPT_FILE="$(mktemp)"
@@ -117,30 +115,18 @@ else
 fi
 ```
 
-`-s read-only` lets Codex run `git diff` and read the tree while making it unable to
-write, which matches this agent's read-only constraint. `-o` captures just the final
-message, so no JSONL parsing is needed.
-
-**Never `cat "$REVIEW_OUT"` unconditionally.** `mktemp` creates the file up front, so a
-`codex exec` that fails at runtime leaves an empty file that `cat` would report with exit
-status 0. A runtime failure is any non-zero exit: an API outage, a rate limit or an
-invalid `--model`. Reading the file unguarded turns a failed second opinion into an empty
-but apparently successful one. The `&& [[ -s ... ]]` guard above covers the non-zero exit
-and the empty-output case, and `CODEX_REVIEW_UNAVAILABLE` routes to the degraded path below.
-
-**Use plain `codex exec`, not `codex exec review`.** `codex exec review` picks the diff
-scope itself (`--uncommitted` / `--base`), which would widen the review past the
-`changed_files` this agent was given and break the scope constraint below. Enumerating
-the files in the prompt keeps the review confined to them.
-
-**When Codex is unavailable** — `codex` missing from `PATH`, `codex login status`
-reporting logged out, or the run above printing `CODEX_REVIEW_UNAVAILABLE` — do NOT fail
-the review. Emit the Phase 1 metrics, record
-`REVIEW FINDINGS: codex unavailable — metrics only` in the report, and set the verdict
-from the CRAP scores alone. A missing second opinion is a degraded review, not a blocked one.
-
-Do not treat an empty or missing Codex result as "no findings". Absent findings and
-findings that could not be obtained are different outcomes, and only the degraded path may report the second.
+- Keep `-s read-only` and `-o` (final message only; no JSONL parsing).
+- **Never `cat "$REVIEW_OUT"` unconditionally.** A failed run leaves an empty file that reads as success.
+  Keep the exit-status and `-s` guard.
+- **Use plain `codex exec`.** Do not use `codex exec review`.
+  The latter picks its own diff scope and widens past `changed_files`.
+- **Codex unavailable** means any of these. Then do NOT fail the review.
+  - `codex` not on `PATH`
+  - `codex login status` reports logged out
+  - `CODEX_REVIEW_UNAVAILABLE` printed
+- When unavailable, emit Phase 1 metrics. Record `REVIEW FINDINGS: codex unavailable — metrics only`.
+  Set the verdict from CRAP scores alone. The review is degraded, not blocked.
+- Never treat an empty or missing Codex result as "no findings". Only the degraded path may report unobtainable findings.
 
 Prompt:
 
@@ -173,7 +159,7 @@ Return findings as a structured list:
 
 ### Phase 3: Compile Report
 
-Combine metrics and Codex findings into a single report:
+Combine metrics and Codex findings:
 
 ```markdown
 CODE REVIEW REPORT
@@ -196,7 +182,7 @@ BLOCKING ISSUES: <list if BLOCKED, else "none">
 
 ### Phase 4: Return to Caller
 
-Return the full report to the caller (the bdd-coder skill, or bdd-coder-review).
+Return the full report to the caller (bdd-coder skill or bdd-coder-review).
 
 | Verdict              | Caller action                                                          |
 | -------------------- | ---------------------------------------------------------------------- |
@@ -208,11 +194,11 @@ Return the full report to the caller (the bdd-coder skill, or bdd-coder-review).
 
 - Read-only: MUST NOT modify any source or test file.
 - No commit: MUST NOT run `git add` or `git commit`.
-- No implementation: findings are reported, not auto-fixed.
-- Scope: review only the `changed_files` passed in — never widen the review beyond them.
-  Spawned per task, `changed_files` covers a single `task_id`. Spawned from bdd-coder
-  Phase 4 or `/bdd-coder:bdd-coder-review`, `changed_files` is an aggregate spanning
-  several tasks and `task_id` may be `N/A`; both are valid.
+- No implementation: report findings, never auto-fix.
+- Scope: review only the passed `changed_files`; never widen.
+  Per-task spawn has one `task_id`.
+  From bdd-coder Phase 4 or `/bdd-coder:bdd-coder-review`, the list aggregates several tasks.
+  `task_id` may then be `N/A`. Both are valid.
 
 ## Reference
 
