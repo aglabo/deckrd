@@ -11,25 +11,20 @@ metadata:
 argument-hint: "[--branch [<base>] | <paths...>]"
 ---
 
-<!-- textlint-disable
-  ja-technical-writing/sentence-length -->
-
 # /bdd-coder:comment-review — Comment Review via comment-refiner
 
 ## Overview
 
-Spawn the **comment-refiner** agent on existing code, show its findings and diff, and apply
-the diff only after the user approves it.
+Spawn **comment-refiner** on existing code and show its findings and diff.
+Apply the diff only after the user approves it.
 
-The agent finds comments that:
+It deletes, moves, or rewrites comments that:
 
 - restate the code
 - sit in the wrong place
 - keep change history
 - describe callers
 - use terms that do not match the code
-
-It then deletes, moves, or rewrites them.
 
 Use it when the user says any of:
 
@@ -39,12 +34,13 @@ Use it when the user says any of:
 - "simplify the shdoc"
 - "clean up comments"
 
-Only comments change.
-It never changes code and never commits.
+Rules:
 
-This skill is a thin dispatcher: it resolves the target paths, runs the draft → approval → apply
-loop, and presents the results. It MUST NOT judge comments itself, restate the comment rules,
-or edit any file.
+- Only comments change. Never change code, never commit.
+- Thin dispatcher: resolve target paths, run the draft → approval → apply loop, present results.
+- MUST NOT judge comments itself, restate the comment rules, or edit any file.
+
+References:
 
 - Comment rules: [comment guideline](../bdd-coder/references/guidelines/code-comments.md)
 - Procedure, draft format, and invariants: [comment-refiner Role](../bdd-coder/references/roles/comment-refiner.md)
@@ -75,7 +71,7 @@ With no argument, the uncommitted changes are reviewed.
 | `--branch`           | `git diff <base>...HEAD --name-only --diff-filter=d`                                                                |
 | Default              | `git diff --name-only`, `git diff --name-only --cached`, and `git ls-files --others --exclude-standard`, all merged |
 
-- Deduplicate the list and drop paths that no longer exist. A deleted file has no comments to refine.
+- Deduplicate the list and drop paths that no longer exist.
 - Resolve `<base>` for `--branch` the same way as
   [bdd-coder-review: Resolving `<base>`](../bdd-coder-review/SKILL.md#resolving-base-for---branch). Never guess.
 - If the list is empty, report `No files to review` with the resolution method used, and stop.
@@ -84,12 +80,10 @@ With no argument, the uncommitted changes are reviewed.
 
 Spawn **comment-refiner** with `skill_dir`, `local_dir`, `temp_dir`, `mode: draft` and `paths` from Step 1.
 
-`skill_dir` is the bdd-coder skill directory (`../bdd-coder/` from this file), as an absolute path.
-The Role lives there, not in this skill.
-`local_dir` is the value of `DECKRD_LOCAL_DATA`, as an absolute path.
-`temp_dir` is the value of the environment variable `DECKRD_LOCAL_TEMP`, as an absolute path.
-When it is not set, it is `<local_dir>/temp`. A relative value starts at the project root.
-Check the environment variable first.
+- `skill_dir`: the bdd-coder skill directory (`../bdd-coder/` from this file), absolute. The Role lives there.
+- `local_dir`: the value of `DECKRD_LOCAL_DATA`, absolute.
+- `temp_dir`: the environment variable `DECKRD_LOCAL_TEMP` (check it first), absolute.
+  If unset, `<local_dir>/temp`. A relative value starts at the project root.
 
 Handle the result:
 
@@ -99,7 +93,7 @@ Handle the result:
 | `questions` | Ask the user the questions, each with its finding ID. Re-run Step 2 with the answers in `answers` |
 | `drafted`   | Continue to Step 3                                                                                |
 
-The user may answer a question with `skip`. That finding stays as it is and is listed in the final report.
+If the user answers `skip`, leave that finding as is and list it in the final report.
 
 ### Step 3: Show the draft
 
@@ -112,7 +106,7 @@ Files: <n> changed   Findings: delete <n> / move <n> / rewrite <n> / ask <n>
 ──────────────────────────────────────────────────
 ```
 
-Then the findings table and the diff of each file, as written in the draft.
+Then show each file's findings table and diff, as written in the draft.
 Also list files reported as `invariant-failed` and findings left unresolved.
 
 ### Step 4: Get approval
@@ -137,18 +131,18 @@ Spawn **comment-refiner** with `skill_dir`, `local_dir`, `temp_dir`, `mode: appl
 
 ### Step 6: Report
 
-Show the changed files, the finding counts per class, and the lint and test results returned by
-the agent. If lint or tests fail, show the output and stop; do not change code to make them pass.
+Show the changed files and finding counts per class.
+Show the lint and test results returned by the agent.
+If lint or tests fail, show the output and stop. Do not change code to make them pass.
 
 End with a note that the changes are not committed. Never run `git add` or `git commit`.
 
 ## Fallback
 
 Where agents are not available, the main session runs the
-[comment-refiner Role](../bdd-coder/references/roles/comment-refiner.md) itself, with the same
-approval step between draft and apply.
+[comment-refiner Role](../bdd-coder/references/roles/comment-refiner.md) itself.
+Keep the same approval step between draft and apply.
 
 ## Reference
 
-呼び出し例と使いどころは [usage.md](references/usage.md) にあります。
-どの引数形式で呼ぶか迷ったときに読んでください。
+Unsure which argument form to use? Read [usage.md](references/usage.md) (examples and when to use).
