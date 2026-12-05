@@ -42,8 +42,8 @@ created: "{{ DATE }}"
 
 ## 3. Design Decisions (Summary)
 
-<!-- Decision Records live at the module root (`<modulePath>/decision-records.md`),
-     shared by req / spec / impl / tasks. From `requirements/`, link with `../`. -->
+<!-- Decision Records: module root `<modulePath>/decision-records.md`, shared by
+     req / spec / impl / tasks. From `requirements/`, link with `../`. -->
 
 | ID    | Decision               | Linked Record                |
 | ----- | ---------------------- | ---------------------------- |
