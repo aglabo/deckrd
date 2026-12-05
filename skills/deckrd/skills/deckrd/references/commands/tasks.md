@@ -6,7 +6,7 @@ description: Derive executable BDD-style implementation tasks from specification
 ## tasks Command
 
 Derive executable implementation tasks from specifications.
-Each task corresponds to a single unit test case (`it()` block) in a BDD-style testing workflow.
+Each task is one unit test case (`it()` block) in BDD.
 
 ## Usage
 
@@ -17,16 +17,15 @@ Each task corresponds to a single unit test case (`it()` block) in a BDD-style t
 
 ## Preconditions
 
-- Session must exist with active module
-- `spec` must be completed for active module
-- `specifications.md` must exist
+- Session exists with an active module
+- `spec` is completed for the active module
+- `specifications.md` exists
 
 ## Regeneration (`--force`)
 
-A change of the tasks means that a new specification was found.
-This happens, for example, while coding.
-So `tasks.md` is regenerated as a whole. It is never merged or split in place.
-Update the specifications and the implementation document first.
+A task change means a new specification was found (e.g. while coding).
+So regenerate `tasks.md` as a whole; never merge or split it in place.
+Update the specifications and implementation document first.
 
 When `tasks.md` already exists:
 
@@ -34,9 +33,9 @@ When `tasks.md` already exists:
   Tell the user that `/deckrd tasks --force` regenerates it, and what is lost.
   Never add `--force` on your own.
 - With `--force`, the whole file is overwritten.
-  Checked Cases, Task Summary status, gap Targets and Task IDs are lost.
+  Checked Cases, Task Summary status, gap Targets, and Task IDs are lost.
 
-After the new file is written, the script also discards the bdd-coder progress of the active module:
+After writing, the script also discards the active module's bdd-coder progress:
 
 | Discarded                                                     | Kept                                      |
 | ------------------------------------------------------------- | ----------------------------------------- |
@@ -44,7 +43,7 @@ After the new file is written, the script also discards the bdd-coder progress o
 | `<temp_dir>/checklist/<ns>/<module>/T-*.checklist.md`         | Other modules and subdirectories          |
 | `bdd_coder` of `session.json`, when it points at one of these | A `bdd_coder` entry that points elsewhere |
 
-bdd-coder then starts from the beginning. Commit `tasks.md` before you regenerate it if you want to compare.
+bdd-coder then starts over. To compare, commit `tasks.md` before regenerating.
 
 ---
 
@@ -52,9 +51,9 @@ bdd-coder then starts from the beginning. Commit `tasks.md` before you regenerat
 
 ### `/deckrd tasks`
 
-#### Phase 0: Codebase Investigation (explore-agent 委譲)
+#### Phase 0: Codebase Investigation (delegate to explore-agent)
 
-Before generating tasks, delegate document reading to explore-agent:
+Delegate document reading to explore-agent first:
 
 1. Spawn **explore-agent** with:
    - `skill_dir`, `local_dir`, `temp_dir`: absolute paths, see "Path arguments" in SKILL.md
@@ -63,14 +62,14 @@ Before generating tasks, delegate document reading to explore-agent:
    - `module`: active module (`active` in `<local_dir>/session.json`)
    - `focus`: `specifications,implementation`
    - Role: [`roles/explorer.md`](../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
-2. The agent reads `specifications/specifications.md` and `implementation/implementation.md`.
-   Then writes a summary to `<temp_dir>/deckrd-work/codebase-context.md`
-3. Read the **Summary** returned by the agent
-4. Proceed to task generation using the summary as context
+2. It reads `specifications/specifications.md` and `implementation/implementation.md`.
+   It then writes a summary to `<temp_dir>/deckrd-work/codebase-context.md`
+3. Read the returned **Summary**
+4. Generate tasks with it as context
 
 #### Phase 1: Task Generation
 
-Using the explore-agent summary, generate `tasks.md` via the prompt script in [Script](#script).
+Using that summary, generate `tasks.md` via the prompt script in [Script](#script).
 
 #### Phase 2: Verification Gate
 
@@ -112,7 +111,7 @@ deckrd/assets/
 
 ## Task ID Strategy
 
-Task IDs follow a hierarchical structure mapping to BDD test structure:
+Task IDs map hierarchically to BDD test structure:
 
 ```bash
 T-<TestTarget>-<Scenario>-<Case>
@@ -134,21 +133,19 @@ T-02-01-01  → isSingleValue, Single value, returns true
 
 ## Scenario Limit per Target
 
-- One Test Target (`T-XX`) holds at most **40 Scenarios** (`T-XX-YY`), counted across Normal / Error / Edge.
-- bdd-coder dispatches one Target at a time, so this keeps each dispatch from getting too heavy.
-- A Target that would exceed 40 is split into several Targets by behavior group.
-  Each part is named `<function> (part N)` and keeps the Normal / Error / Edge balance.
-- Do NOT drop or merge Scenarios to fit the limit.
+- One Test Target (`T-XX`) holds at most **40 Scenarios** (`T-XX-YY`), counting Normal / Error / Edge.
+  (bdd-coder dispatches one Target at a time.)
+- Split a Target exceeding 40 into several by behavior group.
+  Name each `<function> (part N)` and keep the Normal / Error / Edge balance.
+- Do NOT drop or merge Scenarios to fit.
 
 ## BDD Structure Mapping
-
-Tasks map to the following test structure:
 
 ```typescript
 // T-XX: Test Target (describe level 1)
 describe('<TestTarget>', () => {
   // T-XX-YY: Given/When Scenario (describe level 2)
-  describe('[正常] <Scenario>', () => {
+  describe('[Normal] <Scenario>', () => {
     // T-XX-YY-ZZ: Test Case (it level)
     it('Given X, When Y, Then Z', () => {
       // test implementation
@@ -161,20 +158,23 @@ describe('<TestTarget>', () => {
 
 Use category prefixes in scenarios:
 
-| Category  | Prefix         | Description         |
-| --------- | -------------- | ------------------- |
-| Normal    | [正常]         | Expected behavior   |
-| Error     | [異常]         | Error handling      |
-| Edge Case | [エッジケース] | Boundary conditions |
+| Category  | Prefix   | Description         |
+| --------- | -------- | ------------------- |
+| Normal    | [Normal] | Expected behavior   |
+| Error     | [Error]  | Error handling      |
+| Edge Case | [Edge]   | Boundary conditions |
+
+Legacy tags: `[正常]` = `[Normal]`, `[異常]` = `[Error]`, `[エッジケース]` = `[Edge]`.
+Accept them as equivalent. When updating a file that uses them, keep them.
 
 ## Case Granularity
 
 - One task = one `it()` = one input.
 - Do NOT write alternative inputs ("A or B", "any of A / B") in a Scenario's Given/When.
-- Split each input into its own Case with its own Task ID.
-- A contrast case (an input that must NOT trigger the behavior) is its own Case.
+- Each input is its own Case with its own Task ID.
+- A contrast case (input that must NOT trigger the behavior) is its own Case.
 - Exception: one assertion over a whole collection ("all extracted IDs are unique") has one input.
-  That collection stays one Case.
+  Keep it one Case.
 
 ## Document Structure
 
@@ -197,7 +197,7 @@ source: specifications.md
 
 ## T-01: <TestTarget>
 
-### [正常] Normal Cases
+### [Normal] Normal Cases
 
 #### T-01-01: <Given/When Scenario>
 
@@ -206,14 +206,14 @@ source: specifications.md
   - Scenario: Given <precondition>, When <action>
   - Expected: Then <assertion>
 
-### [異常] Error Cases
+### [Error] Error Cases
 
 #### T-01-02: <Error Scenario>
 
 - [ ] **T-01-02-01**: <Error case description>
       ...
 
-### [エッジケース] Edge Cases
+### [Edge] Edge Cases
 
 #### T-01-03: <Edge Case Scenario>
 
@@ -237,7 +237,7 @@ Add `--force` only when the user gave it ([Regeneration](#regeneration---force))
 
 ## Verification Gate (REQUIRED before Session Update)
 
-YOU MUST verify `tasks.md` by reading it directly — not from memory.
+YOU MUST verify `tasks.md` by reading it directly, not from memory.
 
 ### tasks.md checks
 
@@ -276,24 +276,22 @@ After completion, update `<local_dir>/session.json`:
 ## Detailed Task Lists
 
 Break each Target of `tasks.md` into a detailed task list.
-Run this step only after every check of the
-[Verification Gate](#verification-gate-required-before-session-update) passes.
-[Session Update](#session-update) must also be done.
+Run only after every [Verification Gate](#verification-gate-required-before-session-update) check passes
+and [Session Update](#session-update) is done.
 
 ### Availability
 
-The agents `id-manager` and `tasklist-builder` belong to the separate bdd-coder plugin.
-Run this step only when both agent types below are available.
+`id-manager` and `tasklist-builder` belong to the separate bdd-coder plugin.
+Run this step only when both agent types are available:
 
 - `bdd-coder:id-manager`
 - `bdd-coder:tasklist-builder`
 
 Otherwise, skip the whole step.
-Tell the user to install or update the bdd-coder plugin.
-This covers a missing plugin and an older version without these agents.
-It also covers an environment without subagent support.
-`tasks.md` stays complete without it.
-Do not follow the agents' procedure yourself, and do not build task lists by hand.
+Causes: plugin missing, older version without these agents, or no subagent support.
+Then tell the user to install or update the bdd-coder plugin.
+`tasks.md` is complete without it.
+Do not follow the agents' procedure yourself or build task lists by hand.
 
 ### Paths and Execution
 
@@ -309,23 +307,23 @@ Do not pass `skill_dir`: each agent finds its own skill directory.
 
 ### Per-Target Loop
 
-Run these steps for each `## T-XX:` Target of `tasks.md`, in file order.
-Finish both steps before you start the next Target.
+For each `## T-XX:` Target of `tasks.md`, in file order.
+Finish both steps before the next Target.
 
 1. Spawn `bdd-coder:id-manager` with
    `local_dir`, `temp_dir`, `operation: resolve`, `input: T-XX`, and `tasks_md`.
 2. After it returns, spawn `bdd-coder:tasklist-builder` with
    `local_dir`, `temp_dir`, `tasks` (the id-manager output, unchanged), and the same `tasks_md`.
 
-Each invocation handles one Target, so `tasks.md` with `T-01` and `T-02` gives one list per Target.
-Never pass the tasks of two Targets to one invocation.
+One invocation handles one Target (`T-01` and `T-02` give two lists).
+Never pass two Targets' tasks to one invocation.
 
 `tasks_md` is `<docs_dir>/<namespace>/<module>/tasks/tasks.md` of the active module.
-[`<docs_dir>`](../../SKILL.md#document-root-docs_dir) says how to resolve it and how to write the path.
-Use exactly this form: tasklist-builder rejects an existing list whose recorded `tasks_md` differs.
+[`<docs_dir>`](../../SKILL.md#document-root-docs_dir) says how to resolve and write it.
+Use exactly this form: tasklist-builder rejects a list whose recorded `tasks_md` differs.
 
-When a task list already exists, tasklist-builder reconciles it and returns `reused` or `updated`.
-Do not delete or recreate the file before the run.
+tasklist-builder reconciles an existing list and returns `reused` or `updated`.
+Do not delete or recreate it before the run.
 
 ### Results
 
@@ -344,7 +342,7 @@ Do not delete or recreate the file before the run.
 
 Report the task list path and `STATUS` of each Target to the user.
 
-When `NEEDS_SPLIT` is present, also report it.
+If `NEEDS_SPLIT` is present, report it too.
 Tell the user to fix the specifications and regenerate `tasks.md` with `/deckrd tasks --force`.
 
 ### Failure Statuses
@@ -362,21 +360,20 @@ Never edit `tasks.md` or a task list by hand to work around a failure.
 ### Out of Scope
 
 This step does not run the `add-gaps` or `assign` operations.
-It does not build checklists or choose an item.
-It does not write the `bdd_coder` entry of `session.json`. bdd-coder does these.
+Nor does it build checklists, choose an item,
+or write the `bdd_coder` entry of `session.json`. bdd-coder does these.
 
 ## Next Step
 
-Workflow complete. `tasks.md` is ready.
-
-To implement tasks using BDD:
+Workflow complete. Implement with BDD:
 
 ```bash
 /bdd-coder:bdd-coder <task-id>
 ```
 
-Or give a natural-language instruction. bdd-coder changes no code then: it prints a task list with `N-` IDs and stops.
-Run an ID from that list to implement it:
+Or give a natural-language instruction: bdd-coder then changes no code.
+It prints a task list with `N-` IDs, and stops.
+Implement by running an ID from the list:
 
 ```bash
 /bdd-coder:bdd-coder <N- ID>
@@ -392,5 +389,5 @@ Use one integration branch per feature and one short-lived task branch per Targe
 3. After the Target is done, merge the task branch into the integration branch and delete it
 4. When all Targets are done, squash merge the integration branch into `main`
 
-bdd-coder does not run git commands. The caller creates, merges and deletes the branches.
+bdd-coder runs no git commands. The caller creates, merges, and deletes branches.
 Details: `deckrd-rule-workflow.md` (Branch strategy).

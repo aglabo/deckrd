@@ -5,7 +5,7 @@ description: Display current module status and workflow progress
 
 ## status Command
 
-Display the current status of the active module and workflow progress.
+Show the active module's status and workflow progress.
 
 ## Usage
 
@@ -15,10 +15,10 @@ Display the current status of the active module and workflow progress.
 
 ## Overview
 
-The `status` command shows:
+Shows:
 
-- Current active module (`<namespace>/<module>`)
-- Current workflow step (req, spec, impl, tasks)
+- Active module (`<namespace>/<module>`)
+- Current step (req, spec, impl, tasks)
 - Completed steps
 - Module path
 - Session metadata

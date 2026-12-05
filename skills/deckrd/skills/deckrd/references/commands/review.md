@@ -5,16 +5,10 @@ description: Review documents with phase-specific analysis for design maturation
 
 ## review Command
 
-<!-- textlint-disable
-  ja-technical-writing/sentence-length,
-  ja-technical-writing/no-exclamation-question-mark -->
 <!-- markdownlint-disable line-length -->
 
 Review documents with phase-specific analysis for design maturation.
-
-The `review` command supports three review phases (explore/harden/fix) that control
-the reviewer persona and allowed operations, enabling progressive hardening of
-requirements and specifications.
+The review phase (explore/harden/fix) sets the reviewer persona and allowed operations.
 
 ## Usage
 
@@ -37,7 +31,7 @@ requirements and specifications.
 
 **Behavior:**
 
-- Display usage information and available options
+- Display usage and options
 - Show phase descriptions (explore/harden/fix)
 - Show document phase mappings (req/spec/impl/tasks)
 - **DO NOT execute any review or modify files**
@@ -80,7 +74,7 @@ Options:
 
 **Behavior:**
 
-- Execute document review with specified phase persona
+- Review the document with the phase persona
 - Generate findings and recommendations
 - (harden only) Generate and append DR entries to decision-records.md
 
@@ -107,14 +101,9 @@ Options:
 
 **Resolution order:**
 
-1. No arguments or "usage":
-   → Display usage, exit
-
-2. First argument is req/spec/impl/tasks:
-   → Interpret as doc_phase, resolve to corresponding file
-
-3. First argument starts with @:
-   → Interpret as doc_path, --phase is required
+1. No arguments or "usage": display usage, exit
+2. First argument is req/spec/impl/tasks: it is doc_phase; resolve its file
+3. First argument starts with @: it is doc_path; --phase is required
 
 **Document phase to file mapping:**
 
@@ -131,7 +120,7 @@ Options:
 
 **Persona:** Design Reviewer
 
-**Purpose:** Initial exploration, identify gaps and alternatives
+**Purpose:** Find gaps and alternatives
 
 **Rules:**
 
@@ -141,10 +130,10 @@ Options:
 
 **Focus areas:**
 
-- Completeness - are all scenarios covered?
-- Ambiguity - are terms clearly defined?
-- Alternatives - what other approaches exist?
-- Assumptions - are implicit assumptions stated?
+- Completeness: all scenarios covered?
+- Ambiguity: terms clearly defined?
+- Alternatives: other approaches?
+- Assumptions: implicit ones stated?
 
 ### harden Phase
 
@@ -160,16 +149,16 @@ Options:
 
 **Focus areas:**
 
-- WHEN extraction - identify conditions for SHOULD statements
-- Promotion - upgrade SHOULD → MUST with justification
-- Gap filling - add missing normative requirements
-- DR generation - document each decision
+- WHEN extraction: conditions for SHOULD statements
+- Promotion: SHOULD → MUST with justification
+- Gap filling: missing normative requirements
+- DR generation: document each decision
 
 ### fix Phase
 
 **Persona:** Spec Auditor
 
-**Purpose:** Final cleanup, ensure consistency
+**Purpose:** Final cleanup and consistency
 
 **Rules:**
 
@@ -179,10 +168,10 @@ Options:
 
 **Focus areas:**
 
-- Terminology consistency - same terms for same concepts
-- Testability verification - each requirement is testable
-- Structure normalization - consistent formatting
-- Cross-reference validation - all references valid
+- Terminology: same term for same concept
+- Testability: each requirement testable
+- Structure: consistent formatting
+- Cross-references: all valid
 
 ## DR Integration (harden Phase Only)
 
@@ -190,17 +179,17 @@ When review phase is `harden`:
 
 1. AI generates DR entries in standard format
 2. Script extracts DR sections from output
-3. DR entries are appended to `decision-records.md`, after the last DR section
-   and above `## Change History`
+3. DR entries are appended to `decision-records.md`.
+   They go after the last DR section and above `## Change History`
 4. DR-ID is auto-assigned (max existing + 1)
-5. `decision-records.md` frontmatter `version` is bumped MINOR and one Change
-   History row is added per appended DR
-   (see docs/.deckrd/rules/deckrd-rule-document-versioning.md)
+5. `decision-records.md` frontmatter `version` is bumped MINOR.
+   Add one Change History row for each DR that was appended.
+   (See docs/.deckrd/rules/deckrd-rule-document-versioning.md)
 
-The `explore` and `fix` phases bump nothing: review output is a separate report
-document and the reviewed file is never edited in place. A PATCH bump on the
-reviewed document is the user's action when they apply findings via
-`/deckrd req`, `/deckrd spec`, or `/deckrd impl`.
+`explore` and `fix` bump nothing. Output is a separate report.
+The reviewed file is never edited in place.
+The user bumps PATCH on the reviewed document when applying findings.
+Findings are applied via `/deckrd req`, `/deckrd spec`, or `/deckrd impl`.
 
 **DR format in review output:**
 
@@ -305,9 +294,6 @@ Each review phase uses a dedicated template:
 | fix     | templates/review-fix.template.md     |
 
 ## AI Interaction Engine
-
-Deckrd commands rely on an AI interaction engine to derive documents
-from user input and interaction logs.
 
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
