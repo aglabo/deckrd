@@ -182,9 +182,21 @@ Delegate to explore-agent:
    - Role: [`roles/explorer.md`](../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
 3. The agent writes findings to `<temp_dir>/deckrd-work/codebase-extraction.md`
 4. Store the returned **Summary** as **EXTRACTION CONTEXT**
-5. Look for bdd-coder checklists of this module: `<temp_dir>/tasks/*-checklist.md`.
+5. Look for bdd-coder checklists (see "Checklist Location").
    Use only those about the code in scope. Store their text as **CHECKLIST**.
-   Without any, continue from the code alone.
+
+##### Checklist Location
+
+`<namespace>/<module>` is the module from "Module Resolution", inferred from `--path`.
+bdd-coder may have used another name.
+
+| State                                                                      | Action                                      |
+| -------------------------------------------------------------------------- | ------------------------------------------- |
+| `<temp_dir>/checklist/<namespace>/<module>/` has checklists                | Use `*.checklist.md` there                  |
+| It has none, but other directories under `<temp_dir>/checklist/` have some | List them and ask which one to use, or none |
+| No checklist anywhere under `<temp_dir>/checklist/`                        | Do not ask. Continue from the code alone    |
+
+Checklists are optional material. When the user chooses none, continue from the code alone.
 
 #### `--to impl` / `spec` / `req`: Source Document and Code
 
