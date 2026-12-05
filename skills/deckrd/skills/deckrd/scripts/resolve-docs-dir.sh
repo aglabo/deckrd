@@ -10,11 +10,11 @@
 # @file resolve-docs-dir.sh
 # @brief Print the deckrd docs directory in the form that documents record
 # @description
-#   The skills run this script to learn `<docs_dir>`. The directory itself comes from
-#   resolve_deckrd_docs_dir (bootstrap.lib.sh); this script only chooses the form.
-#   The result depends on the caller: the current directory (the project root is its git
-#   toplevel, or the directory itself outside git, when PROJECT_ROOT is unset) and the
-#   environment (PROJECT_ROOT, DECKRD_DOCS, DECKRD_DOCS_DIR). Run it from within the project.
+#   The skills run this to learn `<docs_dir>`. resolve_deckrd_docs_dir (bootstrap.lib.sh)
+#   decides the directory; this script only chooses the form.
+#   The result depends on the cwd (project root: git toplevel, or the cwd outside git,
+#   when PROJECT_ROOT is unset) and PROJECT_ROOT, DECKRD_DOCS, DECKRD_DOCS_DIR.
+#   Run it from within the project.
 #   bdd-coder holds an identical copy; change both together.
 #   It must run on bash 3.2 (macOS): no 4.x syntax, and guard empty arrays under set -u.
 #
@@ -97,9 +97,8 @@ _push_part() {
 }
 
 #
-# @description Remove the empty, `.` and `..` components of an absolute path. It works on
-#   the string, so a `..` that follows a symlink is refused: removing both would name
-#   another directory than the filesystem does
+# @description Remove empty, `.` and `..` components of an absolute path, as a string
+#   operation; a `..` after a symlink is refused
 # @arg $1 string Absolute path with `/` separators
 # @stdout The collapsed path, which keeps a leading UNC `//`
 # @exitcode 0 The path is collapsed
@@ -118,10 +117,9 @@ _collapse_dots() {
 }
 
 #
-# @description Bring an absolute path to the one form used for comparison: `C:/x`,
-#   `C:\x` and `/c/x` all become `/c/x`. The drive letter is
-#   lowercased; the case of the rest is kept (see _case_filter). MSYS mount points such
-#   as `/tmp` are not translated: such pairs compare as different
+# @description Bring an absolute path to one comparable form: `C:/x`, `C:\x` and `/c/x`
+#   become `/c/x` (drive lowercased, other case kept; see _case_filter). MSYS mounts
+#   such as `/tmp` are not translated
 # @arg $1 string Absolute path
 # @stdout The comparable path
 # @exitcode 0 The path is converted

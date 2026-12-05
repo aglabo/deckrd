@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # src: ./skills/deckrd/scripts/update.sh
-# @(#) : deckrd assets 更新一覧・更新スクリプト
+# @(#) : deckrd asset update listing and update script
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -10,26 +10,21 @@
 # @file update.sh
 # @brief List or update deployed assets that are outdated
 # @description
-#   Compares each asset source directory with its deployed directory and lists
-#   the assets that list_asset_files reports: files missing from the deployed
-#   directory, and deployed files that are older than and differ from the source,
-#   including files in subdirectories (e.g. rules/, workspaces/README.md).
+#   Lists the assets that list_asset_files reports: files missing from the deployed
+#   directory, and deployed files older than and differing from the source,
+#   subdirectories included (e.g. rules/, workspaces/README.md).
 #   docs rules/ are always compared with docs/.deckrd/rules/, whatever DECKRD_DOCS /
-#   DECKRD_DOCS_DIR say; the other docs assets follow the docs directory.
+#   DECKRD_DOCS_DIR say; other docs assets follow the docs directory.
 #   An existing deployed `.gitignore` is never listed or overwritten.
-#   Each is printed as `[label] dst_rel` (destination relative path,
-#   `.org` dropped).
-#   It also reports an existing `.local/deckrd/.gitignore` that lacks the
-#   `!/workspaces/` rule as `[local-deckrd] .gitignore (workspaces rule)`, and a
-#   session.json that still keeps the programming language in `lang` (no `prog`)
-#   as `[session] session.json (lang -> prog)`.
-#   Deployed files are not modified unless --update is given, in which case
-#   each listed file is copied from its source, the workspaces rule
-#   block of the template is appended to the old gitignore, and `lang` in
-#   session.json is moved to `prog`.
-#   With --update, a deployed file that has the same content as its source
-#   but is older also gets the source's mtime (copy_assets ->
-#   sync_asset_mtimes); it is not listed and its content is not changed.
+#   Each is printed as `[label] dst_rel` (destination relative path, `.org` dropped).
+#   Also reports `[local-deckrd] .gitignore (workspaces rule)` when an existing
+#   `.local/deckrd/.gitignore` lacks the `!/workspaces/` rule, and
+#   `[session] session.json (lang -> prog)` when session.json keeps the programming
+#   language in `lang` (no `prog`).
+#   Nothing is modified without --update. With it, listed files are copied, the
+#   rule block is appended to the old gitignore, and `lang` is moved to `prog`.
+#   A deployed file identical to its source but older gets the source mtime
+#   (copy_assets -> sync_asset_mtimes); it is not listed.
 #
 # @usage
 #   update.sh [OPTIONS]
@@ -99,13 +94,11 @@ EOF
 }
 
 ##
-# @description Append the workspaces rule block of the local gitignore template to a gitignore
-#   The template is read here and its content is passed to workspaces_rule_block. The block is
-#   obtained before anything is written, so a missing or unreadable template, or one without
-#   the block, leaves the file untouched (all three report the same "block not found" error).
-#   The file is rewritten in one go from the given content with CRs removed (LF line endings),
-#   the original lines followed by exactly one blank line and the block, so a CRLF file does
-#   not end up mixed. The gitignore itself is not read again.
+# @description Append the workspaces rule block of the local gitignore template to a gitignore.
+#   The block is obtained before writing, so a missing or unreadable template, or one
+#   without the block, leaves the file untouched (same "block not found" error).
+#   Rewrites the file from the given content with LF endings: original lines, one
+#   blank line, the block. The gitignore is not read again.
 # @arg $1 Path to the gitignore to update
 # @arg $2 Current content of the gitignore, as read by the caller
 # @stderr Error message when the template block cannot be obtained or the file cannot be
