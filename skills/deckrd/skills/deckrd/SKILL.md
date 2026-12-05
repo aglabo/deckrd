@@ -17,9 +17,6 @@ metadata:
 
 Goals → Requirements → Specifications → Implementation → Tasks
 
-A document-driven framework that derives requirements, specifications, and implementation plans.
-It also derives executable tasks from goals through structured AI dialogue.
-
 When to use:
 
 - The user says any of:
@@ -30,75 +27,68 @@ When to use:
   - "structure this feature"
   - "break down into tasks"
   - "document this module"
-- Reverse engineering existing code into docs (`/deckrd rev`).
+- Reverse engineering existing code into docs (`/deckrd rev`)
 
 When NOT to use:
 
 - Direct code writing. Use `/bdd-coder:bdd-coder` after tasks are generated.
 - The user only wants to run or fix existing code without planning.
 
-`<DECKRD_SKILL_DIR>` is a placeholder.
-It is neither a shell variable nor an agent-specific substitution.
-It means the absolute path of the directory containing this `SKILL.md`.
-Use the path you loaded this file from.
+`<DECKRD_SKILL_DIR>` is a placeholder, not a shell variable or an agent-specific substitution.
+It is the absolute path of the directory containing this `SKILL.md`, the path you loaded it from.
 
 Reference files run scripts as `bash "<DECKRD_SKILL_DIR>/scripts/..."`.
-Replace the placeholder with that absolute path first.
-No environment variable is needed.
-The scripts resolve their own root from `BASH_SOURCE`.
+Replace the placeholder with that path first.
+No environment variable is needed: the scripts resolve their root from `BASH_SOURCE`.
 
 ## Document Root (`<docs_dir>`)
 
-`<docs_dir>` is the directory that holds the Deckrd documents. This section is its only definition.
-Get it by running this from within the project:
+`<docs_dir>` holds the Deckrd documents. This section is its only definition.
+Run this from within the project:
 
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/resolve-docs-dir.sh"
 ```
 
-Use the printed line as `<docs_dir>`, and write paths under it in that same form.
-A relative line starts at the project root, not at the current directory.
-Inside a submodule or a nested repository, that inner root is the project root.
-To use another location, set `PROJECT_ROOT` or `DECKRD_DOCS`.
-A Role runs the same script, with its `skill_dir` as the directory of `SKILL.md`.
-If the script cannot be run or exits non-zero, STOP and report it. Never guess the directory.
+- Use the printed line as `<docs_dir>`. Write paths under it in the same form.
+- A relative line starts at the project root, not the current directory.
+- Inside a submodule or nested repository, that inner root is the project root.
+- To use another location, set `PROJECT_ROOT` or `DECKRD_DOCS`.
+- A Role runs the same script, with its `skill_dir` as the directory of `SKILL.md`.
+- If the script cannot run or exits non-zero, STOP and report it. Never guess the directory.
 
 ## Roles and Subagents
 
-Reference files say "Spawn **explore-agent**".
-Its procedure is the Role [`references/roles/explorer.md`](references/roles/explorer.md).
-The Role sits inside this skill directory.
-A standalone install (`npx skills add`, `gh skill install`) therefore keeps it.
+"Spawn **explore-agent**" in reference files means this Role:
+[`references/roles/explorer.md`](references/roles/explorer.md).
+It sits inside this skill directory.
+Standalone installs (`npx skills add`, `gh skill install`) therefore keep it.
 
-**Path arguments.** On every "Spawn" (explore-agent, dr-writer, dr-refiner), also pass three paths:
+**Path arguments.** On every "Spawn" (explore-agent, dr-writer, dr-refiner), also pass:
 
-- `skill_dir`: this skill directory, the one that holds this `SKILL.md`.
-  You know it from where you loaded this file.
+- `skill_dir`: the directory that holds this `SKILL.md`.
 - `local_dir`: the value of `DECKRD_LOCAL_DATA`, an absolute path.
-  By default it is `.local/deckrd` under the project root.
+  Default: `.local/deckrd` under the project root.
 - `temp_dir`: the value of the environment variable `DECKRD_LOCAL_TEMP`, as an absolute path.
-  When it is not set, it is `<local_dir>/temp`. A relative value starts at the project root.
+  Unset: `<local_dir>/temp`. A relative value starts at the project root.
 
-The Role resolves every path from these three values.
+The Role resolves every path from these three.
 Check the environment variable before you use `temp_dir`.
 Every `<temp_dir>` in a reference file means this value.
 
-- If you can start a subagent, hand it `skill_dir`, `local_dir`, `temp_dir` and the Role file.
-  Let it run.
-- If you cannot, follow the same Role file yourself with the same three values.
-  Work step by step in the main session:
+- If you can start a subagent, hand it the three values and the Role file. Let it run.
+- If you cannot, follow the Role file in the main session with the same values:
 
 1. Read `<skill_dir>/references/roles/explorer.md`.
    Use the `scope`, `directory`, `module` and `focus` given in the reference file.
 2. Survey the project with Read, Grep and Glob (read-only).
 3. Write the findings to the output file the reference file names.
    Example: `<temp_dir>/deckrd-work/codebase-context.md`.
-   Then use its Summary as usual.
+   Then use its Summary.
 4. Where the reference file says "non-blocking", finish the survey first.
    There is no background agent.
 
-**Agents of another plugin.** The bdd-coder plugin is separate.
-`/deckrd tasks` also launches two of its agents:
+**Agents of another plugin.** `/deckrd tasks` also launches two bdd-coder agents:
 
 - `bdd-coder:id-manager`
 - `bdd-coder:tasklist-builder`
@@ -119,12 +109,12 @@ No announcement = violation. Restart with announcement.
 1. Read `.local/deckrd/session.json` — confirm active module and current step
 2. Validate command order — if out of order, STOP and report
 3. Load the reference listed below — NEVER proceed without it
-4. Resolve the document language (`DOC_LANG`) — see below
+4. Resolve the document language (`DOC_LANG`)
 
 **Document language (`DOC_LANG`):**
 
 `--lang` is always the document language, never the programming language (`prog`).
-Resolve it once per command, in this order, and use the first value found:
+Resolve it once per command; use the first value found:
 
 1. `--lang <lang>` given on this command
 2. `lang` in `.local/deckrd/session.json` (set by `/deckrd init --lang`)
@@ -160,7 +150,7 @@ Gate Rule: each command requires the previous command's document. No skipping.
 > `project` is project-scoped and can run any time. See [commands/project.md](references/commands/project.md).
 > `update` refreshes deployed assets and can run any time after `init`. See [commands/update.md](references/commands/update.md).
 > Full command list: [commands/index.md](references/commands/index.md)
-> Workflow overview: [workflow.md](references/workflow.md) — 経路を選ぶとき、呼び出し例を見たいとき
+> Workflow overview: [workflow.md](references/workflow.md) — when choosing a path or wanting invocation examples
 > Session management: [session.md](references/session.md)
-> DR writing guideline: [guidelines/decision-record-authoring.md](references/guidelines/decision-record-authoring.md) — DR を書く・レビューするとき
-> Troubleshooting: [troubleshooting.md](references/troubleshooting.md) — コマンドが失敗した / 順序ゲートに弾かれたとき
+> DR writing guideline: [guidelines/decision-record-authoring.md](references/guidelines/decision-record-authoring.md) — when writing or reviewing DRs
+> Troubleshooting: [troubleshooting.md](references/troubleshooting.md) — when a command failed or the order gate rejected it

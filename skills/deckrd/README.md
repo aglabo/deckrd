@@ -5,58 +5,50 @@ meta:
   author: atsushifx
 ---
 
-<!-- textlint-disable ja-technical-writing/sentence-length -->
-<!-- textlint-disable ja-technical-writing/no-exclamation-question-mark -->
 <!-- markdownlint-disable line-length -->
 
 # deckrd
 
-A Claude Code plugin providing structured document-derivation workflows that guide you from goals to executable tasks.
+A Claude Code plugin that derives documents from goals to executable tasks.
 
 ## What is deckrd?
 
-deckrd is a **goals-to-tasks framework** designed for thoughtful project planning and development. It breaks down project ambitions into clear requirements, specifications, and executable tasks through iterative discussion with Claude AI.
-
-Rather than jumping directly to implementation, deckrd ensures you capture reasoning at each stage—understanding *why* decisions are made, not just *what* gets built.
+A **goals-to-tasks framework**.
+You discuss with Claude to derive requirements, specifications, and tasks.
+Each stage records why decisions are made.
 
 ## What deckrd does NOT do
 
-- It does not manage source code repositories
-- It does not execute or modify code automatically
-- It does not replace developer judgment
+- Manage source code repositories
+- Execute or modify code automatically
+- Replace developer judgment
 
 ## Key Features
 
-- Stepwise Workflow: Goals → Requirements → Specifications → Implementation → Tasks
-- Document-Centered: Each stage produces a derived document that preserves context and intent
-- AI-Guided: Interactive guidance at each step keeps you focused and aligned
-- State Management: Automatic session tracking ensures workflow consistency
-- Flexible: Works with any project type—features, refactoring, debugging, documentation
+- Stepwise: Goals → Requirements → Specifications → Implementation → Tasks
+- Each stage derives a document that keeps context and intent
+- AI guidance at each step
+- Automatic session tracking
+- Works for any work: features, refactoring, fixes. Also design and documentation
 
 ## Implementation (in deckrd)
 
-In deckrd, "implementation" does not mean writing production code.
-It refers to deriving implementation-ready decisions, constraints,
-and structural outlines that make coding straightforward and unambiguous.
+"Implementation" does not mean writing production code.
+It means deriving decisions, constraints, and structural outlines that make coding unambiguous.
 
 ## The Output: tasks.md
 
-The final output of deckrd is **tasks.md**—a document that serves as your **direct starting point for coding**.
+The final output is **tasks.md**, your **direct starting point for coding**. It holds:
 
-Unlike planning documents that capture intent and reasoning, tasks.md is your actionable blueprint:
-
-- Concrete Tasks: Specific, prioritized development tasks derived from your implementation plan
-- Acceptance Criteria: Clear definitions of what "done" means for each task
-- Implementation Constraints: Technical decisions and patterns established during earlier phases
-- Ready-to-Code Format: Structured in a way that developers can immediately begin implementation
-
-This means when you finish the deckrd workflow, you're not just ready to start coding—you have a detailed roadmap that eliminates ambiguity and reduces rework. Each task in tasks.md flows directly into your development cycle.
+- Concrete, prioritized tasks from the implementation plan
+- Acceptance criteria for each task
+- Technical decisions and patterns from earlier phases
 
 ## Getting Started
 
 ### Installation
 
-The deckrd plugin is available in the Claude Code Marketplace. Enable it through:
+Enable the plugin from the Claude Code Marketplace:
 
 ```bash
 Claude Code → Settings → Plugins → Enable deckrd
@@ -64,21 +56,19 @@ Claude Code → Settings → Plugins → Enable deckrd
 
 ## First Use
 
-Once enabled, initialize a new project and module:
-
 ```bash
 /deckrd init <project> <project-type>
 /deckrd module <namespace>/<module>   # or: /deckrd module <module>
 ```
 
-Then work through the stepwise workflow:
+Then follow the workflow:
 
 ```text
 init → module → req → [dr] → spec → impl → tasks
 ```
 
-Each step derives the next document from the previous one.
-`dr` (Decision Records) is optional and can be added at any point after `req`.
+Each step derives from the previous one.
+`dr` (Decision Records) is optional, at any point after `req`.
 
 ## Commands
 
@@ -99,41 +89,24 @@ Each step derives the next document from the previous one.
 
 ## Where documents are stored
 
-deckrd stores workflow state and generated documents separately:
-
 - Session state: `.local/deckrd/session.json`
 - Generated documents: `docs/.deckrd/<namespace>/<module>/`
   - `requirements/` — requirement documents
   - `specifications/` — specification documents
   - `implementation/` — implementation plan
   - `tasks/` — executable task documents
-  - `workspaces/` — notes and drafts to keep for the module (regeneratable files such as checklists go to `.local/deckrd/temp/`)
-
-You can browse the derived requirements, specifications, and tasks at any time using your editor or file explorer.
-
-## Use Cases
-
-deckrd works well for:
-
-- New Features: Clarify requirements before coding
-- Refactoring: Document the why before restructuring
-- Bug Fixes: Understand root causes and plan solutions
-- System Design: Capture architectural decisions
-- Documentation: Trace decision-making and rationale
+  - `workspaces/` — notes and drafts to keep.
+    Regeneratable files (e.g. checklists) go to `.local/deckrd/temp/`.
 
 ## Integration with bdd-coder
 
-After completing the deckrd workflow and generating `tasks.md`, you can use the optional **bdd-coder** plugin to implement each task automatically using a strict BDD (Red-Green-Refactor) process:
+The optional **bdd-coder** plugin implements each task in `tasks.md` with strict BDD (Red-Green-Refactor):
 
 ```bash
 /bdd-coder:bdd-coder T01-02    # Implement task T01-02
 ```
 
-See the [bdd-coder plugin](../bdd-coder/skills/bdd-coder/README.md) for details.
-
-## Documentation
-
-For detailed guides and command reference, see the included skill documentation or visit the deckrd repository.
+See the [bdd-coder plugin](../bdd-coder/skills/bdd-coder/README.md).
 
 ## License
 
