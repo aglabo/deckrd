@@ -16,6 +16,9 @@
 #
 #   Arguments are parsed by libs/args.lib.sh. Several contexts are joined in order
 #   into one input; with two or more, each @file part gets a FILE label.
+#   A context argument "-" takes the text from stdin at that position (once only).
+#   Pass free text this way, with a quoted heredoc (<<'EOF'), so the shell never
+#   expands backticks, $(...) or $VAR in it.
 #
 #   An existing --output file is overwritten, except for tasks, which needs --force, and rev.
 #   rev only creates a missing document: it fails before the AI runs when the --output path
@@ -114,6 +117,9 @@ Arguments:
                     follows its own FILE line, and no match is an error.
                     Matches ending in .rev.md (rev drafts) are skipped.
                     Example: "@specifications/specifications*.md"
+                    A single - takes the text from stdin at that position (once only).
+                    Give free text this way with a quoted heredoc, never inside
+                    a double-quoted argument: the shell would run command substitutions in it.
 
 Document Types (long names are canonical; short names are aliases):
   requirements     Generate requirements document (alias: req)
@@ -166,6 +172,11 @@ Examples:
 
   # Read context from stdin
   echo "My requirements" | generate-doc.sh @requirements --lang ja
+
+  # Files plus free text, expanded by no shell (quoted heredoc)
+  generate-doc.sh @tasks "@specifications/specifications*.md" - --lang ja <<'DECKRD_CONTEXT'
+  CODEBASE CONTEXT: any text, kept as is
+  DECKRD_CONTEXT
 EOF
 }
 
@@ -310,6 +321,8 @@ resolve_context_glob() {
 # @arg $1 string Context input
 # @stdout Resolved context content
 # @note @filepath is resolved relative to DECKRD_BASE; a glob goes to resolve_context_glob
+# @note "-" is stdin; a terminal is an error, not a wait
+# @stdin Context text, when the input is "-"
 resolve_context() {
   local input="$1"
 
@@ -318,7 +331,13 @@ resolve_context() {
     return 0
   fi
 
-  if is_glob_context "$input"; then
+  if [[ $input == - ]]; then
+    if [[ -t 0 ]]; then
+      echo "Error: '-' needs context on stdin, but stdin is a terminal" >&2
+      return 1
+    fi
+    cat
+  elif is_glob_context "$input"; then
     resolve_context_glob "${input:1}"
   elif [[ $input == @* ]]; then
     local relative_path="${input:1}"
@@ -343,11 +362,20 @@ resolve_context() {
 #   Stops at the first argument that fails to resolve.
 # @arg $@ string Context inputs
 # @stdout Resolved parts, joined by newlines
-# @stderr `Error:` lines of resolve_context
-# @return 0 success, 1 when a context cannot be resolved
+# @stderr `Error:` lines of resolve_context; "'-' (stdin) given twice"
+# @return 0 success, 1 when a context cannot be resolved or "-" is given twice
 resolve_contexts() {
   local arg part
   local parts=()
+  local stdin_args=0
+
+  for arg in "$@"; do
+    [[ $arg == - ]] && stdin_args=$((stdin_args + 1))
+  done
+  if ((stdin_args > 1)); then
+    echo "Error: '-' (stdin) given twice" >&2
+    return 1
+  fi
 
   for arg in "$@"; do
     part=$(resolve_context "$arg") || return 1
