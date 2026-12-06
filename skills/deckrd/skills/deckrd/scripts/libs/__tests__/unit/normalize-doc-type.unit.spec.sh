@@ -14,7 +14,7 @@ unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
-SCRIPT="${DECKRD_LIB_DIR}/normalize-doc-type.lib.sh"
+SCRIPT="${DECKRD_LIB_DIR}/doc.lib.sh"
 . "${SCRIPT}"
 
 Describe "T-LIB-NDT: normalize_doc_type"

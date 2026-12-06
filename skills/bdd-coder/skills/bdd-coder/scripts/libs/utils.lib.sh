@@ -92,3 +92,72 @@ normalize_dir_path() {
 strip_suffix() {
   printf '%s\n' "${1%"$2"}"
 }
+
+# ============================================================================
+# Environment validation (validate_env)
+# ============================================================================
+
+# validate_env - Validate that required environment tools are available
+#
+# @note Exports jqexe into the caller's shell: "jq" if available, otherwise "jaq".
+#       jqexe is overwritten unconditionally, even if it was set before the call.
+#       Call it as `validate_env || exit 1`; a command substitution such as
+#       `$(validate_env)` runs it in a subshell and discards the export.
+# @stderr Error message if validation fails
+# @return 0 if all requirements are met, 1 if neither jq nor jaq is installed
+#
+# Mock support: define validate_env before sourcing this file to override.
+if ! declare -f validate_env > /dev/null 2>&1; then
+  validate_env() {
+    if command -v jq > /dev/null 2>&1; then
+      export jqexe="jq"
+    elif command -v jaq > /dev/null 2>&1; then
+      export jqexe="jaq"
+    else
+      echo "Error: jq or jaq is required but not installed." >&2
+      return 1
+    fi
+    return 0
+  }
+fi
+
+# ============================================================================
+# Supported programming languages
+# ============================================================================
+
+# Programming languages accepted by --prog. The one list for init, project, and module.
+SUPPORTED_LANGUAGES=(typescript go python rust shell)
+
+##
+# @description Check a language against SUPPORTED_LANGUAGES (no output)
+# @arg $1 string Language to check
+# @return 0 if supported, 1 otherwise
+validate_language() {
+  local lang="$1" supported
+  for supported in "${SUPPORTED_LANGUAGES[@]}"; do
+    [[ $lang == "$supported" ]] && return 0
+  done
+  return 1
+}
+
+##
+# @description Normalize language aliases (bash -> shell)
+# @arg $1 string Language name
+# @stdout The normalized language name
+normalize_language() {
+  case "$1" in
+    bash) echo "shell" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+##
+# @description validate_language, with the error line for callers that report it
+# @arg $1 string Language to check
+# @stderr `Error: Unsupported language: <lang>. Supported: <list>` when unsupported
+# @return 0 if supported, 1 otherwise
+require_language() {
+  validate_language "$1" && return 0
+  echo "Error: Unsupported language: ${1}. Supported: ${SUPPORTED_LANGUAGES[*]}" >&2
+  return 1
+}

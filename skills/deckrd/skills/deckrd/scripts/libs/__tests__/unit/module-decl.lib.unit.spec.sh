@@ -13,7 +13,7 @@
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 # --- Target under test ---
-Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/module-decl.lib.sh"
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/doc.lib.sh"
 
 # --- Internal helpers ---
 

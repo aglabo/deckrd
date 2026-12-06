@@ -15,8 +15,8 @@ _SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
 [[ $_SCRIPT_DIR != "${BASH_SOURCE[0]}" ]] || _SCRIPT_DIR='.'
 _SCRIPT_DIR="$(CDPATH='' cd -- "$_SCRIPT_DIR" && pwd)"
 
-# shellcheck source=libs/module-decl.lib.sh disable=SC1091
-. "${_SCRIPT_DIR}/libs/module-decl.lib.sh"
+# shellcheck source=libs/doc.lib.sh disable=SC1091
+. "${_SCRIPT_DIR}/libs/doc.lib.sh"
 
 # A heading line of any level
 _HEADING_LINE='^#+[[:blank:]]'

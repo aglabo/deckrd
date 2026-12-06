@@ -52,7 +52,6 @@ _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "${_SCRIPT_DIR}/libs/bootstrap.lib.sh" || exit 1
 unset _SCRIPT_DIR
 
-. "${DECKRD_LIB_DIR}/validate-env.lib.sh"
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 . "${DECKRD_LIB_DIR}/asset-copy.lib.sh"
 . "${DECKRD_LIB_DIR}/session.lib.sh"

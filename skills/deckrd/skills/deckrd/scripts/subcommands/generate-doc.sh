@@ -60,14 +60,13 @@ unset _SCRIPT_DIR
 # Library Dependencies
 # ============================================================================
 
-. "${DECKRD_LIB_DIR}/validate-env.lib.sh"
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 validate_env || exit 1
 
 . "${DECKRD_LIB_DIR}/session.lib.sh"
 . "${DECKRD_LIB_DIR}/config.lib.sh"
 . "${DECKRD_LIB_DIR}/ai-runner.lib.sh"
-. "${DECKRD_LIB_DIR}/normalize-doc-type.lib.sh"
+. "${DECKRD_LIB_DIR}/doc.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
 
 # ============================================================================
