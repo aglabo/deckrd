@@ -58,7 +58,7 @@ For `impl`, `spec` and `req` that is the session's `active` module; switch with 
 - Each value is a file or directory relative to the project root. Repeat for several paths.
 - `--to tasks` only. With any other target, stop with an error.
   Those follow the `Source:` lines of the document before them.
-- Check each path before Phase 0. If missing or outside the project root, stop with the path in the error. Never skip silently.
+- Before Phase 0, check each path. If missing or outside the project root, stop with the path in the error. Never skip silently.
 - `--to tasks` requires at least one `--path`. Without it, show the usage and stop.
 - Analyze the code under those paths only. Never widen to the whole project.
 - With `--to tasks`, the module is inferred from the paths.
