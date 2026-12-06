@@ -2062,3 +2062,91 @@ EOF
     End
   End
 End
+
+# ============================================================================
+# module.sh: prog written to session.json
+# ============================================================================
+
+Describe "T-CLI-MOP: module.sh: prog in session.json"
+  Before "setup_deckrd_tmpdir"
+  After "teardown_deckrd_tmpdir"
+
+  _session_prog() {
+    jq -r '.prog // "none"' "${DECKRD_LOCAL_DATA}/session.json"
+  }
+  _write_project_prog() {
+    mkdir -p "$DECKRD_LOCAL_DATA"
+    printf '{"project":"p","prog":"%s"}
+' "$1" >"${DECKRD_LOCAL_DATA}/.project.json"
+  }
+  _write_session_prog() {
+    mkdir -p "$DECKRD_LOCAL_DATA"
+    printf '{"active":null,"prog":"%s","lang":"ja","modules":{}}
+' "$1" >"${DECKRD_LOCAL_DATA}/session.json"
+  }
+
+  It "[Normal] T-CLI-MOP-01: new session.json takes prog from .project.json"
+    _write_project_prog go
+    When run bash "$SCRIPT" my-ns/my-mod
+    The status should equal 0
+    The output should include "Session updated"
+    The result of function _session_prog should equal "go"
+  End
+
+  It "[Normal] T-CLI-MOP-02: existing session.json prog is overwritten by .project.json, other keys kept"
+    _write_project_prog go
+    _write_session_prog typescript
+    When run bash "$SCRIPT" my-ns/my-mod --force
+    The status should equal 0
+    The output should include "Session updated"
+    The result of function _session_prog should equal "go"
+    The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"lang": "ja"'
+  End
+
+  It "[Normal] T-CLI-MOP-03: --prog rust wins over .project.json"
+    _write_project_prog go
+    When run bash "$SCRIPT" my-ns/my-mod --prog rust
+    The status should equal 0
+    The output should include "Session updated"
+    The result of function _session_prog should equal "rust"
+  End
+
+  It "[Normal] T-CLI-MOP-04: --prog bash is stored as shell"
+    When run bash "$SCRIPT" my-ns/my-mod --prog bash
+    The status should equal 0
+    The output should include "Session updated"
+    The result of function _session_prog should equal "shell"
+  End
+
+  It "[Edge] T-CLI-MOP-05: no --prog and no .project.json -> new session.json has no prog"
+    When run bash "$SCRIPT" my-ns/my-mod
+    The status should equal 0
+    The output should include "Session updated"
+    The result of function _session_prog should equal "none"
+  End
+
+  It "[Edge] T-CLI-MOP-06: no --prog and no .project.json -> existing session.json prog is kept"
+    _write_session_prog typescript
+    When run bash "$SCRIPT" my-ns/my-mod --force
+    The status should equal 0
+    The output should include "Session updated"
+    The result of function _session_prog should equal "typescript"
+  End
+
+  It "[Error] T-CLI-MOP-07: --prog with an unsupported language exits 1 and creates nothing"
+    When run bash "$SCRIPT" my-ns/my-mod --prog cobol
+    The status should equal 1
+    The stderr should include "Unsupported language: cobol"
+    The path "${DECKRD_LOCAL_DATA}/session.json" should not be exist
+    The path "${DECKRD_DOCS_DIR}/my-ns/my-mod" should not be exist
+  End
+
+  It "[Error] T-CLI-MOP-08: --prog while switching to an existing module exits 1 and keeps session.json"
+    _write_session_prog typescript
+    mkdir -p "${DECKRD_DOCS_DIR}/my-ns/my-mod"
+    When run bash "$SCRIPT" my-ns/my-mod --prog go
+    The status should equal 1
+    The stderr should include "--prog cannot be changed by switching"
+    The result of function _session_prog should equal "typescript"
+  End
+End

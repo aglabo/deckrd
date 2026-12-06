@@ -244,6 +244,7 @@ init_directories() {
 #   created_at (kept from an existing file, or the current time when missing),
 #   updated_at.
 #   The whole object is regenerated, so an older `language` key is dropped.
+#   Without --prog, `prog` is kept from the existing file (OPTIONS[prog] is set to it).
 #   The write goes through a temporary file and mv (write_json_file), so a
 #   failure leaves neither a partial file nor a temporary file.
 # @stderr Progress messages, or an `Error:` line when the write fails
@@ -260,6 +261,13 @@ write_project() {
     created_at=$(jq_read -r '.created_at // empty' "$PROJECT_FILE" 2> /dev/null)
   fi
   created_at="${created_at:-$timestamp}"
+
+  # Without --prog, keep the stored language instead of resetting it to the default
+  if [[ ${OPTIONS_SET[prog]:-false} != true && -f $PROJECT_FILE ]]; then
+    local existing_prog
+    existing_prog=$(jq_read -r '.prog // empty' "$PROJECT_FILE" 2> /dev/null)
+    [[ -n $existing_prog ]] && OPTIONS[prog]="$existing_prog"
+  fi
 
   # shellcheck disable=SC2016
   write_json_file "$PROJECT_FILE" -n \
@@ -292,13 +300,17 @@ write_project() {
 ##
 # @description Keep an existing session.json (the existing-file path of init_session).
 #   Moves an older programming-language `lang` to `prog`
-#   (session_migrate_lang_to_prog), then sets `lang` when --lang was given.
+#   (session_migrate_lang_to_prog), then sets `prog` when --prog was given
+#   and `lang` when --lang was given.
 # @arg $1 string `true` when --lang was given (init_session reads OPTIONS_SET[lang])
 # @stderr Migration notice, "Session preserved", or an `Error:` line on failure
 # @return 0 on success, 1 if the migration or the lang write fails
 _init_session_preserve() {
   local lang_given="$1"
   session_migrate_lang_to_prog "$SESSION_FILE" || return 1
+  if [[ ${OPTIONS_SET[prog]:-false} == true ]]; then
+    session_set_prog "$SESSION_FILE" "${OPTIONS[prog]}" || return 1
+  fi
   if [[ $lang_given == true ]]; then
     # shellcheck disable=SC2016
     write_json_file "$SESSION_FILE" --arg lang "${OPTIONS[lang]}" '.lang = $lang' "$SESSION_FILE" || {

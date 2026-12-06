@@ -408,13 +408,13 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     After "teardown_deckrd_tmpdir"
 
     It "[Normal] T-CLI-MAINI-67: Should: move lang to prog and keep the other keys when lang is a programming language"
-      printf '%s\n' '{"active":"core/auth","lang":"typescript","ai_model":"sonnet","modules":{"core/auth":{}},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}' \
+      printf '%s\n' '{"active":"core/auth","lang":"go","ai_model":"sonnet","modules":{"core/auth":{}},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}' \
         >"${DECKRD_LOCAL_DATA}/session.json"
-      # --language go differs from the stored lang, so prog proves it came from lang, not the option
-      When run bash "$SCRIPT" myapp webapp --language go
+      # --prog is omitted (default typescript), so prog "go" proves it came from lang
+      When run bash "$SCRIPT" myapp webapp
       The status should equal 0
       The stderr should include "Session preserved"
-      The value "$(session_query '.prog')" should equal "typescript"
+      The value "$(session_query '.prog')" should equal "go"
       The value "$(session_query 'has("lang")')" should equal "false"
       The value "$(session_query '.active')" should equal "core/auth"
       The value "$(session_query '.ai_model')" should equal "sonnet"
@@ -485,12 +485,12 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
 
     SESSION_PROG_LANG_JA='{"active":null,"prog":"go","lang":"ja","ai_model":"sonnet","modules":{},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
 
-    It "[Edge] T-CLI-MAINI-80: Should: leave session.json unchanged even when --prog is given"
+    It "[Edge] T-CLI-MAINI-80: Should: set prog and keep the other keys when --prog is given"
       write_session_fixture "$SESSION_PROG_LANG_JA"
       When run bash "$SCRIPT" myapp webapp --prog rust
       The status should equal 0
       The stderr should include "Session preserved"
-      The contents of file "${DECKRD_LOCAL_DATA}/session.json" should equal "$SESSION_PROG_LANG_JA"
+      The value "$(session_query '[.prog, .lang, .ai_model] | join(",")')" should equal "rust,ja,sonnet"
     End
   End
 

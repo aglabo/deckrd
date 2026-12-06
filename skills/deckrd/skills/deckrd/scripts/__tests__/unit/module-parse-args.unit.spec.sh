@@ -348,7 +348,7 @@ Describe "T-CLI-MPA: module.sh: main argument parsing"
     It "[Edge] T-CLI-MPA-27: --help -> Usage line 1 matches exactly, nothing missing or trailing"
       When run main --help
       The status should equal 0
-      The line 1 of stdout should equal "Usage: module.sh <namespace>/<module> [--force] [--test-scope <SCOPE>]"
+      The line 1 of stdout should equal "Usage: module.sh <namespace>/<module> [--force] [--test-scope <SCOPE>] [--prog <lang>]"
     End
   End
 End
