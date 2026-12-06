@@ -18,6 +18,9 @@ readonly _SESSION_LOADED=1
 # shellcheck disable=SC1091
 . "${DECKRD_LIB_DIR}/kv-store.lib.sh"
 
+# shellcheck disable=SC1091
+. "${DECKRD_LIB_DIR}/language.lib.sh"
+
 # Load utils for jq_read / write_json_file (the lang -> prog migration functions read
 # and rewrite session.json directly)
 # shellcheck source=skills/deckrd/skills/deckrd/scripts/libs/utils.lib.sh
@@ -109,13 +112,17 @@ session_lang_migration_needed() {
     return 2
   fi
 
+  # shellcheck disable=SC2016
   local check='if type != "object" then error("not an object")
-    elif (has("prog") | not) and (.lang | IN("typescript", "go", "python", "rust", "shell", "bash")) then "migrate"
+    elif (has("prog") | not) and (.lang | IN($langs[])) then "migrate"
     else "skip" end'
-  local verdict
+  local verdict langs
+  # Old files may hold `bash` (an alias of shell) in `lang`
+  langs="$(printf '"%s",' "${SUPPORTED_LANGUAGES[@]}" bash)"
+  langs="[${langs%,}]"
 
   # An empty file makes jq print nothing and succeed, so it falls into `*` too
-  verdict="$(jq_read -r "$check" "$file" 2> /dev/null)"
+  verdict="$(jq_read -r --argjson langs "$langs" "$check" "$file" 2> /dev/null)"
   case "$verdict" in
     migrate) return 0 ;;
     skip) return 1 ;;
