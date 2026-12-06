@@ -59,6 +59,15 @@ If the module exists, switch to it and keep its progress.
 - Without it, `prog` comes from `.local/deckrd/.project.json`. With neither, `session.json` keeps its `prog`.
 - Errors when switching to an existing module (no `--force`).
 
+Limitation:
+
+- `session.json` holds one session, so `prog` is a single top-level value, not stored per module.
+- Switching modules does not restore `prog`.
+  Creating another module without `--prog` resets it to the `.project.json` value.
+- After switching, set `prog` again with `/deckrd project --prog <lang>`.
+- Per-module `prog` would need a `session.json` per module plus a global file for the active module.
+  That is out of scope here.
+
 ## Naming Rules
 
 | Rule               | Detail                                          |
