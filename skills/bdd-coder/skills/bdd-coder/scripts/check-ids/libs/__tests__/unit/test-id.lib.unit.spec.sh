@@ -407,6 +407,58 @@ Describe 'T-RUN-TLB: track_loop_block'
       The output should equal "$3"
     End
   End
+  Describe 'When: a .forEach( only inside a string literal'
+    # Branch number, description, expected state, lines read in order with the marker //
+    Parameters
+      '01' 'a .forEach( in a single-quoted title' 'out' $'it(\'x.forEach()\', () => {' '  f(x);'
+      '02' 'a .forEach( in a double-quoted title' 'out' 'it("x.forEach()", () => {' '  f(x);'
+      '03' 'a .forEach( in a back-quoted title' 'out' 'it(`x.forEach()`, () => {' '  f(x);'
+    End
+
+    It "Then: [Error] T-RUN-TLB-12-$1: is $3 of a loop after $2"
+      When call _track_marked_lines '//' "${@:4}"
+      The status should be success
+      The output should equal "$3"
+    End
+  End
+
+  Describe 'When: a real .forEach( with string literals'
+    # Branch number, description, expected state, lines read in order with the marker //
+    Parameters
+      '01' 'a real forEach callback' 'in' 'items.forEach((x) => {' '  f(x);'
+      '02' 'a real forEach following a string argument' 'in' 'pick("a").forEach((x) => {' '  f(x);'
+    End
+
+    It "Then: [Normal] T-RUN-TLB-13-$1: is $3 of a loop after $2"
+      When call _track_marked_lines '//' "${@:4}"
+      The status should be success
+      The output should equal "$3"
+    End
+  End
+
+  Describe 'When: reading _LOOP_LINE after a forEach line'
+    It 'Then: [Normal] T-RUN-TLB-14-01: keeps the string literals of the line'
+      When call track_loop_block 'pick("a").forEach((x) => {' '//'
+      The status should be success
+      The variable _LOOP_LINE should equal 'pick("a").forEach((x) => {'
+    End
+  End
+
+  Describe 'When: escaped and mixed quotes inside a title'
+    # Branch number, description, expected state, lines read in order with the marker //
+    Parameters
+      '01' 'a title with escaped single quotes' 'out' $'it(\'a \\\'b\\\' x.forEach()\', () => {' '  f(x);'
+      '02' 'a title with escaped double quotes' 'out' 'it("a \"b\" x.forEach()", () => {' '  f(x);'
+      '03' 'a title with another quote character' 'out' 'it("don'\''t x.forEach()", () => {' '  f(x);'
+      '04' 'a title with one escaped quote' 'out' $'it(\'don\\\'t x.forEach()\', () => {' '  f(x);'
+    End
+
+    It "Then: [Edge] T-RUN-TLB-15-$1: is $3 of a loop after $2"
+      When call _track_marked_lines '//' "${@:4}"
+      The status should be success
+      The output should equal "$3"
+    End
+  End
 End
 
 # loop_block_reset in test-id.lib.sh: clears the loop state held by track_loop_block

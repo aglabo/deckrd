@@ -349,6 +349,18 @@ Describe 'T-RUN-PDA: check_dart_line'
       End
     End
 
+    Describe 'a group title containing .forEach('
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      It "Then: [Edge] T-RUN-PDA-29: opens no loop block for a dart group title"
+        When call _check_file "group('T-A-B: x.forEach()', () {" "  test('[Normal] T-A-B-01: y', f)"
+        The status should be success
+        The output should equal '1 1 0'
+        The stderr should equal ''
+      End
+    End
+
     Describe 'wrapped case declarations with CRLF line ends'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
