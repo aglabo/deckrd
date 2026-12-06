@@ -47,10 +47,8 @@ unset _SCRIPT_DIR
 
 # validate_env runs in main, not at source time (requires jq or jaq)
 # shellcheck disable=SC1091
-. "${DECKRD_LIB_DIR}/validate-env.lib.sh"
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
-. "${DECKRD_LIB_DIR}/language.lib.sh"
 . "${DECKRD_LIB_DIR}/session.lib.sh"
 
 ##

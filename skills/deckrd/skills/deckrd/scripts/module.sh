@@ -54,12 +54,9 @@ _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 unset _SCRIPT_DIR
 
 # validate_env runs in main, not at source time (requires jq or jaq)
-. "${DECKRD_LIB_DIR}/validate-env.lib.sh"
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
-. "${DECKRD_LIB_DIR}/language.lib.sh"
-. "${DECKRD_LIB_DIR}/frontmatter.lib.sh"
-. "${DECKRD_LIB_DIR}/module-decl.lib.sh"
+. "${DECKRD_LIB_DIR}/doc.lib.sh"
 
 # ============================================================================
 # Script Configuration
@@ -78,7 +75,7 @@ unset _SCRIPT_DIR
 # @description SESSION_FILE uses ${VAR:-default} to allow external override (mock)
 # @description OPTIONS / OPTIONS_SET are not declared here: args_init (libs/args.lib.sh) owns them
 # @description SUBCOMMAND is reset on every call
-# @description AWK is unset: frontmatter.lib.sh runs "${AWK:-awk}" as one command name,
+# @description AWK is unset: doc.lib.sh runs "${AWK:-awk}" as one command name,
 #   so an inherited value such as "gawk --posix" would fail every read; this script always uses awk
 init_vars() {
   unset AWK
