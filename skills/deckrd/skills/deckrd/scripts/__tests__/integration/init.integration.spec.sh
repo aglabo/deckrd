@@ -297,12 +297,12 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
       The value "$(session_query 'has("active") and has("modules")')" should equal "true"
     End
 
-    It "[Normal] T-CLI-MAINI-10: Should: create .gitignore in DECKRD_LOCAL_DATA containing '*kv'"
+    It "[Normal] T-CLI-MAINI-10: Should: create .gitignore in DECKRD_LOCAL_DATA allowing only workspaces Markdown"
       When run bash "$SCRIPT" myapp webapp
       The status should equal 0
       The stderr should include "[init/local-deckrd] copied: .gitignore"
       The path "${DECKRD_LOCAL_DATA}/.gitignore" should be exist
-      The contents of file "${DECKRD_LOCAL_DATA}/.gitignore" should include "*kv"
+      The contents of file "${DECKRD_LOCAL_DATA}/.gitignore" should include '!/workspaces/**/*.md'
     End
 
     It "[Normal] T-CLI-MAINI-11: .gitignore matches the fixture"

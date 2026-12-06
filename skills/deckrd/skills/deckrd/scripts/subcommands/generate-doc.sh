@@ -14,6 +14,9 @@
 #   Runs an AI prompt with auto-loaded prompt and template files.
 #   Supports multiple AI providers (OpenAI, Anthropic, OpenCode).
 #
+#   Arguments are parsed by libs/args.lib.sh. Several contexts are joined in order
+#   into one input; with two or more, each @file part gets a FILE label.
+#
 #   An existing --output file is overwritten, except for tasks, which needs --force.
 #   After tasks is written with --force and --output, the bdd-coder progress of the active module
 #   (T- task lists, T- checklists, and the bdd_coder session entry pointing at them) is deleted.
@@ -34,7 +37,7 @@
 #   or the old bdd-coder progress cannot be cleared (tasks.md is already written)
 #
 # @author atsushifx
-# @version 0.1.2
+# @version 0.1.3
 # @license MIT
 
 # shellcheck disable=SC1091
@@ -61,6 +64,7 @@ validate_env || exit 1
 . "${DECKRD_LIB_DIR}/config.lib.sh"
 . "${DECKRD_LIB_DIR}/ai-runner.lib.sh"
 . "${DECKRD_LIB_DIR}/normalize-doc-type.lib.sh"
+. "${DECKRD_LIB_DIR}/args.lib.sh"
 
 # ============================================================================
 # deckrd Path Initialization
@@ -69,6 +73,10 @@ validate_env || exit 1
 ##
 # @description Session file path
 SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
+
+##
+# @description Long doc-type name shared by the phases; set by resolve_asset_paths, empty without @
+ASSET_TYPE=""
 
 # ============================================================================
 # Functions
@@ -88,14 +96,21 @@ resolve_deckrd_base() {
 # @description Show usage information
 show_usage() {
   cat << EOF
-Usage: generate-doc.sh @<type> [context] [OPTIONS]
+Usage: generate-doc.sh @<type> [context...] [OPTIONS]
 
 Execute AI prompt with auto-loaded prompt and template files.
 
 Arguments:
   @<type>           Document type (required): ${LONG_TYPES[*]}
-  [context]         Context/input text or @filepath for file content
+  [context...]      Context/input text or @filepath for file content
                     If starts with @, reads content from the specified file
+                    Several may be given; they are joined in order, one per line.
+                    With two or more, each @file content follows the line
+                    ----- FILE: <path> -----
+                    The path may be a glob (*, ?, [...]); each matched file
+                    follows its own FILE line, and no match is an error.
+                    Matches ending in .rev.md (rev drafts) are skipped.
+                    Example: "@specifications/specifications*.md"
 
 Document Types (long names are canonical; short names are aliases):
   requirements     Generate requirements document (alias: req)
@@ -148,104 +163,146 @@ EOF
 }
 
 ##
-# @description Parse command-line options
-parse_options() {
-  local positional_count=0
+# @description Write one config key only when its option was given, so session defaults survive
+# @arg $1 string Option key in OPTIONS_SET
+# @arg $2 string Config key
+# @arg $3 string Value to store
+# @return 0 always
+set_config_if_given() {
+  [[ -n ${OPTIONS_SET[$1]:-} ]] || return 0
+  config_set "$2" "$3"
+}
 
-  while [[ $# -gt 0 ]]; do
-    case "$1" in
-      -h | --help)
-        show_usage
-        exit 0
-        ;;
-      --ai-model)
-        if [[ -z ${2:-} ]]; then
-          echo "Error: --ai-model requires a model name" >&2
-          exit 1
-        fi
-        local _validated
-        _validated=$(validate_ai_model "$2") || {
-          echo "$_validated" >&2
-          exit 1
-        }
-        config_set "ai_model" "$2"
-        shift 2
-        ;;
-      --ai-model=*)
-        local _model="${1#*=}"
-        local _validated
-        _validated=$(validate_ai_model "$_model") || {
-          echo "$_validated" >&2
-          exit 1
-        }
-        config_set "ai_model" "$_model"
-        shift
-        ;;
-      --lang)
-        if [[ -z ${2:-} ]]; then
-          echo "Error: --lang requires a value" >&2
-          exit 1
-        fi
-        config_set "lang" "$2"
-        shift 2
-        ;;
-      --lang=*)
-        config_set "lang" "${1#*=}"
-        shift
-        ;;
-      --output)
-        if [[ -z ${2:-} ]]; then
-          echo "Error: --output requires a file path" >&2
-          exit 1
-        fi
-        config_set "output_file" "$2"
-        shift 2
-        ;;
-      --output=*)
-        config_set "output_file" "${1#*=}"
-        shift
-        ;;
-      --force)
-        config_set "force" "1"
-        shift
-        ;;
-      --verbose)
-        config_set "verbose" "1"
-        shift
-        ;;
-      -*)
-        echo "Error: Unknown option: $1" >&2
-        show_usage
-        exit 1
-        ;;
-      *)
-        if [[ $positional_count -eq 0 ]]; then
-          if [[ $1 == @* ]]; then
-            config_set "doc_type" "${1:1}"
-            config_set "prompt_mode" "1"
-          else
-            config_set "doc_type" "$1"
-            config_set "prompt_mode" "0"
-          fi
-        elif [[ $positional_count -eq 1 ]]; then
-          config_set "context_input" "$1"
-        else
-          echo "Error: Too many positional arguments" >&2
-          show_usage
-          exit 1
-        fi
-        positional_count=$((positional_count + 1))
-        shift
-        ;;
-    esac
+##
+# @description Store the doc type and the prompt mode
+#   With a leading @ the doc type is stored without it and prompt_mode=1,
+#   otherwise as is with prompt_mode=0.
+# @arg $1 string Doc type argument
+set_doc_type() {
+  if [[ $1 == @* ]]; then
+    config_set "doc_type" "${1:1}"
+    config_set "prompt_mode" "1"
+  else
+    config_set "doc_type" "$1"
+    config_set "prompt_mode" "0"
+  fi
+}
+
+##
+# @description Map the parse_args result onto the config store
+# @var OPTIONS     Parsed values
+# @var OPTIONS_SET `true` for each option given on the command line
+# @var ARGS_REST   Contexts; the first one is stored as context_input (load_context_input joins them all)
+# @stderr `Error:` line for an unknown AI model
+# @exitcode 1 Unknown AI model (exits the shell)
+# @return 0 on success
+apply_parsed_options() {
+  if [[ -n ${OPTIONS_SET[ai_model]:-} ]]; then
+    validate_ai_model "${OPTIONS[ai_model]}" > /dev/null || exit 1
+    config_set "ai_model" "${OPTIONS[ai_model]}"
+  fi
+
+  set_config_if_given lang lang "${OPTIONS[lang]}"
+  set_config_if_given output output_file "${OPTIONS[output]}"
+  set_config_if_given force force 1
+  set_config_if_given verbose verbose 1
+
+  if [[ -n ${OPTIONS_SET[doc_type]:-} ]]; then
+    set_doc_type "${OPTIONS[doc_type]}"
+  fi
+
+  if ((${#ARGS_REST[@]} > 0)); then
+    config_set "context_input" "${ARGS_REST[0]}"
+  fi
+}
+
+##
+# @description Parse command-line options into the config store (libs/args.lib.sh)
+#   The first positional is the doc type (see set_doc_type); further positionals
+#   are contexts. An empty option value (e.g. --lang=) is an error.
+# @arg $@ string Command-line arguments (see show_usage)
+# @set ARGS_REST Context arguments, in order
+# @stdout Usage (on -h / --help or parse errors)
+# @stderr `Error:` lines for parse errors and unknown AI models
+# @exitcode 0 Usage shown by -h / --help (exits the shell)
+# @exitcode 1 Parse error or unknown AI model (exits the shell)
+# @return 0 on success
+parse_options() {
+  args_init
+  args_flag force --force
+  args_flag verbose --verbose
+  args_value ai_model "" --ai-model
+  args_value lang "" --lang
+  args_value output "" --output
+  args_positional doc_type
+  args_rest
+
+  parse_args "$@" || {
+    echo "Error: ${ARGS_ERROR}" >&2
+    show_usage
+    exit 1
+  }
+
+  if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
+    show_usage
+    exit 0
+  fi
+
+  apply_parsed_options
+}
+
+##
+# @description Check whether a context argument is an @ glob
+#   Only the part after @ is examined for *, ? and [.
+# @arg $1 string Context input
+# @return 0 glob, 1 otherwise
+is_glob_context() {
+  [[ $1 == @*[*?[]* ]]
+}
+
+##
+# @description Report a context path that matches no file
+# @arg $1 string Full path or pattern
+# @stderr `Error:` line and the DECKRD_BASE line
+# @return 0 always
+report_context_not_found() {
+  echo "Error: Context file not found: $1" >&2
+  echo "  (DECKRD_BASE: ${DECKRD_BASE})" >&2
+}
+
+##
+# @description Print every file matching a glob under DECKRD_BASE, each after its FILE label
+#   Matches ending in .rev.md (unmerged drafts written by rev) are skipped and do not
+#   count as a match.
+# @arg $1 string Glob relative to DECKRD_BASE
+# @stdout "----- FILE: <relative path> -----" and the content, per match in glob order
+# @stderr `Error:` line when no file is left to print; cat's message when a read fails
+# @return 0 success, 1 when no file is left to print or reading a match fails
+#   (stops at that match; stdout already holds its label and the earlier matches)
+resolve_context_glob() {
+  # Empty IFS: expand the pattern without word splitting; the quoted base stays literal
+  local IFS=
+  local match content found=0
+  for match in "${DECKRD_BASE}/"$1; do
+    # An unmatched pattern stays as is, so it is skipped here too
+    [[ -f $match && $match != *.rev.md ]] || continue
+    found=1
+    printf -- '----- FILE: %s -----\n' "${match#"${DECKRD_BASE}/"}"
+    content=$(cat "$match") || return 1
+    printf '%s\n' "$content"
   done
+
+  if ((! found)); then
+    report_context_not_found "${DECKRD_BASE}/$1"
+    return 1
+  fi
 }
 
 ##
 # @description Resolve context input (handle @filepath syntax)
 # @arg $1 string Context input
 # @stdout Resolved context content
-# @note @filepath is resolved relative to DECKRD_BASE
+# @note @filepath is resolved relative to DECKRD_BASE; a glob goes to resolve_context_glob
 resolve_context() {
   local input="$1"
 
@@ -254,13 +311,14 @@ resolve_context() {
     return 0
   fi
 
-  if [[ $input == @* ]]; then
+  if is_glob_context "$input"; then
+    resolve_context_glob "${input:1}"
+  elif [[ $input == @* ]]; then
     local relative_path="${input:1}"
     local filepath="${DECKRD_BASE}/${relative_path}"
 
     if [[ ! -f $filepath ]]; then
-      echo "Error: Context file not found: $filepath" >&2
-      echo "  (DECKRD_BASE: ${DECKRD_BASE})" >&2
+      report_context_not_found "$filepath"
       return 1
     fi
 
@@ -268,6 +326,32 @@ resolve_context() {
   else
     echo "$input"
   fi
+}
+
+##
+# @description Resolve every context argument and join them in order
+#   Each argument goes through resolve_context. With two or more arguments, an @file part
+#   is preceded by the line "----- FILE: <path after @> -----"; free text gets no label.
+#   An @ glob part gets no extra label (resolve_context_glob labels each file).
+#   Stops at the first argument that fails to resolve.
+# @arg $@ string Context inputs
+# @stdout Resolved parts, joined by newlines
+# @stderr `Error:` lines of resolve_context
+# @return 0 success, 1 when a context cannot be resolved
+resolve_contexts() {
+  local arg part
+  local parts=()
+
+  for arg in "$@"; do
+    part=$(resolve_context "$arg") || return 1
+    # A glob part already carries its own labels
+    if (($# > 1)) && [[ $arg == @* ]] && ! is_glob_context "$arg"; then
+      parts+=("----- FILE: ${arg:1} -----")
+    fi
+    parts+=("$part")
+  done
+
+  printf '%s\n' "${parts[@]}"
 }
 
 ##
@@ -317,7 +401,7 @@ resolve_doc_paths() {
   local doc_type="$1"
 
   # rev has no template of its own: the template follows the TARGET line of the
-  # context, which main resolves later. implementation is the default target.
+  # context, which apply_rev_template resolves later. implementation is the default target.
   local template_type="$doc_type"
   [[ $doc_type == rev ]] && template_type="implementation"
 
@@ -374,12 +458,14 @@ resolve_rev_template() {
 # @arg $2 string Template file path
 # @arg $3 string Language setting
 # @arg $4 string Context input
-# @stdout Combined content
+# @var SESSION_FILE Session file read for the active module (.active); may be missing
+# @stdout Combined content; PARAMETERS has a MODULE line after LANG only with an active module
 build_ai_input() {
   local prompt_path="$1"
   local template_path="$2"
   local lang="$3"
   local context="$4"
+  local module=""
 
   echo "===== PROMPT ====="
   cat "$prompt_path"
@@ -391,6 +477,12 @@ build_ai_input() {
 
   echo "===== PARAMETERS ====="
   echo "LANG: ${lang}"
+  if [[ -f $SESSION_FILE ]]; then
+    module=$(jq_read -r '.active // empty' "$SESSION_FILE")
+  fi
+  if [[ -n $module ]]; then
+    echo "MODULE: ${module}"
+  fi
   echo ""
 
   if [[ -n $context ]]; then
@@ -534,15 +626,12 @@ output_result() {
 # Main Execution
 # ============================================================================
 
-main() {
-  local session_file="${SESSION_FILE}"
-
-  # Initialize config (defaults + session).
-  # An unreadable session.json aborts; config_init prints the reason
-  config_init "$session_file" || exit 1
-
-  parse_options "$@"
-
+##
+# @description Store the config's deckrd_base (resolved when empty) and export it as DECKRD_BASE
+# @set DECKRD_BASE deckrd docs base directory (exported)
+# @stderr Error of resolve_deckrd_base
+# @return 0 on success; a rejected docs directory value stops the script by errexit
+ensure_deckrd_base() {
   local deckrd_base
   deckrd_base=$(config_get "deckrd_base")
   if [[ -z $deckrd_base ]]; then
@@ -550,83 +639,233 @@ main() {
     config_set "deckrd_base" "$deckrd_base"
   fi
   export DECKRD_BASE="$deckrd_base"
+}
 
-  local doc_type prompt_mode
+##
+# @description Stop when no doc type was given
+# @stdout Usage, when the doc type is missing
+# @stderr `Error:` line, when the doc type is missing
+# @exitcode 1 No doc type (exits the shell)
+# @return 0 when a doc type is stored
+require_doc_type() {
+  local doc_type
   doc_type=$(config_get "doc_type")
+  [[ -z $doc_type ]] || return 0
+
+  echo "Error: prompt or @keyword is required" >&2
+  show_usage
+  exit 1
+}
+
+##
+# @description Phase 1: load the config (defaults + session) and the command-line options
+#   Call it as a plain statement: errexit must stay active, and the config store
+#   must not be written in a subshell.
+# @arg $@ string Command-line arguments (see show_usage)
+# @set ARGS_REST Context arguments, in order
+# @set DECKRD_BASE deckrd docs base directory (exported)
+# @exitcode 0 Usage shown by -h / --help (exits the shell)
+# @exitcode 1 Unreadable session (config_init prints the reason), bad option, or no doc type
+# @return 0 on success
+load_options() {
+  config_init "$SESSION_FILE" || exit 1
+  parse_options "$@"
+  ensure_deckrd_base
+  require_doc_type
+}
+
+##
+# @description In @<keyword> mode, store the prompt and template paths of the doc type
+# @set ASSET_TYPE Long doc-type name (e.g. impl -> implementation); empty without @
+# @stderr `Error:` lines of get_prompt_file and resolve_doc_paths
+# @exitcode 1 Unknown doc type or missing asset file (exits the shell)
+# @return 0 on success
+resolve_asset_paths() {
+  ASSET_TYPE=""
+
+  local prompt_mode
   prompt_mode=$(config_get "prompt_mode")
+  [[ $prompt_mode -eq 1 ]] || return 0
 
-  if [[ -z $doc_type ]]; then
-    echo "Error: prompt or @keyword is required" >&2
-    show_usage
-    exit 1
-  fi
+  local doc_type paths
+  doc_type=$(config_get "doc_type")
+  ASSET_TYPE=$(get_prompt_file "@${doc_type}") || exit 1
+  paths=$(resolve_doc_paths "$ASSET_TYPE") || exit 1
+  config_set "prompt_path" "$(echo "$paths" | head -1)"
+  config_set "template_path" "$(echo "$paths" | tail -1)"
+}
 
-  # @keyword mode: resolve the prompt/template paths
-  if [[ $prompt_mode -eq 1 ]]; then
-    # Normalize aliases (e.g. impl) to the long name before resolving assets
-    local asset_type paths
-    asset_type=$(get_prompt_file "@${doc_type}") || exit 1
-    paths=$(resolve_doc_paths "$asset_type") || exit 1
-    config_set "prompt_path" "$(echo "$paths" | head -1)"
-    config_set "template_path" "$(echo "$paths" | tail -1)"
-  fi
-
+##
+# @description Store the context input from the context arguments, or else from stdin
+#   stdin is read when ARGS_REST[*] is empty (no context, or a single empty one)
+#   and stdin is not a terminal.
+# @var ARGS_REST Context arguments, in order
+# @stdin Context text
+# @stderr `Error:` lines of resolve_contexts
+# @exitcode 1 A context cannot be resolved (exits the shell)
+# @return 0 on success
+load_context_input() {
   local context_input
-  context_input=$(config_get "context_input")
-  if [[ -n $context_input ]]; then
-    context_input=$(resolve_context "$context_input") || exit 1
+  if [[ -n ${ARGS_REST[*]} ]]; then
+    context_input=$(resolve_contexts "${ARGS_REST[@]}") || exit 1
     config_set "context_input" "$context_input"
   elif [[ ! -t 0 ]]; then
     config_set "context_input" "$(cat)"
   fi
+}
 
-  # rev: the standard template for TARGET replaces the default one resolved above
-  if [[ $prompt_mode -eq 1 && ${asset_type:-} == rev ]]; then
-    local rev_template
-    rev_template=$(resolve_rev_template "$(config_get "context_input")") || exit 1
-    config_set "template_path" "$rev_template"
-  fi
+##
+# @description For rev, replace the default template with the standard one for TARGET
+# @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
+# @stderr `Error:` line of resolve_rev_template
+# @exitcode 1 Unknown rev target (exits the shell)
+# @return 0 on success, including other doc types
+apply_rev_template() {
+  [[ $ASSET_TYPE == rev ]] || return 0
 
+  local rev_template
+  rev_template=$(resolve_rev_template "$(config_get "context_input")") || exit 1
+  config_set "template_path" "$rev_template"
+}
+
+##
+# @description Dump the resolved configuration when --verbose is on
+# @stderr config_all output and an empty line
+# @return 0 on success
+dump_config_if_verbose() {
   if [[ "$(config_get "verbose")" == "1" ]]; then
     config_all >&2
     echo "" >&2
   fi
+}
 
+##
+# @description Stop when no prompt file was resolved (doc type given without @)
+# @stderr `Error:` line
+# @exitcode 1 No prompt path (exits the shell)
+# @return 0 when a prompt path is stored
+require_prompt_path() {
   local prompt_path
   prompt_path=$(config_get "prompt_path")
-  if [[ -z $prompt_path ]]; then
-    echo "Error: No prompt file resolved. Use @<type> to specify document type." >&2
+  [[ -z $prompt_path ]] || return 0
+
+  echo "Error: No prompt file resolved. Use @<type> to specify document type." >&2
+  exit 1
+}
+
+##
+# @description Phase 2: resolve the asset paths and the context input
+#   Call it as a plain statement, after load_options, so errexit stays active.
+# @set ASSET_TYPE Long doc-type name; empty without @
+# @stdin Context text (see load_context_input)
+# @stderr `Error:` lines, and the configuration dump with --verbose
+# @exitcode 1 An input cannot be resolved (exits the shell)
+# @return 0 on success
+resolve_inputs() {
+  resolve_asset_paths
+  load_context_input
+  apply_rev_template
+  dump_config_if_verbose
+  require_prompt_path
+}
+
+##
+# @description Tell whether the doc type is tasks
+# @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
+# @return 0 tasks, 1 otherwise
+is_tasks_doc() {
+  [[ $ASSET_TYPE == tasks ]]
+}
+
+##
+# @description Tell whether --force is on
+# @return 0 forced, 1 otherwise
+is_forced() {
+  [[ "$(config_get "force")" == "1" ]]
+}
+
+##
+# @description Stop before the AI runs when tasks would overwrite a file without --force
+# @arg $1 string Output file relative to DECKRD_BASE (may be empty)
+# @stderr `Error:` line naming the existing file
+# @exitcode 1 The output file exists (exits the shell)
+# @return 0 when the run may go on
+guard_tasks_overwrite() {
+  is_tasks_doc || return 0
+  ! is_forced || return 0
+  [[ -n $1 && -e ${DECKRD_BASE}/$1 ]] || return 0
+
+  echo "Error: output file already exists: ${DECKRD_BASE}/$1 (use --force to overwrite)" >&2
+  exit 1
+}
+
+##
+# @description Reject an empty or whitespace-only tasks result
+# @arg $1 string AI result
+# @stderr `Error:` line
+# @exitcode 1 Empty tasks result (exits the shell)
+# @return 0 when the result may be written
+check_tasks_result() {
+  is_tasks_doc || return 0
+  [[ ! $1 =~ [^[:space:]] ]] || return 0
+
+  echo "Error: AI returned an empty result; nothing was written" >&2
+  exit 1
+}
+
+##
+# @description After a forced tasks write to a file, discard the old bdd-coder progress
+# @arg $1 string Output file relative to DECKRD_BASE (may be empty)
+# @stderr Messages of reset_tasks_progress, and an `Error:` line when it fails
+# @exitcode 1 The progress was not fully cleared (exits the shell)
+# @return 0 on success or when there is nothing to reset
+reset_progress_if_forced() {
+  is_tasks_doc || return 0
+  is_forced || return 0
+  [[ -n $1 ]] || return 0
+
+  if ! reset_tasks_progress; then
+    echo "Error: tasks.md was written, but the old bdd-coder progress was not fully cleared" >&2
     exit 1
   fi
+}
 
-  local template_path lang context
+##
+# @description Phase 3: run the AI and write the result, with the tasks safeguards
+#   Call it as a plain statement, after resolve_inputs, so errexit stays active.
+# @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
+# @stdout AI result, without --output
+# @stderr `Error:` lines and the messages of writing and resetting
+# @exitcode 1 Existing tasks output, empty tasks result, or progress not cleared (exits the shell)
+# @return 0 on success
+execute_generation() {
+  local prompt_path template_path lang context
+  prompt_path=$(config_get "prompt_path")
   template_path=$(config_get "template_path")
   lang=$(config_get "lang")
   context=$(config_get "context_input")
 
   local output_file
   output_file=$(config_get "output_file")
-  if [[ ${asset_type:-} == tasks && "$(config_get "force")" != "1" && -n $output_file && -e ${DECKRD_BASE}/${output_file} ]]; then
-    echo "Error: output file already exists: ${DECKRD_BASE}/${output_file} (use --force to overwrite)" >&2
-    exit 1
-  fi
+  guard_tasks_overwrite "$output_file"
 
   local result
   result=$(execute_prompt "$prompt_path" "$template_path" "$lang" "$context")
 
-  if [[ ${asset_type:-} == tasks && ! $result =~ [^[:space:]] ]]; then
-    echo "Error: AI returned an empty result; nothing was written" >&2
-    exit 1
-  fi
-
+  check_tasks_result "$result"
   output_result "$result" "$output_file"
+  reset_progress_if_forced "$output_file"
+}
 
-  if [[ ${asset_type:-} == tasks && "$(config_get "force")" == "1" && -n $output_file ]]; then
-    if ! reset_tasks_progress; then
-      echo "Error: tasks.md was written, but the old bdd-coder progress was not fully cleared" >&2
-      exit 1
-    fi
-  fi
+##
+# @description Run the three phases in order
+# @arg $@ string Command-line arguments (see show_usage)
+# @exitcode 0 Success
+# @exitcode 1 Error in any phase
+main() {
+  load_options "$@"
+  resolve_inputs
+  execute_generation
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

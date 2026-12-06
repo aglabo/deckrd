@@ -84,6 +84,7 @@ Describe "generate-doc.sh ai-runner.sh integration"
 
     setup_execute_prompt_tmpdir() {
       setup_deckrd_tmpdir
+      SESSION_FILE="${DECKRD_TMPDIR}/session.json"
       mkdir -p "${DECKRD_TMPDIR}/assets/prompts"
       mkdir -p "${DECKRD_TMPDIR}/assets/templates"
       printf '%s\n' "test prompt" > "${DECKRD_TMPDIR}/assets/prompts/requirements.prompt.md"

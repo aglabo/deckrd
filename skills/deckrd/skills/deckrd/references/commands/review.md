@@ -107,12 +107,14 @@ Options:
 
 **Document phase to file mapping:**
 
-| Doc Phase | Resolved File                    |
-| --------- | -------------------------------- |
-| req       | requirements/requirements.md     |
-| spec      | specifications/specifications.md |
-| impl      | implementation/implementation.md |
-| tasks     | tasks/tasks.md                   |
+| Doc Phase | Resolved File                     |
+| --------- | --------------------------------- |
+| req       | requirements/requirements.md      |
+| spec      | specifications/specifications*.md |
+| impl      | implementation/implementation*.md |
+| tasks     | tasks/tasks.md                    |
+
+A `*` path stands for every matching file, single or split. Skip `*.rev.md` drafts.
 
 ## Review Phases
 
@@ -300,5 +302,5 @@ Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 For review mode:
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @review-<phase> @<document> --lang <DOC_LANG> [--output <file>]
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @review-<phase> "@<document>" --lang <DOC_LANG> [--output <file>]
 ```
