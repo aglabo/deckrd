@@ -267,6 +267,25 @@ Describe "T-CLI-INS: init.sh: init_session"
       The contents of file "$SESSION_FILE" should equal "$_SESSION_DOC_LANG_ONLY"
     End
 
+    It "[Normal] T-CLI-INS-21: existing file with explicit --prog -> prog updated, other keys kept"
+      _write_session_fixture "$_SESSION_PROG_LANG_EN"
+      OPTIONS[prog]="rust"
+      OPTIONS_SET[prog]=true
+      When call init_session
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_session_query '[.prog, .lang, .active]')" should equal '["rust","en","core/auth"]'
+    End
+
+    It "[Normal] T-CLI-INS-22: existing file without --prog -> prog unchanged"
+      _write_session_fixture "$_SESSION_PROG_LANG_EN"
+      OPTIONS[prog]="rust"
+      When call init_session
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_session_query '.prog')" should equal '"go"'
+    End
+
     It "[Edge] T-CLI-INS-20: new file, OPTIONS_SET[lang] unset (args_init only) -> treated as false, 0, no lang key"
       When call init_session
       The status should equal 0

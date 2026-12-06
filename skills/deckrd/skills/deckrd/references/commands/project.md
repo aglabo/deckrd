@@ -17,13 +17,13 @@ Configure project name and programming language.
 
 ## Parameters
 
-| Parameter                     | Required | Description                                                                                                 |
-| ----------------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `--project <name>`            | Yes      | Project name                                                                                                |
-| `--project-type <type>`       | No       | Type (e.g. `webapp`, `lib`, `cli`). Omitted on existing file: stored value kept                             |
-| `--prog <lang>`, `--language` | No       | Programming language (default: `typescript`): `go`, `typescript`, `python`, `rust`, `shell` (alias: `bash`) |
-| `--ai-model <model>`          | No       | AI model (default: `sonnet`). Default on existing file: stored model kept                                   |
-| `-h`, `--help`                | No       | Show usage information                                                                                      |
+| Parameter                     | Required | Description                                                                                                                    |
+| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `--project <name>`            | Yes      | Project name                                                                                                                   |
+| `--project-type <type>`       | No       | Type (e.g. `webapp`, `lib`, `cli`). Omitted on existing file: stored value kept                                                |
+| `--prog <lang>`, `--language` | No       | Programming language (default: `typescript`, or the stored one): `go`, `typescript`, `python`, `rust`, `shell` (alias: `bash`) |
+| `--ai-model <model>`          | No       | AI model (default: `sonnet`). Default on existing file: stored model kept                                                      |
+| `-h`, `--help`                | No       | Show usage information                                                                                                         |
 
 `--lang` is not accepted (`Error: Unknown option: --lang`).
 `--lang` always means document language; set it with `/deckrd init --lang <lang>`.
@@ -34,7 +34,9 @@ Configure project name and programming language.
 2. Create `.local/deckrd/` if missing
 3. Write or update `.local/deckrd/.project.json`:
    - New: write all fields, including `created_at` and `updated_at`
-   - Existing: preserve `created_at`, update `updated_at` only
+   - Existing: preserve `created_at` and refresh `updated_at`.
+     `project_type`, `prog`, and `ai_model` keep their stored values unless the option is given
+4. If `--prog` is given and `.local/deckrd/session.json` exists, set its `prog` too (other keys are kept)
 
 ## Project Schema
 
@@ -84,7 +86,7 @@ bash "<DECKRD_SKILL_DIR>/scripts/project.sh" --project <name> --prog <lang>
 ## Notes
 
 - Settings: `.local/deckrd/.project.json`, next to `.local/deckrd/session.json`
-- Project-scoped; does not touch session state
+- Without `--prog`, session state is not touched. A missing `session.json` is never created
 - Runs before or after `init`
 - `bdd-coder` reads `prog` in Phase 0 to load language rules.
   It uses `session.json` first, and falls back to these settings when `session.json` has no `prog`

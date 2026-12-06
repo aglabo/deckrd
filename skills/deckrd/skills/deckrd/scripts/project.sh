@@ -50,6 +50,7 @@ unset _SCRIPT_DIR
 . "${DECKRD_LIB_DIR}/validate-env.lib.sh"
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
+. "${DECKRD_LIB_DIR}/session.lib.sh"
 
 ##
 # @description Project file path
@@ -149,26 +150,28 @@ ensure_deckrd_dir() {
 
 ##
 # @description Write project JSON file
-# @description On update, created_at is preserved, and project_type / ai_model are taken
+# @description On update, created_at is preserved, and project_type / prog / ai_model are taken
 #   from the existing file when they were not given on the command line
-# @var OPTIONS     project, project_type, prog, ai_model (project_type / ai_model may be updated)
+# @var OPTIONS     project, project_type, prog, ai_model (project_type / prog / ai_model may be updated)
 #   The write goes through write_json_file (temporary file + mv), so a failure
 #   leaves the existing file as it was and no temporary file behind.
-# @var OPTIONS_SET ai_model is `true` when --ai-model was given
+# @var OPTIONS_SET ai_model / prog are `true` when --ai-model / --prog was given
 # @stderr An `Error:` line when the write fails
 # @return 0 on success, 1 if the write fails
 write_project() {
   local timestamp
   timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-  local created_at existing_type existing_model
+  local created_at existing_type existing_model existing_prog
   if [[ -f $PROJECT_FILE ]]; then
     # Update: preserve created_at, merge existing fields for omitted options
     created_at=$(jq_read -r '.created_at // empty' "$PROJECT_FILE" 2> /dev/null || echo "$timestamp")
     existing_type=$(jq_read -r '.project_type // empty' "$PROJECT_FILE" 2> /dev/null || true)
     existing_model=$(jq_read -r '.ai_model // empty' "$PROJECT_FILE" 2> /dev/null || true)
+    existing_prog=$(jq_read -r '.prog // empty' "$PROJECT_FILE" 2> /dev/null || true)
     [[ -z ${OPTIONS[project_type]} ]] && OPTIONS[project_type]="$existing_type"
     [[ ${OPTIONS_SET[ai_model]:-false} != true ]] && [[ -n $existing_model ]] && OPTIONS[ai_model]="$existing_model"
+    [[ ${OPTIONS_SET[prog]:-false} != true ]] && [[ -n $existing_prog ]] && OPTIONS[prog]="$existing_prog"
   else
     created_at="$timestamp"
   fi
@@ -192,6 +195,19 @@ write_project() {
       echo "Error: write_project: failed to write: ${PROJECT_FILE}" >&2
       return 1
     }
+}
+
+##
+# @description Copy an explicit --prog to an existing session.json
+#   (bdd-coder reads `prog` from session.json first). Nothing happens without --prog,
+#   or when session.json does not exist.
+# @var OPTIONS     prog
+# @var OPTIONS_SET `true` when --prog was given
+# @stderr An `Error:` line when the write fails
+# @return 0 on success or no-op, 1 if the write fails
+sync_session_prog() {
+  [[ ${OPTIONS_SET[prog]:-false} == true ]] || return 0
+  session_set_prog "${DECKRD_LOCAL_DATA}/session.json" "${OPTIONS[prog]}"
 }
 
 ##
@@ -247,6 +263,7 @@ main() {
   # Called without || so that set -e still applies inside these functions
   ensure_deckrd_dir
   write_project || exit 1
+  sync_session_prog || exit 1
   display_result
 }
 

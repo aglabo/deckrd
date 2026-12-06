@@ -202,8 +202,9 @@ Describe "T-CLI-WPJ: init.sh: write_project"
       The value "$(_list_project_tmp)" should be blank
     End
 
-    It "[Normal] T-CLI-WPJ-02: existing new-format file -> created_at kept, other values replaced from OPTIONS"
+    It "[Normal] T-CLI-WPJ-02: existing new-format file with explicit --prog -> created_at kept, other values replaced from OPTIONS"
       _write_project_fixture "$_PROJECT_NEW_FORMAT"
+      OPTIONS_SET[prog]=true
       When call write_project
       The status should equal 0
       The stderr should include "Project written: ${PROJECT_FILE}"
@@ -221,6 +222,14 @@ Describe "T-CLI-WPJ: init.sh: write_project"
       The value "$(_project_query 'has("language")')" should equal "false"
       The value "$(_project_query 'keys')" should equal "$_PROJECT_KEYS"
       The value "$(_project_query '[.prog, .created_at]')" should equal '["go","2026-01-01T00:00:00Z"]'
+    End
+
+    It "[Normal] T-CLI-WPJ-14: existing new-format file without --prog -> prog carried over (rust), not reset to OPTIONS"
+      _write_project_fixture "$_PROJECT_NEW_FORMAT"
+      When call write_project
+      The status should equal 0
+      The stderr should include "  prog:         rust"
+      The value "$(_project_query '.prog')" should equal '"rust"'
     End
 
     It "[Normal] T-CLI-WPJ-04: new file -> stderr summary lists path and every value, stdout blank"

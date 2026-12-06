@@ -440,6 +440,68 @@ JSON
     End
   End
 
+  Describe "prog carry-over from an existing .project.json"
+    _setup_existing_go_project() {
+      mkdir -p "$DECKRD_LOCAL_DATA"
+      cat >"${DECKRD_LOCAL_DATA}/.project.json" <<'JSON'
+{
+  "project": "oldapp",
+  "project_type": "",
+  "prog": "go",
+  "ai_model": "sonnet",
+  "created_at": "2025-01-01T00:00:00Z",
+  "updated_at": "2025-01-01T00:00:00Z"
+}
+JSON
+    }
+    Before "_setup_existing_go_project"
+
+    It "[Normal] T-CLI-PRJ-63: omitting --prog keeps the existing go"
+      When run bash "$SCRIPT" --project myapp
+      The status should equal 0
+      The output should include "  prog:         go"
+      The result of function _project_prog should equal "go"
+    End
+
+    It "[Normal] T-CLI-PRJ-64: explicit --prog rust overrides the existing go"
+      When run bash "$SCRIPT" --project myapp --prog rust
+      The status should equal 0
+      The result of function _project_prog should equal "rust"
+    End
+  End
+
+  Describe "prog sync to an existing session.json"
+    _session_prog() {
+      jq -r '.prog // "none"' "${DECKRD_LOCAL_DATA}/session.json"
+    }
+    _setup_session() {
+      mkdir -p "$DECKRD_LOCAL_DATA"
+      printf '%s' '{"active":null,"prog":"go","lang":"ja"}' >"${DECKRD_LOCAL_DATA}/session.json"
+    }
+
+    It "[Normal] T-CLI-PRJ-65: explicit --prog rust also sets prog in session.json, keeping other keys"
+      _setup_session
+      When run bash "$SCRIPT" --project myapp --prog rust
+      The status should equal 0
+      The result of function _session_prog should equal "rust"
+      The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"lang": "ja"'
+    End
+
+    It "[Normal] T-CLI-PRJ-66: omitting --prog leaves session.json untouched"
+      _setup_session
+      When run bash "$SCRIPT" --project myapp
+      The status should equal 0
+      The result of function _session_prog should equal "go"
+    End
+
+    It "[Normal] T-CLI-PRJ-67: explicit --prog does not create a missing session.json"
+      When run bash "$SCRIPT" --project myapp --prog rust
+      The status should equal 0
+      The output should include "Deckrd project configured."
+      The path "${DECKRD_LOCAL_DATA}/session.json" should not be exist
+    End
+  End
+
   # write_project writes through write_json_file; a failure is reported and stops main
   Describe "write_json_file failure"
     _EXISTING_PROJECT='{"project":"oldapp","created_at":"2025-01-01T00:00:00Z"}'

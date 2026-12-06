@@ -11,10 +11,10 @@ If the module exists, switch to it and keep its progress.
 ## Usage
 
 ```bash
-/deckrd module <namespace>/<module> [--force] [--test-scope <SCOPE>]
-/deckrd module <module> [--force] [--test-scope <SCOPE>]
-/deckrd module create <namespace>/<module> [--force] [--test-scope <SCOPE>]
-/deckrd module create <module> [--force] [--test-scope <SCOPE>]
+/deckrd module <namespace>/<module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
+/deckrd module <module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
+/deckrd module create <namespace>/<module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
+/deckrd module create <module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
 ```
 
 ## Subcommands
@@ -35,11 +35,12 @@ If the module exists, switch to it and keep its progress.
 
 ## Options
 
-| Option                 | Description                     |
-| ---------------------- | ------------------------------- |
-| `--force`              | Re-initialize instead of switch |
-| `--test-scope <SCOPE>` | Module test scope               |
-| `--help`               | Show usage                      |
+| Option                 | Description                             |
+| ---------------------- | --------------------------------------- |
+| `--force`              | Re-initialize instead of switch         |
+| `--test-scope <SCOPE>` | Module test scope                       |
+| `--prog <lang>`        | Programming language for `session.json` |
+| `--help`               | Show usage                              |
 
 `--force` resets the module's session entry: progress (`current_step` / `completed` / `documents`) is lost.
 
@@ -50,6 +51,22 @@ If the module exists, switch to it and keep its progress.
 - Omitted: keep the `module.md` value, or derive one from the module name.
 - Errors if it differs from the scope in `module.md`, or conflicts with another module.
 - Errors when switching to an existing module (no `--force`).
+
+`--prog`:
+
+- Values: one of the languages `/deckrd project --prog` accepts. `bash` is stored as `shell`.
+- An unsupported language exits 1.
+- Without it, `prog` comes from `.local/deckrd/.project.json`. With neither, `session.json` keeps its `prog`.
+- Errors when switching to an existing module (no `--force`).
+
+Limitation:
+
+- `session.json` holds one session, so `prog` is a single top-level value, not stored per module.
+- Switching modules does not restore `prog`.
+  Creating another module without `--prog` resets it to the `.project.json` value.
+- After switching, set `prog` again with `/deckrd project --prog <lang>`.
+- Per-module `prog` would need a `session.json` per module plus a global file for the active module.
+  That is out of scope here.
 
 ## Naming Rules
 
@@ -145,6 +162,7 @@ AI runs: bash module.sh auth/user-login
    - `active`: the validated module path
    - `current_step`: `"module"`; `completed`: `["module"]`; `documents`: `{}`
    - `test_scope`: the resolved scope
+   - `prog`: `--prog`, else `prog` of `.project.json` (it overwrites the stored `prog`). Unset if neither exists
 
 ### Switching to an existing module
 

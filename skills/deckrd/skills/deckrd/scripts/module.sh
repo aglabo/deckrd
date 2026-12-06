@@ -21,10 +21,10 @@
 #   directory is not re-created unless --force is given.
 #
 # @usage
-#   module.sh <namespace>/<module> [--force] [--test-scope <SCOPE>]
-#   module.sh <module> [--force] [--test-scope <SCOPE>]
-#   module.sh create <namespace>/<module> [--force] [--test-scope <SCOPE>]
-#   module.sh create <module> [--force] [--test-scope <SCOPE>]
+#   module.sh <namespace>/<module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
+#   module.sh <module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
+#   module.sh create <namespace>/<module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
+#   module.sh create <module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
 #   (--test-scope also accepts the inline form --test-scope=<SCOPE>)
 #
 # @example
@@ -92,14 +92,14 @@ init_vars() {
 # @stdout Usage text (stdout, also when reporting argument errors)
 show_usage() {
   cat << EOF
-Usage: module.sh <namespace>/<module> [--force] [--test-scope <SCOPE>]
-       module.sh <module> [--force] [--test-scope <SCOPE>]
-       module.sh create <namespace>/<module> [--force] [--test-scope <SCOPE>]
-       module.sh create <module> [--force] [--test-scope <SCOPE>]
+Usage: module.sh <namespace>/<module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
+       module.sh <module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
+       module.sh create <namespace>/<module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
+       module.sh create <module> [--force] [--test-scope <SCOPE>] [--prog <lang>]
 
 Initialize DECKRD module directory structure and update session.
 If the module directory already exists, switch the active module instead
-(--test-scope cannot be combined with switching; use --force to re-initialize).
+(--test-scope and --prog cannot be combined with switching; use --force to re-initialize).
 A module registered in the session but without a directory is an error without --force.
 
 Subcommands:
@@ -115,6 +115,8 @@ Options:
                         without it, an existing module is switched to (progress is kept)
   --test-scope <SCOPE>  Test ID scope (2-4 uppercase alphanumerics); derived from the module name if omitted
                         Also accepts the inline form --test-scope=<SCOPE>
+  --prog <lang>         Programming language written to session.json (default: prog of .project.json);
+                        cannot be combined with switching
   -h, --help            Show this help message
 
 Created directories:
@@ -473,20 +475,51 @@ EOF
 }
 
 ##
+# @description Programming languages accepted by --prog (same list as project.sh / init.sh)
+SUPPORTED_LANGUAGES=(typescript go python rust shell)
+
+##
+# @description Resolve the `prog` to write to session.json
+# @description An explicit --prog (bash is stored as shell) wins; otherwise the `prog` of .project.json.
+#   Prints nothing when neither exists, so that session.json keeps what it has.
+# @var OPTIONS prog (the explicit --prog, or empty)
+# @stdout The language, or nothing
+# @stderr Error message when --prog is not a supported language
+# @return 0 on success, 1 if --prog is unsupported
+resolve_prog() {
+  local prog="${OPTIONS[prog]:-}" supported
+  if [[ -n $prog ]]; then
+    [[ $prog == bash ]] && prog=shell
+    for supported in "${SUPPORTED_LANGUAGES[@]}"; do
+      if [[ $prog == "$supported" ]]; then
+        echo "$prog"
+        return 0
+      fi
+    done
+    echo "Error: Unsupported language: ${prog}. Supported: ${SUPPORTED_LANGUAGES[*]}" >&2
+    return 1
+  fi
+  [[ -f ${DECKRD_LOCAL_DATA}/.project.json ]] || return 0
+  jq_read -r '.prog // empty' "${DECKRD_LOCAL_DATA}/.project.json" 2> /dev/null || true
+}
+
+##
 # @description Update session.json with active module
 # @description Records the module test scope alongside the workflow state
 # @description Writes through write_json_file, so a failed write leaves no partial file or temp file
 # @arg $1 string Normalized module path
 # @arg $2 string Resolved test scope
+# @arg $3 string Programming language to set as `prog` (optional; empty keeps the existing value)
 # @stdout "Session updated" summary (only when the write succeeds)
 # @stderr Error message when session.json cannot be written ("Session updated" is not printed)
 # @return 0 on success, 1 if the session.json write fails
 update_session() {
   local path="$1"
   local scope="$2"
+  local prog="${3:-}"
   local timestamp
   timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-  local -a jq_args=(--arg path "$path" --arg scope "$scope" --arg timestamp "$timestamp")
+  local -a jq_args=(--arg path "$path" --arg scope "$scope" --arg timestamp "$timestamp" --arg prog "$prog")
 
   mkdir -p "$DECKRD_LOCAL_DATA"
 
@@ -495,6 +528,7 @@ update_session() {
     write_json_file "$SESSION_FILE" "${jq_args[@]}" \
       '.active = $path |
         .updated_at = $timestamp |
+        (if $prog != "" then .prog = $prog else . end) |
         .modules[$path] = {
           current_step: "module",
           completed: ["module"],
@@ -506,7 +540,10 @@ update_session() {
     # shellcheck disable=SC2016
     write_json_file "$SESSION_FILE" -n "${jq_args[@]}" \
       '{
-        active:      $path,
+        active:      $path
+      }
+      + (if $prog != "" then {prog: $prog} else {} end)
+      + {
         modules:     {
           ($path): {
             current_step: "module",
@@ -575,7 +612,7 @@ switch_session() {
 #           switch mode with --test-scope, no session.json, or no module entry,
 #           or, without --force, a registered module with no directory or an unreadable session.json
 main() {
-  local normalized scope
+  local normalized scope prog
 
   validate_env || exit 1
   init_vars
@@ -595,6 +632,7 @@ main() {
   args_positional module_path
   args_flag force --force
   args_value test_scope "" --test-scope
+  args_value prog "" --prog
 
   parse_args "$@" || {
     echo "Error: ${ARGS_ERROR}" >&2
@@ -614,12 +652,18 @@ main() {
   fi
 
   normalized=$(validate_and_normalize_with_fallback "${OPTIONS[module_path]}") || exit 1
+  prog=$(resolve_prog) || exit 1
 
   # An existing module directory without --force means "switch to it", not "create it"
   if [[ -d "${DECKRD_DOCS_DIR}/${normalized}" && ${OPTIONS[force]} != true ]]; then
     if [[ -n ${OPTIONS[test_scope]} ]]; then
       echo "Error: --test-scope cannot be changed by switching to an existing module: ${normalized}" >&2
       echo "  Edit module.md directly, or use --force to re-initialize." >&2
+      exit 1
+    fi
+    if [[ -n ${OPTIONS[prog]} ]]; then
+      echo "Error: --prog cannot be changed by switching to an existing module: ${normalized}" >&2
+      echo "  Use /deckrd project --prog, or --force to re-initialize." >&2
       exit 1
     fi
     switch_session "$normalized" || exit 1
@@ -637,7 +681,7 @@ main() {
 
   scope=$(resolve_test_scope "$normalized" "$scope") || exit 1
   create_module_meta "$normalized" "$scope"
-  update_session "$normalized" "$scope" || exit 1
+  update_session "$normalized" "$scope" "$prog" || exit 1
 }
 
 # ============================================================================

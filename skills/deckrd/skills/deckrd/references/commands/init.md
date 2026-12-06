@@ -181,6 +181,7 @@ Creates or updates `.local/deckrd/.project.json`:
 ```
 
 - Existing file: preserve `created_at`, update all other fields.
+  Without `--prog`, keep the stored `prog` (it is not reset to the default).
 - Language is stored in `prog`. A rewrite drops an older `language` key.
 
 ### Phase 3: Initialize session.json
@@ -203,7 +204,7 @@ Creates `.local/deckrd/session.json` if missing:
 - `lang` is written only with `--lang`. Otherwise the key is omitted and generation uses `system`.
 - An existing session file is preserved.
   An old `lang` holding a programming language moves to `prog` ([Session Management](../session.md)).
-  With `--lang`, `lang` is then set to it; other keys are kept.
+  With `--prog`, `prog` is set to it. With `--lang`, `lang` is set to it. Other keys are kept.
 
 ## Script
 
