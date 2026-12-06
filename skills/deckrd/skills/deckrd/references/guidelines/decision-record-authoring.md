@@ -247,7 +247,7 @@ Rules:
 | DR-04 | <old title> | <reason> |
 ```
 
-- New ID = highest existing number plus 1. Take the number from `## DR-NN` headings
+- New ID = 1 plus the highest existing number. Take the number from `## DR-NN` headings
   and the ID column of `## Deleted Decision Records`.
 - Do not use other text (such as Change History wording) to assign an ID.
 
