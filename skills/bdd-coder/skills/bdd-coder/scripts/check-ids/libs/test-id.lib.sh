@@ -24,14 +24,18 @@ declare -g _CASE_SUFFIX='(-[0-9]{2}){1,2}$'
 declare -g _CASE_FORM="${_ID_FORM%\$}${_CASE_SUFFIX}"
 # A line that starts a for loop: for (, for await (, or await for (
 declare -g _FOR_PATTERN='^([[:blank:]]*)(await[[:blank:]]+)?for([[:blank:]]+await)?[[:blank:]]*\('
+# A line that opens the block of a forEach callback: .forEach( and a final '{'
+declare -g _FOREACH_PATTERN='^([[:blank:]]*).*\.forEach\(.*\{[[:blank:]]*$'
+# A string literal in '..', "..", or back quotes, with backslash escapes
+declare -g _STRING_PATTERN=$'\'(\\\\.|[^\'\\\\])*\'|"(\\\\.|[^"\\\\])*"|`(\\\\.|[^`\\\\])*`'
 # A URL: a scheme and '://', up to a blank or a quote
 declare -g _URL_PATTERN=$'[A-Za-z][A-Za-z0-9+.-]*://[^[:blank:]\'"`]*'
 # A line that ends with the opening brace of a block
 declare -g _BLOCK_OPEN_PATTERN='\{[[:blank:]]*$'
 # A line, after its indentation, that ends a for header and opens its block
 declare -g _HEADER_END_PATTERN='[])}].*\{[[:blank:]]*$'
-# The open for block: the indentation of its for line and '}', which starts the line
-# that ends it. Empty outside a block
+# The open loop block (for or forEach): the indentation of its opening line and '}',
+# which starts the line that ends it. Empty outside a block
 declare -g _IN_LOOP=''
 # The for header that has not opened its block, in the form it takes in _IN_LOOP.
 # Empty when no header is pending
@@ -139,26 +143,52 @@ _read_pending_line() {
 }
 
 #
-# @description Read the next line of a file and track whether it is inside a for
-#   block. Call with each line in order. A trailing CR, and with a marker the
-#   comment (see _read_loop_line), are ignored.
+# @description Match _FOREACH_PATTERN against a copy of _LOOP_LINE without its
+#   string literals, removed leftmost first. _LOOP_LINE is not changed
+# @set BASH_REMATCH The match of _FOREACH_PATTERN (global)
+# @exitcode 0 The line opens a forEach block
+# @exitcode 1 Otherwise
+#
+_match_foreach_line() {
+  local LC_ALL=C
+  local rest="$_LOOP_LINE" code=''
+  while [[ $rest =~ $_STRING_PATTERN ]]; do
+    code+="${rest%%"${BASH_REMATCH[0]}"*}"
+    rest="${rest#*"${BASH_REMATCH[0]}"}"
+  done
+  code+="$rest"
+  [[ $code =~ $_FOREACH_PATTERN ]]
+}
+
+#
+# @description Read the next line of a file and track whether it is inside a loop
+#   block: a for block or a forEach callback block. Call with each line in order.
+#   A trailing CR, and with a marker the comment (see _read_loop_line), are ignored.
 #   A for line starts with for (, for await (, or await for (, after optional blanks.
 #   Indentation is compared as written. Outside a block:
 #   - A for line ending with '{' opens a block; any other leaves its header pending
 #   - While pending, blank and deeper-indented lines are skipped. A line at the for
 #     indentation starting with ')', ']', or '}' and ending with '{' opens the
 #     block; any other line drops the header
-#   Inside a block, only a line at the for indentation starting with '}' and not
-#   ending with '{' ends it. Inner for loops are not recorded.
+#   Outside a block, a line that has .forEach( and ends with '{' also opens a block;
+#   it has no pending state, and it drops a pending for header. This is judged
+#   without the string literals of the line (see _match_foreach_line).
+#   Inside a block, only a line at the indentation of its opening line starting with
+#   '}' and not ending with '{' ends it. Inner for and forEach loops are not recorded.
 #   Known limits:
 #   - A header closed on a deeper line, as '    i++) {', opens no block
 #   - An opening brace on its own line (Allman style) opens no block
 #   - A for that does not start its line, as 'x(); for (;;) {', is not a for line
+#   - A forEach whose '{' is not on the .forEach( line, as arguments on several
+#     lines, opens no block
+#   - A forEach( without a '.' receiver is not a forEach line
+#   - A callback closed on its opening line, or without braces, opens no block
 #   - Block comments and multi-line strings are read as code
+#   - A quote outside a string, as in a regex literal, can start a false literal
 #   - A marker in a non-URL string, as 'a // b', cuts the line there
 # @arg $1 string The line
 # @arg $2 string Optional line comment marker of the language, e.g. '//'
-# @set _IN_LOOP Non-empty inside a for block, empty otherwise (global)
+# @set _IN_LOOP Non-empty inside a loop block, empty otherwise (global)
 # @set _LOOP_PENDING The for header that has not opened its block (global)
 # @set _LOOP_LINE The line as judged (global)
 # @exitcode 0 always
@@ -170,13 +200,15 @@ track_loop_block() {
   elif [[ $_LOOP_LINE =~ $_FOR_PATTERN ]]; then
     _LOOP_PENDING="${BASH_REMATCH[1]}}"
     [[ ! $_LOOP_LINE =~ $_BLOCK_OPEN_PATTERN ]] || _IN_LOOP="$_LOOP_PENDING" _LOOP_PENDING=''
+  elif _match_foreach_line; then
+    _IN_LOOP="${BASH_REMATCH[1]}}" _LOOP_PENDING=''
   elif [[ -n $_LOOP_PENDING ]]; then
     _read_pending_line
   fi
 }
 
 #
-# @description Forget the loop state of track_loop_block: the open for block and
+# @description Forget the loop state of track_loop_block: the open loop block and
 #   the pending for header. Call it at the start of a file. _LOOP_LINE is not state,
 #   as every call of track_loop_block overwrites it
 # @set _IN_LOOP Empty (global)

@@ -63,7 +63,7 @@ ID as written, by location:
 
 ```text
 Outside a loop block                 : T-([A-Z0-9]+-)+[A-Z0-9]+-?   the last - is optional
-In a for block (ts, js, dart only)   : T-([A-Z0-9]+-)+[A-Z0-9]+-    the last - is required
+In a loop (ts, js, dart), each table : T-([A-Z0-9]+-)+[A-Z0-9]+-    the last - is required
 ```
 
 - In both, a case ID also ends with `-NN` or `-NN-NN` before that last `-`.
@@ -110,6 +110,17 @@ In a for block (ts, js, dart only)   : T-([A-Z0-9]+-)+[A-Z0-9]+-    the last - i
   - `ts`, `js`, `dart`: not error 1 for being wrapped.
   - `go`, `sh`: error 1.
 
+## Each tables
+
+`ts` and `js` only. `it.each` and `test.each` declare one case.
+
+- One line: `it.each(rows)('T-A-B-01-%s: ...', fn)`, with or without type arguments.
+- A table: the line ends with `([` or a backtick.
+  It closes at the same indentation with `])(` or `` `( ``, also after `as const` or `satisfies T[]`.
+- The title may be on the closing line or on the next line.
+- Any other `it.each` / `test.each` line is an error (`unsupported ... each form`).
+- A row containing `)(` on the keyword line can be misread as the end of the rows.
+
 ## What is not checked
 
 ### Lines that are not declarations
@@ -117,7 +128,8 @@ In a for block (ts, js, dart only)   : T-([A-Z0-9]+-)+[A-Z0-9]+-    the last - i
 Their IDs are not read, and duplicates among them are not found.
 
 - Derived keywords, such as `xIt` or `fit(`
-- Modified calls, such as `it.each(` or `test.skip(`
+- Modified calls, such as `it.skip(`, `it.only.each(` or `describe.each(`
+- `it.each` after other code on the same line
 - A call not at line start, such as `if !t.Run(`
 - A wrapped group declaration (line ending with `describe(` or `group(`).
   The checker uses the previous group ID for its cases.
@@ -132,7 +144,11 @@ Limits of error 6, plus those of loop tracking in [Comments and strings](#commen
 - `go` and `sh` are not covered. Their loop cases are expected to be written as `<testID>-{branch}` already.
 - Only the ID's last `-` is checked, not a following variable: a literal `T-CFG-GI-03-: title` passes.
 - Branch values are not read; duplicate values are not found.
-- Only `for` is tracked, not `while`, `do`, or callback loops such as `forEach`.
+- `for` blocks and `.forEach(` callback blocks are tracked, not `while` or `do`.
+- A `forEach` block opens only on a line that has `.forEach(` and ends with `{`.
+  An object literal there (`items.forEach({`) is also taken as a block.
+- A `.forEach(` inside a string literal on that line is ignored.
+  A lone quote outside a string, as in a regex literal, can hide a real one.
 
 #### `for` shapes that open no block
 

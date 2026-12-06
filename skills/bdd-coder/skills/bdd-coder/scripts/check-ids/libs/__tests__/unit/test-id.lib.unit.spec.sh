@@ -199,7 +199,7 @@ Describe 'T-RUN-GRR: group_id_reset'
   End
 End
 
-# track_loop_block in test-id.lib.sh: reads lines in order and tracks whether it is inside a for block
+# track_loop_block in test-id.lib.sh: reads lines in order and tracks whether it is inside a for or forEach block
 Describe 'T-RUN-TLB: track_loop_block'
   Describe 'When: normal cases'
     # Branch number, description, expected state, lines read in order
@@ -338,6 +338,123 @@ Describe 'T-RUN-TLB: track_loop_block'
 
     It "Then: [Normal] T-RUN-TLB-07-$1: is $3 of a loop after $2"
       When call _track_lines "${@:4}"
+      The status should be success
+      The output should equal "$3"
+    End
+  End
+
+  Describe 'When: a forEach callback block'
+    # Branch number, description, expected state, lines read in order with the marker //
+    Parameters
+      '01' 'a body line of a ts/js forEach callback' 'in' 'items.forEach((x) => {' '  f(x);'
+      '02' 'the closing line of a ts/js forEach callback' 'out' 'items.forEach((x) => {' '  f(x);' '});' 'g();'
+      '03' 'a body line of a Dart forEach callback' 'in' 'items.forEach((x) {' '  f(x);'
+      '04' 'the closing line of a Dart forEach callback' 'out' 'items.forEach((x) {' '  f(x);' '});' 'g();'
+    End
+
+    It "Then: [Normal] T-RUN-TLB-08-$1: is $3 of a loop after $2"
+      When call _track_marked_lines '//' "${@:4}"
+      The status should be success
+      The output should equal "$3"
+    End
+  End
+
+  Describe 'When: a forEach line that opens no block'
+    # Branch number, description, expected state, lines read in order with the marker //
+    Parameters
+      '01' 'a forEach closed on one line' 'out' 'items.forEach((x) => { f(x); });' 'g();'
+      '02' 'an arrow function without a brace' 'out' 'items.forEach((x) => f(x));' 'g();'
+      '03' 'a forEach in a comment' 'out' '// items.forEach((x) => {' 'g();'
+      '04' 'a method whose name starts with forEach' 'out' 'items.forEachIndexed((i, x) {' '  f(x);'
+    End
+
+    It "Then: [Error] T-RUN-TLB-09-$1: is $3 of a loop after $2"
+      When call _track_marked_lines '//' "${@:4}"
+      The status should be success
+      The output should equal "$3"
+    End
+  End
+
+  Describe 'When: forEach indentation, line endings, and limits'
+    # Branch number, description, expected state, lines read in order with the marker //
+    Parameters
+      '01' 'a body line of a chained .forEach on its own line' 'in' 'items' '  .forEach((x) => {' '    f(x);'
+      '02' 'a closing line at the indentation of a chained .forEach' 'out' 'items' '  .forEach((x) => {' '    f(x);' '  });'
+      '03' 'a deeper }); in a forEach body' 'in' 'items.forEach((x) => {' '  x.then(() => {' '  });'
+      '04' 'a CRLF forEach block' 'out' $'items.forEach((x) => {\r' $'  f(x);\r' $'});\r'
+      '05' 'a forEach with arguments on several lines (known limit)' 'out' 'items.forEach((' '  x,' ') => {' '  f(x);'
+    End
+
+    It "Then: [Edge] T-RUN-TLB-10-$1: is $3 of a loop after $2"
+      When call _track_marked_lines '//' "${@:4}"
+      The status should be success
+      The output should equal "$3"
+    End
+  End
+
+  Describe 'When: forEach blocks with nesting, reset, and sequence'
+    # Branch number, description, expected state, lines read in order with the marker //
+    Parameters
+      '01' 'the end of a for block in a forEach block' 'in' 'items.forEach((x) => {' '  for (const y of ys) {' '  }'
+      '02' 'the end of a forEach block in a for block' 'in' 'for (const x of xs) {' '  ys.forEach((y) => {' '  });'
+      '03' 'a reset in a forEach block' 'out' 'items.forEach((x) => {' 'loop_block_reset'
+      '04' 'a for line that follows a closed forEach block' 'in' 'items.forEach((x) => {' '});' 'for (const y of ys) {'
+    End
+
+    It "Then: [Normal] T-RUN-TLB-11-$1: is $3 of a loop after $2"
+      When call _track_marked_lines '//' "${@:4}"
+      The status should be success
+      The output should equal "$3"
+    End
+  End
+  Describe 'When: a .forEach( only inside a string literal'
+    # Branch number, description, expected state, lines read in order with the marker //
+    Parameters
+      '01' 'a .forEach( in a single-quoted title' 'out' $'it(\'x.forEach()\', () => {' '  f(x);'
+      '02' 'a .forEach( in a double-quoted title' 'out' 'it("x.forEach()", () => {' '  f(x);'
+      '03' 'a .forEach( in a back-quoted title' 'out' 'it(`x.forEach()`, () => {' '  f(x);'
+    End
+
+    It "Then: [Error] T-RUN-TLB-12-$1: is $3 of a loop after $2"
+      When call _track_marked_lines '//' "${@:4}"
+      The status should be success
+      The output should equal "$3"
+    End
+  End
+
+  Describe 'When: a real .forEach( with string literals'
+    # Branch number, description, expected state, lines read in order with the marker //
+    Parameters
+      '01' 'a real forEach callback' 'in' 'items.forEach((x) => {' '  f(x);'
+      '02' 'a real forEach following a string argument' 'in' 'pick("a").forEach((x) => {' '  f(x);'
+    End
+
+    It "Then: [Normal] T-RUN-TLB-13-$1: is $3 of a loop after $2"
+      When call _track_marked_lines '//' "${@:4}"
+      The status should be success
+      The output should equal "$3"
+    End
+  End
+
+  Describe 'When: reading _LOOP_LINE after a forEach line'
+    It 'Then: [Normal] T-RUN-TLB-14-01: keeps the string literals of the line'
+      When call track_loop_block 'pick("a").forEach((x) => {' '//'
+      The status should be success
+      The variable _LOOP_LINE should equal 'pick("a").forEach((x) => {'
+    End
+  End
+
+  Describe 'When: escaped and mixed quotes inside a title'
+    # Branch number, description, expected state, lines read in order with the marker //
+    Parameters
+      '01' 'a title with escaped single quotes' 'out' $'it(\'a \\\'b\\\' x.forEach()\', () => {' '  f(x);'
+      '02' 'a title with escaped double quotes' 'out' 'it("a \"b\" x.forEach()", () => {' '  f(x);'
+      '03' 'a title with another quote character' 'out' 'it("don'\''t x.forEach()", () => {' '  f(x);'
+      '04' 'a title with one escaped quote' 'out' $'it(\'don\\\'t x.forEach()\', () => {' '  f(x);'
+    End
+
+    It "Then: [Edge] T-RUN-TLB-15-$1: is $3 of a loop after $2"
+      When call _track_marked_lines '//' "${@:4}"
       The status should be success
       The output should equal "$3"
     End

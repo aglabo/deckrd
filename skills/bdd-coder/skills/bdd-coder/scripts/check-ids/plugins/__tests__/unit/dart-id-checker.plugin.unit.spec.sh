@@ -162,6 +162,19 @@ Describe 'T-RUN-PDA: check_dart_line'
       End
     End
 
+    Describe 'case IDs with a variable branch in a forEach block'
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      It "Then: [Normal] T-RUN-PDA-28: passes a trailing - and a variable in a forEach block"
+        When call _check_file \
+          "$_LOOP_GROUP_LINE" '  items.forEach((x) {' '    test('\''T-A-B-01-$x: x'\'', f);' '  });'
+        The status should be success
+        The output should equal '1 1 0'
+        The stderr should equal ''
+      End
+    End
+
     Describe 'case IDs with a variable branch in a for block'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
@@ -277,7 +290,7 @@ Describe 'T-RUN-PDA: check_dart_line'
       End
     End
 
-    Describe 'case IDs without a variable branch in a for block'
+    Describe 'case IDs without a variable branch in a loop block'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
 
@@ -291,6 +304,7 @@ Describe 'T-RUN-PDA: check_dart_line'
         '06' 'a case after a for header on several lines' $'  for (final c in [\n    \'a\',\n  ]) {\n    test(\'T-A-B-01: x\', f);\n  }' 5 T-A-B-01
         '07' 'a wrapped test( at the keyword line' $'  for (final r in rows) {\n    test(\n      \'T-A-B-01: x\',\n      f);\n  }' 3 T-A-B-01
         '08' 'a wrapped testWidgets( at the keyword line' $'  for (final r in rows) {\n    testWidgets(\n      \'T-A-B-01: x\',\n      f);\n  }' 3 T-A-B-01
+        '09' 'a case in a forEach block' $'  items.forEach((x) {\n    test(\'T-A-B-01: x\', f);\n  });' 3 T-A-B-01
       End
 
       It "Then: [Error] T-RUN-PDA-24-$1: reports $2"
@@ -303,7 +317,7 @@ Describe 'T-RUN-PDA: check_dart_line'
   End
 
   Describe 'When: edge cases'
-    Describe 'cases that a for loop does not reach'
+    Describe 'cases that a loop does not reach'
       BeforeEach '_setup_tmpdir'
       AfterEach '_cleanup_tmpdir'
 
@@ -311,6 +325,7 @@ Describe 'T-RUN-PDA: check_dart_line'
       Parameters
         '01' 'a case after a for block' $'  for (final r in rows) {\n    run(r);\n  }\n  test(\'T-A-B-01: x\', f);'
         '02' 'a case after a brace-less for' $'  for (final r in rows) run(r);\n  test(\'T-A-B-01: x\', f);'
+        '03' 'a case after a forEach block' $'  items.forEach((x) {\n    run(x);\n  });\n  test(\'T-A-B-01: x\', f);'
       End
 
       It "Then: [Edge] T-RUN-PDA-26-$1: passes $2"
@@ -330,6 +345,18 @@ Describe 'T-RUN-PDA: check_dart_line'
           "group('T-A-C: x', () {" "  test('T-A-C-01: x', f);"
         The status should be success
         The output should equal '2 1 0'
+        The stderr should equal ''
+      End
+    End
+
+    Describe 'a group title containing .forEach('
+      BeforeEach '_setup_tmpdir'
+      AfterEach '_cleanup_tmpdir'
+
+      It "Then: [Edge] T-RUN-PDA-29: opens no loop block for a dart group title"
+        When call _check_file "group('T-A-B: x.forEach()', () {" "  test('[Normal] T-A-B-01: y', f)"
+        The status should be success
+        The output should equal '1 1 0'
         The stderr should equal ''
       End
     End

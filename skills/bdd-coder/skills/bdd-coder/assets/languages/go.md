@@ -35,10 +35,12 @@ language: go
 
 ```go
 func TestFunctionName(t *testing.T) {
-    t.Run("Given <context> When <action> Then <result>", func(t *testing.T) {
-        // Arrange
-        // Act
-        // Assert
+    t.Run("T-<scope>-<target>: <target>", func(t *testing.T) {
+        t.Run("[Normal] T-<scope>-<target>-01: Given <context> When <action> Then <result>", func(t *testing.T) {
+            // Arrange
+            // Act
+            // Assert
+        })
     })
 }
 ```

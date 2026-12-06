@@ -51,17 +51,32 @@ Progress:
    New block only if Given/When differs, intent changes, or naming breaks.
 5. Language-agnostic: Phase 1 auto-detects framework, language, toolchain. No manual configuration.
 6. No commit: never run `git add` or `git commit`.
-7. 4-level test hierarchy: `describe(Given) > describe(When) > describe(Then: TaskID) > it(assertion)`
+7. Test hierarchy, from the outside in:
+   `describe(Target) > describe(Given) > describe(When) > describe(Then: [TaskID]) > it(assertion)`.
 
 ## Test Hierarchy Routing
 
-For task `T<xx>-<yy>-<zz>`:
+For task `T-<xx>-<yy>-<zz>`:
 
 1. Extract Given, When, Then from tasks.md (`N-` task ID: from the passed task description)
-2. Find or create `describe('Given: <Given>')`
-3. Find or create `describe('When: <When>')` under Given
-4. Find or create `describe('Then: Task T<xx>-<yy> - <title>')` under When
-5. Append the assertion to the existing `it/it.each`; create a leaf `it` for the first assertion
+2. Find or create `describe('<group ID>: <target>')`
+3. Find or create `describe('Given: <Given>')` under the target
+4. Find or create `describe('When: <When>')` under Given
+5. Find or create `describe('Then: [T-<xx>-<yy>] - <title>')` under When
+6. Append the assertion to the existing `it/it.each`; create a leaf `it` for the first assertion
+
+### Test IDs
+
+The test ID check reads these titles.
+
+- Group ID: `T-<scope>-<target>`, declared once per target on the target-level group.
+- Case title: `[Normal|Error|Edge] <group ID>-<seq>: <behavior>`.
+- Table-driven case: end the written ID with `-` and the branch variable (`T-CFG-GI-03-%s`).
+- Always bracket the task ID. A bare `T-01-02` is read as a group ID.
+- `scope`: `test_scope` from the module's `module.md`; otherwise follow the existing tests.
+- `target`: reuse the abbreviation already used for it. Otherwise pick an unused one
+  and add it to the module's abbreviation table when that file exists.
+- `go`: every `t.Run(` line needs an ID, so write Given/When/Then in the case title.
 
 ## Workflow
 
