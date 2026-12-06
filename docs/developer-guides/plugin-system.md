@@ -392,9 +392,16 @@ Steps live in the Role file `references/roles/checklist-builder.md`.
 
 Steps live in the Role file `references/roles/implementer.md`.
 
+#### metrics-analyzer
+
+**Purpose**: Measures CC, cognitive complexity, coupling, Halstead, and CRAP per function as JSON. Measurement only: no judgment, no Codex
+
+**Entry points**: bdd-coder skill Phase 4, or `/bdd-coder:bdd-coder-review`. Never invoked directly by the user.
+Definitions and thresholds: `assets/code-metrics.md`. Steps live in the Role file `references/roles/metrics-analyzer.md`.
+
 #### code-reviewer
 
-**Purpose**: Post-implementation review — CC/CRAP scoring + Codex second opinion
+**Purpose**: Post-implementation review — judges the metrics + Codex second opinion
 
 **Entry points**: bdd-coder skill Phase 4 (automatic), or `/bdd-coder:bdd-coder-review` (on demand).
 Reviews the session's changes in aggregate. Never invoked directly by the user.
