@@ -57,6 +57,7 @@ unset _SCRIPT_DIR
 . "${DECKRD_LIB_DIR}/validate-env.lib.sh"
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
+. "${DECKRD_LIB_DIR}/language.lib.sh"
 . "${DECKRD_LIB_DIR}/frontmatter.lib.sh"
 . "${DECKRD_LIB_DIR}/module-decl.lib.sh"
 
@@ -475,10 +476,6 @@ EOF
 }
 
 ##
-# @description Programming languages accepted by --prog (same list as project.sh / init.sh)
-SUPPORTED_LANGUAGES=(typescript go python rust shell)
-
-##
 # @description Resolve the `prog` to write to session.json
 # @description An explicit --prog (bash is stored as shell) wins; otherwise the `prog` of .project.json.
 #   Prints nothing when neither exists, so that session.json keeps what it has.
@@ -487,17 +484,12 @@ SUPPORTED_LANGUAGES=(typescript go python rust shell)
 # @stderr Error message when --prog is not a supported language
 # @return 0 on success, 1 if --prog is unsupported
 resolve_prog() {
-  local prog="${OPTIONS[prog]:-}" supported
+  local prog="${OPTIONS[prog]:-}"
   if [[ -n $prog ]]; then
-    [[ $prog == bash ]] && prog=shell
-    for supported in "${SUPPORTED_LANGUAGES[@]}"; do
-      if [[ $prog == "$supported" ]]; then
-        echo "$prog"
-        return 0
-      fi
-    done
-    echo "Error: Unsupported language: ${prog}. Supported: ${SUPPORTED_LANGUAGES[*]}" >&2
-    return 1
+    prog="$(normalize_language "$prog")"
+    require_language "$prog" || return 1
+    echo "$prog"
+    return 0
   fi
   [[ -f ${DECKRD_LOCAL_DATA}/.project.json ]] || return 0
   jq_read -r '.prog // empty' "${DECKRD_LOCAL_DATA}/.project.json" 2> /dev/null || true

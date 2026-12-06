@@ -59,6 +59,7 @@ unset _SCRIPT_DIR
 . "${DECKRD_LIB_DIR}/asset-copy.lib.sh"
 . "${DECKRD_LIB_DIR}/session.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
+. "${DECKRD_LIB_DIR}/language.lib.sh"
 validate_env || exit 1
 
 . "${DECKRD_LIB_DIR}/ai-runner.lib.sh"
@@ -78,7 +79,6 @@ init_vars() {
   PROJECT_FILE="${PROJECT_FILE:-${DECKRD_LOCAL_DATA}/.project.json}"
   SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
   BASE_SUBDIRS=("notes" "temp")
-  SUPPORTED_LANGUAGES=(typescript go python rust shell)
 }
 
 ##
@@ -115,20 +115,6 @@ Example:
   init.sh demoapp webapp --prog typescript --ai-model claude-sonnet-4-5
   init.sh myapp webapp --force
 EOF
-}
-
-##
-# @description Validate programming language against supported list
-# @arg $1 string Language to validate
-# @return 0 if valid, 1 if invalid (no output; caller handles error message)
-validate_language() {
-  local lang="$1"
-  for supported in "${SUPPORTED_LANGUAGES[@]}"; do
-    if [[ $lang == "$supported" ]]; then
-      return 0
-    fi
-  done
-  return 1
 }
 
 ##
@@ -418,7 +404,7 @@ main() {
     exit 0
   fi
 
-  [[ ${OPTIONS[prog]} == bash ]] && OPTIONS[prog]=shell
+  OPTIONS[prog]="$(normalize_language "${OPTIONS[prog]}")"
 
   validate_args || {
     echo "Error: ${VALIDATE_ARGS_ERROR}" >&2
@@ -428,10 +414,7 @@ main() {
     exit 1
   }
 
-  validate_language "${OPTIONS[prog]}" || {
-    echo "Error: Unsupported language: ${OPTIONS[prog]}. Supported: ${SUPPORTED_LANGUAGES[*]}" >&2
-    exit 1
-  }
+  require_language "${OPTIONS[prog]}" || exit 1
 
   ai_model_errmsg=$(validate_ai_model "${OPTIONS[ai_model]}") || {
     echo "$ai_model_errmsg" >&2
