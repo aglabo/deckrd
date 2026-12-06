@@ -136,12 +136,14 @@ Execute:
 
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @requirements \
-  "<USER_INPUT>" \
+  "USER INPUT: <Phase 1 initial text>" \
+  "CODEBASE CONTEXT: <Phase 0 findings>" \
+  "HEARING NOTES: <Phase 2 accumulated answers>" \
   --lang <DOC_LANG> \
   --output "requirements/requirements.md"
 ```
 
-Pass `CODEBASE CONTEXT` and `HEARING NOTES` as additional context.
+Each context is its own argument.
 The output then includes User Stories, Acceptance Criteria, and Open Questions.
 
 ### Phase 4: Review Loop (max 3 rounds)
@@ -285,7 +287,7 @@ deckrd/assets/
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @requirements <user_input> --lang <DOC_LANG> --output "requirements/requirements.md"
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @requirements "<user_input>" --lang <DOC_LANG> --output "requirements/requirements.md"
 ```
 
 ## Session Update

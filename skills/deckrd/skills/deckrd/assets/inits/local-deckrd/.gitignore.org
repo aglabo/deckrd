@@ -7,56 +7,31 @@
 # https://opensource.org/licenses/MIT
 
 # deckrd (micro framework of create specs)
-# temp directory: temporary working layer, never tracked
-**/temp/
-**/tmp/
+# Allowlist: ignore everything, then track only the shared notes (workspaces/**/*.md)
 
-# session filles
+# default: ignore all files
 *
-!README*
 !.gitignore
-*kv
-*session
-*.json
-
-# checklist
-**/*checklist.md
 
 ## ------------------------------------------------------------ ##
-##  Shared notes layer: track workspaces/ only                   ##
+##  Shared notes layer: Markdown under workspaces/ only          ##
 ## ------------------------------------------------------------ ##
 !/workspaces/
-!/workspaces/**
+!/workspaces/**/
+!/workspaces/**/*.md
 
 ## ------------------------------------------------------------ ##
-##  Re-exclude: secrets and generated files                      ##
-##  Must stay last: these rules undo the broad allow rules above ##
+##  Re-exclude: temporary files and secrets                      ##
+##  Must stay last: these rules undo the allow rules above       ##
 ## ------------------------------------------------------------ ##
 
-# temp directory, checklist: re-exclude inside workspaces/
+# temp directory, dependencies, checklist
 **/temp/
 **/tmp/
+**/node_modules/
 **/*checklist.md
 
-# .env files
-**/.env
-**/.env.*
-
-# private keys, API keys
-**/*.key
-**/*.pem
-**/*.p12
-**/*.pfx
+# API keys in file names
 **/*apikey*
 **/*api-key*
 **/*api_key*
-
-# logs, patches
-*.log
-*.diff
-*.patch
-
-# backup/swap/temp
-*~
-*.tmp
-*.swp

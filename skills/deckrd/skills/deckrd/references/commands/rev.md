@@ -26,11 +26,11 @@ The chain runs opposite to the standard flow: code → impl → spec → req.
 
 The chain fixes each source:
 
-| `--to` | Source                            | Needs before running           |
-| ------ | --------------------------------- | ------------------------------ |
-| `impl` | existing code (and tests, docs)   | nothing                        |
-| `spec` | `implementation.md` of the module | `implementation.md` must exist |
-| `req`  | `specifications.md` of the module | `specifications.md` must exist |
+| `--to` | Source                             | Needs before running            |
+| ------ | ---------------------------------- | ------------------------------- |
+| `impl` | existing code (and tests, docs)    | nothing                         |
+| `spec` | `implementation*.md` of the module | `implementation*.md` must exist |
+| `req`  | `specifications*.md` of the module | `specifications*.md` must exist |
 
 No `tasks` target and no `--from`. The target decides the source.
 
@@ -155,10 +155,10 @@ Delegate to explore-agent:
 #### `--to spec` / `--to req`: Read the Source Document
 
 1. Use the active module from `<local_dir>/session.json`
-2. Read the source document directly (no explore-agent):
-   `<docs_dir>/<namespace>/<module>/implementation/implementation.md` for `spec`,
-   `<docs_dir>/<namespace>/<module>/specifications/specifications.md` for `req`.
-   If split, read the index file recorded in `session.json` and every file it lists.
+2. Read the source documents directly (no explore-agent), every file matching:
+   `<docs_dir>/<namespace>/<module>/implementation/implementation*.md` for `spec`,
+   `<docs_dir>/<namespace>/<module>/specifications/specifications*.md` for `req`.
+   Skip `*.rev.md` drafts.
 3. Store the full text as **SOURCE DOCUMENT**
 
 ---

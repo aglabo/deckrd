@@ -19,7 +19,7 @@ Each task is one unit test case (`it()` block) in BDD.
 
 - Session exists with an active module
 - `spec` is completed for the active module
-- `specifications.md` exists
+- `specifications/specifications*.md` matches at least one file
 
 ## Regeneration (`--force`)
 
@@ -62,7 +62,9 @@ Delegate document reading to explore-agent first:
    - `module`: active module (`active` in `<local_dir>/session.json`)
    - `focus`: `specifications,implementation`
    - Role: [`roles/explorer.md`](../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
-2. It reads `specifications/specifications.md` and `implementation/implementation.md`.
+2. It reads every file matching these globs:
+   `specifications/specifications*.md` and `implementation/implementation*.md`.
+   Skip `*.rev.md` drafts.
    It then writes a summary to `<temp_dir>/deckrd-work/codebase-context.md`
 3. Read the returned **Summary**
 4. Generate tasks with it as context
@@ -87,7 +89,9 @@ After Session Update, follow [Detailed Task Lists](#detailed-task-lists).
 
 ## Input
 
-Read: `<docs_dir>/<namespace>/<module>/specifications/specifications.md`
+Read: every file matching `<docs_dir>/<namespace>/<module>/specifications/specifications*.md`
+
+Skip `*.rev.md` drafts.
 
 ## Output
 
@@ -228,8 +232,19 @@ source: specifications.md
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @tasks --lang <DOC_LANG> --output "tasks/tasks.md"
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @tasks \
+  "@specifications/specifications*.md" \
+  "@implementation/implementation*.md" \
+  "@decision-records.md" \
+  "CODEBASE CONTEXT: <Phase 0 summary>" \
+  --lang <DOC_LANG> \
+  --output "tasks/tasks.md"
 ```
+
+Pass every input as its own argument. The script cannot read them otherwise.
+A missing file stops the script.
+So drop the `implementation` or `decision-records.md` argument when no such file exists.
+The script adds `MODULE:` from the session by itself.
 
 Add `--force` only when the user gave it ([Regeneration](#regeneration---force)).
 

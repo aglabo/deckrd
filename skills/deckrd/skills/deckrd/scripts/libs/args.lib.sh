@@ -10,7 +10,7 @@
 # USAGE: source this file, do NOT execute directly.
 
 # shellcheck shell=bash
-# shellcheck disable=SC2034 # OPTIONS, OPTIONS_SET and ARGS_ERROR are consumed by callers
+# shellcheck disable=SC2034 # OPTIONS, OPTIONS_SET, ARGS_REST and ARGS_ERROR are consumed by callers
 
 if [[ -n ${_ARGS_LIB_LOADED:-} ]]; then
   return 0
@@ -19,15 +19,17 @@ readonly _ARGS_LIB_LOADED=1
 
 # args_init - Reset all declarations and parse results
 #
-# Recreates OPTIONS, OPTIONS_SET and the internal tables as globals and clears
-# ARGS_ERROR. Call it before declaring options for a new parse.
+# Recreates OPTIONS, OPTIONS_SET, ARGS_REST and the internal tables as globals,
+# clears ARGS_ERROR and cancels args_rest. Call it before declaring options for
+# a new parse.
 #
 # @return 0 always
 args_init() {
-  unset OPTIONS OPTIONS_SET _ARGS_KEY_OF _ARGS_TYPE _ARGS_POSITIONAL
+  unset OPTIONS OPTIONS_SET ARGS_REST _ARGS_KEY_OF _ARGS_TYPE _ARGS_POSITIONAL
   declare -gA OPTIONS=() OPTIONS_SET=() _ARGS_KEY_OF=() _ARGS_TYPE=()
-  declare -ga _ARGS_POSITIONAL=()
+  declare -ga ARGS_REST=() _ARGS_POSITIONAL=()
   declare -g ARGS_ERROR=""
+  declare -g _ARGS_ACCEPT_REST=false
 }
 
 # _args_register - Record the type of a key and map each option name to it
@@ -82,6 +84,18 @@ args_positional() {
   for key in "$@"; do
     OPTIONS["$key"]=""
   done
+}
+
+# args_rest - Accept positionals beyond the declared keys
+#
+# Arguments left over after the keys declared by args_positional are appended
+# to the global array ARGS_REST, unmodified and in order, instead of being
+# rejected. The declaration lasts until the next args_init.
+#
+# @set _ARGS_ACCEPT_REST true
+# @return 0 always
+args_rest() {
+  _ARGS_ACCEPT_REST=true
 }
 
 # _args_take_value - Store the value that follows a value option
@@ -142,13 +156,20 @@ _args_option() {
 
 # _args_positional - Assign an argument to the next declared positional key
 #
+# When no key is left, the argument goes to ARGS_REST if args_rest was declared.
+#
 # @arg $1 string pos Index of the next positional key
 # @arg $2 string arg Argument to assign
-# @set ARGS_ERROR "Unexpected argument: <arg>" when no key is left
-# @return 0 when assigned, 1 when more arguments than declared keys
+# @set ARGS_REST  Appended when no key is left and args_rest was declared
+# @set ARGS_ERROR "Unexpected argument: <arg>" when no key is left otherwise
+# @return 0 when stored, 1 when the argument is rejected
 _args_positional() {
   local pos="$1" arg="$2"
   if ((pos >= ${#_ARGS_POSITIONAL[@]})); then
+    if [[ $_ARGS_ACCEPT_REST == true ]]; then
+      ARGS_REST+=("$arg")
+      return 0
+    fi
     ARGS_ERROR="Unexpected argument: ${arg}"
     return 1
   fi
@@ -163,12 +184,14 @@ _args_positional() {
 # parsing at once. A value option accepts "--name value" or "--name=value";
 # a flag rejects "--name=value". Every key applied successfully is marked in
 # OPTIONS_SET (a failed option leaves no mark).
+# ARGS_REST is emptied at the start of every call (see args_rest).
 # Writes nothing to stdout or stderr.
 #
 # @arg $@ string args Command-line arguments
 # @return 0 on success (including help), 1 on error (ARGS_ERROR holds the message)
 parse_args() {
   ARGS_ERROR=""
+  ARGS_REST=()
   OPTIONS[SHOW_HELP]=false
   local arg pos=0
   while (($# > 0)); do
