@@ -623,4 +623,35 @@ Describe "session.sh"
     End
   End
 
+  Describe "T-LIB-SSPR: session_set_prog"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    session_json_sorted() {
+      jq -c -S . "${DECKRD_LOCAL}/session.json"
+    }
+
+    It "[Normal] T-LIB-SSPR-01: sets prog and keeps the other keys"
+      printf '{"active":null,"prog":"typescript","modules":{}}' > "${DECKRD_LOCAL}/session.json"
+      When call session_set_prog "${DECKRD_LOCAL}/session.json" go
+      The status should equal 0
+      The result of function session_json_sorted should equal '{"active":null,"modules":{},"prog":"go"}'
+    End
+
+    It "[Edge] T-LIB-SSPR-02: a missing file is a no-op and is not created"
+      When call session_set_prog "${DECKRD_LOCAL}/session.json" go
+      The status should equal 0
+      The path "${DECKRD_LOCAL}/session.json" should not be exist
+    End
+
+    It "[Error] T-LIB-SSPR-03: a write failure returns 1 and keeps the file"
+      printf '{"prog":"typescript"}' > "${DECKRD_LOCAL}/session.json"
+      write_json_file() { return 1; }
+      When call session_set_prog "${DECKRD_LOCAL}/session.json" go
+      The status should equal 1
+      The stderr should include "Error: session_set_prog"
+      The result of function session_json_sorted should equal '{"prog":"typescript"}'
+    End
+  End
+
 End
