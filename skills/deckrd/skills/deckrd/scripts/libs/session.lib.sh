@@ -18,11 +18,8 @@ readonly _SESSION_LOADED=1
 # shellcheck disable=SC1091
 . "${DECKRD_LIB_DIR}/kv-store.lib.sh"
 
-# shellcheck disable=SC1091
-. "${DECKRD_LIB_DIR}/language.lib.sh"
-
 # Load utils for jq_read / write_json_file (the lang -> prog migration functions read
-# and rewrite session.json directly)
+# and rewrite session.json directly) and SUPPORTED_LANGUAGES (what counts as a language)
 # shellcheck source=skills/deckrd/skills/deckrd/scripts/libs/utils.lib.sh
 # shellcheck disable=SC1091
 . "${DECKRD_LIB_DIR}/utils.lib.sh"

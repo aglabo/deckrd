@@ -14,7 +14,7 @@ unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
-. "${DECKRD_LIB_DIR}/language.lib.sh"
+. "${DECKRD_LIB_DIR}/utils.lib.sh"
 
 Describe "T-LIB-LNG: language.lib.sh"
 
