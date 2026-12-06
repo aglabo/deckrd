@@ -199,7 +199,7 @@ Describe 'T-MTR-JDG: judge-metrics.sh'
   # A mix of measured and deleted entries is valid
   Context 'When: functions mix measured and deleted'
     It '[Normal] T-MTR-JDG-16: measured and deleted entries -> exits 0, prints the judgment JSON, nothing on stderr'
-      _fixture_metrics '{"task_id":"N-012-06","functions":[{"file":"a.sh","name":"f","status":"measured"},{"file":"b.sh","name":"g","status":"deleted"}]}'
+      _fixture_metrics '{"task_id":"N-012-06","functions":[{"file":"a.sh","name":"f","status":"measured","cc":4},{"file":"b.sh","name":"g","status":"deleted"}]}'
       When run command bash "$_SCRIPT" "${_D}/metrics.json"
       The status should equal 0
       The error should equal ""
@@ -237,6 +237,132 @@ Describe 'T-MTR-JDG: judge-metrics.sh'
       The error should equal ""
       The output should satisfy _json_ok '.task_id == "N-012-08"'
       The output should satisfy _json_ok '.functions[0].name == "parse_args"'
+    End
+  End
+
+  # verdicts.cc follows the CC table for a measured function with a numeric cc
+  Context 'When: measured function with numeric cc'
+    It '[Normal] T-MTR-JDG-20: cc 5 (PASS class) -> verdicts.cc is "PASS"'
+      _fixture_metrics '{"task_id":"N-013-01","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":5,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "PASS"'
+    End
+
+    It '[Normal] T-MTR-JDG-21: cc 12 (WARN class) -> verdicts.cc is "WARN"'
+      _fixture_metrics '{"task_id":"N-013-01","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":12,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "WARN"'
+    End
+
+    It '[Normal] T-MTR-JDG-22: cc 20 (CRITICAL class) -> verdicts.cc is "CRITICAL"'
+      _fixture_metrics '{"task_id":"N-013-01","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":20,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "CRITICAL"'
+    End
+
+    It '[Edge] T-MTR-JDG-23: cc 10 (upper limit of PASS) -> verdicts.cc is "PASS"'
+      _fixture_metrics '{"task_id":"N-013-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":10,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "PASS"'
+    End
+
+    It '[Edge] T-MTR-JDG-24: cc 11 (lower limit of WARN) -> verdicts.cc is "WARN"'
+      _fixture_metrics '{"task_id":"N-013-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":11,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "WARN"'
+    End
+
+    It '[Edge] T-MTR-JDG-25: cc 15 (upper limit of WARN) -> verdicts.cc is "WARN"'
+      _fixture_metrics '{"task_id":"N-013-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":15,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "WARN"'
+    End
+
+    It '[Edge] T-MTR-JDG-26: cc 16 (lower limit of CRITICAL) -> verdicts.cc is "CRITICAL"'
+      _fixture_metrics '{"task_id":"N-013-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":16,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "CRITICAL"'
+    End
+
+    It '[Edge] T-MTR-JDG-27: cc 10.5 (above 10, not above 15) -> verdicts.cc is "WARN"'
+      _fixture_metrics '{"task_id":"N-013-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":10.5,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "WARN"'
+    End
+
+    It '[Edge] T-MTR-JDG-28: cc 15.01 (just above 15) -> verdicts.cc is "CRITICAL"'
+      _fixture_metrics '{"task_id":"N-013-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":15.01,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "CRITICAL"'
+    End
+
+    It '[Edge] T-MTR-JDG-29: cc 15.5 (above 15) -> verdicts.cc is "CRITICAL"'
+      _fixture_metrics '{"task_id":"N-013-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":15.5,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "CRITICAL"'
+    End
+  End
+
+  # verdicts.cc of a measured function whose cc is the string "N/A" is UNMEASURED (never 0)
+  Context 'When: measured function with cc "N/A"'
+    It '[Normal] T-MTR-JDG-30: measured function with cc "N/A" -> verdicts.cc is "UNMEASURED"'
+      _fixture_metrics '{"task_id":"N-013-03","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":"N/A","coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.cc == "UNMEASURED"'
+    End
+  End
+
+  # A measured function must have cc a number greater than 0 or "N/A": anything else is an error owned by the script
+  Context 'When: a measured function has an invalid cc'
+    It '[Error] T-MTR-JDG-31: cc -1 -> exits 2, prints the script error on stderr, nothing on stdout'
+      _fixture_metrics '{"task_id":"N-013-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":-1,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should start with "judge-metrics: "
+      The output should equal ""
+    End
+
+    It '[Error] T-MTR-JDG-32: cc "abc" -> exits 2, prints the script error on stderr, nothing on stdout'
+      _fixture_metrics '{"task_id":"N-013-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":"abc","coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should start with "judge-metrics: "
+      The output should equal ""
+    End
+
+    It '[Error] T-MTR-JDG-33: cc "n/a" (lowercase) -> exits 2, prints the script error on stderr, nothing on stdout'
+      _fixture_metrics '{"task_id":"N-013-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":"n/a","coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should start with "judge-metrics: "
+      The output should equal ""
+    End
+
+    It '[Error] T-MTR-JDG-34: cc field missing -> exits 2, prints the script error on stderr, nothing on stdout'
+      _fixture_metrics '{"task_id":"N-013-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should start with "judge-metrics: "
+      The output should equal ""
+    End
+
+    It '[Edge] T-MTR-JDG-35: cc 0 (boundary of <= 0) -> exits 2, prints the script error on stderr, nothing on stdout'
+      _fixture_metrics '{"task_id":"N-013-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":0,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should start with "judge-metrics: "
+      The output should equal ""
     End
   End
 End

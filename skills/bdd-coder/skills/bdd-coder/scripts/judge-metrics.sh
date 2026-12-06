@@ -12,10 +12,15 @@ set -euo pipefail
 #
 # @description Print the judgment JSON for a metrics JSON file or stdin
 # @arg $1 string The path of the metrics JSON file (optional: stdin when omitted)
-# @stdout The judgment JSON: task_id, functions and summary
-# @stderr "judge-metrics: ..." when the input cannot be read, is not valid JSON, has no functions array, or a function is not an object with status measured or deleted
+# @stdout The judgment JSON: task_id, functions and summary.
+#   verdicts.cc of a measured function with a numeric cc follows the CC table:
+#   cc <= 10 PASS, cc > 15 CRITICAL, WARN between (fractions follow the same rule).
+#   verdicts.cc of a measured function with cc "N/A" is "UNMEASURED" (never treated as 0).
+#   A measured function whose cc is neither a number greater than 0 nor "N/A" (including a missing cc) is an error (exit 2). verdicts.cc is null only for a deleted function.
+#   verdicts.crap, verdicts.crap_basis and verdict are still null, and the summary counts are 0 (deleted excepted)
+# @stderr "judge-metrics: ..." when the input cannot be read, is not valid JSON, has no functions array, a function is not an object with status measured or deleted, or a measured function has a cc that is not a number greater than 0 or "N/A"
 # @exitcode 0 A judgment was printed, whatever the verdicts are
-# @exitcode 2 The input file cannot be read, the input is not valid JSON, functions is not an array, or a function entry has no valid status (nothing on stdout)
+# @exitcode 2 The input file cannot be read, the input is not valid JSON, functions is not an array, a function entry has no valid status, or a measured function has an invalid or missing cc (nothing on stdout)
 #
 judge_metrics() {
   local input
@@ -36,6 +41,10 @@ judge_metrics() {
     printf 'judge-metrics: each function must have status measured or deleted\n' >&2
     return 2
   fi
+  if ! jq -e '.functions | all(.[]; .status != "measured" or .cc == "N/A" or ((.cc | type) == "number" and .cc > 0))' >/dev/null 2>&1 <<<"$input"; then
+    printf 'judge-metrics: cc must be a number greater than 0 or "N/A" for a measured function\n' >&2
+    return 2
+  fi
 
   jq '{
     task_id,
@@ -43,7 +52,14 @@ judge_metrics() {
       file,
       name,
       status,
-      verdicts: {cc: null, crap: null, crap_basis: null},
+      verdicts: {
+        cc: (if .status == "measured" and .cc == "N/A" then "UNMEASURED"
+        elif .status == "measured" and (.cc | type) == "number" then
+          (if .cc > 15 then "CRITICAL" elif .cc > 10 then "WARN" else "PASS" end)
+        else null end),
+        crap: null,
+        crap_basis: null
+      },
       verdict: null
     }],
     summary: {
