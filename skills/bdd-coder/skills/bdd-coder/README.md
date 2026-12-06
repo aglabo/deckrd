@@ -48,7 +48,7 @@ It reads a task from `tasks.md` and implements it with strict Red-Green-Refactor
 | 1     | Resolve the Task ID (assign an `N-` ID for natural language) → build the task list (natural language or Target ID, 1 item = 1 checklist) → build the checklist for the one selected item | id-manager + tasklist-builder + checklist-builder |
 | 2     | Analyze task dependencies (serial/parallel groups)                                                                                                                                       | bdd-coder                                         |
 | 3     | BDD implementation (Red → Green → Refactor, one assertion at a time)                                                                                                                     | bdd-coder                                         |
-| 4     | Global quality gate (lint, type check, test, CRAP, code review)                                                                                                                          | bdd-coder + code-reviewer                         |
+| 4     | Global quality gate (lint, type check, test, CRAP, code review)                                                                                                                          | bdd-coder + metrics-analyzer + code-reviewer      |
 | 5     | Completion check                                                                                                                                                                         | bdd-coder                                         |
 | 6     | Session end (the user commits manually)                                                                                                                                                  | bdd-coder                                         |
 
@@ -77,6 +77,7 @@ skills/bdd-coder/skills/bdd-coder/
 │   │   ├── implementation-checklist.tpl.md
 │   │   ├── tasklist.tpl.md
 │   │   └── shell-header.tpl.sh
+│   ├── code-metrics.md               # Metric definitions, formulas, thresholds (canonical)
 │   ├── test-quality.md               # Test quality principles (Host Safety/Idempotency/CRAP)
 │   ├── testing-anti-patterns.md      # Anti-patterns that break BDD
 │   └── pressure-scenarios.md        # Pressure scenarios for BDD discipline
@@ -104,7 +105,7 @@ skills/bdd-coder/skills/bdd-coder/
 
 Related skills (under `skills/bdd-coder/skills/`):
 
-- `bdd-coder-review/SKILL.md`: `/bdd-coder:bdd-coder-review`. Runs code-reviewer at any time.
+- `bdd-coder-review/SKILL.md`: `/bdd-coder:bdd-coder-review`. Runs metrics-analyzer and code-reviewer at any time.
 - `comment-review/SKILL.md`: `/bdd-coder:comment-review`. comment-refiner rewrites comments after approval.
 
 Related agents. Procedures are in `references/roles/`. Wrappers are in `skills/bdd-coder/agents/`.
@@ -114,7 +115,8 @@ Related agents. Procedures are in `references/roles/`. Wrappers are in `skills/b
 - `tasklist-builder.md`: decomposes a natural-language request into Scenarios and builds the task list
 - `checklist-builder.md`: builds the BDD checklist
 - `explorer.md`: detects the environment
-- `code-reviewer.md`: CC/CRAP scores and codex CLI code review
+- `metrics-analyzer.md`: CC / cognitive / coupling / Halstead / CRAP measurement (JSON)
+- `code-reviewer.md`: judges the metrics and runs the codex CLI code review
 - `comment-refiner.md`: rewrites comments only (procedure: `references/roles/comment-refiner.md`)
 
 ## License
