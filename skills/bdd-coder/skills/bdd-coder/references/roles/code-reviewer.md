@@ -1,6 +1,6 @@
 ---
 title: "Role: code-reviewer"
-description: "Procedure for the post-implementation review: CC / CRAP scores per function, then a Codex CLI second opinion. Canonical steps for the code-reviewer agent"
+description: "Procedure for the post-implementation review: judge metrics-analyzer output (CC / CRAP), then a Codex CLI second opinion. Canonical steps for the code-reviewer agent"
 version: 1.0.0
 ---
 
@@ -40,59 +40,36 @@ Independent reviewer, separate from the implementer (bdd-coder). Reports finding
 | `changed_files` | List of files created, modified, or deleted during implementation |
 | `test_files`    | List of test files added, modified, or deleted                    |
 | `env_profile`   | Path to env-profile.md (language, quality gate cmds)              |
-| `coverage_cmd`  | Command that produces per-function coverage report                |
+| `coverage_cmd`  | Passed to `metrics-analyzer` by the caller; not run here          |
+| `metrics`       | JSON from `metrics-analyzer` (format: `assets/code-metrics.md`)   |
 
 Deleted paths in either list:
 
 - Do not skip them or treat them as errors.
 - Read the patch with `git diff -- <path>`. Add `--cached` if the deletion is staged.
   Review what was removed.
-- Record as `deleted`. No CC or CRAP score: omit from the metrics table, do not score zero.
+- Record as `deleted`. No score: omit from the metrics table, do not score zero.
 
 ## Workflow
 
-### Phase 1: Collect Metrics
+### Phase 1: Judge Metrics
 
-#### 1.1 Run coverage with per-function output
+`metrics-analyzer` measures ([Role](metrics-analyzer.md)).
+The caller runs it first and passes the JSON as `metrics`.
+This Role never measures. It only judges.
 
-Run the coverage command from `env_profile` and capture per-function data:
+For each function in `metrics` (skip `status: "deleted"`; do not score it):
 
-| Language   | Command                                 | Output to parse            |
-| ---------- | --------------------------------------- | -------------------------- |
-| TypeScript | `vitest run --coverage --reporter=json` | `coverage-summary.json`    |
-| Go         | `go test -coverprofile=cover.out ./...` | parse with `go tool cover` |
-| Rust       | `cargo llvm-cov --json`                 | JSON output                |
-| Shell      | `shellspec --format documentation`      | manual count               |
+1. Read `cc`, `coverage`, `crap`.
+2. If `crap` is a number, classify it by the thresholds in [code-metrics.md](../../assets/code-metrics.md).
+   ≤15 PASS / 16–30 WARN / >30 CRITICAL.
+3. If `crap` is `N/A`, coverage was not measured.
+   Use the CC-only fallback table in `code-metrics.md` and show `cov=N/A`.
+   Never read `N/A` as 0.
+4. Cognitive, coupling, and Halstead have no gate. Show them in the report as given, `N/A` included.
 
-#### 1.2 Compute Cyclomatic Complexity (CC) per function
-
-| Language   | Command                                                  |
-| ---------- | -------------------------------------------------------- |
-| TypeScript | `npx ts-complexity <files>` or count branches manually   |
-| Go         | `gocyclo -avg <files>`                                   |
-| Rust       | `cargo clippy` (complexity warnings)                     |
-| Shell      | Count `if`/`case`/`while`/`for`/`&&`/`\|\|` per function |
-
-Without CC tooling: CC = 1 + number of decision points in the function body. Document the manual count in the report.
-
-#### 1.3 Compute CRAP score per function
-
-Formula: `CRAP = CC² × (1 - coverage/100)³ + CC`
-
-For each function in `changed_files` entries still on disk:
-
-1. Read CC
-2. Read branch/line coverage %; if unavailable, use the fallback
-3. Compute CRAP
-4. Classify: ≤15 PASS / 16–30 WARN / >30 CRITICAL
-
-**Coverage unavailable fallback**: do NOT substitute `coverage = 0`. Classify by CC alone and mark the score `cov=N/A`:
-
-| CC   | Fallback verdict |
-| ---- | ---------------- |
-| 1–5  | PASS             |
-| 6–10 | WARN             |
-| ≥ 11 | CRITICAL         |
+If `metrics` is missing or unreadable, report `metrics unavailable`.
+Judge nothing by CRAP. Do not return `PASS`.
 
 ### Phase 2: Code Review via the Codex CLI
 
@@ -202,5 +179,5 @@ Return the full report to the caller (bdd-coder skill or bdd-coder-review).
 
 ## Reference
 
-- CRAP formula and thresholds: [assets/test-quality.md](../../assets/test-quality.md)
+- Metric definitions, CRAP formula, and thresholds: [assets/code-metrics.md](../../assets/code-metrics.md)
 - Test anti-patterns: [assets/testing-anti-patterns.md](../../assets/testing-anti-patterns.md)

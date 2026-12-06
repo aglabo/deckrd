@@ -266,9 +266,9 @@ For each gate, in order:
 | Lint       | 0 errors                                                                                   |
 
 - CRAP formula: `CC² × (1 - coverage/100)³ + CC`. Score > 30 → `BLOCKED`. 16–30 → `DONE_WITH_CONCERNS`.
-  See [assets/test-quality.md](../../assets/test-quality.md), CRAP Score section.
+  Definitions and thresholds: [assets/code-metrics.md](../../assets/code-metrics.md).
 - Coverage unavailable (`cov=N/A`): do NOT substitute `coverage = 0`. Judge by CC alone: CC ≥ 11 → `BLOCKED`, 6–10 → `DONE_WITH_CONCERNS`, 1–5 → pass.
-  Same bands as [code-reviewer.md](code-reviewer.md) — Phase 1.3 (CRITICAL / WARN / PASS).
+  Same bands as `code-metrics.md` (CRITICAL / WARN / PASS). Measure by following [metrics-analyzer.md](metrics-analyzer.md) yourself; Roles never spawn each other.
 
 If a gate fails, fix and re-run. On 3+ failures, choose the status by cause:
 
