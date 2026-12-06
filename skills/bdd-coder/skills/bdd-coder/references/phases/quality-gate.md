@@ -45,7 +45,10 @@ bash "<skill_dir>/scripts/check-test-abbrs.sh"
 
 ## Code review
 
-After every gate above Review passes, spawn **code-reviewer** **ONCE** ([Role](../roles/code-reviewer.md)).
+After every gate above Review passes, spawn **metrics-analyzer** ONCE ([Role](../roles/metrics-analyzer.md)).
+Then spawn **code-reviewer** ONCE ([Role](../roles/code-reviewer.md)).
+Pass the JSON from metrics-analyzer as `metrics`.
+If you cannot start a subagent, follow each Role yourself, in the same order.
 It is one aggregate review over every file changed in Phase 3, not one per task.
 In a [multi-task run](multi-task-run.md), run Phase 4 once per item, over that item's files.
 
@@ -58,16 +61,17 @@ In a [multi-task run](multi-task-run.md), run Phase 4 once per item, over that i
 | `changed_files` | Implementation files from the session scope                               |
 | `test_files`    | Test files from that scope, split by the ENV PROFILE test-file convention |
 | `env_profile`   | `<temp_dir>/deckrd-work/env-profile.md`                                   |
-| `coverage_cmd`  | Coverage command from ENV PROFILE                                         |
+| `coverage_cmd`  | Coverage command from ENV PROFILE (metrics-analyzer only)                 |
+| `metrics`       | JSON returned by metrics-analyzer (code-reviewer only)                    |
 
-The Role defines CRAP thresholds. This aggregate CRAP gate is intentionally separate from the per-task one.
+`assets/code-metrics.md` defines the thresholds. This aggregate CRAP gate is intentionally separate from the per-task one.
 The per-task gate is in [implementer.md](../roles/implementer.md).
 Do not remove either as a duplicate.
 
 ## Session scope
 
 A resumed run that [skipped Phase 3](../session-resume.md#resume) has no reliable scope.
-Do not spawn code-reviewer, and never report the review as `PASS`. The other gates still must pass.
+Do not spawn metrics-analyzer or code-reviewer, and never report the review as `PASS`. The other gates still must pass.
 Put `Code review: NOT RUN (resumed after Phase 3)` in the Phase 5 report.
 Tell the user to run `/bdd-coder:bdd-coder-review`.
 
