@@ -236,12 +236,17 @@ bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @tasks \
   "@specifications/specifications*.md" \
   "@implementation/implementation*.md" \
   "@decision-records.md" \
-  "CODEBASE CONTEXT: <Phase 0 summary>" \
+  - \
   --lang <DOC_LANG> \
-  --output "tasks/tasks.md"
+  --output "tasks/tasks.md" <<'DECKRD_CONTEXT'
+CODEBASE CONTEXT: <Phase 0 summary>
+DECKRD_CONTEXT
 ```
 
-Pass every input as its own argument. The script cannot read them otherwise.
+Pass every file as its own `@` argument. The script cannot read them otherwise.
+Pass the free-text context on stdin with `-` and a quoted heredoc (`<<'DECKRD_CONTEXT'`).
+Never put it inside a double-quoted argument: the shell would run any backticks or `$(...)` in it.
+Close the heredoc on a line holding only `DECKRD_CONTEXT`; write nothing else on that line.
 A missing file stops the script.
 So drop the `implementation` or `decision-records.md` argument when no such file exists.
 The script adds `MODULE:` from the session by itself.

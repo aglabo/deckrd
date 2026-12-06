@@ -301,37 +301,48 @@ The script stops when the target exists (see "Existing Target Document").
 **`--to tasks`**:
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev "<context>" \
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev - \
   --lang <DOC_LANG> \
-  --output "tasks/tasks.md"
+  --output "tasks/tasks.md" <<'DECKRD_CONTEXT'
+<context>
+DECKRD_CONTEXT
 ```
 
 **`--to impl`**:
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev "<context>" \
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev - \
   --lang <DOC_LANG> \
-  --output "implementation/implementation.md"
+  --output "implementation/implementation.md" <<'DECKRD_CONTEXT'
+<context>
+DECKRD_CONTEXT
 ```
 
 **`--to spec`**:
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev "<context>" \
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev - \
   --lang <DOC_LANG> \
-  --output "specifications/specifications.md"
+  --output "specifications/specifications.md" <<'DECKRD_CONTEXT'
+<context>
+DECKRD_CONTEXT
 ```
 
 **`--to req`**:
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev "<context>" \
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @rev - \
   --lang <DOC_LANG> \
-  --output "requirements/requirements.md"
+  --output "requirements/requirements.md" <<'DECKRD_CONTEXT'
+<context>
+DECKRD_CONTEXT
 ```
 
 `<context>` is the context above. The target passes through its `TARGET` line;
 `generate-doc.sh` has no `--mode` option.
+Pass the free-text context on stdin with `-` and a quoted heredoc (`<<'DECKRD_CONTEXT'`).
+Never put it inside a double-quoted argument: the shell would run any backticks or `$(...)` in it.
+Close the heredoc on a line holding only `DECKRD_CONTEXT`; write nothing else on that line.
 
 ---
 
