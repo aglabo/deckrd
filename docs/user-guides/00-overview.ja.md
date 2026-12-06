@@ -139,22 +139,19 @@ meta:
 既存コード
      │
      ▼
-/deckrd init + module
+/deckrd init
      │
      ▼
-/deckrd rev --to impl   (コード → impl)
+/deckrd rev --to tasks --path <path>   (コード → tasks / module は自動推測)
+     │
+     ▼
+/deckrd rev --to impl   (tasks → impl)
      │
      ▼
 /deckrd rev --to spec   (impl → spec)
      │
      ▼
 /deckrd rev --to req    (spec → req)
-     │
-     ▼  ← impl ができた時点で tasks も実行できる
-/deckrd tasks
-     │
-     ▼
-/bdd-coder:bdd-coder <task-id>
 ```
 
 ---
@@ -266,13 +263,14 @@ init → module → req → [dr] → spec → impl → tasks → bdd-coder
 ```text
 新しい機能を作りたい
          │
-         ├─ 既存コードあり ─▶ /deckrd rev --to impl → spec → req ─┐
-         │                                                  │
-         └─ ゼロから       ─▶ /deckrd req                   ┘
-                                    │
-                                    ▼
-                            /deckrd tasks
-                                    │
+         ├─ 既存コードあり ─▶ /deckrd rev --to tasks --path <path>
+         │                    (tasks.md を生成。続けて impl → spec → req を復元)
+         │                                    │
+         └─ ゼロから       ─▶ /deckrd req → spec → impl → /deckrd tasks
+                                              │
+                                              ▼
+                                     tasks.md が完成
+                                              │
                     ┌───────────────┴───────────────┐
                     │                               │
                 複雑な変更                     バグ修正・小変更

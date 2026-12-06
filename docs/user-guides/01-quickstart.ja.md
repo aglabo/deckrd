@@ -279,7 +279,8 @@ req/spec/impl/tasks いずれのステップ中でも実行できます。
 既存コードからドキュメントを生成します。
 
 ```bash
-/deckrd rev --to impl    # コード → impl
+/deckrd rev --to tasks --path <path>    # コード → tasks
+/deckrd rev --to impl    # tasks → impl
 /deckrd rev --to spec    # impl → spec
 /deckrd rev --to req     # spec → req
 ```
@@ -290,12 +291,10 @@ req/spec/impl/tasks いずれのステップ中でも実行できます。
 
 ```bash
 /deckrd init <project> <type>
-/deckrd module <ns>/<mod>
-/deckrd rev --to impl      # ここから開始（コード → impl）
+/deckrd rev --to tasks --path <path>    # ここから開始（コード → tasks、module は自動推測）
+/deckrd rev --to impl      # tasks → impl
 /deckrd rev --to spec      # impl → spec
 /deckrd rev --to req       # spec → req
-/deckrd tasks
-/bdd-coder:bdd-coder <task-id>
 ```
 
 ---

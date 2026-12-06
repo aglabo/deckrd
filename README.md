@@ -113,7 +113,7 @@ git commit -m "..."
 | `review`                           | Review a document with an independent second opinion  |
 | `status`                           | Check workflow progress                               |
 | `update [--update]`                | List missing or outdated assets (`--update` to apply) |
-| `rev [--from code] [--to <phase>]` | Reverse-engineer existing code into docs              |
+| `rev --to <phase> [--path <path>]` | Reverse-engineer existing code into docs              |
 | `review <phase>`                   | Review a document (any phase)                         |
 
 > For details, see:
