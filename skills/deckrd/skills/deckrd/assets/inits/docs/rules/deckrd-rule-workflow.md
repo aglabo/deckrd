@@ -30,11 +30,11 @@ Before every command, read it and check the active module and current step.
 
 ### Choosing a path
 
-| Situation                  | Path                                                    |
-| -------------------------- | ------------------------------------------------------- |
-| New feature                | Standard flow (`init` → `module` → `req` → … → `tasks`) |
-| Existing code without docs | Derive in reverse: `rev --to impl` → `spec` → `req`     |
-| Checking document quality  | `review <doc>` (any time)                               |
+| Situation                  | Path                                                          |
+| -------------------------- | ------------------------------------------------------------- |
+| New feature                | Standard flow (`init` → `module` → `req` → … → `tasks`)       |
+| Existing code without docs | Derive in reverse: `rev --to tasks` → `impl` → `spec` → `req` |
+| Checking document quality  | `review <doc>` (any time)                                     |
 
 ### impl is not code
 
