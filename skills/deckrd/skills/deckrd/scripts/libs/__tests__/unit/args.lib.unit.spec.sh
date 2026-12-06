@@ -389,10 +389,10 @@ _apex_parse_undeclared() {
   parse_args "$@"
 }
 
-# _arst_print_rest - print the element count of ARGS_REST and each element
+# _arest_print_rest - print the element count of ARGS_REST and each element
 #
 # @stdout line 1: count=<n> / following: [<element>] per element
-_arst_print_rest() {
+_arest_print_rest() {
   echo "count=${#ARGS_REST[@]}"
   local v
   for v in "${ARGS_REST[@]}"; do
@@ -400,93 +400,93 @@ _arst_print_rest() {
   done
 }
 
-# _arst_parse_project - declare args_positional project and args_rest, run parse_args, and print the results
+# _arest_parse_project - declare args_positional project and args_rest, run parse_args, and print the results
 #
 # @arg $@ string args arguments passed to parse_args
-# @stdout line 1: project=<OPTIONS[project]> / following: output of _arst_print_rest
+# @stdout line 1: project=<OPTIONS[project]> / following: output of _arest_print_rest
 # @return exit status of parse_args
-_arst_parse_project() {
+_arest_parse_project() {
   local rc=0
   args_init
   args_positional project
   args_rest
   parse_args "$@" || rc=$?
   echo "project=${OPTIONS[project]-<unset>}"
-  _arst_print_rest
+  _arest_print_rest
   return "$rc"
 }
 
-# _arst_parse - declare args_rest only, run parse_args, and print ARGS_REST
+# _arest_parse - declare args_rest only, run parse_args, and print ARGS_REST
 #
 # @arg $@ string args arguments passed to parse_args
-# @stdout output of _arst_print_rest
+# @stdout output of _arest_print_rest
 # @return exit status of parse_args
-_arst_parse() {
+_arest_parse() {
   local rc=0
   args_init
   args_rest
   parse_args "$@" || rc=$?
-  _arst_print_rest
+  _arest_print_rest
   return "$rc"
 }
 
-# _arst_parse_undeclared_rest - declare args_positional project without args_rest, run parse_args, and print ARGS_REST
+# _arest_parse_undeclared_rest - declare args_positional project without args_rest, run parse_args, and print ARGS_REST
 #
 # @arg $@ string args arguments passed to parse_args
-# @stdout output of _arst_print_rest
+# @stdout output of _arest_print_rest
 # @return exit status of parse_args
-_arst_parse_undeclared_rest() {
+_arest_parse_undeclared_rest() {
   local rc=0
   args_init
   args_positional project
   parse_args "$@" || rc=$?
-  _arst_print_rest
+  _arest_print_rest
   return "$rc"
 }
 
-# _arst_parse_twice - declare args_rest, run parse_args with "a b" then "c", and print ARGS_REST
+# _arest_parse_twice - declare args_rest, run parse_args with "a b" then "c", and print ARGS_REST
 #
 # Returns 9 (broken precondition) if the first parse_args fails.
 #
-# @stdout output of _arst_print_rest
+# @stdout output of _arest_print_rest
 # @return exit status of the second parse_args
-_arst_parse_twice() {
+_arest_parse_twice() {
   local rc=0
   args_init
   args_rest
   parse_args a b || return 9
   parse_args c || rc=$?
-  _arst_print_rest
+  _arest_print_rest
   return "$rc"
 }
 
-# _arst_parse_raw_values - run _arst_parse with a newline value, an empty string and duplicates
+# _arest_parse_raw_values - run _arest_parse with a newline value, an empty string and duplicates
 #
 # The values live here because ShellSpec rewrites $'..\n..' on a "When call" line.
 #
-# @stdout output of _arst_print_rest
+# @stdout output of _arest_print_rest
 # @return exit status of parse_args
-_arst_parse_raw_values() {
-  _arst_parse $'x\ny' '' dup dup
+_arest_parse_raw_values() {
+  _arest_parse $'x\ny' '' dup dup
 }
 
-# _arst_init_after_parse - fill ARGS_REST, call args_init, and print ARGS_REST
+# _arest_init_after_parse - fill ARGS_REST, call args_init, and print ARGS_REST
 #
 # Returns 9 (broken precondition) if parse_args fails.
 #
-# @stdout output of _arst_print_rest
-_arst_init_after_parse() {
+# @stdout output of _arest_print_rest
+_arest_init_after_parse() {
   args_init
   args_rest
   parse_args a || return 9
   args_init
-  _arst_print_rest
+  _arest_print_rest
 }
 
-# _arst_parse_after_reinit - declare args_rest, call args_init again, then run parse_args (no output)
+# _arest_parse_after_init - declare args_rest, call args_init again, then run parse_args (no output)
 #
 # @return exit status of parse_args
-_arst_parse_after_reinit() {
+_arest_parse_after_init() {
   args_init
   args_rest
   args_init
@@ -976,21 +976,21 @@ Describe "args.lib.sh"
   Describe "T-LIB-AREST: args_rest"
     Describe "When: normal cases"
       It "Then: [Normal] T-LIB-AREST-01: arguments beyond the declared keys are appended to ARGS_REST in order"
-        When call _arst_parse_project p a b
+        When call _arest_parse_project p a b
         The status should equal 0
         The output should equal $'project=p\ncount=2\n[a]\n[b]'
         The stderr should equal ""
       End
 
       It "Then: [Normal] T-LIB-AREST-02: with no positional key declared, every argument goes to ARGS_REST"
-        When call _arst_parse a b
+        When call _arest_parse a b
         The status should equal 0
         The output should equal $'count=2\n[a]\n[b]'
         The stderr should equal ""
       End
 
       It "Then: [Edge] T-LIB-AREST-03: exactly as many arguments as keys leaves ARGS_REST empty"
-        When call _arst_parse_project p
+        When call _arest_parse_project p
         The status should equal 0
         The output should equal $'project=p\ncount=0'
         The stderr should equal ""
@@ -999,7 +999,7 @@ Describe "args.lib.sh"
 
     Describe "When: error cases"
       It "Then: [Error] T-LIB-AREST-04: without args_rest, an extra argument is an error and is not added to ARGS_REST"
-        When call _arst_parse_undeclared_rest p extra
+        When call _arest_parse_undeclared_rest p extra
         The status should equal 1
         The variable ARGS_ERROR should equal "Unexpected argument: extra"
         The output should equal "count=0"
@@ -1009,7 +1009,7 @@ Describe "args.lib.sh"
 
     Describe "When: edge cases"
       It "Then: [Edge] T-LIB-AREST-05: newlines, empty strings and duplicates are kept as is and in order"
-        When call _arst_parse_raw_values
+        When call _arest_parse_raw_values
         The status should equal 0
         The output should equal $'count=4\n[x\ny]\n[]\n[dup]\n[dup]'
         The stderr should equal ""
@@ -1018,21 +1018,21 @@ Describe "args.lib.sh"
 
     Describe "When: state transitions"
       It "Then: [Normal] T-LIB-AREST-06: each parse_args call empties ARGS_REST and keeps the declaration"
-        When call _arst_parse_twice
+        When call _arest_parse_twice
         The status should equal 0
         The output should equal $'count=1\n[c]'
         The stderr should equal ""
       End
 
       It "Then: [Normal] T-LIB-AREST-07: args_init empties ARGS_REST"
-        When call _arst_init_after_parse
+        When call _arest_init_after_parse
         The status should equal 0
         The output should equal "count=0"
         The stderr should equal ""
       End
 
       It "Then: [Error] T-LIB-AREST-08: args_init cancels the args_rest declaration"
-        When call _arst_parse_after_reinit
+        When call _arest_parse_after_init
         The status should equal 1
         The variable ARGS_ERROR should equal "Unexpected argument: x"
         The output should equal ""

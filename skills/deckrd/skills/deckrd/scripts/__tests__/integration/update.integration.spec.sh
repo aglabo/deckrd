@@ -242,8 +242,8 @@ _mtime_of() {
   stat -c %Y "$1"
 }
 
-# Helper: place an undeployed docs rule source
-make_undeployed_rule() {
+# Helper: place a docs rule source that is not yet deployed
+make_pending_rule() {
   mkdir -p "${INITS_DIR}/docs/rules"
   printf '%s
 ' rule >"${INITS_DIR}/docs/rules/a.md"
@@ -1139,8 +1139,8 @@ Describe "T-CLI-UPDA: update.sh --update: apply outdated assets"
     End
   End
 
-  Describe "Given: an undeployed rule and DECKRD_DOCS pointing at another directory"
-    Before "setup_update_env" "make_undeployed_rule"
+  Describe "Given: a rule that is not deployed and DECKRD_DOCS pointing at another directory"
+    Before "setup_update_env" "make_pending_rule"
     After "teardown_update_env"
 
     It "[Edge] T-CLI-UPDA-33: Should: exit 0 and copy the rule under docs/.deckrd/rules only"

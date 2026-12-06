@@ -144,6 +144,8 @@ Update the copies in the same change as the sources.
 **Components**:
 
 - `libs/bootstrap.lib.sh` — environment initialization
+- `libs/utils.lib.sh` — jq helpers, `validate_env`, and the supported programming languages
+- `libs/doc.lib.sh` — frontmatter reader, module declarations, and document-type names
 - `libs/kv-store.lib.sh` — key-value state management
 - `libs/naming.lib.sh` — filename generation utilities
 - `libs/__tests__/` — unit and functional tests

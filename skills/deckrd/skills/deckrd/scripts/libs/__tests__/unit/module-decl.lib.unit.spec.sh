@@ -13,7 +13,7 @@
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 # --- Target under test ---
-Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/module-decl.lib.sh"
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/doc.lib.sh"
 
 # --- Internal helpers ---
 
@@ -64,7 +64,7 @@ _mdl_round_trip() {
 
 # --- Tests ---
 
-Describe "module-decl.lib.sh"
+Describe "doc.lib.sh (module-decl)"
 
   # List module declarations under the docs root
   Describe "T-LIB-MDLS: module_decl_list"

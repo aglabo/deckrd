@@ -30,6 +30,7 @@ owns:
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/normalize-doc-type.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/session.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/spec-helper.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/utils-language.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/utils.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/validate-env.unit.spec.sh
 ---
@@ -93,9 +94,9 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `CINI`    | `config_init` (config.lib.sh)                                              |
 | `CLD`     | Loading config.lib.sh                                                      |
 | `FLLS`    | `file_list_by_globs` (glob.lib.sh)                                         |
-| `FMLL`    | `fm_load_list` (frontmatter.lib.sh)                                        |
-| `FMLS`    | `fm_read_list` (frontmatter.lib.sh)                                        |
-| `FMSC`    | `fm_read_scalar` (frontmatter.lib.sh)                                      |
+| `FMLL`    | `fm_load_list` (doc.lib.sh)                                                |
+| `FMLS`    | `fm_read_list` (doc.lib.sh)                                                |
+| `FMSC`    | `fm_read_scalar` (doc.lib.sh)                                              |
 | `GLPM`    | `path_matches_glob` (glob.lib.sh)                                          |
 | `GLRE`    | `glob_to_regex` (glob.lib.sh)                                              |
 | `IAD`     | `init_asset_dirs` (asset-diff.lib.sh)                                      |
@@ -118,12 +119,12 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `KSSV`    | `kv_save` (kv-store.lib.sh)                                                |
 | `LAF`     | `list_asset_files` (asset-diff.lib.sh)                                     |
 | `LALF`    | `_list_all_files` (asset-diff.lib.sh)                                      |
-| `MDFL`    | `module_decl_file_of` (module-decl.lib.sh)                                 |
-| `MDLS`    | `module_decl_list` (module-decl.lib.sh)                                    |
-| `MDRF`    | `module_decl_ref_of` (module-decl.lib.sh)                                  |
+| `MDFL`    | `module_decl_file_of` (doc.lib.sh)                                         |
+| `MDLS`    | `module_decl_list` (doc.lib.sh)                                            |
+| `MDRF`    | `module_decl_ref_of` (doc.lib.sh)                                          |
 | `NAR`     | `adjective_random` (naming.lib.sh)                                         |
 | `NDP`     | `normalize_dir_path` (utils.lib.sh)                                        |
-| `NDT`     | `normalize_doc_type` (normalize-doc-type.lib.sh)                           |
+| `NDT`     | `normalize_doc_type` (doc.lib.sh)                                          |
 | `NGF`     | `generate_filename` (naming.lib.sh)                                        |
 | `NGFR`    | Parallel `generate_filename` (naming.lib.sh)                               |
 | `NHR`     | `hacker_random` (naming.lib.sh)                                            |
@@ -149,8 +150,9 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `SSAVE`   | `session_save` (session.lib.sh)                                            |
 | `SSF`     | `strip_suffix` (utils.lib.sh)                                              |
 | `UJR`     | `jq_read` (utils.lib.sh)                                                   |
-| `VENV`    | `validate_env` (validate-env.lib.sh)                                       |
-| `VLD`     | Loading validate-env.lib.sh                                                |
+| `ULNG`    | language helpers: `validate_language` etc. (utils.lib.sh)                  |
+| `VENV`    | `validate_env` (utils.lib.sh)                                              |
+| `VLD`     | Loading utils.lib.sh (validate_env)                                        |
 | `WJF`     | `write_json_file` (utils.lib.sh)                                           |
 | `WRB`     | `workspaces_rule_block` (asset-diff.lib.sh)                                |
 | `WRM`     | `workspaces_rule_missing` (asset-diff.lib.sh)                              |

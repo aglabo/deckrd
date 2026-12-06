@@ -68,7 +68,7 @@ _FEATURE_LIB_PATTERNS=(
   '^\. .*session\.lib\.sh'
   '^\. .*config\.lib\.sh'
   '^\. .*ai-runner\.lib\.sh'
-  '^\. .*normalize-doc-type\.lib\.sh'
+  '^\. .*doc\.lib\.sh'
 )
 
 # _ORDER_OK - output when the order check passes. A unique value distinguishable from failure messages with a reason
@@ -131,6 +131,21 @@ _first_line_matching() {
   printf '%s\n' "${_line:-0}"
 }
 
+# _utils_before_guard - report whether utils.lib.sh (which defines validate_env) is sourced before the guard
+#
+# @stdout "found" if the source line exists and comes before the guard, otherwise "absent"
+# @return 0 always
+_utils_before_guard() {
+  local _utils_line _guard_line
+  _utils_line="$(_first_line_matching '^\. .*utils\.lib\.sh')"
+  _guard_line="$(_first_line_matching "$_GUARD_PATTERN")"
+  if [[ $_utils_line != 0 && $_guard_line != 0 ]] && ((_utils_line < _guard_line)); then
+    printf 'found\n'
+  else
+    printf 'absent\n'
+  fi
+}
+
 # _guard_order_report - report in one line whether the validate_env guard comes before the 4 feature libraries
 #
 # _first_line_matching returns 0 for absent. 0 means "absent", not "earliest line",
@@ -165,7 +180,7 @@ _guard_order_report() {
 
 # _run_generate_doc_with_stubbed_validate_env - run generate-doc.sh with validate_env replaced
 #
-# validate-env.lib.sh has a guard that does not overwrite validate_env if already defined,
+# utils.lib.sh (validate_env) has a guard that does not overwrite validate_env if already defined,
 # so the exported stub takes priority over the implementation. generate-doc.sh is started with no arguments
 # and stopped at the doc_type check so that the AI CLI is not started.
 # stdin comes from /dev/null so it cannot hang even if a future order reaches `cat`.
@@ -198,8 +213,8 @@ Describe "T-SUB-VE: validate_env call wiring in generate-doc.sh"
   Describe "Given: the source text of the fixed generate-doc.sh"
     # Check that the wiring exists statically and is ordered like the 4 entries
     Describe "When: normal case"
-      It "Then: [Normal] T-SUB-VE-01: sources validate-env.lib.sh"
-        When call _source_has_pattern '^\. .*validate-env\.lib\.sh'
+      It "Then: [Normal] T-SUB-VE-01: sources utils.lib.sh (validate_env) before the guard"
+        When call _utils_before_guard
         The output should equal "found"
         The stderr should be blank
       End
@@ -210,7 +225,7 @@ Describe "T-SUB-VE: validate_env call wiring in generate-doc.sh"
         The stderr should be blank
       End
 
-      It "Then: [Normal] T-SUB-VE-05: the guard comes before the sources of the 4 feature libraries"
+      It "Then: [Normal] T-SUB-VE-05: the guard comes before the sources of the 4 feature libraries (session, config, ai-runner, doc)"
         When call _guard_order_report
         The output should equal "$_ORDER_OK"
         The stderr should be blank

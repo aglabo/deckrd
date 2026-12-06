@@ -47,7 +47,6 @@ unset _SCRIPT_DIR
 
 # validate_env runs in main, not at source time (requires jq or jaq)
 # shellcheck disable=SC1091
-. "${DECKRD_LIB_DIR}/validate-env.lib.sh"
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
 . "${DECKRD_LIB_DIR}/session.lib.sh"
@@ -56,11 +55,6 @@ unset _SCRIPT_DIR
 # @description Project file path
 PROJECT_FILE="${DECKRD_LOCAL_DATA}/.project.json"
 readonly PROJECT_FILE
-
-##
-# @description Supported languages
-SUPPORTED_LANGUAGES=(typescript go python rust shell)
-readonly SUPPORTED_LANGUAGES
 
 # OPTIONS / OPTIONS_SET are not declared here: args_init (libs/args.lib.sh) owns them
 
@@ -92,32 +86,6 @@ Example:
   project.sh --project myapp --prog go
   project.sh --project demoapp --project-type webapp --prog typescript --ai-model sonnet
 EOF
-}
-
-##
-# @description Validate language against supported list
-# @arg $1 string Language to validate
-# @return 0 if valid, 1 if unsupported (prints error to stderr)
-validate_language() {
-  local lang="$1" supported
-  for supported in "${SUPPORTED_LANGUAGES[@]}"; do
-    if [[ $lang == "$supported" ]]; then
-      return 0
-    fi
-  done
-  echo "Error: Unsupported language: ${lang}. Supported: ${SUPPORTED_LANGUAGES[*]}" >&2
-  return 1
-}
-
-##
-# @description Normalize language aliases (bash -> shell)
-# @arg $1 string Language name
-# @stdout Normalized language name
-normalize_language() {
-  case "$1" in
-    bash) echo "shell" ;;
-    *) echo "$1" ;;
-  esac
 }
 
 ##
@@ -258,7 +226,7 @@ main() {
   OPTIONS[prog]="$(normalize_language "${OPTIONS[prog]}")"
 
   validate_required_params || exit 1
-  validate_language "${OPTIONS[prog]}" || exit 1
+  require_language "${OPTIONS[prog]}" || exit 1
 
   # Called without || so that set -e still applies inside these functions
   ensure_deckrd_dir
