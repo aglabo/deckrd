@@ -153,3 +153,22 @@ session_migrate_lang_to_prog() {
   fi
   echo "session: migrated programming language from 'lang' to 'prog' in ${file}" >&2
 }
+
+# session_set_prog - Set `prog` in an existing session.json, keeping other keys
+#
+# Does nothing when the file does not exist. The write goes through write_json_file.
+#
+# @arg $1 string session.json file path
+# @arg $2 string programming language
+# @stderr An `Error:` line when the write fails
+# @return 0 on success or when the file is missing, 1 if the write fails
+session_set_prog() {
+  local file="$1"
+  local prog="$2"
+  [[ -f $file ]] || return 0
+  # shellcheck disable=SC2016
+  write_json_file "$file" --arg prog "$prog" '.prog = $prog' "$file" || {
+    echo "Error: session_set_prog: failed to write: ${file}" >&2
+    return 1
+  }
+}
