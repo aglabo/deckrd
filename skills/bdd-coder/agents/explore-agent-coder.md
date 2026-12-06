@@ -2,9 +2,9 @@
 name: explore-agent
 title: explore-agent
 description: >
-  Read-only agent that detects language, test framework, and tool commands.
+  Agent that detects language, test framework, and tool commands. It changes no source file and writes only `env-profile.md`.
   Spawned by the bdd-coder skill. Do NOT invoke directly.
-tools: Read, Grep, Glob, Bash, mcp__plugin_deckrd_cocoindex-code__search
+tools: Read, Write, Grep, Glob, Bash, mcp__plugin_deckrd_cocoindex-code__search
 model: inherit
 color: green
 ---

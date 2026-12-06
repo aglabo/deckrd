@@ -45,6 +45,7 @@ The main session then need not hold raw manifests.
 ### Step 1: Read Profile (if exists)
 
 First read `prog` (programming language, written by `/deckrd init`) from `<local_dir>/session.json`.
+If it is absent, read `prog` (from `/deckrd project --prog`) in `<local_dir>/.project.json`.
 If set, use it as primary language and load `assets/languages/<prog>.md`.
 Never use the session's `lang` key: it is the document language (e.g. `ja`).
 
