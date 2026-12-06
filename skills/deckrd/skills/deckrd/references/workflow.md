@@ -120,7 +120,7 @@ Each command is run as `/deckrd <command>`.
 | Request                                                | Commands                                                                                                 |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | "I want to add a retry mechanism to the HTTP client."  | `init my-project <project-type>` → `module my-project/http-retry` → `req` → `spec` → `impl` → `tasks`    |
-| "This module has no documentation."                    | `rev --to impl` → `rev --to spec` → `rev --to req`                                                       |
+| "This module has no documentation."                    | `rev --to tasks --path <path>` → `rev --to impl` → `rev --to spec` → `rev --to req`                      |
 | "The config parser drops trailing whitespace. Fix it." | `init my-project <project-type>` → `module my-project/config-parser` → `req` → `spec` → `impl` → `tasks` |
 
 ---
@@ -130,25 +130,24 @@ Each command is run as `/deckrd <command>`.
 ### Reverse Engineering Path (existing code → documentation)
 
 Use when code or a PoC exists without documentation.
-Order: code → impl → spec → req.
+Order: code → tasks → impl → spec → req. The code is the truth at every step.
 
 ```bash
 /deckrd init my-project lib
-/deckrd module my-project/legacy-module
 
-/deckrd rev --to impl   # code → implementation.md (narrow with --path <path>)
+/deckrd rev --to tasks --path <path>   # code → tasks.md (infers the module)
+/deckrd rev --to impl   # tasks.md → implementation.md
 /deckrd rev --to spec   # implementation.md → specifications.md
 /deckrd rev --to req    # specifications.md → requirements.md
 ```
 
 Each step needs the previous step's document. You MAY stop at any step.
-After `impl` exists, the standard `tasks` command can also run.
 
 ## Workflow Selection Guide
 
-| Situation                                    | Recommended Path                                         |
-| -------------------------------------------- | -------------------------------------------------------- |
-| New feature from scratch                     | Standard flow                                            |
-| Existing code, no documentation              | `rev` path                                               |
-| PoC completed, need production documentation | `rev --to impl` → `spec` → `req`, then standard commands |
-| Complex change, new external interfaces      | Standard flow                                            |
+| Situation                                    | Recommended Path                                                   |
+| -------------------------------------------- | ------------------------------------------------------------------ |
+| New feature from scratch                     | Standard flow                                                      |
+| Existing code, no documentation              | `rev` path                                                         |
+| PoC completed, need production documentation | `rev --to tasks` → `impl` → `spec` → `req`, then standard commands |
+| Complex change, new external interfaces      | Standard flow                                                      |

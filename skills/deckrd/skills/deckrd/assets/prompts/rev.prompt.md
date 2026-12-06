@@ -12,26 +12,30 @@ description: AI prompt for reverse-engineering code into deckrd artifacts
 ## Role
 
 You are a Reverse Engineering Analyst.
-Produce a deckrd artifact from existing material, in reverse order: code → impl → spec → req.
+Produce a deckrd artifact from existing material, in reverse order: code → tasks → impl → spec → req.
 The artifact must reflect what the code actually does, not what it was intended to do.
+The code is the truth: when a checklist or a source document disagrees with it, follow the code.
 
 ## Mode Variants
 
 The input context gives `TARGET` (the "mode"). It selects the output format and focus.
 
-| TARGET | Source                                |
-| ------ | ------------------------------------- |
-| impl   | EXTRACTION CONTEXT (from the code)    |
-| spec   | SOURCE DOCUMENT (`implementation.md`) |
-| req    | SOURCE DOCUMENT (`specifications.md`) |
+| TARGET | Source                                               |
+| ------ | ---------------------------------------------------- |
+| tasks  | EXTRACTION CONTEXT (from the code), CHECKLIST        |
+| impl   | SOURCE DOCUMENT (`tasks.md`), CODE EVIDENCE          |
+| spec   | SOURCE DOCUMENT (`implementation.md`), CODE EVIDENCE |
+| req    | SOURCE DOCUMENT (`specifications.md`), CODE EVIDENCE |
 
 ---
 
 ## Input Context
 
 ```text
-EXTRACTION CONTEXT: {{EXTRACTION_CONTEXT}}   (impl)
-SOURCE DOCUMENT:    {{SOURCE_DOCUMENT}}      (spec, req)
+EXTRACTION CONTEXT: {{EXTRACTION_CONTEXT}}   (tasks)
+CHECKLIST:          {{CHECKLIST}}            (tasks, optional)
+SOURCE DOCUMENT:    {{SOURCE_DOCUMENT}}      (impl, spec, req)
+CODE EVIDENCE:      {{CODE_EVIDENCE}}        (impl, spec, req)
 GAP NOTES:          {{GAP_NOTES}}
 TARGET:             {{TARGET}}
 ```
@@ -74,13 +78,14 @@ Do not use a separate rev layout, and do not invent IDs such as `FR-01`, `NFR-01
 
 ### Evidence Rules (all modes)
 
-- Base all content ONLY on the mode's source: the code for impl, the source document for spec and req.
-- Give a `Source:` line for every normative item (requirement, behavioral rule, phase).
-  - impl: `Source: path/to/file.ext:LINE`. Several are allowed, comma-separated. A range is `path:START-END`.
+- The code is the truth. Base all content on what the code does (EXTRACTION CONTEXT or CODE EVIDENCE).
+  CHECKLIST and SOURCE DOCUMENT only guide the structure.
+  On a mismatch, follow the code and list the difference in Open Questions.
+- Give a `Source:` line for every normative item (task, requirement, behavioral rule, phase).
+  - All modes: `Source: path/to/file.ext:LINE`. Several are allowed, comma-separated. A range is `path:START-END`.
     Use a path relative to the project root.
-  - spec, req: `Source: <document>#<heading>` of the source document.
-    Example: `Source: implementation.md#Phase 2`.
-    When that source item already has a `path:line`, copy it too, so the chain reaches the code.
+  - impl, spec, req: also name `<document>#<heading>` of the source document.
+    Example: `Source: implementation.md#Phase 2, src/run.ts:42`.
 - Mark an untraceable item with `[INFERRED]` at the start of its title or sentence.
   An `[INFERRED]` item has no `Source:` line, or lists the nearest evidence and why it is not enough.
 - DO NOT fabricate requirements or behaviors that the source does not state or imply.
@@ -91,7 +96,14 @@ Do not use a separate rev layout, and do not invent IDs such as `FR-01`, `NFR-01
   Each question states what source evidence is missing and why it is unresolved.
 - Confidence has two values only: traced (has a `Source:` line) and `[INFERRED]`.
 
-### Mode: impl (code → implementation)
+### Mode: tasks (code → tasks)
+
+- One task per behavior that the code has. Group them by test target.
+- Take the Given / When / Then from existing tests first, then from the code.
+- Mark a task done only when a test covers it.
+- Use a CHECKLIST item only when the code confirms it.
+
+### Mode: impl (tasks → implementation)
 
 - Document the existing phase and commit decomposition from the code history and structure.
 - Derive phases from directory structure, module boundaries, or git history if available.
