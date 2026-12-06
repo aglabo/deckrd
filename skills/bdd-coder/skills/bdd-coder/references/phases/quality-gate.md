@@ -1,6 +1,6 @@
 # Phase 4: Quality Gate
 
-Run the global gates, then the code review. All must pass before the next phase.
+Run the global gates, then the code review. All must pass before Phase 5 starts.
 Run each command now and read its full output; remembered or summarized results do not count.
 
 | Gate       | Must pass                                            |
@@ -8,8 +8,8 @@ Run each command now and read its full output; remembered or summarized results 
 | Lint       | 0 errors                                             |
 | Type check | 0 errors                                             |
 | Tests      | ALL PASS (with coverage)                             |
-| Test IDs   | `check-test-ids.sh` exits 0                          |
-| Abbrs      | `check-test-abbrs.sh` exits 0                        |
+| Test IDs   | No ID violation in this run's test files             |
+| Abbrs      | No abbreviation violation in this run's test files   |
 | Review     | code-reviewer returns `PASS` or `PASS_WITH_WARNINGS` |
 
 On failure, analyze, fix, and re-run. After 3 failures, ask the user instead of continuing.
@@ -23,9 +23,22 @@ bash "<skill_dir>/scripts/check-test-abbrs.sh"
 
 - Both scan the whole repository. See [test-id-check.md](../test-id-check.md)
   and [test-abbr-check.md](../test-abbr-check.md).
-- Violations in existing tests also fail the gate. Fix the test titles in this run, then re-run.
+- Both gates judge only this run's test files.
+  These are the test files in the [Session scope](#session-scope).
+- A violation in those files fails the gate. Fix it, then re-run.
   Change only IDs and titles, not test behavior. Run the tests again afterward.
   List the fixed files in the Phase 5 report.
+- A duplicate fails the gate when one of those files declares it.
+  This applies even if the error names another file.
+  Fix the declaration in this run's file.
+- These also fail the gate:
+  - `no test file` or `no group ID`
+  - A listing or read failure
+  - An exit without an error message
+- Do not edit files for any other violation. List it as a warning in the Phase 5 report.
+  The gate passes even though the script exits 1.
+- When the session scope is unknown (a resumed run that skipped Phase 3), edit nothing.
+  If a check reports violations, show them and ask the user.
 - Skip the ID check when the tests use none of these languages: `sh` / `ts` / `js` / `dart` / `go`.
 - Skip the abbreviation check when no `module.md` declares an abbreviation.
 - Report every skipped check with its reason. Never report a skipped check as passed.

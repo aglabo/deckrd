@@ -147,6 +147,8 @@ Limits of error 6, plus those of loop tracking in [Comments and strings](#commen
 - `for` blocks and `.forEach(` callback blocks are tracked, not `while` or `do`.
 - A `forEach` block opens only on a line that has `.forEach(` and ends with `{`.
   An object literal there (`items.forEach({`) is also taken as a block.
+- A `.forEach(` inside a string literal on that line is ignored.
+  A lone quote outside a string, as in a regex literal, can hide a real one.
 
 #### `for` shapes that open no block
 
