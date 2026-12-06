@@ -253,7 +253,7 @@ Workflow Progress:
 
 **Purpose**: Reverse-engineer existing code into deckrd documents for the active module
 
-**Prerequisites**: `init` completed. `--to` is required. The chain is code → tasks → impl → spec → req; each step needs the previous step's document and checks it against the code, which is the truth. `--to tasks` requires `--path`: it analyzes the code under it and infers the module (`<namespace>/<module>`) to write to, after the user confirms.
+**Prerequisites**: `init` completed. `--to impl|spec|req` also needs an `active` module (`/deckrd module`); `rev` stops if there is none. `--to tasks` needs no module first. `--to` is required. The chain is code → tasks → impl → spec → req; each step needs the previous step's document and checks it against the code, which is the truth. `--to tasks` requires `--path`: it analyzes the code under it and infers the module (`<namespace>/<module>`) to write to, after the user confirms.
 
 **Output**: the standard document for `--to`, built from its standard template with `Source: path:line` evidence and `[INFERRED]` labels. `rev` fails before generating when the target document already exists, including split files.
 
