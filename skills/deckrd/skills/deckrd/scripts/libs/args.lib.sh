@@ -200,7 +200,8 @@ parse_args() {
       OPTIONS[SHOW_HELP]=true
       return 0
     fi
-    if [[ $arg != -* ]]; then
+    # A bare "-" is a positional argument (stdin by convention), not an option
+    if [[ $arg != -* || $arg == - ]]; then
       _args_positional "$pos" "$arg" || return 1
       pos=$((pos + 1))
       shift

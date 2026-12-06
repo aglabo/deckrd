@@ -887,6 +887,57 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
     End
   End
 
+  Describe "Given: a '-' context argument and text on stdin"
+    # _captured_dash_input - pipe the first argument into main and print the USER INPUT block
+    #
+    # @arg $1 string text piped into stdin
+    # @arg $@ string arguments passed to generate-doc.sh
+    _captured_dash_input() {
+      local _stdin_text="$1"
+      shift
+      printf '%s' "$_stdin_text" | _run_main_capturing_ai_input "$@" >/dev/null || return
+      sed -n '/^===== USER INPUT =====$/,$p' "$(_capture_file_path)"
+    }
+
+    Describe "When: normal case"
+      It "Then: [Normal] T-SUB-MAINF-76: '-' alone -> stdin becomes the USER INPUT block"
+        When call _captured_dash_input 'STDIN BODY' @requirements -
+        The status should equal 0
+        The output should equal "$(_user_input_block 'STDIN BODY')"
+      End
+    End
+
+    Describe "When: edge case (shell metacharacters in stdin)"
+      # shellcheck disable=SC2016 # the text must stay literal
+      _metachar_text='`echo EXPANDED` $(echo EXPANDED) $HOME'
+
+      It "Then: [Edge] T-SUB-MAINF-77: backticks, \$(...) and \$VAR in stdin reach the AI input unexpanded"
+        When call _captured_dash_input "$_metachar_text" @requirements -
+        The status should equal 0
+        The output should equal "$(_user_input_block "$_metachar_text")"
+      End
+    End
+
+    Describe "When: normal case (with an @file context)"
+      Before "_seed_context_file notes/a.md 'FILE BODY'"
+
+      It "Then: [Normal] T-SUB-MAINF-78: @file then '-' -> argument order kept, only the file part labelled"
+        When call _captured_dash_input 'STDIN BODY' @requirements "@notes/a.md" -
+        The status should equal 0
+        The output should equal "$(_user_input_block '----- FILE: notes/a.md -----' 'FILE BODY' 'STDIN BODY')"
+      End
+    End
+
+    Describe "When: error case (two '-' arguments)"
+      It "Then: [Error] T-SUB-MAINF-79: exit 1, stderr says stdin is given twice and the AI is not run"
+        When run _run_main_capturing_ai_input @requirements - - </dev/null
+        The status should equal 1
+        The stderr should include "'-' (stdin) given twice"
+        The path "$(_capture_file_path)" should not be exist
+      End
+    End
+  End
+
   Describe "Given: two context files matching a glob under DECKRD_BASE"
     _seed_spec_files() {
       _seed_context_file specs/specifications-b.md 'BODY B'
