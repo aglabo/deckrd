@@ -136,14 +136,18 @@ Execute:
 
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @requirements \
-  "USER INPUT: <Phase 1 initial text>" \
-  "CODEBASE CONTEXT: <Phase 0 findings>" \
-  "HEARING NOTES: <Phase 2 accumulated answers>" \
+  - \
   --lang <DOC_LANG> \
-  --output "requirements/requirements.md"
+  --output "requirements/requirements.md" <<'DECKRD_CONTEXT'
+USER INPUT: <Phase 1 initial text>
+CODEBASE CONTEXT: <Phase 0 findings>
+HEARING NOTES: <Phase 2 accumulated answers>
+DECKRD_CONTEXT
 ```
 
-Each context is its own argument.
+Pass the free-text context on stdin with `-` and a quoted heredoc (`<<'DECKRD_CONTEXT'`).
+Never put it inside a double-quoted argument: the shell would run any backticks or `$(...)` in it.
+Close the heredoc on a line holding only `DECKRD_CONTEXT`; write nothing else on that line.
 The output then includes User Stories, Acceptance Criteria, and Open Questions.
 
 ### Phase 4: Review Loop (max 3 rounds)

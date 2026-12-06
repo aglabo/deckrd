@@ -287,13 +287,18 @@ Execute:
 ```bash
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @implementation \
   "@specifications/specifications*.md" \
-  "<accumulated context: every other field of the block above>" \
+  - \
   --lang <DOC_LANG> \
-  --output "implementation/implementation.md"
+  --output "implementation/implementation.md" <<'DECKRD_CONTEXT'
+<accumulated context: every other field of the block above>
+DECKRD_CONTEXT
 # When split: use implementation-1.md, implementation-2.md, ...
 ```
 
 Pass all accumulated context, so the plan rests on the real codebase and confirmed decisions.
+Pass the free-text context on stdin with `-` and a quoted heredoc (`<<'DECKRD_CONTEXT'`).
+Never put it inside a double-quoted argument: the shell would run any backticks or `$(...)` in it.
+Close the heredoc on a line holding only `DECKRD_CONTEXT`; write nothing else on that line.
 
 ---
 
