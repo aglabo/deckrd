@@ -308,7 +308,7 @@ Use this format:
 ```markdown
 ## Decision Records
 
-### Proposed DR: Decision Title
+### DR proposal: Decision Title
 
 **Phase**: review-harden
 **Status**: Accepted
