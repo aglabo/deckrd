@@ -6,12 +6,6 @@ Read [session-resume.md](../session-resume.md) before any of these:
 - writing the session entry
 - handling `--resume`
 - restoring a selected item
-Pick exactly one task and get its checklist.
-Read [session-resume.md](../session-resume.md) before any of these:
-
-- writing the session entry
-- handling `--resume`
-- restoring a selected item
 
 ## Input routing
 
