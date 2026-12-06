@@ -140,6 +140,7 @@ If the target document exists, stop with an error before Phase 0.
 - Name the existing file in the error. Write nothing.
 - Never overwrite it, and never write a second copy next to it. `--force` does not change this.
 - To generate it again, the user moves or deletes the file first.
+- This does not block revisions in Phase 3. They edit the document Phase 2 wrote (see Step 3-3).
 - With `--to tasks`, check as soon as the module is decided.
 
 `generate-doc.sh` checks the same before it runs the AI.
@@ -373,8 +374,10 @@ Approve [TARGET] document? (Y / revise)
 On a revision request:
 
 1. Collect instructions as **REVIEW NOTES**
-2. Re-run Phase 2 with `REVIEW NOTES` appended to context
-3. Return to Step 3-1
+2. Edit the document Phase 2 wrote in place, following `REVIEW NOTES`.
+   Do not re-run `generate-doc.sh`: it stops because the target now exists
+3. Keep the template headings, IDs, `version` and `Source:` lines
+4. Return to Step 3-1
 
 **Termination conditions**:
 
