@@ -158,6 +158,7 @@ Delegate to explore-agent:
 2. Read the source documents directly (no explore-agent), every file matching:
    `<docs_dir>/<namespace>/<module>/implementation/implementation*.md` for `spec`,
    `<docs_dir>/<namespace>/<module>/specifications/specifications*.md` for `req`.
+   Skip `*.rev.md` drafts.
 3. Store the full text as **SOURCE DOCUMENT**
 
 ---

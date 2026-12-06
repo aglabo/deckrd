@@ -64,6 +64,7 @@ Delegate document reading to explore-agent first:
    - Role: [`roles/explorer.md`](../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
 2. It reads every file matching these globs:
    `specifications/specifications*.md` and `implementation/implementation*.md`.
+   Skip `*.rev.md` drafts.
    It then writes a summary to `<temp_dir>/deckrd-work/codebase-context.md`
 3. Read the returned **Summary**
 4. Generate tasks with it as context
@@ -89,6 +90,8 @@ After Session Update, follow [Detailed Task Lists](#detailed-task-lists).
 ## Input
 
 Read: every file matching `<docs_dir>/<namespace>/<module>/specifications/specifications*.md`
+
+Skip `*.rev.md` drafts.
 
 ## Output
 

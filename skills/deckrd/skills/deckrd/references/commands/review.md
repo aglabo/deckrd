@@ -114,7 +114,7 @@ Options:
 | impl      | implementation/implementation*.md |
 | tasks     | tasks/tasks.md                    |
 
-A `*` path stands for every matching file, single or split.
+A `*` path stands for every matching file, single or split. Skip `*.rev.md` drafts.
 
 ## Review Phases
 

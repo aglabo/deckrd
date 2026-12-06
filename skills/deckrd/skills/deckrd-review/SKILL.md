@@ -7,7 +7,7 @@ license: MIT
 metadata:
   author: aglabo
   version: 0.10.2
-allowed-tools: Read Write Bash(codex:*) Bash(mkdir:*) Bash(jq:*)
+allowed-tools: Read Write Glob Bash(codex:*) Bash(mkdir:*) Bash(jq:*)
 argument-hint: "<file_or_phase> [--focus completeness|risk|consistency|feasibility]"
 ---
 
@@ -62,6 +62,7 @@ The final judgment always stays with the user (accept / reject / follow-up).
    | tasks | tasks/tasks.md                    |
 
 4. Full path: `<docs_dir>/<active>/<file>`. A `*` path means every matching file; review them all.
+   Skip `*.rev.md` drafts.
    For `<docs_dir>`, see [deckrd SKILL.md](../deckrd/SKILL.md#document-root-docs_dir).
    There, `<DECKRD_SKILL_DIR>` means the sibling `../deckrd` directory,
    not this one.
