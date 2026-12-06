@@ -86,5 +86,6 @@ bash "<DECKRD_SKILL_DIR>/scripts/project.sh" --project <name> --prog <lang>
 - Settings: `.local/deckrd/.project.json`, next to `.local/deckrd/session.json`
 - Project-scoped; does not touch session state
 - Runs before or after `init`
-- `bdd-coder` reads these settings in Phase 0 to load language rules
+- `bdd-coder` reads `prog` in Phase 0 to load language rules.
+  It uses `session.json` first, and falls back to these settings when `session.json` has no `prog`
 - Older files store the language in `language`. `project` rewrites it as `prog` and drops `language`

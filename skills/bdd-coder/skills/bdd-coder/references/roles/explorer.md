@@ -1,6 +1,6 @@
 ---
 title: "Role: explorer (bdd-coder)"
-description: "Procedure for read-only detection of the development environment (language, test framework, tool commands). Canonical steps for the bdd-coder explore-agent"
+description: "Procedure for read-only detection of the development environment (language, test framework, tool commands); writes only env-profile.md. Canonical steps for the bdd-coder explore-agent"
 version: 1.0.0
 ---
 
@@ -8,7 +8,8 @@ version: 1.0.0
 
 <!-- markdownlint-disable line-length -->
 
-The **canonical procedure** for detecting the development environment. Read-only.
+The **canonical procedure** for detecting the development environment.
+Read-only, except for writing `<temp_dir>/deckrd-work/env-profile.md`.
 
 - In Claude Code, the `explore-agent` agent loads this Role in a sub-context.
   Its file is `agents/explore-agent-coder.md` at the plugin root.
@@ -20,7 +21,7 @@ Path resolution:
   The caller passes it: the bdd-coder skill directory.
 - Project files (`.deckrd/profile.json`, manifests, tool config) are under the input `directory`.
   Never resolve them against the skill directory.
-- Local data: under `local_dir` (absolute, from caller). Write `<local_dir>/session.json`, never a literal `.local/deckrd`.
+- Local data: under `local_dir` (absolute, from caller). Read `<local_dir>/session.json` and `<local_dir>/.project.json`, never a literal `.local/deckrd`.
 - Temporary files: under `temp_dir` (absolute, from caller). Write `<temp_dir>/...`. Never build this path from `local_dir`.
 
 ## Responsibility
@@ -45,6 +46,7 @@ The main session then need not hold raw manifests.
 ### Step 1: Read Profile (if exists)
 
 First read `prog` (programming language, written by `/deckrd init`) from `<local_dir>/session.json`.
+If it is absent, read `prog` (from `/deckrd project --prog`) in `<local_dir>/.project.json`.
 If set, use it as primary language and load `assets/languages/<prog>.md`.
 Never use the session's `lang` key: it is the document language (e.g. `ja`).
 

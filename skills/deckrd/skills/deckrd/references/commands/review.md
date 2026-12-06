@@ -76,7 +76,7 @@ Options:
 
 - Review the document with the phase persona
 - Generate findings and recommendations
-- (harden only) Generate and append DR entries to decision-records.md
+- (harden only) Propose unnumbered DRs in the report; add them with `/deckrd dr --add`
 
 ## Arguments
 
@@ -179,14 +179,12 @@ A `*` path stands for every matching file, single or split. Skip `*.rev.md` draf
 
 When review phase is `harden`:
 
-1. AI generates DR entries in standard format
-2. Script extracts DR sections from output
-3. DR entries are appended to `decision-records.md`.
-   They go after the last DR section and above `## Change History`
-4. DR-ID is auto-assigned (max existing + 1)
-5. `decision-records.md` frontmatter `version` is bumped MINOR.
-   Add one Change History row for each DR that was appended.
-   (See docs/.deckrd/rules/deckrd-rule-document-versioning.md)
+1. AI writes DR proposals under `## Decision Records` in the review report.
+2. The script does not extract, number, or append them. `decision-records.md` is not changed.
+3. Each proposal heading has no number: `### DR proposal: <title>`.
+4. To keep a proposal, the user runs `/deckrd dr --add`.
+   The `dr-writer` agent assigns the DR-ID (max existing + 1), appends the DR, and bumps the version.
+   (See docs/.deckrd/rules/deckrd-rule-document-versioning.md for the version rules.)
 
 `explore` and `fix` bump nothing. Output is a separate report.
 The reviewed file is never edited in place.
@@ -198,7 +196,7 @@ Findings are applied via `/deckrd req`, `/deckrd spec`, or `/deckrd impl`.
 ```markdown
 ## Decision Records
 
-### DR-XX: Decision Title
+### DR proposal: Decision Title
 
 **Phase**: review-harden
 **Status**: Accepted
