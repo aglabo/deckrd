@@ -55,13 +55,17 @@ For **each file** in SPLIT PLAN, execute:
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications \
   "@requirements/requirements.md" \
   "@universal-dictionary.md" \
-  "<accumulated context: every other field of the block above>" \
+  - \
   --lang <DOC_LANG> \
-  --output "specifications/<filename>"
+  --output "specifications/<filename>" <<'DECKRD_CONTEXT'
+<accumulated context: every other field of the block above>
+DECKRD_CONTEXT
 ```
 
 Pass all accumulated context, so the spec reflects the real codebase and confirmed decisions.
-Each context is its own argument.
+Pass the free-text context on stdin with `-` and a quoted heredoc (`<<'DECKRD_CONTEXT'`).
+Never put it inside a double-quoted argument: the shell would run any backticks or `$(...)` in it.
+Close the heredoc on a line holding only `DECKRD_CONTEXT`; write nothing else on that line.
 Drop `@universal-dictionary.md` when the file does not exist.
 
 ## Output

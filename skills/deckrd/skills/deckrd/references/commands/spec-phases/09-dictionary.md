@@ -119,12 +119,16 @@ bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @universal-diction
   "@requirements/requirements.md" \
   "@universal-dictionary.md" \
   "@decision-records.md" \
-  "<DICTIONARY TERMS, CONFIRMED DESIGN, EXTERNAL DESIGN NOTES, API / FUNCTION DECISIONS>" \
+  - \
   --lang <DOC_LANG> \
-  --output "universal-dictionary.md"
+  --output "universal-dictionary.md" <<'DECKRD_CONTEXT'
+<DICTIONARY TERMS, CONFIRMED DESIGN, EXTERNAL DESIGN NOTES, API / FUNCTION DECISIONS>
+DECKRD_CONTEXT
 ```
 
-Each context is its own argument.
+Pass the free-text context on stdin with `-` and a quoted heredoc (`<<'DECKRD_CONTEXT'`).
+Never put it inside a double-quoted argument: the shell would run any backticks or `$(...)` in it.
+Close the heredoc on a line holding only `DECKRD_CONTEXT`; write nothing else on that line.
 `@universal-dictionary.md` is the existing dictionary (EXISTING DICTIONARY).
 Drop it, or `@decision-records.md`, only when that file does not exist.
 
