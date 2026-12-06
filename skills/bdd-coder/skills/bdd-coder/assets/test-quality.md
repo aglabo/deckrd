@@ -75,6 +75,8 @@ See: [testing-anti-patterns.md](testing-anti-patterns.md) — AP9: Skeletal Mock
 CRAP combines cyclomatic complexity (CC) and branch coverage.
 It surfaces high-risk, under-tested code.
 
+> Metric definitions are canonical in [code-metrics.md](code-metrics.md). This section is kept for the quality gate.
+
 ### Formula
 
 ```bash
@@ -129,7 +131,7 @@ Classify by CC alone and record the score as `cov=N/A`:
 | ≥ 11 | CRITICAL         |
 
 Note in the report that coverage tooling was unavailable.
-The canonical rule is [references/roles/code-reviewer.md](../references/roles/code-reviewer.md) — Phase 1.3.
+The canonical rule is [code-metrics.md](code-metrics.md).
 
 ### Reporting format
 
