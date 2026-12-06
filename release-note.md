@@ -1,13 +1,13 @@
 ---
-title: "deckrd v0.10.1 Release Note"
-description: "Release Note: v0.10.1"
-version: "0.10.1"
-date: "2026-11-28"
+title: "deckrd v0.11.0 Release Note"
+description: "Release Note: v0.11.0"
+version: "0.11.0"
+date: "2026-12-06"
 summary:
-  - bdd-coder のテスト ID チェックが、折り返したテストタイトルに対応 (ts / js / dart)
-  - for ブロック内のケース ID に、分岐番号を続ける末尾の `-` を必須化 (ts / js / dart)
-  - テスト ID チェックの参照ドキュメントを、実行・書式・拡張の 3 本に分割
-breaking: false
+  - "`/deckrd rev` now restores documents from tasks and checks them against the code (breaking change)"
+  - bdd-coder unifies checklists and progress tracking, and adds `id-manager` and N- IDs
+  - The location of temporary files can be set with `DECKRD_LOCAL_TEMP`
+breaking: true
 ---
 
 <!-- textlint-disable
@@ -15,38 +15,65 @@ breaking: false
   ja-technical-writing/max-comma,
   -->
 
-## deckrd v0.10.1 - 2026-11-28
+## deckrd v0.11.0 - 2026-12-06
 
-v0.10.1 では、bdd-coder のテスト ID チェックが、折り返したテストタイトルと `for` ループ内のケース ID に対応しました。
-`for` ループ内のケース ID は末尾の `-` が必須になったため、Migration を確認してください。
+In v0.11.0, `/deckrd rev` restores documents from tasks and checks them against the code.
+`--to` is now required and the handling of `bdd-coder` checklists has changed, so please read the Migration section.
 
 ## Highlights
 
-### 折り返したテストタイトルの読み取り (bdd-coder)
+### `rev` restores documents from tasks and checks them against the code (deckrd) - breaking change
 
-- `check-test-ids.sh` が、次の行から始まるテストタイトルを読むようになった
-  - 対象は `ts`、`js` の `it(` / `test(` と、`dart` の `test(` / `testWidgets(`
-  - 宣言の行が `(` で終わる場合に、次の行をタイトルとして読む。間に空行がある場合は読まない
-- `go` と `sh` では、折り返したテスト宣言は引き続きエラーになる
+- The reverse chain is now code -> tasks -> impl -> spec -> req
+- `--to` is now required. Give one of `--to tasks|impl|spec|req`
+  - `--path` can be used only with `--to tasks`, where it is required
+  - `impl`, `spec`, and `req` work on the active module
+- The code is the truth. When it differs from a checklist or a source document, the difference is reported in Open Questions
+- `tasks` now requires `impl` to be completed
 
-### `for` ループ内のケース ID チェック (bdd-coder)
+### Unified checklists and progress tracking (bdd-coder)
 
-- `ts`、`js`、`dart` の `for` ブロック内にあるケース ID は、末尾の `-` を必須にした
-  - `-` の後ろに分岐番号を続ける
-  - `-` がない場合は「case ID without a variable branch in a loop」のエラーになる
-- チェックするのは末尾の `-` のみで、その後ろの変数は確認しない
-- `while`、`do`、`forEach` などのループは対象外
-- `for` ブロックは行単位で判定する。判定できない書き方は `references/test-id-check-syntax.md` を参照
+- Progress is now recorded in the Progress section of the checklist
+  - `progress_path` and `bdd-todo.md` are removed
+  - The checklist path is decided per scope
+- A run without `--resume` rebuilds the checklist and discards earlier progress
+- A run with `--resume` continues with the recorded checklist
+  - When `-R` / `-G` / `-F` are checked in every Case, Phase 3 is skipped and Phase 4 and Phase 5 run
+
+### ID management for natural-language tasks (bdd-coder)
+
+- Added `id-manager` and `N-` IDs for natural-language tasks
+- Added `find-n-tasklist.sh` to find the task list of an `N-` ID
+- Added `decompose` to `tasklist-builder`
+- Natural-language input stops at an `N-` task list
+- `add-gaps` files spec gaps under the Target that owns them
+
+### Location of temporary files (deckrd / bdd-coder)
+
+- Applied `DECKRD_LOCAL_TEMP` (`temp_dir`) to the deckrd and bdd-coder roles
+  - Outputs such as task lists move from `<local_dir>/temp` to `<temp_dir>`
+  - `session.json` and `.project.json` stay under `<local_dir>` as before
+- If the `DECKRD_LOCAL_TEMP` directory is deleted, `--resume` can no longer continue
 
 ## Other Changes
 
-- テスト ID チェックの参照ドキュメントを分割した
-  - `test-id-check.md`: 実行方法とエラー
-  - `test-id-check-syntax.md`: ID の書式と制限
-  - `test-id-check-extending.md`: 言語の追加方法
-- テストのルール (`deckrd-rule-testing-guidelines.md`) を 3.1.2 に更新し、折り返したタイトルと `for` ループ内の ID の書き方を追加した
-- `bdd-coder/test-ids` のモジュール定義に、略語 `LBR` と `TLB` を追加した
+- `check-test-ids` now also checks tables, `forEach`, and `*.test.*` files (bdd-coder)
+- `generate-doc` now accepts multiple contexts and globs (deckrd)
+- `SKILL.md` now resolves the document root with `resolve-docs-dir.sh` and defines the rules for the bdd-coder agents
+  called by `/deckrd tasks`
+- Added two checks to the task list procedure: each Handoff stands alone, and every Target and behavior is covered (bdd-coder)
+- Translated the plugin docs to English and condensed the prose
+- Described the new `rev` flow in the READMEs and guides
+- Dev environment: pinned the pullfrog CI actions, added shfmt to dprint, and updated pnpm to 12.26.0
+- Dev environment: moved the outgoing secret scan to `run-betterleaks.sh --outgoing` and allowlisted `.local/deckrd`
+  in `.gitignore`
 
 ## Migration
 
-- `ts`、`js`、`dart` の `for` ブロック内にあるケース ID は、末尾を `-` にして分岐番号を続けてください (例: `T-CFG-GI-03-${n}`)。
+- Always give `--to tasks|impl|spec|req` to `/deckrd rev`.
+  To create documents from existing code, start with `rev --to tasks --path <path>`.
+- Run `/deckrd tasks` after `impl` is completed.
+- `bdd-todo.md` and `progress_path` are no longer used. Add `--resume` to continue interrupted work.
+  Without it, the checklist is rebuilt and progress is discarded.
+- If `DECKRD_LOCAL_TEMP` is set, outputs go under `<temp_dir>`.
+  If it points to another directory inside the project, add the ignore setting for that directory.

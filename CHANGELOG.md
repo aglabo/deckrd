@@ -1,10 +1,10 @@
 ---
 title: "CHANGELOG"
-description: "ChangeLog: 0.10.1"
-version: "0.10.1"
-date: "2026-11-28"
+description: "ChangeLog: 0.11.0"
+version: "0.11.0"
+date: "2026-12-06"
 summary:
-  - "0.10.1: wrapped test titles and loop branch checks for case IDs in the bdd-coder test ID checker, split test ID check reference documents"
+  - "0.11.0: restored documents from tasks in deckrd rev (breaking), unified bdd-coder checklists and progress tracking, added id-manager and N- IDs, applied DECKRD_LOCAL_TEMP to the roles"
 ---
 
 <!-- textlint-disable
@@ -14,6 +14,66 @@ summary:
 <!-- markdownlint-disable line-length -->
 
 ## CHANGELOG
+
+## 0.11.0 - 2026-12-06
+
+### Breaking Changes
+
+- Restore documents from tasks and check them against the code in `deckrd rev`. `--to` is now
+  required, the reverse chain is code → tasks → impl → spec → req, and `--path` is accepted only
+  with `--to tasks`. The code is the truth over checklists and source documents, and mismatches are
+  reported in Open Questions. `tasks` now requires `impl` to be completed.
+
+### Features
+
+- Unify task checklists and progress tracking in `bdd-coder`. Remove `progress_path` and
+  `bdd-todo.md`, add a Progress section to the checklist template, and define scope-based checklist
+  paths. A run without `--resume` rebuilds the checklist and discards earlier progress, and
+  `--resume` continues with the recorded one.
+- Add `id-manager` and N- IDs for natural-language tasks in `bdd-coder`, add `find-n-tasklist.sh` to
+  locate the task list of an N- ID, and add a `decompose` operation to `tasklist-builder`. Natural
+  language input now stops at an N- task list.
+- Check tables, `forEach`, and `*.test.*` files in the `check-ids` plugins of `bdd-coder`.
+- Accept multiple and glob contexts in `deckrd` `generate-doc`.
+- Apply `DECKRD_LOCAL_TEMP` (`temp_dir`) to the `deckrd` and `bdd-coder` roles, and move the temp
+  paths from `<local_dir>/temp`. `session.json` and `.project.json` stay under `<local_dir>`.
+- Standardize the document root in `deckrd` `SKILL.md` with `resolve-docs-dir.sh`, and define the
+  cross-plugin agent rules for `bdd-coder:id-manager` and `bdd-coder:tasklist-builder` called by
+  `/deckrd tasks`.
+
+### Bug Fixes
+
+- File spec gaps under their owner Target in `add-gaps`, and skip the Task Summary row when the
+  table or the row is missing without creating it.
+- Resolve the remaining review findings of the `id-manager` work: each `Handoff` stands alone, a
+  100% rule check runs before the task list is built, and natural-language checklists stay within
+  the `Handoff` scope.
+- Run Phase 4 when a resumed run skips Phase 3. A Case counts as completed only when the recorded
+  Progress assertions prove it.
+
+### Docs
+
+- Translate the plugin docs to English and condense the prose.
+- Describe the new `rev` flow in the READMEs and guides, and start the reverse path with
+  `rev --to tasks` in `deckrd-rule-workflow.md`, `workflow.md`, and the command references.
+- Document the unified `bdd-coder` workflow, the checklist rebuild and resume behavior, and the
+  `/deckrd tasks` exception in `architecture.md`, `plugin-system.md`, and `workflow.md`.
+
+### Tooling
+
+- Pin the actions in `pullfrog.yml` to exact versions, add the license header, and set a 30-minute
+  job timeout.
+- Add the shfmt plugin to dprint and leave shell code blocks in Markdown as written. Remove the
+  `run-shfmt.sh` runner and the `check:sh` and `format:sh` scripts.
+- Move the outgoing secret scan to `run-betterleaks.sh --outgoing` and call it from the `lefthook`
+  pre-push hook.
+- Update pnpm to 12.26.0 and `@commitlint/config-conventional` to 21.3.0, and apply security
+  overrides to the dependencies of `aglabo.github.io`.
+- Allowlist `.local/deckrd` in `.gitignore` and re-exclude private key and API key files.
+- Match nested `.local` directories in `.editorconfig`.
+- Fix unknown words in the shell files and add `EPIPE`, `nogit`, `shuf`, `TMPBASE`, `BRDD`, and
+  `RNII` to the cspell dictionaries.
+- Add the `pullfrog.yml` workflow.
 
 ## 0.10.1 - 2026-11-28
 
