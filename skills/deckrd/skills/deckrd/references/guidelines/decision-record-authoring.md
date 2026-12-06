@@ -247,17 +247,8 @@ Rules:
 | DR-04 | <old title> | <reason> |
 ```
 
-<<<<<<< HEAD
-
-- New ID = 1 plus the highest existing number. Take the number from `## DR-NN` headings
-  ||||||| parent of 5e9a84f4 (docs(deckrd/guidelines): translate DR authoring guideline to English)
-  新しい ID は、`## DR-NN` 見出しと `## Deleted Decision Records` 表の ID 列の中で最大の番号 + 1 とする。
-  それ以外の記述（Change History の文面など）は採番に使わない。 =======
 - New ID = highest existing number plus 1. Take the number from `## DR-NN` headings
-
->>>>>>> 5e9a84f4 (docs(deckrd/guidelines): translate DR authoring guideline to English)
->>>>>>> and the ID column of `## Deleted Decision Records`.
-
+  and the ID column of `## Deleted Decision Records`.
 - Do not use other text (such as Change History wording) to assign an ID.
 
 #### E-3 MUST: Write related IDs in Related with their defining files
@@ -486,11 +477,11 @@ MUST NOT invent evidence, reasons, or scope without the user's answer (section 5
 
 ### 7.3 Classify findings
 
-| Class       | Meaning                                                                                                                                            | Handling                                                                                             |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `rewrite`   | Fixable within 7.2                                                                                                                                 | Rewrite                                                                                              |
-| `ask`       | Fix needs information not in the DR (missing D-3, D-7, C-2, G-2, and others), or the DR conflicts with a reference and cannot settle it (E-5, C-4) | Ask the user. If the DR was miswritten, fix within 7.2. If the decision differs, move to `supersede` |
-| `supersede` | Fixing would change a 7.1 item (such as D-4 implementation detail inside a decision)                                                               | Do not rewrite. Report: add a new DR with `/deckrd dr --add` and supersede                           |
+| Class       | Meaning                                                                                                                                            | Handling                                                                                                  |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `rewrite`   | Fixable within 7.2                                                                                                                                 | Rewrite                                                                                                   |
+| `ask`       | Fix needs information not in the DR (missing D-3, D-7, C-2, G-2, and others), or the DR conflicts with a reference and cannot settle it (E-5, C-4) | Ask the user. If the DR has a writing error, fix within 7.2. If the decision differs, move to `supersede` |
+| `supersede` | Fixing would change a 7.1 item (such as D-4 implementation detail inside a decision)                                                               | Do not rewrite. Report: add a new DR with `/deckrd dr --add` and supersede                                |
 
 - When in doubt, choose `supersede`.
 - For an E-5 / C-4 `ask`, quote the passages of both the DR and the reference.
