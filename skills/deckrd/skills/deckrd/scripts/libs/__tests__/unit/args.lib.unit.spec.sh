@@ -310,6 +310,23 @@ _parg_parse_value() {
   parse_args "$@"
 }
 
+# _parg_set_two_positionals - declare args_flag force --force and args_positional project type, run parse_args, and print the results
+#
+# @arg $@ string args arguments passed to parse_args
+# @stdout line 1: force=<OPTIONS[force]> / line 2: project=<OPTIONS[project]> / line 3: type=<OPTIONS[type]>
+# @return exit status of parse_args
+_parg_set_two_positionals() {
+  local rc=0
+  args_init
+  args_flag force --force
+  args_positional project type
+  parse_args "$@" || rc=$?
+  echo "force=${OPTIONS[force]-<unset>}"
+  echo "project=${OPTIONS[project]-<unset>}"
+  echo "type=${OPTIONS[type]-<unset>}"
+  return "$rc"
+}
+
 # _parg_parse_file - declare args_positional file and run parse_args (no output)
 #
 # @arg $@ string args arguments passed to parse_args
@@ -814,10 +831,47 @@ Describe "args.lib.sh"
     End
 
     Describe "When: edge cases"
-      It "Then: [Edge] T-LIB-PARG-15: a lone \"-\" is an unknown option, not a positional"
+      It "Then: [Edge] T-LIB-PARG-15: a lone \"-\" is a positional (stdin by convention), not an option"
         When call _parg_parse_file -
+        The status should equal 0
+        The variable OPTIONS[file] should equal "-"
+      End
+
+      It "Then: [Edge] T-LIB-PARG-21: a lone \"-\" marks its positional key in OPTIONS_SET"
+        When call _parg_set_positional -
+        The status should equal 0
+        The line 1 of output should equal "project=true"
+        The line 2 of output should equal "type=<unset>"
+      End
+
+      It "Then: [Edge] T-LIB-PARG-22: a lone \"-\" is accepted as the value of a value option"
+        When call _parg_set_value --model -
+        The status should equal 0
+        The line 1 of output should equal "value=-"
+        The line 2 of output should equal "model=true"
+      End
+
+      It "Then: [Edge] T-LIB-PARG-23: a lone \"-\" is accepted but \"-x\" is still an unknown option"
+        When call _afix_parse_flag - -x
         The status should equal 1
-        The variable ARGS_ERROR should equal "Unknown option: -"
+        The variable ARGS_ERROR should equal "Unknown option: -x"
+        The variable OPTIONS[name] should equal "-"
+      End
+
+      It "Then: [Edge] T-LIB-PARG-24: a lone \"-\" takes the first positional slot and keeps the order of the others"
+        When call _parg_set_two_positionals --force - name
+        The status should equal 0
+        The line 1 of output should equal "force=true"
+        The line 2 of output should equal "project=-"
+        The line 3 of output should equal "type=name"
+      End
+
+      It "Then: [Edge] T-LIB-PARG-25: a flag after a lone \"-\" is still parsed as an option"
+        When call _parg_set_two_positionals - --force
+        The status should equal 0
+        The line 1 of output should equal "force=true"
+        The line 2 of output should equal "project=-"
+        The line 3 of output should equal "type="
       End
     End
 
@@ -929,6 +983,14 @@ Describe "args.lib.sh"
         The status should equal 1
         The variable ARGS_ERROR should equal "Unexpected argument: foo"
       End
+
+      It "Then: [Edge] T-LIB-APEX-03: a lone \"-\" with no positional left and no args_rest sets \"Unexpected argument: -\""
+        When call _apex_parse_undeclared -
+        The status should equal 1
+        The variable ARGS_ERROR should equal "Unexpected argument: -"
+        The output should equal ""
+        The stderr should equal ""
+      End
     End
   End
 
@@ -1008,6 +1070,13 @@ Describe "args.lib.sh"
     End
 
     Describe "When: edge cases"
+      It "Then: [Edge] T-LIB-AREST-09: a bare '-' is a positional argument, not an option"
+        When call _arst_parse_project p -
+        The status should equal 0
+        The output should equal $'project=p\ncount=1\n[-]'
+        The stderr should equal ""
+      End
+
       It "Then: [Edge] T-LIB-AREST-05: newlines, empty strings and duplicates are kept as is and in order"
         When call _arst_parse_raw_values
         The status should equal 0
