@@ -17,7 +17,7 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 SCRIPT="${DECKRD_LIB_DIR}/utils.lib.sh"
 . "$SCRIPT"
 
-Describe "validate-env.sh"
+Describe "utils.lib.sh (validate_env)"
   Describe "T-LIB-VLD: validate-env.sh loading"
     Describe "When: the script is loaded"
       It "Then: [Normal] T-LIB-VLD-01: the validate_env function exists"

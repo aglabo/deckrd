@@ -140,11 +140,9 @@ _utils_before_guard() {
   _utils_line="$(_first_line_matching '^\. .*utils\.lib\.sh')"
   _guard_line="$(_first_line_matching "$_GUARD_PATTERN")"
   if [[ $_utils_line != 0 && $_guard_line != 0 ]] && ((_utils_line < _guard_line)); then
-    printf 'found
-'
+    printf 'found\n'
   else
-    printf 'absent
-'
+    printf 'absent\n'
   fi
 }
 

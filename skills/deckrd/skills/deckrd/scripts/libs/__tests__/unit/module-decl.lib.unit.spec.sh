@@ -64,7 +64,7 @@ _mdl_round_trip() {
 
 # --- Tests ---
 
-Describe "module-decl.lib.sh"
+Describe "doc.lib.sh (module-decl)"
 
   # List module declarations under the docs root
   Describe "T-LIB-MDLS: module_decl_list"
