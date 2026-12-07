@@ -365,4 +365,220 @@ Describe 'T-MTR-JDG: judge-metrics.sh'
       The output should equal ""
     End
   End
+
+  # verdicts.crap of a measured function with a numeric crap follows the CRAP table; crap_basis is "crap"
+  Context 'When: measured function with a numeric crap'
+    It '[Normal] T-MTR-JDG-36: crap 10 (PASS class) -> verdicts.crap is "PASS" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-01","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":4,"coverage":"N/A","crap":10}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "PASS" and .functions[0].verdicts.crap_basis == "crap"'
+    End
+
+    It '[Normal] T-MTR-JDG-37: crap 20 (WARN class) -> verdicts.crap is "WARN" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-01","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":4,"coverage":"N/A","crap":20}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "WARN" and .functions[0].verdicts.crap_basis == "crap"'
+    End
+
+    It '[Normal] T-MTR-JDG-38: crap 40 (CRITICAL class) -> verdicts.crap is "CRITICAL" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-01","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":4,"coverage":"N/A","crap":40}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "CRITICAL" and .functions[0].verdicts.crap_basis == "crap"'
+    End
+
+    It '[Edge] T-MTR-JDG-39: crap 15 (upper limit of PASS) -> verdicts.crap is "PASS" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":4,"coverage":"N/A","crap":15}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "PASS" and .functions[0].verdicts.crap_basis == "crap"'
+    End
+
+    It '[Edge] T-MTR-JDG-40: crap 16 (lower limit of WARN) -> verdicts.crap is "WARN" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":4,"coverage":"N/A","crap":16}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "WARN" and .functions[0].verdicts.crap_basis == "crap"'
+    End
+
+    It '[Edge] T-MTR-JDG-41: crap 30 (upper limit of WARN) -> verdicts.crap is "WARN" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":4,"coverage":"N/A","crap":30}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "WARN" and .functions[0].verdicts.crap_basis == "crap"'
+    End
+
+    It '[Edge] T-MTR-JDG-42: crap 31 (lower limit of CRITICAL) -> verdicts.crap is "CRITICAL" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":4,"coverage":"N/A","crap":31}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "CRITICAL" and .functions[0].verdicts.crap_basis == "crap"'
+    End
+
+    It '[Edge] T-MTR-JDG-43: crap 15.5 (above 15) -> verdicts.crap is "WARN" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":4,"coverage":"N/A","crap":15.5}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "WARN" and .functions[0].verdicts.crap_basis == "crap"'
+    End
+
+    It '[Edge] T-MTR-JDG-44: crap 30.01 (above 30) -> verdicts.crap is "CRITICAL" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":4,"coverage":"N/A","crap":30.01}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "CRITICAL" and .functions[0].verdicts.crap_basis == "crap"'
+    End
+
+    It '[Edge] T-MTR-JDG-45: crap 30.5 (above 30) -> verdicts.crap is "CRITICAL" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":4,"coverage":"N/A","crap":30.5}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "CRITICAL" and .functions[0].verdicts.crap_basis == "crap"'
+    End
+  End
+
+  # a deleted function keeps verdicts.crap and verdicts.crap_basis null even when it carries a numeric crap
+  Context 'When: deleted function with a numeric crap'
+    It '[Edge] T-MTR-JDG-46: deleted with crap 40 -> verdicts.crap and verdicts.crap_basis are null'
+      _fixture_metrics '{"task_id":"N-014-02","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"deleted","cc":4,"coverage":"N/A","crap":40}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == null and .functions[0].verdicts.crap_basis == null'
+    End
+  End
+
+  # a deleted function keeps verdicts.crap and verdicts.crap_basis null even when it carries a numeric cc and crap "N/A" (the fallback is for measured functions only)
+  Context 'When: deleted function with a numeric cc and crap "N/A"'
+    It '[Edge] T-MTR-JDG-58: deleted with cc 14, crap "N/A" -> verdicts.crap and verdicts.crap_basis are null (no fallback)'
+      _fixture_metrics '{"task_id":"N-014-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"deleted","cc":14,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == null and .functions[0].verdicts.crap_basis == null'
+    End
+  End
+
+  # a measured function with a numeric cc and crap "N/A" is judged by the CC-only fallback table (cc <= 5 PASS, cc > 10 CRITICAL, WARN between)
+  Context 'When: measured function with a numeric cc and crap "N/A"'
+    It '[Normal] T-MTR-JDG-47: cc 3, crap "N/A" -> verdicts.crap is "PASS" and crap_basis is "cc-fallback"'
+      _fixture_metrics '{"task_id":"N-014-03","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":3,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts == {"cc":"PASS","crap":"PASS","crap_basis":"cc-fallback"}'
+    End
+
+    It '[Normal] T-MTR-JDG-48: cc 8, crap "N/A" -> verdicts.crap is "WARN" and crap_basis is "cc-fallback"'
+      _fixture_metrics '{"task_id":"N-014-03","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":8,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts == {"cc":"PASS","crap":"WARN","crap_basis":"cc-fallback"}'
+    End
+
+    It '[Normal] T-MTR-JDG-49: cc 14, crap "N/A" -> verdicts.crap is "CRITICAL" by cc-fallback while verdicts.cc is "WARN"'
+      _fixture_metrics '{"task_id":"N-014-03","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":14,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts == {"cc":"WARN","crap":"CRITICAL","crap_basis":"cc-fallback"}'
+    End
+
+    It '[Edge] T-MTR-JDG-51: cc 5 (upper limit of PASS), crap "N/A" -> verdicts.crap is "PASS" and crap_basis is "cc-fallback"'
+      _fixture_metrics '{"task_id":"N-014-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":5,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "PASS" and .functions[0].verdicts.crap_basis == "cc-fallback"'
+    End
+
+    It '[Edge] T-MTR-JDG-52: cc 6 (5+1), crap "N/A" -> verdicts.crap is "WARN" and crap_basis is "cc-fallback"'
+      _fixture_metrics '{"task_id":"N-014-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":6,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "WARN" and .functions[0].verdicts.crap_basis == "cc-fallback"'
+    End
+
+    It '[Edge] T-MTR-JDG-53: cc 10 (upper limit of WARN), crap "N/A" -> verdicts.crap is "WARN" and crap_basis is "cc-fallback"'
+      _fixture_metrics '{"task_id":"N-014-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":10,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "WARN" and .functions[0].verdicts.crap_basis == "cc-fallback"'
+    End
+
+    It '[Edge] T-MTR-JDG-54: cc 11 (10+1), crap "N/A" -> verdicts.crap is "CRITICAL" and crap_basis is "cc-fallback"'
+      _fixture_metrics '{"task_id":"N-014-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":11,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "CRITICAL" and .functions[0].verdicts.crap_basis == "cc-fallback"'
+    End
+
+    It '[Edge] T-MTR-JDG-55: cc 5.5 (above 5), crap "N/A" -> verdicts.crap is "WARN" and crap_basis is "cc-fallback"'
+      _fixture_metrics '{"task_id":"N-014-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":5.5,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "WARN" and .functions[0].verdicts.crap_basis == "cc-fallback"'
+    End
+
+    It '[Edge] T-MTR-JDG-56: cc 10.01 (just above 10), crap "N/A" -> verdicts.crap is "CRITICAL" and crap_basis is "cc-fallback"'
+      _fixture_metrics '{"task_id":"N-014-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":10.01,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "CRITICAL" and .functions[0].verdicts.crap_basis == "cc-fallback"'
+    End
+
+    It '[Edge] T-MTR-JDG-57: cc 10.5 (above 10), crap "N/A" -> verdicts.crap is "CRITICAL" and crap_basis is "cc-fallback"'
+      _fixture_metrics '{"task_id":"N-014-04","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":10.5,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts.crap == "CRITICAL" and .functions[0].verdicts.crap_basis == "cc-fallback"'
+    End
+  End
+
+  # a numeric crap keeps the CRAP table even when cc is high: the fallback is not used
+  Context 'When: measured function with a numeric cc and a numeric crap'
+    It '[Normal] T-MTR-JDG-50: cc 14, crap 10 -> verdicts.crap is "PASS" and crap_basis is "crap" (no fallback)'
+      _fixture_metrics '{"task_id":"N-014-03","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":14,"coverage":"N/A","crap":10}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts == {"cc":"WARN","crap":"PASS","crap_basis":"crap"}'
+    End
+  End
+
+  # a measured function with cc "N/A" and crap "N/A" is UNMEASURED in every verdict and has no crap_basis key (N/A is never treated as 0)
+  Context 'When: measured function with cc "N/A" and crap "N/A"'
+    It '[Normal] T-MTR-JDG-59: cc "N/A", crap "N/A" -> verdicts.cc, verdicts.crap and verdict are "UNMEASURED" and verdicts has no crap_basis key'
+      _fixture_metrics '{"task_id":"N-014-05","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":"N/A","coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts == {"cc":"UNMEASURED","crap":"UNMEASURED"} and .functions[0].verdict == "UNMEASURED"'
+    End
+  End
+
+  # only cc "N/A" with a numeric crap keeps the CRAP table and crap_basis "crap" (the UNMEASURED crap needs both N/A)
+  Context 'When: measured function with cc "N/A" and a numeric crap'
+    It '[Edge] T-MTR-JDG-60: cc "N/A", crap 10 -> verdicts.cc is "UNMEASURED", verdicts.crap is "PASS" and crap_basis is "crap"'
+      _fixture_metrics '{"task_id":"N-014-05","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":"N/A","coverage":"N/A","crap":10}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts == {"cc":"UNMEASURED","crap":"PASS","crap_basis":"crap"}'
+    End
+  End
+
+  # only crap "N/A" with a numeric cc keeps the CC-only fallback and crap_basis "cc-fallback" (the key is removed only for both N/A)
+  Context 'When: measured function with cc 8 and crap "N/A" keeps crap_basis'
+    It '[Edge] T-MTR-JDG-61: cc 8, crap "N/A" -> verdicts.crap is "WARN" and has the crap_basis key "cc-fallback"'
+      _fixture_metrics '{"task_id":"N-014-05","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"measured","cc":8,"coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts | has("crap_basis") and .crap == "WARN" and .crap_basis == "cc-fallback"'
+    End
+  End
+
+  # a deleted function keeps all verdicts and verdict null even when cc and crap are both "N/A" (UNMEASURED is for measured functions only)
+  Context 'When: deleted function with cc "N/A" and crap "N/A"'
+    It '[Edge] T-MTR-JDG-62: deleted with cc "N/A", crap "N/A" -> verdicts.cc, verdicts.crap, verdicts.crap_basis and verdict are null'
+      _fixture_metrics '{"task_id":"N-014-05","functions":[{"file":"scripts/a.sh","name":"parse_args","status":"deleted","cc":"N/A","coverage":"N/A","crap":"N/A"}]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.functions[0].verdicts == {"cc":null,"crap":null,"crap_basis":null} and .functions[0].verdict == null'
+    End
+  End
 End
