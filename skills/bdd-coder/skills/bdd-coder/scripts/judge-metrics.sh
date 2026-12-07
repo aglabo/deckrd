@@ -29,26 +29,20 @@ set -euo pipefail
 # @exitcode 2 The input file cannot be read, the input is not valid JSON, functions is not an array, a function entry has no valid status, or a measured function has an invalid or missing cc (nothing on stdout)
 #
 judge_metrics() {
-  local input
+  local input err
   # cat reads stdin when no file argument is given
   if ! input="$(cat -- "$@" 2>/dev/null)"; then
     printf 'judge-metrics: cannot read input: %s\n' "${1:-stdin}" >&2
     return 2
   fi
-  if ! jq -e . >/dev/null 2>&1 <<<"$input"; then
-    printf 'judge-metrics: invalid JSON input\n' >&2
-    return 2
-  fi
-  if ! jq -e 'type == "object" and (.functions | type == "array")' >/dev/null 2>&1 <<<"$input"; then
-    printf 'judge-metrics: functions must be an array\n' >&2
-    return 2
-  fi
-  if ! jq -e '.functions | all(.[]; type == "object" and (.status == "measured" or .status == "deleted"))' >/dev/null 2>&1 <<<"$input"; then
-    printf 'judge-metrics: each function must have status measured or deleted\n' >&2
-    return 2
-  fi
-  if ! jq -e '.functions | all(.[]; .status != "measured" or .cc == "N/A" or ((.cc | type) == "number" and .cc > 0))' >/dev/null 2>&1 <<<"$input"; then
-    printf 'judge-metrics: cc must be a number greater than 0 or "N/A" for a measured function\n' >&2
+  err="$(jq -nr '[inputs] as $docs | ($docs | last) as $in
+    | if $docs == [] then "invalid JSON input"
+    elif ($in | type) != "object" or ($in.functions | type) != "array" then "functions must be an array"
+    elif ($in.functions | all(.[]; type == "object" and (.status == "measured" or .status == "deleted")) | not) then "each function must have status measured or deleted"
+    elif ($in.functions | any(.[]; .status == "measured" and .cc != "N/A" and ((.cc | type) != "number" or .cc <= 0))) then "cc must be a number greater than 0 or \"N/A\" for a measured function"
+    else empty end' 2>/dev/null <<<"$input")" || err='invalid JSON input'
+  if [[ -n $err ]]; then
+    printf 'judge-metrics: %s\n' "$err" >&2
     return 2
   fi
 
@@ -61,20 +55,18 @@ judge_metrics() {
       file,
       name,
       status,
-      verdicts: ({
+      verdicts: ((if .status == "measured" and (.crap | type) == "number" then "crap"
+        elif .status == "measured" and .crap == "N/A" and (.cc | type) == "number" then "cc-fallback"
+        else null end) as $basis | {
         cc: (if .status == "measured" and .cc == "N/A" then "UNMEASURED"
         elif .status == "measured" and (.cc | type) == "number" then
           (if .cc > 15 then "CRITICAL" elif .cc > 10 then "WARN" else "PASS" end)
         else null end),
         crap: (if $unmeasured then "UNMEASURED"
-        elif .status == "measured" and (.crap | type) == "number" then
-          (.crap | crap_table)
-        elif .status == "measured" and .crap == "N/A" and (.cc | type) == "number" then
-          (.cc | cc_fallback_table)
+        elif $basis == "crap" then (.crap | crap_table)
+        elif $basis == "cc-fallback" then (.cc | cc_fallback_table)
         else null end),
-        crap_basis: (if .status == "measured" and (.crap | type) == "number" then "crap"
-        elif .status == "measured" and .crap == "N/A" and (.cc | type) == "number" then "cc-fallback"
-        else null end)
+        crap_basis: $basis
       } | if $unmeasured then del(.crap_basis) else . end),
       verdict: (if $unmeasured then "UNMEASURED" else null end)
     }],
