@@ -9,6 +9,56 @@
 
 set -euo pipefail
 
+# jq helper: rule(bad; msg)
+readonly _JQ_VALIDATE_DEFS='def rule(bad; msg): if bad then msg else empty end;
+'
+
+# jq prologue: read the documents once
+# shellcheck disable=SC2016 # $docs and $in are jq variables, not shell
+readonly _JQ_VALIDATE_INPUT='[inputs] as $docs | ($docs | last) as $in | '
+
+# jq checker: rules in order, first hit wins (see _validate)
+# shellcheck disable=SC2016 # $docs and $in are jq variables, not shell
+readonly _JQ_VALIDATE_RULES='
+  rule(
+    $docs == [];
+    "invalid JSON input"
+  ),
+  rule(
+    ($in | type) != "object" or ($in.functions | type) != "array";
+    "functions must be an array"
+  ),
+  rule(
+    $in.functions | any(.[]; type != "object" or (.status != "measured" and .status != "deleted"));
+    "each function must have status measured or deleted"
+  ),
+  rule(
+    $in.functions | any(.[]; .status == "measured" and .cc != "N/A" and ((.cc | type) != "number" or .cc <= 0));
+    "cc must be a number greater than 0 or \"N/A\" for a measured function"
+  ),
+  empty
+'
+
+#
+# @description Validate the metrics JSON text and print the first error message
+#   The jq program is _JQ_VALIDATE_DEFS + _JQ_VALIDATE_INPUT + first(_JQ_VALIDATE_RULES).
+#   DEFS holds def rule(bad; msg), which yields msg when bad is true.
+#   The arguments of rule are closures: bad is evaluated when rule runs, and msg only when bad is true.
+#   INPUT binds $docs (all documents) and $in (the last one, the only one validated).
+#   RULES is a table of rule(<predicate>; "<message>") rows in rule order, ending with empty.
+#   A predicate is true when the input is invalid.
+#   The rows run in order inside first(...), so the first hit wins and the later rows never run.
+#   A later predicate may therefore assume the earlier rules passed.
+#   To add a rule, add one more rule(...) row, ending with a comma, in rule order before the final empty;
+#   change nothing else.
+# @arg $1 string The metrics JSON text
+# @stdout The first message, or nothing when the input is valid
+# @exitcode 0 Always (a jq failure such as a parse error prints "invalid JSON input")
+#
+_validate() {
+  jq -nr "${_JQ_VALIDATE_DEFS}${_JQ_VALIDATE_INPUT}first(${_JQ_VALIDATE_RULES})" 2>/dev/null <<<"$1" || printf 'invalid JSON input\n'
+}
+
 #
 # @description Print the judgment JSON for a metrics JSON file or stdin
 # @arg $1 string The path of the metrics JSON file (optional: stdin when omitted)
@@ -35,12 +85,7 @@ judge_metrics() {
     printf 'judge-metrics: cannot read input: %s\n' "${1:-stdin}" >&2
     return 2
   fi
-  err="$(jq -nr '[inputs] as $docs | ($docs | last) as $in
-    | if $docs == [] then "invalid JSON input"
-    elif ($in | type) != "object" or ($in.functions | type) != "array" then "functions must be an array"
-    elif ($in.functions | all(.[]; type == "object" and (.status == "measured" or .status == "deleted")) | not) then "each function must have status measured or deleted"
-    elif ($in.functions | any(.[]; .status == "measured" and .cc != "N/A" and ((.cc | type) != "number" or .cc <= 0))) then "cc must be a number greater than 0 or \"N/A\" for a measured function"
-    else empty end' 2>/dev/null <<<"$input")" || err='invalid JSON input'
+  err="$(_validate "$input")"
   if [[ -n $err ]]; then
     printf 'judge-metrics: %s\n' "$err" >&2
     return 2
