@@ -581,4 +581,129 @@ Describe 'T-MTR-JDG: judge-metrics.sh'
       The output should satisfy _json_ok '.functions[0].verdicts == {"cc":null,"crap":null,"crap_basis":null} and .functions[0].verdict == null'
     End
   End
+
+  # input holding more than one JSON document is an error owned by the script (only one document is allowed)
+  Context 'When: the input holds more than one JSON document'
+    It '[Normal] T-MTR-JDG-63: two documents -> exits 2, prints the single-document error on stderr, nothing on stdout'
+      _fixture_metrics '{"task_id":"T-01-02-01","functions":[]}
+{"task_id":"T-01-02-02","functions":[]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should equal "judge-metrics: input must be a single JSON document"
+      The output should equal ""
+    End
+
+    It '[Error] T-MTR-JDG-64: two documents, first invalid and last valid -> exits 2, prints the single-document error on stderr, nothing on stdout'
+      _fixture_metrics '{"functions":5}
+{"functions":[]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should equal "judge-metrics: input must be a single JSON document"
+      The output should equal ""
+    End
+
+    It '[Error] T-MTR-JDG-65: two documents, first valid and last invalid -> exits 2, prints the single-document error on stderr, nothing on stdout'
+      _fixture_metrics '{"functions":[]}
+{"functions":5}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should equal "judge-metrics: input must be a single JSON document"
+      The output should equal ""
+    End
+
+    It '[Edge] T-MTR-JDG-66: three documents -> exits 2, prints the single-document error on stderr, nothing on stdout'
+      _fixture_metrics '{"task_id":"T-01-02-01","functions":[]}
+{"task_id":"T-01-02-02","functions":[]}
+{"task_id":"T-01-02-03","functions":[]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should equal "judge-metrics: input must be a single JSON document"
+      The output should equal ""
+    End
+
+    It '[Error] T-MTR-JDG-67: two documents on stdin -> exits 2, prints the single-document error on stderr, nothing on stdout'
+      _STDIN_JSON='{"task_id":"T-01-02-01","functions":[]}
+{"task_id":"T-01-02-02","functions":[]}'
+      Data _stdin_metrics
+      When run command bash "$_SCRIPT"
+      The status should equal 2
+      The error should equal "judge-metrics: input must be a single JSON document"
+      The output should equal ""
+    End
+  End
+
+  # a single document is accepted whatever whitespace surrounds it or spreads it over lines (documents are counted, not lines)
+  Context 'When: the input is a single JSON document with surrounding whitespace'
+    It '[Edge] T-MTR-JDG-68: compact document padded with blank lines and spaces -> exits 0, prints the judgment JSON, nothing on stderr'
+      _fixture_metrics '
+
+
+  {"task_id":"T-01-02-01","functions":[{"file":"a.sh","name":"f","status":"measured","cc":4,"coverage":"N/A","crap":"N/A"}]}
+
+
+'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.task_id == "T-01-02-01"'
+      The output should satisfy _json_ok '(.functions | length) == 1'
+      The error should equal ""
+    End
+
+    It '[Normal] T-MTR-JDG-69: pretty-printed document spread over indented lines -> exits 0, prints the judgment JSON, nothing on stderr'
+      _fixture_metrics '{
+  "task_id": "T-01-02-01",
+  "functions": [
+    {
+      "file": "a.sh",
+      "name": "f",
+      "status": "measured",
+      "cc": 4,
+      "coverage": "N/A",
+      "crap": "N/A"
+    }
+  ]
+}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 0
+      The output should satisfy _json_ok '.task_id == "T-01-02-01"'
+      The output should satisfy _json_ok '(.functions | length) == 1'
+      The error should equal ""
+    End
+  End
+
+  # the first rows of the validation table: no document, then several documents; a parse error falls back to the first message
+  Context 'When: the input is empty or malformed, or several documents are also malformed'
+    It '[Edge] T-MTR-JDG-70: empty file -> exits 2, prints the invalid JSON input error on stderr, nothing on stdout'
+      # a truly empty (0-byte) file: _fixture_metrics '' would write one newline
+      : >"${_D}/metrics.json"
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should equal "judge-metrics: invalid JSON input"
+      The output should equal ""
+    End
+
+    It '[Error] T-MTR-JDG-71: two documents that are also the wrong shape -> exits 2, prints the single-document error on stderr, nothing on stdout'
+      _fixture_metrics '{"functions":5} {"functions":{}}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should equal "judge-metrics: input must be a single JSON document"
+      The output should equal ""
+    End
+
+    It '[Error] T-MTR-JDG-72: valid document followed by garbage -> exits 2, prints the invalid JSON input error on stderr, nothing on stdout'
+      _fixture_metrics '{"functions":[]} not json'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should equal "judge-metrics: invalid JSON input"
+      The output should equal ""
+    End
+
+    It '[Error] T-MTR-JDG-73: garbage followed by a valid document -> exits 2, prints the invalid JSON input error on stderr, nothing on stdout'
+      _fixture_metrics 'not json {"functions":[]}'
+      When run command bash "$_SCRIPT" "${_D}/metrics.json"
+      The status should equal 2
+      The error should equal "judge-metrics: invalid JSON input"
+      The output should equal ""
+    End
+  End
 End

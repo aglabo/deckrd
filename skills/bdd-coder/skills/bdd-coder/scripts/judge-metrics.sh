@@ -25,6 +25,10 @@ readonly _JQ_VALIDATE_RULES='
     "invalid JSON input"
   ),
   rule(
+    ($docs | length) > 1;
+    "input must be a single JSON document"
+  ),
+  rule(
     ($in | type) != "object" or ($in.functions | type) != "array";
     "functions must be an array"
   ),
@@ -44,7 +48,8 @@ readonly _JQ_VALIDATE_RULES='
 #   The jq program is _JQ_VALIDATE_DEFS + _JQ_VALIDATE_INPUT + first(_JQ_VALIDATE_RULES).
 #   DEFS holds def rule(bad; msg), which yields msg when bad is true.
 #   The arguments of rule are closures: bad is evaluated when rule runs, and msg only when bad is true.
-#   INPUT binds $docs (all documents) and $in (the last one, the only one validated).
+#   INPUT binds $docs (all documents) and $in (the last one, validated only when it is the single document).
+#   More than one JSON document is an error ("input must be a single JSON document").
 #   RULES is a table of rule(<predicate>; "<message>") rows in rule order, ending with empty.
 #   A predicate is true when the input is invalid.
 #   The rows run in order inside first(...), so the first hit wins and the later rows never run.
@@ -74,9 +79,9 @@ _validate() {
 #   verdicts.crap and verdicts.crap_basis are null for a deleted function and for a measured function with neither a numeric crap nor the fallback case (cc and crap both "N/A" excepted, below).
 #   A measured function with cc "N/A" and crap "N/A" has verdicts.crap "UNMEASURED", no verdicts.crap_basis key, and verdict "UNMEASURED".
 #   verdict is otherwise still null, and the summary counts are 0 (deleted excepted)
-# @stderr "judge-metrics: ..." when the input cannot be read, is not valid JSON, has no functions array, a function is not an object with status measured or deleted, or a measured function has a cc that is not a number greater than 0 or "N/A"
+# @stderr "judge-metrics: ..." when the input cannot be read, is not valid JSON, holds more than one JSON document, has no functions array, a function is not an object with status measured or deleted, or a measured function has a cc that is not a number greater than 0 or "N/A"
 # @exitcode 0 A judgment was printed, whatever the verdicts are
-# @exitcode 2 The input file cannot be read, the input is not valid JSON, functions is not an array, a function entry has no valid status, or a measured function has an invalid or missing cc (nothing on stdout)
+# @exitcode 2 The input file cannot be read, the input is not valid JSON, the input holds more than one JSON document, functions is not an array, a function entry has no valid status, or a measured function has an invalid or missing cc (nothing on stdout)
 #
 judge_metrics() {
   local input err
