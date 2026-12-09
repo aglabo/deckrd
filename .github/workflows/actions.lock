@@ -5,6 +5,9 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/ci-docs-qa.yml': []
     '.github/workflows/ci-scan-secrets.yml': []
+    '.github/workflows/ci-test-shellspec.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'aglabo/ci-platform@v0.9.3'
     '.github/workflows/ci-workflows-qa.yml': []
     '.github/workflows/pullfrog.yml':
         - 'actions/checkout@v7.0.1'
@@ -15,6 +18,11 @@ dependencies:
         commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
+    'aglabo/ci-platform@v0.9.3':
+        ref: 'v0.9.3'
+        commit: 'sha1-59f02ee4999b01b1c4401f4bd44cbec917c7d6ab'
+        owner_id: 211574028
+        repo_id: 1154660752
     'pullfrog/pullfrog@v0.1.166':
         ref: 'v0.1.166'
         commit: 'sha1-f06b548b3709782e60cb21d47a70bf083c82d783'
