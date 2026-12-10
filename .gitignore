@@ -1,5 +1,5 @@
 # src: .gitignore
-# @(#) : main ignore settings: template
+# @(#) : git ignore basic settings: deckrd
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -8,6 +8,7 @@
 
 ## ------------------------------------------------------------
 ##   default: ignore all files
+# ignore all
 *
 
 ## ---------------------------------------------------------------
@@ -19,6 +20,10 @@
 !**/LICENSE*
 !**/CONTRIBUTING*
 
+# Allow version up documents
+!**/CHANGELOG*
+!**/Release-Note*
+
 # Allow .github directories
 !.github/
 !.github/**
@@ -26,22 +31,22 @@
 # Allow editorconfig
 !**/.editorconfig
 
-# Allow settings
-!**/settings.json
-
-
 ## Root configs
+# allow on ext
+!*.json
+!*.jsonc
+!*.yaml
+!*.yml
+!*rc
+
+# allow pnpm packages
 !**/package.json
 !**/pnpm-lock.yaml
-!**/renovate.json
-!**/lefthook.yml
-!**/dprint.jsonc
-!**/.shellspec
-!**/.mcp.json
-!**/CHANGELOG.*
-!**/Release-Note.*
 
-## Project directories
+# allow shell settings
+!**/.shellspec
+
+## Project general directories, configs, scripts
 # config files
 !configs/
 !configs/**
@@ -53,15 +58,18 @@
 !configs/**/*.js
 !configs/**/*.mjs
 
-# runners & scripts
+## Scripts
+# runners (for pnpm scripts)
 !/runners
 !/runners/**
 !/runners/**/*.sh
+!/runners/**/*.ts
+
+# scripts (develop environment, ...)
 !/scripts
 !/scripts/**
 !/scripts/**/*.sh
 !/scripts/**/*.ts
-
 
 # Documents
 !/docs/
@@ -71,25 +79,16 @@
 
 
 ## AI Agents
-# General
+# AI Agents general
 !**/AGENT.md
-
-# claude code
 !**/CLAUDE*.md
 
-# allowlist details: .claude/.gitignore
+# allowlist details: .claude/
 !.claude/
-!.claude/agents/
-!.claude/agents/**
-!.claude/rules/
-!.claude/rules/**
-!.claude/commands/
-!.claude/commands/**
+!.claude/**/
+!.claude/**/*.md
+!.claude/**/*.sh
 
-# deckrd local
-# allowlist details: .local/deckrd/.gitignore
-!.local/
-!.local/deckrd/
 
 ##  Editor
 #   VSCode
@@ -99,34 +98,48 @@
 !.vscode/launch.json
 !.vscode/extensions.json
 !.vscode/*.code-snippets
+
+# cspell settings, dictionaries
 !.vscode/cspell*
-!.vscode/cspell*/**
+!.vscode/cspell*/**/*.dic
+
+# Allow settings
+!**/settings.json
+**/*.local.*
 
 ## ---------------------------------------------------------------
 ##  Project specific
 
-# plugins
+## deckrd specific
+# deckrd local
+# allowlist details: .local/deckrd/.gitignore
+!.local/
+!.local/deckrd/
+
+## claude plugins
+
 !.claude-plugin/
 !.claude-plugin/*.json
 
-# Allow Templates (for project-starter-template repo)
+# Allow Skills
 !skills/
 !skills/**
-
-# source (tests live in src/**/__tests__/{unit,functional,integration,e2e})
 
 # Sites
 !aglabo.github.io/
 !aglabo.github.io/.git*
 
-## ---------------------------------------------------------------
-##  Re-exclude: secrets and generated files
-##  Must stay last: these rules undo the broad allow rules above
 
+## ---------------------------------------------------------------
+##   Allow ignore
 
 # allow all gitignore
 !**/.gitignore
 !**/*ignore
+
+## ---------------------------------------------------------------
+##  Re-exclude: secrets and generated files
+##  Must stay last: these rules undo the broad allow rules above
 
 #   OS specific files
 .DS_Store
@@ -184,6 +197,3 @@ thumbs.db
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
-
-
-
