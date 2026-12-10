@@ -29,6 +29,19 @@ pre-commit:
         - ".github/actions/**/action.{yml,yaml}"
       run: gh actions-lock --verify-local --no-interactive
 
+    # lint changed documents only
+    lint-text:
+      glob: "*.{md,mdx,txt}"
+      run: pnpm run lint:text {staged_files}
+
+    lint-markdown:
+      glob: "*.{md,mdx}"
+      run: pnpm run lint:markdown {staged_files}
+
+    lint-spells:
+      glob: "*.{md,mdx,txt}"
+      run: pnpm run lint:spells {staged_files}
+
 pre-push:
   parallel: true
   commands:
