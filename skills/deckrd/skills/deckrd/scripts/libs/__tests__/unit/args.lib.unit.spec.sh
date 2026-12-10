@@ -1071,7 +1071,7 @@ Describe "args.lib.sh"
 
     Describe "When: edge cases"
       It "Then: [Edge] T-LIB-AREST-09: a bare '-' is a positional argument, not an option"
-        When call _arst_parse_project p -
+        When call _arest_parse_project p -
         The status should equal 0
         The output should equal $'project=p\ncount=1\n[-]'
         The stderr should equal ""
