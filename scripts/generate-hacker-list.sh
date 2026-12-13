@@ -11,6 +11,10 @@
 
 set -euo pipefail
 
+_AGLA_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/libs"
+# shellcheck source=libs/args.lib.sh disable=SC1091
+. "${_AGLA_LIB_DIR}/args.lib.sh"
+
 DEFAULT_INPUT="skills/_data/hackers.meta.yaml"
 
 usage() {
@@ -34,51 +38,116 @@ EXAMPLES:
 EOF
 }
 
-use_stdin=false
-output_file=""
+##
+# @description Rewrite getopts-style forms into the ones parse_args accepts
+# Splits -oFILE and clustered flags (-io FILE), and ends the options at "--".
+# @arg $@ string Command-line arguments
+# @set _ARGV Options and arguments before "--"
+# @set _OPERANDS Arguments after "--"
+_expand_args() {
+  _ARGV=()
+  _OPERANDS=()
+  local arg
+  while (($# > 0)); do
+    arg="$1"
+    shift
+    case "$arg" in
+      --)
+        _OPERANDS=("$@")
+        return 0
+        ;;
+      -[ih]?*) # split off the first flag and examine the rest again
+        _ARGV+=("${arg:0:2}")
+        set -- "-${arg:2}" "$@"
+        ;;
+      -o?*) _ARGV+=(-o "${arg:2}") ;;
+      -o)
+        _ARGV+=(-o)
+        # the value is taken as it is, even when it looks like an option
+        if (($# > 0)); then
+          _ARGV+=("$1")
+          shift
+        fi
+        ;;
+      *) _ARGV+=("$arg") ;;
+    esac
+  done
+}
 
-while getopts "io:h" opt; do
-  case "$opt" in
-    i) use_stdin=true ;;
-    o) output_file="$OPTARG" ;;
-    h)
-      usage
-      exit 0
-      ;;
-    *)
-      usage >&2
-      exit 1
-      ;;
-  esac
-done
-shift $((OPTIND - 1))
+##
+# @description Parse command-line arguments
+# @arg $@ string Command-line arguments
+# @set use_stdin true when -i is given
+# @set output_file Output file path (empty means stdout)
+# @set input_file Input file path (empty if not given)
+# @set OPTIONS[SHOW_HELP] true when -h or --help is given
+# @stderr Error message and usage on an invalid argument
+# @return 0 On success
+# @return 1 On an invalid argument
+_parse_args() {
+  args_init
+  args_flag USE_STDIN -i
+  args_value OUTPUT "" -o
+  args_positional INPUT_FILE
+  args_rest # extra arguments are ignored
 
-if ! command -v yq > /dev/null 2>&1; then
-  echo "Error: yq is required" >&2
-  exit 1
-fi
+  _expand_args "$@"
+  if ! parse_args "${_ARGV[@]}"; then
+    echo "Error: ${ARGS_ERROR}" >&2
+    usage >&2
+    return 1
+  fi
 
-if "$use_stdin"; then
-  input_source="/dev/stdin"
-elif [[ $# -gt 0 ]]; then
-  input_source="$1"
-else
-  input_source="$DEFAULT_INPUT"
-fi
+  use_stdin="${OPTIONS[USE_STDIN]}"
+  output_file="${OPTIONS[OUTPUT]}"
+  input_file="${OPTIONS[INPUT_FILE]:-${_OPERANDS[0]:-}}"
+}
 
-result=$(yq -r '.[] | .short' "$input_source" | awk 'NF' | sort -u)
+##
+# @description Main entry point
+# @arg $@ string Command-line arguments
+# @return 0 On success
+# @return 1 On an invalid argument or when yq is missing
+main() {
+  _parse_args "$@" || return 1
 
-generated_at=$(date '+%Y-%m-%d %H:%M:%S %Z')
+  if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
+    usage
+    return 0
+  fi
 
-header="# @(#) Hacker Name List -- generated: ${generated_at} from ${input_source}"
+  if ! command -v yq > /dev/null 2>&1; then
+    echo "Error: yq is required" >&2
+    return 1
+  fi
 
-if [[ -n $output_file ]]; then
-  {
+  local input_source
+  if "$use_stdin"; then
+    input_source="/dev/stdin"
+  else
+    input_source="${input_file:-$DEFAULT_INPUT}"
+  fi
+
+  local result generated_at header
+  result=$(yq -r '.[] | .short' "$input_source" | awk 'NF' | sort -u)
+  generated_at=$(date '+%Y-%m-%d %H:%M:%S %Z')
+  header="# @(#) Hacker Name List -- generated: ${generated_at} from ${input_source}"
+
+  if [[ -n $output_file ]]; then
+    {
+      printf '%s\n' "$header"
+      printf '%s\n' "$result"
+    } > "$output_file"
+    echo "Generated: $output_file" >&2
+  else
     printf '%s\n' "$header"
     printf '%s\n' "$result"
-  } > "$output_file"
-  echo "Generated: $output_file" >&2
-else
-  printf '%s\n' "$header"
-  printf '%s\n' "$result"
+  fi
+}
+
+# Skip execution when this script is sourced
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
+  return 0
 fi
+
+main "$@"

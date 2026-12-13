@@ -22,6 +22,10 @@ set -euo pipefail
 
 PROJECT_ROOT="$(git rev-parse --show-toplevel 2> /dev/null || { cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd; })"
 
+_AGLA_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/libs"
+# shellcheck source=libs/args.lib.sh disable=SC1091
+. "${_AGLA_LIB_DIR}/args.lib.sh"
+
 _SEMVER_RE='[0-9]+\.[0-9]+\.[0-9]+'
 _DRY_RUN=false
 
@@ -43,12 +47,13 @@ _skipped() { printf '  \033[33m–\033[0m %-14s %s\n' "$1" "$2"; }
 # _apply <label> <file> <old> <apply-func>
 _apply() {
   local label="$1" file="$2" old="$3" func="$4"
-  if [[ $old == "$_NEW_VERSION" ]]; then
+  # an empty old version means there is nothing the apply function could rewrite
+  if [[ -z $old || $old == "$_NEW_VERSION" ]]; then
     _skipped "$label" "$file"
     return 0
   fi
   [[ $_DRY_RUN == true ]] || "$func" "$file" "$_NEW_VERSION"
-  _updated "${old:-none} → $_NEW_VERSION" "$file"
+  _updated "$old → $_NEW_VERSION" "$file"
 }
 
 # JSON files: replace only the first "version" (not dependency entries)
@@ -68,36 +73,30 @@ _first_semver() { grep -oE "$_SEMVER_RE" | head -n1 || true; }
 # ── args ─────────────────────────────────────────────────────────────────────
 
 _parse_args() {
-  _NEW_VERSION=""
-  local arg
-  for arg in "$@"; do
-    case "$arg" in
-      --dry-run) _DRY_RUN=true ;;
-      -h | --help)
-        _usage
-        return 1
-        ;;
-      -*)
-        printf 'Error: unknown option "%s"\n' "$arg" >&2
-        _usage
-        return 1
-        ;;
-      *)
-        if [[ -n $_NEW_VERSION ]]; then
-          _usage
-          return 1
-        fi
-        _NEW_VERSION="$arg"
-        ;;
-    esac
-  done
+  args_init
+  args_flag DRY_RUN --dry-run
+  args_positional NEW_VERSION
+
+  if ! parse_args "$@"; then
+    printf 'Error: %s\n' "$ARGS_ERROR" >&2
+    _usage
+    return 1
+  fi
+
+  if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
+    _usage
+    return 1
+  fi
+
+  _DRY_RUN="${OPTIONS[DRY_RUN]}"
+  _NEW_VERSION="${OPTIONS[NEW_VERSION]}"
 
   if [[ -z $_NEW_VERSION ]]; then
     _usage
     return 1
   fi
 
-  if ! printf '%s' "$_NEW_VERSION" | grep -qE "^${_SEMVER_RE}$"; then
+  if [[ ! $_NEW_VERSION =~ ^${_SEMVER_RE}$ ]]; then
     printf 'Error: "%s" is not a valid semver (expected X.Y.Z, no "v" prefix)\n' "$_NEW_VERSION" >&2
     return 1
   fi
@@ -117,19 +116,24 @@ main() {
   printf '\n[json "version"]\n'
   for f in package.json deckrd.json .claude-plugin/marketplace*.json skills/*/.claude-plugin/plugin.json; do
     [[ -f $f ]] || continue
-    old=$({ grep -m1 '"version"' "$f" || true; } | _first_semver)
+    # read the old version in the same form _bump_json rewrites
+    old=$({ grep -m1 '"version"' "$f" | grep -oE "\"version\": \"${_SEMVER_RE}\"" || true; } | _first_semver)
     _apply "json" "$f" "$old" _bump_json
   done
 
   printf '\n[SKILL.md metadata.version]\n'
   for f in skills/*/skills/*/SKILL.md; do
     [[ -f $f ]] || continue
-    old=$({ grep -m1 '^  version:' "$f" || true; } | _first_semver)
+    old=$({ grep -m1 '^  version:' "$f" | grep -E "^  version: ${_SEMVER_RE}\$" || true; } | _first_semver)
     _apply "skill" "$f" "$old" _bump_skill_md
   done
 
   printf '\nDone.\n'
 }
 
+# Skip execution when this script is sourced
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
+  return 0
+fi
+
 main "$@"
-exit $?
