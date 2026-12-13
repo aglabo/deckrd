@@ -19,22 +19,6 @@ SCRIPT="${DECKRD_LIB_DIR}/ai-runner.lib.sh"
 . "$SCRIPT"
 
 Describe "ai-runner.sh"
-  Describe "T-LIB-ARLD: ai-runner.sh loading"
-    Describe "When: the script is loaded"
-      It "Then: [Normal] T-LIB-ARLD-01: the resolve_ai_cli function exists"
-        When call type resolve_ai_cli
-        The status should equal 0
-        The output should include "resolve_ai_cli"
-      End
-
-      It "Then: [Normal] T-LIB-ARLD-02: the run_ai function exists"
-        When call type run_ai
-        The status should equal 0
-        The output should include "run_ai"
-      End
-    End
-  End
-
   Describe "T-LIB-ARRC: resolve_ai_cli"
     Describe "Given: a model name with a provider prefix"
       Describe "When: resolve_ai_cli is called"
@@ -137,6 +121,10 @@ Describe "ai-runner.sh"
             "gpt"
             "gemini"
             "12345"
+            " "
+            " sonnet"
+            "sonnet "
+            "Sonnet"
           End
 
           It "Then: [Edge] T-LIB-ARRC-07: $1 returns exit 1"
@@ -149,14 +137,6 @@ Describe "ai-runner.sh"
   End
 
   Describe "T-LIB-ARVM: validate_ai_model"
-    Describe "ai-runner.sh loading"
-      It "Then: [Normal] T-LIB-ARVM-01: the validate_ai_model function exists"
-        When call type validate_ai_model
-        The status should equal 0
-        The output should include "validate_ai_model"
-      End
-    End
-
     Describe "Given: a valid model identifier"
       Describe "When: validate_ai_model is called"
         Parameters
@@ -205,6 +185,9 @@ Describe "ai-runner.sh"
           "github-copilot/"
           "copilot/"
           "opencode/"
+          " "
+          " sonnet"
+          "sonnet "
         End
 
         It "Then: [Error] T-LIB-ARVM-03: $1 returns exit 1"

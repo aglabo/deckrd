@@ -27,13 +27,6 @@ Describe "ai-runner.sh"
           The output should equal ""
           The error should include "model is required"
         End
-
-        It "Then: [Error] T-LIB-RAF-02: an unknown model returns exit 1 and 'unknown model'"
-          When call run_ai "unknown/model"
-          The status should equal 1
-          The output should equal ""
-          The error should include "unknown model"
-        End
       End
     End
   End

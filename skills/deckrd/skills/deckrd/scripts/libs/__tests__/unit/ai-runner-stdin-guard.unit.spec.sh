@@ -100,6 +100,16 @@ _run_ai_with_errexit_stdin_prompt() {
 # Test body
 # ============================================================================
 
+# _run_ai_with_stdin_text - call run_ai with the given text on stdin
+#
+# @arg $1  stdin text
+# @arg $@  remaining arguments passed to run_ai as is
+_run_ai_with_stdin_text() {
+  local text="$1"
+  shift
+  run_ai "$@" <<<"$text"
+}
+
 # Confirms that run_ai of ai-runner.lib.sh checks stdin before starting the AI CLI.
 # stdin is the only way run_ai receives the prompt, and if an unprovided stdin is
 # passed on to the CLI as is, a caller mistake turns into an unrelated-looking CLI error.
@@ -126,6 +136,15 @@ Describe "T-LIB-RASI: ai-runner.lib.sh run_ai stdin guard"
     Describe "When: error cases"
       It "Then: [Error] T-LIB-RASI-01: empty stdin does not start the CLI and returns 3"
         When call _run_ai_with_empty_stdin "sonnet"
+        The status should equal "$_EXIT_STDIN_GUARD"
+        The entire output should equal "$_EMPTY_STDOUT"
+        The stderr should include "empty prompt on stdin"
+      End
+    End
+
+    Describe "When: stdin holds only newlines"
+      It "Then: [Edge] T-LIB-RASI-08: newline-only stdin does not start the CLI and returns 3"
+        When call _run_ai_with_stdin_text $'\n\n' "sonnet"
         The status should equal "$_EXIT_STDIN_GUARD"
         The entire output should equal "$_EMPTY_STDOUT"
         The stderr should include "empty prompt on stdin"
@@ -164,6 +183,14 @@ Describe "T-LIB-RASI: ai-runner.lib.sh run_ai stdin guard"
         When call _run_ai_with_stdin_prompt "sonnet"
         The status should equal 0
         The output should equal "$_STDIN_PROMPT"
+      End
+    End
+
+    Describe "When: edge cases"
+      It "Then: [Edge] T-LIB-RASI-09: whitespace around the prompt reaches the CLI unchanged"
+        When call _run_ai_with_stdin_text "  padded  " "sonnet"
+        The status should equal 0
+        The output should equal "  padded  "
       End
     End
   End

@@ -89,42 +89,14 @@ Describe "ai-runner.sh"
 
     Describe "Given: the codex CLI and an openai model name"
       Describe "When: _build_ai_command is called"
-        It "Then: [Normal] T-LIB-ABC-10: codex includes exec and --model <model>"
-          _cmd=()
-          When call _build_ai_command "codex" "gpt-4o" _cmd
-          The status should equal 0
-          The variable '_cmd[*]' should include "exec"
-          The variable '_cmd[*]' should include "--model"
-          The variable '_cmd[*]' should include "gpt-4o"
-        End
-
-        # codex exec refuses to start when cwd is outside a git repository. run_ai does not cd,
-        # so if this flag is lost, callers outside a repository silently get an empty response
-        It "Then: [Normal] T-LIB-ABC-11: codex keeps --skip-git-repo-check"
-          _cmd=()
-          When call _build_ai_command "codex" "gpt-4o" _cmd
-          The status should equal 0
-          The variable '_cmd[*]' should include "--skip-git-repo-check"
-        End
-
-        # A short flag cannot be protected by a partial match. "-s" is a substring of "--skip-git-repo-check",
-        # so `should include "-s"` passes even if -s read-only is removed.
-        # Fix it with an exact match including the order
+        # The exact match, order included, guards every flag (a partial match on "-s" would also hit
+        # --skip-git-repo-check). Without --skip-git-repo-check codex refuses to start outside a git
+        # repository; without --ignore-user-config the user MCP servers start and pollute the cwd
         It "Then: [Normal] T-LIB-ABC-12: the codex argv matches exactly, including the isolation flags"
           _cmd=()
           When call _build_ai_command "codex" "gpt-4o" _cmd
           The status should equal 0
           The variable '_cmd[*]' should equal "codex exec --model gpt-4o --skip-git-repo-check --ignore-user-config -s read-only --color never"
-        End
-
-        # Flag that stops the user-configured (~/.codex/config.toml) MCP servers from starting. Without it,
-        # codex exec starts [mcp_servers.*], and an MCP server creates and holds working files
-        # (such as .cocoindex_code/) under cwd, which pollutes the caller cwd
-        It "Then: [Normal] T-LIB-ABC-13: codex keeps --ignore-user-config"
-          _cmd=()
-          When call _build_ai_command "codex" "gpt-4o" _cmd
-          The status should equal 0
-          The variable '_cmd[*]' should include "--ignore-user-config"
         End
       End
     End
@@ -162,6 +134,36 @@ Describe "ai-runner.sh"
           The status should equal 0
           The variable '_cmd[*]' should include "-p"
         End
+      End
+    End
+
+    Describe "Given: the gemini and opencode CLIs"
+      It "Then: [Normal] T-LIB-ABC-14: the gemini argv matches exactly"
+        _cmd=()
+        When call _build_ai_command "gemini" "gemini-2.5-pro" _cmd
+        The status should equal 0
+        The variable '_cmd[*]' should equal "gemini --model gemini-2.5-pro"
+      End
+
+      It "Then: [Normal] T-LIB-ABC-15: the opencode argv matches exactly"
+        _cmd=()
+        When call _build_ai_command "opencode" "opencode/big-pickle" _cmd
+        The status should equal 0
+        The variable '_cmd[*]' should equal "opencode run --model opencode/big-pickle"
+      End
+    End
+
+    Describe "Given: an empty or unknown CLI name"
+      Parameters
+        '01' ''
+        '02' 'unknown-cli'
+        '03' ' claude '
+      End
+
+      It "Then: [Error] T-LIB-ABC-16-$1: CLI '$2' returns exit 1"
+        _cmd=()
+        When call _build_ai_command "$2" "sonnet" _cmd
+        The status should equal 1
       End
     End
   End

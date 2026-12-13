@@ -19,16 +19,6 @@ SCRIPT="${DECKRD_LIB_DIR}/ai-runner.lib.sh"
 . "$SCRIPT"
 
 Describe "ai-runner.sh"
-  Describe "T-LIB-AMLD: ai-runner.sh loading"
-    Describe "When: the script is loaded"
-      It "Then: [Normal] T-LIB-AMLD-01: the resolve_ai_model function exists"
-        When call type resolve_ai_model
-        The status should equal 0
-        The output should include "resolve_ai_model"
-      End
-    End
-  End
-
   Describe "T-LIB-AMRM: resolve_ai_model"
     Describe "Given: a model name with the anthropic prefix"
       Describe "When: resolve_ai_model is called"
@@ -177,6 +167,10 @@ Describe "ai-runner.sh"
           "openai/"
           "copilot/"
           "opencode/"
+          "googleai/"
+          "google/"
+          "github/"
+          "github-copilot/"
         End
 
         It "Then: [Error] T-LIB-AMRM-10: $1 returns exit 1"
@@ -194,6 +188,9 @@ Describe "ai-runner.sh"
           "openai/claude-3"
           "google/gpt-4"
           "github/unknown-model"
+          "googleai/gpt-4"
+          "github-copilot/unknown-model"
+          "copilot/unknown-model"
         End
 
         It "Then: [Error] T-LIB-AMRM-11: $1 returns exit 1"
@@ -209,6 +206,9 @@ Describe "ai-runner.sh"
         Parameters
           "unknown/model"
           "12345"
+          " "
+          " sonnet"
+          "sonnet "
         End
 
         It "Then: [Error] T-LIB-AMRM-12: $1 returns exit 1"
