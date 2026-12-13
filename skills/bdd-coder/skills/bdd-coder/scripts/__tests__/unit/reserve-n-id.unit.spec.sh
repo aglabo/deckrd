@@ -44,20 +44,25 @@ _record_mkdir() {
   mkdir() { : >"${_D}/mkdir-called"; }
 }
 
-# Replaces mkdir with a stub that fails to create any reservation entry, creating nothing
-_fail_entry_mkdir() {
+# Replaces mkdir with a stub that exits 0 on an existing directory, as uutils mkdir
+# does for the loser of a race, and delegates otherwise
+_succeed_on_existing_dir() {
   mkdir() {
-    [[ ${!#} != */N-* ]] || return 1
+    [[ ! -d ${!#} ]] || return 0
     command mkdir "$@"
   }
 }
 
-# Replaces mkdir with a stub in which another session creates N-001 just before the target does
-_take_first_entry_first() {
-  mkdir() {
-    [[ ${!#} != */N-001 || -d ${!#} ]] || command mkdir "${!#}"
-    command mkdir "$@"
-  }
+# Replaces _max_reserved_number with a stub that reports no reservation, as read
+# before another session made its entry
+_read_no_reservation() {
+  _max_reserved_number() { echo 0; }
+}
+
+# Replaces _max_reserved_number with a stub that removes the reservation directory,
+# so that no entry can be created, and reports no reservation
+_remove_store_before_reserving() {
+  _max_reserved_number() { rmdir "$1" && echo 0; }
 }
 
 # --- Tests ---
@@ -72,16 +77,16 @@ Describe 'T-IDR-RNI: reserve_n_id'
       When call reserve_n_id "$_D"
       The status should be success
       The output should equal 'N-001'
-      The path "$_D/id-reservations/N-001" should be directory
+      The path "$_D/id-reservations/N-001" should be file
     End
 
     It '[Normal] T-IDR-RNI-02: count 3 -> reserves three IDs in ascending order'
       When call reserve_n_id "$_D" 3
       The status should be success
       The output should equal "$(printf '%s\n' N-001 N-002 N-003)"
-      The path "$_D/id-reservations/N-001" should be directory
-      The path "$_D/id-reservations/N-002" should be directory
-      The path "$_D/id-reservations/N-003" should be directory
+      The path "$_D/id-reservations/N-001" should be file
+      The path "$_D/id-reservations/N-002" should be file
+      The path "$_D/id-reservations/N-003" should be file
     End
 
     It '[Normal] T-IDR-RNI-03: run as a script -> prints the reserved IDs'
@@ -149,9 +154,8 @@ Describe 'T-IDR-RNI: reserve_n_id'
       The error should include 'Error:'
     End
 
-    It '[Error] T-IDR-RNI-10: entry creation always fails -> fails with an error'
-      mkdir "$_D/id-reservations"
-      _fail_entry_mkdir
+    It '[Error] T-IDR-RNI-10: entry cannot be created -> fails with an error'
+      _remove_store_before_reserving
       When call reserve_n_id "$_D" 1
       The status should be failure
       The output should equal ''
@@ -187,11 +191,22 @@ Describe 'T-IDR-RNI: reserve_n_id'
       When call reserve_n_id "$_D/local data"
       The status should be success
       The output should equal 'N-001'
-      The path "$_D/local data/id-reservations/N-001" should be directory
+      The path "$_D/local data/id-reservations/N-001" should be file
     End
 
     It '[Edge] T-IDR-RNI-15: number taken just before reserving it -> takes the next number'
-      _take_first_entry_first
+      mkdir "$_D/id-reservations"
+      : >"$_D/id-reservations/N-001"
+      _read_no_reservation
+      When call reserve_n_id "$_D"
+      The status should be success
+      The output should equal 'N-002'
+    End
+
+    It '[Edge] T-IDR-RNI-16: mkdir succeeds on a taken directory -> takes the next number'
+      _reserved N-001
+      _succeed_on_existing_dir
+      _read_no_reservation
       When call reserve_n_id "$_D"
       The status should be success
       The output should equal 'N-002'

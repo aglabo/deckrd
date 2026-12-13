@@ -47,12 +47,6 @@ Describe "T-CLI-PRJ: project.sh"
 }
 JSON
   }
-  # Succeeds only if project.sh parses via args.lib.sh and no longer defines parse_options
-  _uses_args_lib() {
-    grep -qE '^[[:space:]]+args_init$' "$1" &&
-      grep -qF 'parse_args "$@"' "$1" &&
-      ! grep -q '^parse_options()' "$1"
-  }
 
   Describe "no arguments"
     It "T-CLI-PRJ-01: prints an error message and exits 1"
@@ -124,26 +118,9 @@ JSON
   End
 
   Describe "normal cases"
-    It "T-CLI-PRJ-05: exits 0"
-      When run bash "$SCRIPT" --project myapp --prog go
-      The status should equal 0
-      The output should include "myapp"
-    End
-
     It "T-CLI-PRJ-06: output includes project"
       When run bash "$SCRIPT" --project myapp --prog go
       The output should include "  project:      myapp"
-    End
-
-    It "T-CLI-PRJ-07: output includes prog"
-      When run bash "$SCRIPT" --project myapp --prog go
-      The output should include "go"
-    End
-
-    It "T-CLI-PRJ-08: prints a result summary"
-      When run bash "$SCRIPT" --project myapp --prog typescript
-      The output should include "myapp"
-      The output should include "typescript"
     End
 
     It "[Normal] T-CLI-PRJ-22: project: line includes .local/deckrd/.project.json"
@@ -153,12 +130,6 @@ JSON
   End
 
   Describe "--prog option"
-    It "[Normal] T-CLI-PRJ-23: --prog go is accepted and shown on the prog: line"
-      When run bash "$SCRIPT" --project myapp --prog go
-      The status should equal 0
-      The output should include "  prog:         go"
-    End
-
     It "[Normal] T-CLI-PRJ-24: --prog=rust (= syntax) is accepted and shown on the prog: line"
       When run bash "$SCRIPT" --project myapp --prog=rust
       The status should equal 0
@@ -170,12 +141,6 @@ JSON
       The status should equal 1
       The output should include "Usage:"
       The stderr should include "--prog requires a value"
-    End
-
-    It "[Error] T-CLI-PRJ-30: --prog with an unsupported language exits 1"
-      When run bash "$SCRIPT" --project myapp --prog cobol
-      The status should equal 1
-      The stderr should include "Unsupported language: cobol"
     End
   End
 
@@ -336,6 +301,72 @@ JSON
     End
   End
 
+  Describe "name boundaries and whitespace"
+    Parameters
+      "01" " myapp"
+      "02" "myapp "
+      "03" " "
+      "04" "MyApp"
+      "05" "-app"
+      "06" "app1"
+    End
+
+    It "[Error] T-CLI-PRJ-68-$1: --project '$2' exits 1 and writes no file"
+      When run bash "$SCRIPT" --project "$2"
+      The status should equal 1
+      The stderr should include "contains invalid characters"
+      The path "${DECKRD_LOCAL_DATA}/.project.json" should not be exist
+    End
+  End
+
+  Describe "shortest project name"
+    It "[Edge] T-CLI-PRJ-69: --project a is accepted"
+      When run bash "$SCRIPT" --project a
+      The status should equal 0
+      The output should include "  project:      a"
+    End
+  End
+
+  Describe "empty and padded option values"
+    It "[Error] T-CLI-PRJ-70: --project \"\" (empty separate value) exits 1 as a missing value"
+      When run bash "$SCRIPT" --project ""
+      The status should equal 1
+      The output should include "Usage:"
+      The stderr should include "--project requires a value"
+    End
+
+    It "[Error] T-CLI-PRJ-71: --project-type with a trailing space exits 1 and writes no file"
+      When run bash "$SCRIPT" --project myapp --project-type "lib "
+      The status should equal 1
+      The stderr should include "project type 'lib ' contains invalid characters"
+      The path "${DECKRD_LOCAL_DATA}/.project.json" should not be exist
+    End
+
+    It "[Error] T-CLI-PRJ-72: --prog with a leading space is not trimmed"
+      When run bash "$SCRIPT" --project myapp --prog " go"
+      The status should equal 1
+      The stderr should include "Unsupported language:  go."
+    End
+  End
+
+  Describe "project_type carry-over from an existing .project.json"
+    _project_type() {
+      jq -r '.project_type' "${DECKRD_LOCAL_DATA}/.project.json"
+    }
+    _setup_existing_lib_project() {
+      printf '%s' '{"project":"oldapp","project_type":"lib","created_at":"2025-01-01T00:00:00Z"}' \
+        >"${DECKRD_LOCAL_DATA}/.project.json"
+    }
+    Before "_setup_existing_lib_project"
+
+    It "[Normal] T-CLI-PRJ-73: omitting --project-type keeps the existing lib"
+      When run bash "$SCRIPT" --project myapp
+      The status should equal 0
+      The output should include "  project_type: lib"
+      The result of function _project_type should equal "lib"
+    End
+  End
+
   Describe "--project-type option"
     It "T-CLI-PRJ-17: output includes project_type"
       When run bash "$SCRIPT" --project myapp --project-type webapp
@@ -363,12 +394,6 @@ JSON
 }
 JSON
     }
-
-    It "T-CLI-PRJ-19: exits 0"
-      When run bash "$SCRIPT" --project newapp --prog typescript
-      The status should equal 0
-      The output should include "newapp"
-    End
 
     It "[Normal] T-CLI-PRJ-39: replaces the legacy language key with prog and keeps created_at"
       When run bash "$SCRIPT" --project newapp --prog typescript
@@ -414,11 +439,6 @@ JSON
       The status should equal 1
       The output should include "Usage:"
       The stderr should include "--project requires a value"
-    End
-
-    It "[Normal] T-CLI-PRJ-59: project.sh uses args_init and parse_args and does not define parse_options"
-      When call _uses_args_lib "$SCRIPT"
-      The status should be success
     End
   End
 

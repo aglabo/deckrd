@@ -66,10 +66,11 @@ check_session() {
 display_progress() {
   local completed="$1"
   local current_step="$2"
+  local step
 
   echo "Workflow Progress:"
   for step in "${WORKFLOW_STEPS[@]}"; do
-    if echo "$completed" | grep -qE "(^|, )${step}(,|$)"; then
+    if grep -qE "(^|, )${step}(,|$)" <<< "$completed"; then
       echo "  [✓] $step"
     elif [[ $step == "$current_step" ]]; then
       echo "  [•] $step"

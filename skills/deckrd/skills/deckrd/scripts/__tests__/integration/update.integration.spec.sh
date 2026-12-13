@@ -147,6 +147,11 @@ make_old_local_gitignore() {
   _old_local_gitignore | _make_local_gitignore
 }
 
+# Helper: place the template and an empty local gitignore
+make_empty_local_gitignore() {
+  : | _make_local_gitignore
+}
+
 # Helper: place the template and a local gitignore that already has the workspaces rule
 make_ruled_local_gitignore() {
   _ruled_local_gitignore | _make_local_gitignore
@@ -320,12 +325,6 @@ Describe "T-CLI-UPDI: update.sh: list outdated assets"
   Describe "Given: source is newer but has the same content as the deployed file"
     Before "setup_update_env" "make_same_content_older"
     After "teardown_update_env"
-
-    It "[Normal] T-CLI-UPDI-04: Should: exit 0 and print that assets are up to date"
-      When run bash "$SCRIPT"
-      The status should equal 0
-      The output should equal "Assets are up to date."
-    End
 
     # List mode never modifies deployed files, so the mtime is not synced either (see UPDA-25)
     It "[Normal] T-CLI-UPDI-17: Should: exit 0, print up to date, and leave the mtime of the same-content older file unchanged"
@@ -612,23 +611,6 @@ End
 
 Describe "T-CLI-UPDA: update.sh --update: apply outdated assets"
 
-  Describe "Given: one deployed file older than its differing source"
-    Before "setup_update_env"
-    After "teardown_update_env"
-
-    setup_one_outdated_for_update() {
-      make_asset docs "$DECKRD_DOCS_DIR" rules/a.md new old "$NEW_MTIME" "$OLD_MTIME"
-    }
-    Before "setup_one_outdated_for_update"
-
-    It "[Normal] T-CLI-UPDA-01: Should: exit 0, print Updated: [label] dst_rel, and overwrite with the source"
-      When run bash "$SCRIPT" --update
-      The status should equal 0
-      The output should equal "Updated: [docs] rules/a.md"
-      The contents of file "${DECKRD_DOCS_DIR}/rules/a.md" should equal "new"
-    End
-  End
-
   Describe "Given: one deployed file older than its differing source, checked for the copied mtime"
     Before "setup_update_env"
     After "teardown_update_env"
@@ -772,6 +754,19 @@ Describe "T-CLI-UPDA: update.sh --update: apply outdated assets"
       The status should equal 0
       The output should equal "Assets are up to date."
       The contents of file "${DECKRD_LOCAL_DATA}/.gitignore" should equal "$MIGRATED_GITIGNORE"
+    End
+  End
+
+  Describe "Given: empty (0 byte) local gitignore"
+    Before "setup_update_env"
+    After "teardown_update_env"
+    Before "make_empty_local_gitignore"
+
+    It "[Edge] T-CLI-UPDA-35: Should: exit 0, print Updated: with the workspaces rule label, and write the block"
+      When run bash "$SCRIPT" --update
+      The status should equal 0
+      The output should equal "Updated: [local-deckrd] .gitignore (workspaces rule)"
+      The contents of file "${DECKRD_LOCAL_DATA}/.gitignore" should include "$(_workspaces_rule_block)"
     End
   End
 

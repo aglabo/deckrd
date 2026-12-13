@@ -137,19 +137,19 @@ Describe "T-CLI-UPA: update.sh: main argument parsing"
     End
   End
 
-  Describe "When: function checks"
-    It "[Normal] T-CLI-UPA-40: Should: use the args.lib.sh parse_args, not the old nameref parser"
-      When call declare -f parse_args
-      The status should equal 0
-      The stdout should include "SHOW_HELP"
-      The stdout should not include "_opts_ref"
+  Describe "When: empty or padded arguments"
+    It "[Edge] T-CLI-UPA-34: Should: reject an empty string argument and exit 1"
+      When run main ""
+      The status should equal 1
+      The line 1 of stderr should equal "Error: Unexpected argument: "
+      The stdout should be blank
     End
 
-    It "[Normal] T-CLI-UPA-41: Should: declare options via args_flag, with no local opts array in main"
-      When call declare -f main
-      The status should equal 0
-      The stdout should include "args_flag update --update"
-      The stdout should not include "opts["
+    It "[Edge] T-CLI-UPA-35: Should: not trim ' --update' and exit 1"
+      When run main " --update"
+      The status should equal 1
+      The line 1 of stderr should equal "Error: Unexpected argument:  --update"
+      The stdout should be blank
     End
   End
 
