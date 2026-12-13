@@ -356,14 +356,14 @@ Describe "T-PCM-MN: main block"
     Describe "When: no generation is needed"
       Describe "Then: [T-07-01] - exits 0 without calling the AI"
         It "[Normal] T-PCM-MN-01: -h shows the usage"
-          When run script "$_SCRIPT" -h
+          When run command bash "$_SCRIPT" -h
           The status should be success
           The output should start with "Usage:"
         End
 
         It "[Normal] T-PCM-MN-02: an existing message is kept"
           echo "fix: a" >"$_MSG"
-          When run script "$_SCRIPT" "$_MSG" message
+          When run command bash "$_SCRIPT" "$_MSG" message
           The status should be success
           The stderr should include "Skipping generation"
           The contents of file "$_MSG" should eq "fix: a"

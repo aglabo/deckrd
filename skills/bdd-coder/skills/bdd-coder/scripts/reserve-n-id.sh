@@ -46,8 +46,9 @@ _max_reserved_number() {
 
 #
 # @description Reserve the first free number after the last one tried. The entry is
-#   made by mkdir without -p, which is atomic and fails when another session holds
-#   it, in which case the next number is tried
+#   an empty file made under noclobber, which opens it exclusively and fails when
+#   another session holds it, in which case the next number is tried. The exit
+#   status of mkdir is not used, as uutils mkdir lets the loser of a race succeed
 # @arg $1 string The reservation directory
 # @set number The last number tried, which is the reserved one on success (caller's)
 # @set id     The reserved ID (caller's)
@@ -59,8 +60,8 @@ _reserve_next() {
   while true; do
     number=$((number + 1))
     printf -v id 'N-%03d' "$number"
-    ! mkdir "$1/$id" 2> /dev/null || return 0
-    [[ -d $1/$id ]] || {
+    ! (set -o noclobber && : > "$1/$id") 2> /dev/null || return 0
+    [[ -e $1/$id ]] || {
       echo "Error: cannot reserve ${id} under $1" >&2
       return 1
     }
@@ -69,7 +70,7 @@ _reserve_next() {
 
 #
 # @description Reserve natural task IDs after the largest reserved one. Each ID is a
-#   directory <local_dir>/id-reservations/N-NNN, kept so that it is never reused.
+#   file <local_dir>/id-reservations/N-NNN, kept so that it is never reused.
 #   Numbers over 999 take more digits. IDs reserved before a failure stay reserved
 # @arg $1 string The absolute path of the deckrd local data directory
 # @arg $2 number How many IDs to reserve, a positive integer (1 when omitted)

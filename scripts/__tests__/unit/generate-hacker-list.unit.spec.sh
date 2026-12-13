@@ -167,7 +167,7 @@ Describe "T-GHL-PA: _parse_args"
     Describe "When: -h is given"
       Describe "Then: [T-03-01] - shows the usage and exits 0"
         It "[Normal] T-GHL-PA-07: -h -> usage"
-          When run script "${SHELLSPEC_PROJECT_ROOT}/scripts/generate-hacker-list.sh" -h
+          When run command bash "${SHELLSPEC_PROJECT_ROOT}/scripts/generate-hacker-list.sh" -h
           The status should be success
           The output should start with "Usage:"
         End
