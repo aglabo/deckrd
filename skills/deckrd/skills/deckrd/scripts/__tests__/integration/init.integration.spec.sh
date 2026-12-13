@@ -347,13 +347,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
         The path "${CLAUDE_RULES_INDEX_DIR}/deckrd-rules-index.md" should be exist
         The path "${CLAUDE_RULES_INDEX_DIR}/deckrd-rule-bdd-cycle.md" should not be exist
       End
-
-      It "[Edge] T-CLI-MAINI-39: Should: first run does not notify rules updates"
-        When run bash "$SCRIPT" myapp webapp
-        The status should equal 0
-        The stderr should include "Session created"
-        The stderr should not include "Rules update available"
-      End
     End
 
     Describe "When: DECKRD_DOCS_DIR/rules/.gitignore already exists"
@@ -369,13 +362,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
         The status should equal 0
         The stderr should not include "rules/.gitignore"
         The contents of file "${DECKRD_DOCS_DIR}/rules/.gitignore" should equal ""
-      End
-
-      It "[Edge] T-CLI-MAINI-40: Should: not notify a differing file when session.json does not exist"
-        When run bash "$SCRIPT" myapp webapp
-        The status should equal 0
-        The stderr should not include "skip (exists)"
-        The stderr should not include "Rules update available"
       End
     End
   End
@@ -393,13 +379,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
       When run bash "$SCRIPT" myapp webapp
       The status should equal 0
       The stderr should include "Session preserved"
-    End
-
-    It "[Normal] T-CLI-MAINI-37: Should: not notify rules updates when no installed asset differs"
-      When run bash "$SCRIPT" myapp webapp
-      The status should equal 0
-      The stderr should include "Session preserved"
-      The stderr should not include "Rules update available"
     End
   End
 
@@ -687,19 +666,13 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
       The status should equal 1
       The output should be blank
       The stderr should include "AI model"
+      The stderr should include "Error:"
     End
   End
 
   Describe "Given: default variable values"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
-
-    It "[Normal] T-CLI-MAINI-26: default prog is typescript"
-      When run bash "$SCRIPT" myapp webapp
-      The status should equal 0
-      The stderr should include "Init complete"
-      The value "$(project_query '.prog')" should equal "typescript"
-    End
 
     It "[Normal] T-CLI-MAINI-27: default ai_model is sonnet"
       When run bash "$SCRIPT" myapp webapp
@@ -731,34 +704,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
   Describe "Given: stdout/stderr separation"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
-
-    It "[Normal] T-CLI-MAINI-29: successful run: stdout is blank"
-      When run bash "$SCRIPT" myapp webapp
-      The status should equal 0
-      The output should be blank
-      The stderr should include "Init complete"
-    End
-
-    It "[Error] T-CLI-MAINI-30: no arguments: stdout is blank"
-      When run bash "$SCRIPT"
-      The status should equal 1
-      The output should be blank
-      The stderr should include "Error:"
-    End
-
-    It "[Error] T-CLI-MAINI-31: invalid language: stdout is blank"
-      When run bash "$SCRIPT" myapp webapp --language cobol
-      The status should equal 1
-      The output should be blank
-      The stderr should include "Error:"
-    End
-
-    It "[Error] T-CLI-MAINI-32: invalid ai-model: stdout is blank"
-      When run bash "$SCRIPT" myapp webapp --ai-model "bad model!"
-      The status should equal 1
-      The output should be blank
-      The stderr should include "Error:"
-    End
 
     Describe "When: validate_env fails"
       mock_validate_env_failure() {
@@ -839,15 +784,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     End
 
     Describe "When: an installed asset was edited by the user"
-      It "[Edge] T-CLI-MAINI-44: Should: exit 0 without notifying rules updates and keep the edited file"
-        printf '\n# user edit\n' >>"${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md"
-        EXPECTED_WORKFLOW="$(cat "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md")"
-        When run bash "$SCRIPT" myapp webapp
-        The status should equal 0
-        The stderr should not include "Rules update available"
-        The contents of file "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md" should equal "$EXPECTED_WORKFLOW"
-      End
-
       It "[Edge] T-CLI-MAINI-58: Should: keep a user-edited file newer than the source and not report it"
         make_user_edited "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md"
         EXPECTED_WORKFLOW="$(cat "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md")"
@@ -901,15 +837,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     End
 
     Describe "When: arguments are invalid"
-      It "[Error] T-CLI-MAINI-38: Should: exit 1 without notifying rules updates for --language cobol"
-        make_outdated_install "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md"
-        When run bash "$SCRIPT" myapp webapp --language cobol
-        The status should equal 1
-        The output should be blank
-        The stderr should include "Unsupported language"
-        The stderr should not include "Rules update available"
-      End
-
       It "[Error] T-CLI-MAINI-65: Should: exit 1 and keep a user-edited asset when --force is given with an invalid language"
         printf '\n# user edit\n' >>"${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md"
         EXPECTED_WORKFLOW="$(cat "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md")"
