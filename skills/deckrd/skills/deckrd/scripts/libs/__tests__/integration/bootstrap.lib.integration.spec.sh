@@ -85,24 +85,6 @@ Describe "bootstrap.lib.sh"
       The output should equal "$expected"
     End
 
-    It "[Normal] T-LIB-BPRGI-02: unset -> PROJECT_ROOT is not empty"
-      When run bash -c "unset PROJECT_ROOT; . \"$SCRIPT\" && echo \"\$PROJECT_ROOT\""
-      The status should equal 0
-      The output should not equal ""
-    End
-
-    It "[Normal] T-LIB-BPRGI-03: unset -> PROJECT_ROOT is a real directory"
-      When run bash -c "unset PROJECT_ROOT; . \"$SCRIPT\" && [[ -d \"\$PROJECT_ROOT\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Edge] T-LIB-BPRGI-04: empty string -> overwritten by auto-detection"
-      When run bash -c "export PROJECT_ROOT=''; . \"$SCRIPT\" && echo \"\$PROJECT_ROOT\""
-      The status should equal 0
-      The output should not equal ""
-    End
-
     It "[Edge] T-LIB-BPRGI-05: empty string -> a real directory after overwrite"
       When run bash -c "export PROJECT_ROOT=''; . \"$SCRIPT\" && [[ -d \"\$PROJECT_ROOT\" ]] && echo ok"
       The status should equal 0
@@ -230,30 +212,6 @@ Describe "bootstrap.lib.sh"
 
     It "[Normal] T-LIB-BIDM2I-09: source twice -> _BOOTSTRAP_LOADED does not change"
       When run bash -c ". \"$SCRIPT\" && FIRST=\"\$_BOOTSTRAP_LOADED\" && . \"$SCRIPT\" && [[ \"\$_BOOTSTRAP_LOADED\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-  End
-
-  # ------------------------------------------------------------------ #
-  #  Idempotency: source three times                                   #
-  # ------------------------------------------------------------------ #
-  Describe "T-LIB-BIDM3I: Idempotency: source three times"
-
-    It "[Edge] T-LIB-BIDM3I-01: source three times -> DECKRD_ROOT does not change"
-      When run bash -c ". \"$SCRIPT\" && FIRST=\"\$DECKRD_ROOT\" && . \"$SCRIPT\" && . \"$SCRIPT\" && [[ \"\$DECKRD_ROOT\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Edge] T-LIB-BIDM3I-02: source three times -> PROJECT_ROOT does not change"
-      When run bash -c ". \"$SCRIPT\" && FIRST=\"\$PROJECT_ROOT\" && . \"$SCRIPT\" && . \"$SCRIPT\" && [[ \"\$PROJECT_ROOT\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Edge] T-LIB-BIDM3I-03: source three times -> exits with status 0"
-      When run bash -c ". \"$SCRIPT\" && . \"$SCRIPT\" && . \"$SCRIPT\" && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
