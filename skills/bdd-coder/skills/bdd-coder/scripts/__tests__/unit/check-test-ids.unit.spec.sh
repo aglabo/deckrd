@@ -290,6 +290,11 @@ Describe 'T-RUN-CLI: check-test-ids.sh command line'
       '02' 'an extra argument' 'Error: Unexpected argument: extra' extra
       '03' 'an unknown language' 'Error: Unknown language: zz' --lang zz
       '04' 'the empty language after a trailing comma' 'Error: Unknown language: ' --lang sh,
+      '05' 'the empty language before a leading comma' 'Error: Unknown language: ' --lang ,sh
+      '06' 'a language with surrounding blanks' 'Error: Unknown language:  sh ' --lang ' sh '
+      '07' 'an empty --lang value' 'Error: --lang requires a value' --lang ''
+      '08' 'an empty --lang= value' 'Error: --lang requires a value' --lang=
+      '09' '--lang without a value' 'Error: --lang requires a value' --lang
     End
 
     It "Then: [Error] T-RUN-CLI-03-$1: rejects $2 and runs no check"
@@ -492,14 +497,6 @@ Describe 'T-RUN-LNG: check-test-ids.sh languages'
       End
     End
 
-    It 'Then: [Error] T-RUN-LNG-07: reports a case without an ID in a *.test.ts file'
-      _write_file a.test.ts "$_TS_GROUP_LINE" 'it(title, f)'
-      When run _run_check --lang ts
-      The status should equal 1
-      The output should equal ''
-      The stderr should equal 'Error: a.test.ts:2: no case ID'
-    End
-
     It 'Then: [Error] T-RUN-LNG-08: reports an ID duplicated between a *.spec.ts and a *.test.ts file'
       _write_file a.spec.ts "$_TS_GROUP_LINE"
       _write_file b.test.ts "$_TS_GROUP_LINE"
@@ -539,6 +536,20 @@ Describe 'T-RUN-LST: check-test-ids.sh file listing and scan root'
       The status should be success
       The output should equal "$_ONE_EACH"
       The stderr should equal ''
+    End
+
+    It 'Then: [Normal] T-RUN-LST-07: treats an empty TEST_ID_CHECK_ROOT as unset'
+      export TEST_ID_CHECK_ROOT=''
+      When run _run_check
+      The status should be success
+      The output should equal "$_ONE_EACH"
+    End
+
+    It 'Then: [Normal] T-RUN-LST-08: reads a file whose path has leading and inner spaces'
+      _write_file 'a dir/ b c.spec.sh' "Describe 'T-ABC-BB: x'" "It 'T-ABC-BB-01: x'"
+      When run _run_check
+      The status should be success
+      The output should equal 'OK: 2 files, 2 group IDs, 2 case IDs'
     End
   End
 

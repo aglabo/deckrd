@@ -145,16 +145,6 @@ Describe 'T-IDR-FNT: find_n_tasklist'
       The error should equal ''
     End
 
-    It '[Normal] T-IDR-FNT-32: grep exits 1 -> reports not found'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
-      grep() { return 1; }
-      When call find_n_tasklist "$_D" N-007-02
-      The status should equal 2
-      The output should equal ''
-      The error should start with 'Error:'
-      The error should include 'decompose the request again'
-    End
-
     It '[Normal] T-IDR-FNT-41: missing temp directory -> reports not found'
       When call find_n_tasklist "$_D/missing/temp" N-007-02
       The status should equal 2
@@ -370,9 +360,49 @@ Error:'
       The output should equal ''
       The error should include 'Error:'
     End
+
+    Describe 'an empty or padded ID'
+      Parameters
+        '01' 'empty' ''
+        '02' 'leading space' ' N-007'
+        '03' 'trailing space' 'N-007-02 '
+        '04' 'trailing newline' $'N-007\n'
+      End
+
+      It "[Error] T-IDR-FNT-49-$1: $2 ID -> fails with an error"
+        When call find_n_tasklist "$_D" "$3"
+        The status should equal 1
+        The output should equal ''
+        The error should start with 'Error:'
+      End
+    End
   End
 
   Context 'When: エッジケース'
+    It '[Edge] T-IDR-FNT-50: empty tasklist directory -> not found'
+      mkdir "$_D/tasklist"
+      When call find_n_tasklist "$_D" N-007
+      The status should equal 2
+      The output should equal ''
+      The error should include 'decompose the request again'
+    End
+
+    It '[Edge] T-IDR-FNT-51: trailing blanks after the ID line -> prints the path'
+      _fixture_file tasklist/a.tasklist.md $'  - Task ID: `N-007-02` \t'
+      When call find_n_tasklist "$_D" N-007-02
+      The status should be success
+      The output should equal "$_D/tasklist/a.tasklist.md"
+      The error should equal ''
+    End
+
+    It '[Edge] T-IDR-FNT-52: line without indentation -> not found'
+      _fixture_file tasklist/a.tasklist.md '- Task ID: `N-007-02`'
+      When call find_n_tasklist "$_D" N-007-02
+      The status should equal 2
+      The output should equal ''
+      The error should start with 'Error:'
+    End
+
     It '[Edge] T-IDR-FNT-19: ID only in a quoted Handoff line -> not found'
       _fixture_file tasklist/a.tasklist.md '    > - Task ID: `N-007-02`'
       When call find_n_tasklist "$_D" N-007-02

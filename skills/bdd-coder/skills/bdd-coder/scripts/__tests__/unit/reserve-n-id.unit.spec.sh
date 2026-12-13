@@ -135,6 +135,11 @@ Describe 'T-IDR-RNI: reserve_n_id'
         '03' 'decimal' '1.5'
         '04' 'non-numeric' 'abc'
         '05' 'explicit empty' ''
+        '06' 'leading space' ' 1'
+        '07' 'trailing space' '1 '
+        '08' 'trailing newline' $'1\n'
+        '09' 'leading zero' '01'
+        '10' 'blank only' ' '
       End
 
       It "[Error] T-IDR-RNI-08-$1: $2 count -> fails and reserves nothing"
@@ -210,6 +215,28 @@ Describe 'T-IDR-RNI: reserve_n_id'
       When call reserve_n_id "$_D"
       The status should be success
       The output should equal 'N-002'
+    End
+
+    It '[Edge] T-IDR-RNI-16: count 1 -> reserves only one ID'
+      When call reserve_n_id "$_D" 1
+      The status should be success
+      The output should equal 'N-001'
+      The path "$_D/id-reservations/N-002" should not be exist
+    End
+
+    It '[Edge] T-IDR-RNI-17: empty reservation directory -> reserves N-001'
+      mkdir "$_D/id-reservations"
+      When call reserve_n_id "$_D"
+      The status should be success
+      The output should equal 'N-001'
+      The error should equal ''
+    End
+
+    It '[Edge] T-IDR-RNI-18: entries not named N-<digits> -> ignored for the maximum'
+      _reserved N- N-9a 'N-005 ' ' N-007'
+      When call reserve_n_id "$_D"
+      The status should be success
+      The output should equal 'N-001'
     End
   End
 End
