@@ -423,10 +423,10 @@ temp/idd/
 
 `<temp_dir>` defaults to `.local/deckrd/temp`. The `DECKRD_LOCAL_TEMP` environment variable overrides it.
 
-Reserved `N-` IDs are kept as directories, so that they are never reused:
+Reserved `N-` IDs are kept as empty files, so that they are never reused:
 
 ```text
-<local_dir>/id-reservations/N-NNN              # One directory per reserved ID
+<local_dir>/id-reservations/N-NNN              # One file per reserved ID
 ```
 
 `<local_dir>` defaults to `.local/deckrd`. The `DECKRD_LOCAL_DATA` environment variable overrides it.
