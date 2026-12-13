@@ -91,6 +91,43 @@ Describe "T-CLI-GDN: module.sh: _get_default_ns"
   End
 
   # --------------------------------------------------------------------------
+  # Given: .project.json gives no usable project name, or git gives an unusual root
+  # --------------------------------------------------------------------------
+
+  Describe "Given: .project.json without a usable project name"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Parameters
+      "01" '{"project":""}'
+      "02" '{}'
+      "03" '{"project":null}'
+      "04" 'not json'
+      "05" ''
+    End
+
+    It "[Edge] T-CLI-GDN-04-$1: content '$2' -> falls back to the lowercased repository name"
+      printf '%s' "$2" >"${DECKRD_LOCAL_DATA}/.project.json"
+      git() { echo "/home/user/projects/MyRepo"; }
+      When call _get_default_ns
+      The status should equal 0
+      The output should equal "myrepo"
+    End
+  End
+
+  Describe "Given: git reports an empty repository root"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    It "[Error] T-CLI-GDN-05: Should: return 1 and report that no repository name can be extracted"
+      git() { echo ""; }
+      When call _get_default_ns
+      The status should equal 1
+      The stderr should include "Cannot extract repository name"
+    End
+  End
+
+  # --------------------------------------------------------------------------
   # Given: .project.json does not exist, not in a git repository
   # --------------------------------------------------------------------------
 
