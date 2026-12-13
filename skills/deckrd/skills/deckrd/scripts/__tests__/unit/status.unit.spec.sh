@@ -358,6 +358,45 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
+  Describe "Given: session.json whose active module is an empty string"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Edge] T-CLI-ST-15: Should: exit with status 1 and report that no module is active"
+        printf '%s' '{"active":"","modules":{}}' >"${DECKRD_LOCAL}/session.json"
+        When run bash "$SCRIPT"
+        The status should equal 1
+        The stderr should include "No active module"
+      End
+    End
+  End
+
+  Describe "Given: workflow progress values at the boundaries"
+    Include "$SCRIPT"
+    _progress() {
+      WORKFLOW_STEPS=(module req spec impl tasks)
+      display_progress "$1" "$2"
+    }
+
+    Describe "When: run display_progress"
+      It "[Edge] T-CLI-ST-16: Should: leave every step unchecked for empty completed and current step"
+        When call _progress "" ""
+        The output should equal "$(printf '%s\n' 'Workflow Progress:' '  [ ] module' '  [ ] req' '  [ ] spec' '  [ ] impl' '  [ ] tasks')"
+      End
+
+      It "[Edge] T-CLI-ST-17: Should: not check a step from a longer or space-suffixed name"
+        When call _progress "modules, xreq, spec , impl" ""
+        The output should equal "$(printf '%s\n' 'Workflow Progress:' '  [ ] module' '  [ ] req' '  [ ] spec' '  [✓] impl' '  [ ] tasks')"
+      End
+
+      It "[Normal] T-CLI-ST-18: Should: mark completed steps and the current step"
+        When call _progress "module, req" "spec"
+        The output should equal "$(printf '%s\n' 'Workflow Progress:' '  [✓] module' '  [✓] req' '  [•] spec' '  [ ] impl' '  [ ] tasks')"
+      End
+    End
+  End
+
   Describe "Given: DECKRD_DOCS starts with an unexpanded ~"
     Include "$SCRIPT"
     Before "_apply_docs_override '~/notes'"
