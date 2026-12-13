@@ -146,6 +146,13 @@ Describe 'T-LIB-GLRE: glob_to_regex()'
       The output should equal '^$'
     End
   End
+
+  Describe 'When: edge cases (surrounding whitespace)'
+    It "Then: [Edge] T-LIB-GLRE-04: whitespace around the glob is kept in the ERE"
+      When call glob_to_regex ' a '
+      The output should equal '^ a $'
+    End
+  End
 End
 
 #
@@ -207,6 +214,18 @@ Describe 'T-LIB-GLPM: path_matches_glob()'
       When call path_matches_glob 'runners/a.sh' "$_GLT_SUFFIX_GLOB"
       The status should be success
       The value "${_GLOB_REGEX_CACHE[$_GLT_SUFFIX_GLOB]:-}" should equal '^runners/[^/]*[.]sh$'
+    End
+  End
+
+  Describe 'When: edge cases (surrounding whitespace)'
+    It "Then: [Edge] T-LIB-GLPM-06: a path with surrounding whitespace does not match"
+      When call path_matches_glob ' runners/a.sh ' "$_GLT_SUFFIX_GLOB"
+      The status should be failure
+    End
+
+    It "Then: [Edge] T-LIB-GLPM-07: a glob with leading whitespace does not match the bare path"
+      When call path_matches_glob 'runners/a.sh' " $_GLT_SUFFIX_GLOB"
+      The status should be failure
     End
   End
 End
@@ -368,6 +387,22 @@ Describe 'T-LIB-FLLS: file_list_by_globs()'
       _flls_add 'tree/alpha/a.spec.sh' 'cwd/cwd.spec.sh'
       cd "${_FLLS_ROOT}/cwd"
       When call file_list_by_globs "${_FLLS_ROOT}/tree" '*.spec.sh'
+      The status should be success
+      The output should equal 'alpha/a.spec.sh'
+    End
+  End
+
+  Describe 'When: edge cases (paths with spaces and trailing slash)'
+    It 'Then: [Edge] T-LIB-FLLS-17: a file name with spaces is printed unchanged'
+      _flls_add 'al pha/a b.spec.sh'
+      When call file_list_by_globs "$_FLLS_ROOT" '*.spec.sh'
+      The status should be success
+      The output should equal 'al pha/a b.spec.sh'
+    End
+
+    It 'Then: [Edge] T-LIB-FLLS-18: a root with a trailing slash gives the same root-relative paths'
+      _flls_add 'alpha/a.spec.sh'
+      When call file_list_by_globs "${_FLLS_ROOT}/" '*.spec.sh'
       The status should be success
       The output should equal 'alpha/a.spec.sh'
     End

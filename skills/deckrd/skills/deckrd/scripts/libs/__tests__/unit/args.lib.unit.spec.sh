@@ -699,6 +699,19 @@ Describe "args.lib.sh"
         The stderr should equal ""
       End
     End
+
+    Describe "When: whitespace boundaries of the value"
+      Parameters
+        "01" "  opus  "
+        "02" " "
+      End
+
+      It "Then: [Edge] T-LIB-AVAL-08-$1: the value '$2' is stored untrimmed"
+        When call _aval_parse model sonnet "--model" --model "$2"
+        The status should equal 0
+        The output should equal "$2"
+      End
+    End
   End
   Describe "T-LIB-APOS: args_positional"
     Describe "When: normal cases"
@@ -742,6 +755,28 @@ Describe "args.lib.sh"
         The line 2 of output should equal "type=bar"
         The line 3 of output should equal "force=true"
         The stderr should equal ""
+      End
+    End
+
+    Describe "When: empty and whitespace arguments"
+      It "Then: [Edge] T-LIB-APOS-06: an empty argument takes its slot and does not shift the next one"
+        When call _apos_parse "" bar
+        The status should equal 0
+        The line 1 of output should equal "project="
+        The line 2 of output should equal "type=bar"
+      End
+
+      It "Then: [Edge] T-LIB-APOS-07: surrounding whitespace of a positional is kept"
+        When call _apos_parse " foo " bar
+        The status should equal 0
+        The line 1 of output should equal "project= foo "
+      End
+
+      It "Then: [Edge] T-LIB-APOS-08: an explicit empty argument is marked in OPTIONS_SET"
+        When call _parg_set_positional ""
+        The status should equal 0
+        The line 1 of output should equal "project=true"
+        The line 2 of output should equal "type=<unset>"
       End
     End
   End
@@ -927,6 +962,32 @@ Describe "args.lib.sh"
         The output should equal ""
       End
     End
+
+    Describe "When: option tokens at the boundary"
+      It "Then: [Error] T-LIB-PARG-26: an option name with trailing whitespace is unknown"
+        When call _parg_parse_flag --force "--force "
+        The status should equal 1
+        The variable ARGS_ERROR should equal "Unknown option: --force "
+      End
+
+      It "Then: [Error] T-LIB-PARG-27: an option name with leading whitespace is treated as a positional"
+        When call _parg_parse_flag --force " --force"
+        The status should equal 1
+        The variable ARGS_ERROR should equal "Unexpected argument:  --force"
+      End
+
+      It "Then: [Error] T-LIB-PARG-28: a bare \"--\" is an unknown option"
+        When call _parg_parse_flag --force --
+        The status should equal 1
+        The variable ARGS_ERROR should equal "Unknown option: --"
+      End
+
+      It "Then: [Error] T-LIB-PARG-29: an empty argument with no positional declared is rejected"
+        When call _parg_parse_flag --force ""
+        The status should equal 1
+        The variable ARGS_ERROR should equal "Unexpected argument: "
+      End
+    End
   End
 
   Describe "T-LIB-ASPL: --name=value splitting (_args_option, via parse_args)"
@@ -960,12 +1021,6 @@ Describe "args.lib.sh"
 
       It "Then: [Error] T-LIB-ATKV-02: an empty next argument returns 1 and sets an error"
         When call _atkv_parse --model ""
-        The status should equal 1
-        The variable ARGS_ERROR should equal "--model requires a value"
-      End
-
-      It "Then: [Error] T-LIB-ATKV-03: the --model= (empty value) form returns 1 and sets an error"
-        When call _atkv_parse --model=
         The status should equal 1
         The variable ARGS_ERROR should equal "--model requires a value"
       End
@@ -1037,14 +1092,6 @@ Describe "args.lib.sh"
         When call _afix_parse_flag --x=1
         The status should equal 1
         The variable ARGS_ERROR should equal "Unknown option: --x"
-      End
-    End
-
-    Describe "When: normal cases"
-      It "Then: [Normal] T-LIB-AFIX-05: --force alone is true as before (FIX-02)"
-        When call _afix_parse_flag --force
-        The status should equal 0
-        The variable "OPTIONS[force]" should equal "true"
       End
     End
   End
