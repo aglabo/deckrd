@@ -9,9 +9,6 @@
 # Shell dialect: bash (#!/usr/bin/env bash, bash 4.0+ features used)
 shell=bash
 
-# Minimum severity to report (style = all categories: error/warning/info/style)
-severity=style
-
 # SC2317 - unreachable code after return/exit
 #   shellspec test framework patterns; also present in .tools/shellspec/.shellcheckrc
 disable=SC2317
