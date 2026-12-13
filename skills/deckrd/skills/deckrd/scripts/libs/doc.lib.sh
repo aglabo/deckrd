@@ -286,20 +286,11 @@ normalize_doc_type() {
     dict)
       echo "universal-dictionary"
       ;;
-    requirements | specifications | implementation | tasks | rev | decision-record | universal-dictionary)
+    requirements | specifications | implementation | tasks | rev | decision-record | universal-dictionary | review-*)
       echo "${doc_type}"
       ;;
-    explore)
-      echo "review-explore"
-      ;;
-    harden)
-      echo "review-harden"
-      ;;
-    fix)
-      echo "review-fix"
-      ;;
-    review-*)
-      echo "${doc_type}"
+    explore | harden | fix)
+      echo "review-${doc_type}"
       ;;
     *)
       echo "Error: unknown doc-type: ${doc_type}" >&2
