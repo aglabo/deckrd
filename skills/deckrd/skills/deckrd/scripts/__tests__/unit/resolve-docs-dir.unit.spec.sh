@@ -136,6 +136,30 @@ Describe 'resolve-docs-dir.sh'
         The output should equal '/rdd/proj/../other'
       End
 
+      It '[Edge] T-RDD-PTH-18: both docs variables empty -> prints the default'
+        When run _run_with PROJECT_ROOT=/rdd/proj DECKRD_DOCS= DECKRD_DOCS_DIR=
+        The status should equal 0
+        The output should equal 'docs/.deckrd'
+      End
+
+      It '[Edge] T-RDD-PTH-19: empty DECKRD_DOCS -> DECKRD_DOCS_DIR is used'
+        When run _run_with PROJECT_ROOT=/rdd/proj DECKRD_DOCS= DECKRD_DOCS_DIR=/rdd/proj/alt
+        The status should equal 0
+        The output should equal 'alt'
+      End
+
+      It '[Edge] T-RDD-PTH-20: DECKRD_DOCS wins, so an unusable DECKRD_DOCS_DIR is ignored'
+        When run _run_with PROJECT_ROOT=/rdd/proj DECKRD_DOCS=/rdd/proj/docs 'DECKRD_DOCS_DIR=~/x'
+        The status should equal 0
+        The output should equal 'docs'
+      End
+
+      It '[Edge] T-RDD-PTH-21: spaces inside and after a directory name -> kept'
+        When run _run_with PROJECT_ROOT=/rdd/proj 'DECKRD_DOCS=/rdd/proj/my docs '
+        The status should equal 0
+        The output should equal 'my docs '
+      End
+
       Describe 'with a symlink inside the project'
         Before '_setup_link_fixture'
         After '_teardown_fixture'
@@ -221,6 +245,13 @@ Describe 'resolve-docs-dir.sh'
     End
 
     Describe 'When: error cases'
+      It '[Error] T-RDD-CLI-12: an empty string argument -> status 1 and a message on stderr'
+        When run bash "$_SCRIPT" ''
+        The status should equal 1
+        The stderr should equal 'Error: Unexpected argument: '
+        The output should equal ''
+      End
+
       It '[Error] T-RDD-CLI-01: an unexpected argument -> status 1 and a message on stderr'
         When run bash "$_SCRIPT" extra
         The status should equal 1
