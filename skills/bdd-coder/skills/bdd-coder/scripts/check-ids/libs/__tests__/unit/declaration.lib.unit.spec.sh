@@ -121,6 +121,19 @@ Describe 'T-RUN-RDC: read_declaration'
       The status should equal 1
       The output should equal ''
     End
+
+    Describe 'an empty or blank line'
+      Parameters
+        '01' 'an empty line' ''
+        '02' 'a blank line' $' \t '
+      End
+
+      It "Then: [Error] T-RUN-RDC-04-$1: rejects $2"
+        When call _read_line "$3"
+        The status should equal 1
+        The output should equal ''
+      End
+    End
   End
 
   Describe 'When: edge cases'
@@ -128,6 +141,8 @@ Describe 'T-RUN-RDC: read_declaration'
     Parameters
       '01' 'an empty title for a case keyword with no title literal' 'It $title' 'case|'
       '02' 'a title holding a byte that is not UTF-8' $'It \x27\xff T-ABC-AA-01\x27' $'case|\xff T-ABC-AA-01'
+      '03' 'an empty title literal' "It ''" 'case|'
+      '04' 'a title with its surrounding blanks kept' "It '  x  '" 'case|  x  '
     End
 
     It "Then: [Edge] T-RUN-RDC-02-$1: reads $2"
@@ -165,6 +180,7 @@ Describe 'T-RUN-CGD: count_group_declaration'
     Parameters
       '01' 'a group declaration without an ID' 'group a.spec.sh:1 When: x'
       '02' 'a group declaration with a case ID' 'group a.spec.sh:1 T-ABC-AA-01: y'
+      '03' 'a group declaration with an empty title' 'group a.spec.sh:1'
     End
 
     It "Then: [Edge] T-RUN-CGD-03-$1: counts nothing for $2"
@@ -208,6 +224,7 @@ Describe 'T-RUN-CCD: count_case_declaration'
       '01' 'a case declaration without an ID' '0 0 1' 'Error: a.spec.sh:1: no case ID' 'case a.spec.sh:1 sample'
       '02' 'a case declaration with a group ID' '0 0 1' 'Error: a.spec.sh:1: no case ID' 'case a.spec.sh:1 T-ABC-AA: x'
       '03' 'a case ID outside the group' '0 1 1' 'Error: a.spec.sh:1: case ID outside the group: T-ABC-AA-01' 'case a.spec.sh:1 T-ABC-AA-01: x'
+      '04' 'a case declaration with an empty title' '0 0 1' 'Error: a.spec.sh:1: no case ID' 'case a.spec.sh:1'
     End
 
     It "Then: [Error] T-RUN-CCD-02-$1: reports $2"
@@ -489,6 +506,13 @@ Describe 'T-RUN-CLD2: count_line_declaration'
   End
 
   Describe 'When: edge cases'
+    It 'Then: [Edge] T-RUN-CLD2-34: ignores an empty line'
+      When call _count_line '' a:1 ''
+      The status should be success
+      The output should equal '0 0 0 '
+      The stderr should equal ''
+    End
+
     It 'Then: [Edge] T-RUN-CLD2-03: ignores a line that is not a declaration'
       When call _count_line '' a:1 'It=1'
       The status should be success

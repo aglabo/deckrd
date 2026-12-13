@@ -97,6 +97,7 @@ Describe 'T-RUN-PSH: check_sh_line'
         '03' 'a CR' $'Specify\r'
         '04' 'the line end' 'It'
         '05' 'the line end after an indent' $' \tIt'
+      '06' 'an empty title literal' "It ''"
       End
 
       It "Then: [Error] T-RUN-PSH-04-$1: reports a case keyword before $2"
@@ -148,6 +149,8 @@ Describe 'T-RUN-PSH: check_sh_line'
         '04' 'a group keyword with no title literal' 'Describe $title'
         '05' 'a group keyword after another character' "# Describe 'T-ABC-AA: x'"
         '06' 'a case keyword after another character' "# It 'T-ABC-AA-01: x'"
+        '07' 'an empty line' ''
+        '08' 'a blank line' $' \t '
       End
 
       It "Then: [Edge] T-RUN-PSH-07-$1: ignores $2"
