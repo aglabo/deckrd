@@ -282,15 +282,16 @@ If the user adds context:
 Combined prompt context:
 
 ```text
+TARGET:             <--to value>
 EXTRACTION CONTEXT: <Phase 0 findings>      # --to tasks
 CHECKLIST:          <bdd-coder checklists>  # --to tasks, when found
 SOURCE DOCUMENT:    <Phase 0 document text> # --to impl, spec, req
 CODE EVIDENCE:      <Phase 0 code findings> # --to impl, spec, req
 GAP NOTES:          <Phase 1 accumulated answers>
-TARGET:             <--to value>
 ```
 
-`generate-doc.sh` reads the `TARGET:` line.
+`generate-doc.sh` reads the first `TARGET:` line, so keep it at the top:
+the source documents below it may contain such a line.
 It adds the standard template to the AI input.
 Templates: `tasks` / `implementation` / `specifications` / `requirements`.
 The output gets standard headings and IDs, plus `version` and Change History.

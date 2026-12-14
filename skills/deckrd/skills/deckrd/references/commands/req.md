@@ -291,7 +291,9 @@ deckrd/assets/
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @requirements "<user_input>" --lang <DOC_LANG> --output "requirements/requirements.md"
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @requirements - --lang <DOC_LANG> --output "requirements/requirements.md" <<'DECKRD_CONTEXT'
+<user_input>
+DECKRD_CONTEXT
 ```
 
 ## Session Update
