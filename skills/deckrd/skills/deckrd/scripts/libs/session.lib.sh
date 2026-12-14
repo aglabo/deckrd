@@ -43,7 +43,7 @@ session_init() {
 #
 # @arg $1 string JSON file path
 # @arg $2 string Buffer name (store name)
-# @return 0 on success (including file-not-found with default init), 1 on schema error, invalid JSON, or unknown key
+# @return 0 on success (including file-not-found with default init), 1 on any kv_load error (schema error, invalid JSON, no JSON content, unknown key, or unsupported value)
 session_load() {
   local file="$1"
   local buffer="$2"
