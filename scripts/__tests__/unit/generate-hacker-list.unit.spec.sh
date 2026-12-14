@@ -127,9 +127,9 @@ Describe "T-GHL-PA: _parse_args"
 
       Describe "Then: [T-01-02] - accepts the getopts argument forms"
         It "[Edge] T-GHL-PA-08: -oFILE sets output_file"
-          When call _parse_args -olist.txt
+          When call _parse_args -oList.txt
           The status should be success
-          The variable output_file should eq "list.txt"
+          The variable output_file should eq "List.txt"
         End
 
         It "[Edge] T-GHL-PA-09: -io FILE sets use_stdin and output_file"
