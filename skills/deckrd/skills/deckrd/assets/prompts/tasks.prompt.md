@@ -35,7 +35,6 @@ Each task corresponds to a single `it()` block.
 
 - LANG: system | en | ja | other
 - MODULE: The module identifier (namespace/module)
-- TEST_TARGET: Primary function/class under test
 
 ---
 
