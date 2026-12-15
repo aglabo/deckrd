@@ -219,6 +219,27 @@ Describe "config.sh"
           The status should equal 1
           The stderr should include "not in schema"
         End
+
+        It "Then: [Normal] T-LIB-CGS-07: an omitted value stores the schema default"
+          config_set "lang" "en"
+          config_set "lang"
+          When call config_get "lang"
+          The status should equal 0
+          The output should equal "system"
+        End
+
+        It "Then: [Error] T-LIB-CGS-08: an omitted value on a key outside the schema is an error"
+          When call config_set "no_such_key"
+          The status should equal 1
+          The stderr should include "not in schema"
+        End
+
+        It "Then: [Edge] T-LIB-CGS-09: an explicit empty string overrides a non-empty default"
+          config_set "lang" ""
+          When call config_get "lang"
+          The status should equal 0
+          The output should equal ""
+        End
       End
     End
   End
