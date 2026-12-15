@@ -217,7 +217,7 @@ Describe 'T-IDR-RNI: reserve_n_id'
       The output should equal 'N-002'
     End
 
-    It '[Edge] T-IDR-RNI-16: count 1 -> reserves only one ID'
+    It '[Edge] T-IDR-RNI-19: count 1 -> reserves only one ID'
       When call reserve_n_id "$_D" 1
       The status should be success
       The output should equal 'N-001'
