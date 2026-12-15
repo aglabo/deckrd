@@ -139,6 +139,20 @@ Describe "session.sh"
         The status should equal 0
         The output should equal ""
       End
+
+      It "Then: [Normal] T-LIB-SGS-06: an omitted value stores the schema default"
+        session_set BUF "lang" "ja"
+        session_set BUF "lang"
+        When call session_get BUF "lang"
+        The status should equal 0
+        The output should equal "en"
+      End
+
+      It "Then: [Error] T-LIB-SGS-07: an omitted value on a key outside the schema returns exit 1"
+        When call session_set BUF "no_such_key"
+        The status should equal 1
+        The stderr should include "Error:"
+      End
     End
   End
 
