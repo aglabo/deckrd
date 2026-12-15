@@ -290,8 +290,8 @@ CODE EVIDENCE:      <Phase 0 code findings> # --to impl, spec, req
 GAP NOTES:          <Phase 1 accumulated answers>
 ```
 
-`generate-doc.sh` reads the first `TARGET:` line, so keep it at the top:
-the source documents below it may contain such a line.
+`generate-doc.sh` reads the first `TARGET:` line, so keep it at the top.
+The source documents below it may contain such a line.
 It adds the standard template to the AI input.
 Templates: `tasks` / `implementation` / `specifications` / `requirements`.
 The output gets standard headings and IDs, plus `version` and Change History.
