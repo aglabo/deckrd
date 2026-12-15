@@ -19,11 +19,38 @@ set -euo pipefail
 # shellcheck source=runners/libs/utils.lib.sh
 . "${SCRIPT_ROOT}/libs/utils.lib.sh"
 
+# load argument parser library
+# shellcheck source=runners/libs/args.lib.sh
+. "${SCRIPT_ROOT}/libs/args.lib.sh"
+
 # Config file path relative to the global config directory
 readonly CONFIG_GLOBAL_RELPATH='betterleaks.toml'
 
 # Config file path relative to PROJECT_ROOT
 readonly CONFIG_LOCAL_RELPATH='configs/betterleaks.toml'
+
+# @description Parse arguments: scan mode options and paths
+# @arg $@ Command line arguments
+# @set OPTIONS[STAGED] true with --staged
+# @set OPTIONS[REMOTE] --outgoing value
+# @set ARGS_REST Other arguments
+# @stderr Parse error message
+# @exitcode 0 Parsed, 2 Parse error
+_parse_args() {
+  args_init
+  args_passthrough
+  args_flag STAGED --staged
+  args_value REMOTE '' --outgoing
+
+  if ! parse_args "$@"; then
+    # an empty "--remotes=" would not limit the scan to this remote
+    if [[ $ARGS_ERROR == '--outgoing requires a value' ]]; then
+      ARGS_ERROR='--outgoing requires a remote name'
+    fi
+    echo "Error: ${ARGS_ERROR}" >&2
+    return 2
+  fi
+}
 
 # @description Run betterleaks with the checked-in config,
 #              or with the global config when the checked-in one is absent.
@@ -31,34 +58,23 @@ readonly CONFIG_LOCAL_RELPATH='configs/betterleaks.toml'
 #              with --outgoing, scan every commit not yet on the remote (pre-push);
 #              otherwise scan each given path (default: the current directory).
 #              Findings are printed with the secret redacted
-# @arg $1 string Optional "--staged" or "--outgoing" to select the scan mode
-# @arg $2 string Remote name (required with --outgoing)
-# @arg $@ string Paths to scan (ignored with --staged and --outgoing)
+# @arg $@ string "--staged" or "--outgoing <remote>" to select the scan mode (--staged wins),
+#                and paths to scan (ignored with --staged and --outgoing)
 # @stderr "Error: --outgoing requires a remote name" when the remote is missing or empty
 # @stderr "Error: <not-found message>" when no config file is found
 # @exitcode 0 No leaks found
 # @exitcode 1 Leaks found
-# @exitcode 2 --outgoing without a remote name
+# @exitcode 2 Invalid option, such as --outgoing without a remote name
 # @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
 main() {
-  local mode='dir' remote=''
-  case "${1:-}" in
-    --staged)
-      mode='staged'
-      shift
-      ;;
-    --outgoing)
-      mode='outgoing'
-      remote="${2:-}"
-      # an empty "--remotes=" would not limit the scan to this remote
-      if [[ -z $remote ]]; then
-        echo "Error: --outgoing requires a remote name" >&2
-        return 2
-      fi
-      shift 2
-      ;;
-  esac
-  local -a targets=("$@")
+  _parse_args "$@" || return 2
+  local mode='dir' remote="${OPTIONS[REMOTE]}"
+  if [[ ${OPTIONS[STAGED]} == true ]]; then
+    mode='staged'
+  elif [[ -n $remote ]]; then
+    mode='outgoing'
+  fi
+  local -a targets=("${ARGS_REST[@]+"${ARGS_REST[@]}"}")
   local configFile status=0
   configFile="$(resolve_config_file "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" || status=$?
   if [[ $status -ne 0 ]]; then

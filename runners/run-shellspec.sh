@@ -17,6 +17,10 @@ set -euo pipefail
 # include using wsl library
 . "${SCRIPT_ROOT}/libs/wsl.lib.sh"
 
+# load argument parser library
+# shellcheck source=runners/libs/args.lib.sh
+. "${SCRIPT_ROOT}/libs/args.lib.sh"
+
 # Main ShellSpec entry point. The path is relative to PROJECT_ROOT, so it also works as-is on the WSL side
 readonly EXEC_SCRIPT='runners/exec/shellspec-exec.sh'
 
@@ -75,6 +79,15 @@ check_wsl_ready() {
   fi
 }
 
+# @description Parse arguments: every argument is passed through
+# @arg $@ Command line arguments
+# @set ARGS_REST All arguments, unmodified
+_parse_args() {
+  args_init
+  args_passthrough
+  parse_args "$@"
+}
+
 #
 # @description Entry point: route the ShellSpec body to this shell or to WSL,
 #              reporting a WSL that cannot run it
@@ -84,6 +97,9 @@ check_wsl_ready() {
 # @exitcode Exit code of the body otherwise
 #
 main() {
+  _parse_args "$@"
+  set -- "${ARGS_REST[@]+"${ARGS_REST[@]}"}"
+
   if ! should_use_wsl "$(uname -s)"; then
     run_local "$@"
     return
