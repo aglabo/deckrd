@@ -101,6 +101,7 @@
 
 # cspell settings, dictionaries
 !.vscode/cspell*
+!.vscode/cspell*/**/
 !.vscode/cspell*/**/*.dic
 
 # Allow settings

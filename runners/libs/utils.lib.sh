@@ -44,11 +44,11 @@ _global_configdir_candidates() {
 #
 resolve_global_configdir() {
   local __candidate
-  local -a __cand_list=()
+  local -a __candidate_list=()
 
   # Read every candidate first: returning early while the producer is still writing causes "Broken pipe"
-  mapfile -t __cand_list < <(_global_configdir_candidates)
-  for __candidate in ${__cand_list[@]+"${__cand_list[@]}"}; do
+  mapfile -t __candidate_list < <(_global_configdir_candidates)
+  for __candidate in ${__candidate_list[@]+"${__candidate_list[@]}"}; do
     if [[ -d $__candidate ]]; then
       echo "$__candidate"
       return 0
@@ -73,7 +73,7 @@ resolve_config_file() {
   local __global_relpath="$1"
   local __local_config="${PROJECT_ROOT}/$2"
   local __candidate
-  local -a __cand_list=()
+  local -a __candidate_list=()
   local __status=1
 
   if [[ -f $__local_config ]]; then
@@ -82,8 +82,8 @@ resolve_config_file() {
   fi
 
   # Read every candidate first: returning early while the producer is still writing causes "Broken pipe"
-  mapfile -t __cand_list < <(_global_configdir_candidates)
-  for __candidate in ${__cand_list[@]+"${__cand_list[@]}"}; do
+  mapfile -t __candidate_list < <(_global_configdir_candidates)
+  for __candidate in ${__candidate_list[@]+"${__candidate_list[@]}"}; do
     [[ -d $__candidate ]] || continue
     if [[ -f "${__candidate}/${__global_relpath}" ]]; then
       echo "${__candidate}/${__global_relpath}"
