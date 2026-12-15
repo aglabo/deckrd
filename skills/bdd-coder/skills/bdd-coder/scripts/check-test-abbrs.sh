@@ -31,9 +31,11 @@ _FENCE_LINE='^[[:blank:]]*(```|~~~)'
 _INLINE_CODE_LINE='^[[:blank:]]*```+[^`]+`'
 # The heading of the abbreviation table: English, or the legacy Japanese one
 _ABBR_HEADING='^## (Test target abbreviations|テスト対象の略語)$'
-# A table row whose first column is an abbreviation in backquotes
+# A table row whose first column is an abbreviation in backquotes. Blanks before the
+# row and inside the backquotes are not part of the abbreviation; a name of blanks only
+# is not one
 # shellcheck disable=SC2016
-_ABBR_ROW='^\|[[:blank:]]*`([^`]+)`'
+_ABBR_ROW='^[[:blank:]]*\|[[:blank:]]*`[[:blank:]]*([^`]*[^`[:blank:]])[[:blank:]]*`'
 
 #
 # @description Print the command usage
