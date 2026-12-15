@@ -20,7 +20,7 @@ readonly _ARGS_LIB_LOADED=1
 # args_init - Reset all declarations and parse results
 #
 # Recreates OPTIONS, OPTIONS_SET, ARGS_REST and the internal tables as globals,
-# clears ARGS_ERROR and cancels args_rest. Call it before declaring options for
+# clears ARGS_ERROR and cancels args_rest and args_passthrough. Call it before declaring options for
 # a new parse.
 #
 # @return 0 always
@@ -30,6 +30,7 @@ args_init() {
   declare -ga ARGS_REST=() _ARGS_POSITIONAL=()
   declare -g ARGS_ERROR=""
   declare -g _ARGS_ACCEPT_REST=false
+  declare -g _ARGS_PASSTHROUGH=false
 }
 
 # _args_register - Record the type of a key and map each option name to it
@@ -96,6 +97,33 @@ args_positional() {
 # @return 0 always
 args_rest() {
   _ARGS_ACCEPT_REST=true
+}
+
+# args_passthrough - Collect undeclared arguments for another command
+#
+# Every argument that is not a declared option or its value is appended to
+# ARGS_REST, unmodified and in order. This includes unknown options, -h, --help
+# and "--". Positionals fill the declared keys first. The declaration lasts
+# until the next args_init.
+#
+# @set _ARGS_PASSTHROUGH true
+# @set _ARGS_ACCEPT_REST true
+# @return 0 always
+args_passthrough() {
+  _ARGS_PASSTHROUGH=true
+  args_rest
+}
+
+# _args_is_declared - Test whether an argument names a declared option
+#
+# @arg $1 string arg Option token as passed ("--name" or "--name=value")
+# @return 0 when declared, 1 otherwise
+_args_is_declared() {
+  local name="$1"
+  if [[ $name == --*=* ]]; then
+    name="${name%%=*}"
+  fi
+  [[ -n ${_ARGS_KEY_OF[$name]:-} ]]
 }
 
 # _args_take_value - Store the value that follows a value option
@@ -181,7 +209,9 @@ _args_positional() {
 # parse_args - Parse arguments against the current declarations
 #
 # -h / --help need no declaration: they set OPTIONS[SHOW_HELP]=true and stop
-# parsing at once. A value option accepts "--name value" or "--name=value";
+# parsing at once. "--" ends the options: every later argument is a positional.
+# Under args_passthrough, -h, --help, "--" and unknown options are collected in
+# ARGS_REST instead. A value option accepts "--name value" or "--name=value";
 # a flag rejects "--name=value". Every key applied successfully is marked in
 # OPTIONS_SET (a failed option leaves no mark).
 # ARGS_REST is emptied at the start of every call (see args_rest).
@@ -196,8 +226,21 @@ parse_args() {
   local arg pos=0
   while (($# > 0)); do
     arg="$1"
+    if [[ $_ARGS_PASSTHROUGH == true && $arg == -?* ]] && ! _args_is_declared "$arg"; then
+      ARGS_REST+=("$arg")
+      shift
+      continue
+    fi
     if [[ $arg == --help || $arg == -h ]]; then
       OPTIONS[SHOW_HELP]=true
+      return 0
+    fi
+    if [[ $arg == -- ]]; then
+      shift
+      for arg in "$@"; do
+        _args_positional "$pos" "$arg" || return 1
+        pos=$((pos + 1))
+      done
       return 0
     fi
     # A bare "-" is a positional argument (stdin by convention), not an option
