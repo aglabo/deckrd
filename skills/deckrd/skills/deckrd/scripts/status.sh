@@ -100,7 +100,7 @@ main() {
   created=$(jq_read -r '.created_at // "unknown"' "$SESSION_FILE")
   updated=$(jq_read -r '.updated_at // "unknown"' "$SESSION_FILE")
   current_step=$(jq_read -r ".modules[\"$active\"].current_step // empty" "$SESSION_FILE")
-  completed=$(jq_read -r ".modules[\"$active\"].completed | join(\", \") // \"none\"" "$SESSION_FILE")
+  completed=$(jq_read -r ".modules[\"$active\"].completed | if . == null or length == 0 then \"none\" else join(\", \") end" "$SESSION_FILE")
 
   echo "DECKRD Status"
   echo "============="
