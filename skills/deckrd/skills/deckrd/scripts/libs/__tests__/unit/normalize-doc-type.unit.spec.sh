@@ -155,12 +155,6 @@ Describe "T-LIB-NDT: normalize_doc_type"
       The status should equal 1
       The stderr should include "Error: unknown doc-type: dictionary"
     End
-
-    It "T-LIB-NDT-20: Dict (uppercase) -> format error"
-      When run normalize_doc_type "Dict"
-      The status should equal 1
-      The stderr should include "Error: doc-type must match"
-    End
   End
 
   Describe "registration in the type list arrays"
@@ -175,4 +169,35 @@ Describe "T-LIB-NDT: normalize_doc_type"
     End
   End
 
+
+  Describe "boundaries of the format check"
+    Parameters
+      "01" " req"
+      "02" "req "
+      "03" " "
+      "04" "-req"
+      "05" "review-"
+    End
+
+    It "T-LIB-NDT-23-$1: '$2' -> format error"
+      When run normalize_doc_type "$2"
+      The status should equal 1
+      The output should equal ""
+      The stderr should include "Error: doc-type must match"
+    End
+  End
+
+  Describe "shortest and missing input"
+    It "T-LIB-NDT-24: a single letter passes the format check and is unknown"
+      When run normalize_doc_type r
+      The status should equal 1
+      The stderr should include "Error: unknown doc-type: r"
+    End
+
+    It "T-LIB-NDT-25: no argument -> doc-type is required"
+      When run normalize_doc_type
+      The status should equal 1
+      The stderr should include "Error: doc-type is required"
+    End
+  End
 End

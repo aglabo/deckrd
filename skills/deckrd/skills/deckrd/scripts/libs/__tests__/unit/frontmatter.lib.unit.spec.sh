@@ -239,6 +239,34 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
       The stderr should equal ''
     End
   End
+
+  Describe 'When: empty and whitespace boundaries'
+    It 'Then: [Edge] T-LIB-FMSC-19: trims whitespace around an unquoted value'
+      _write_frontmatter "test_scope: $(printf ' \t ')ALP   "
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The output should equal 'ALP'
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-20: keeps whitespace inside quotes'
+      _given_scope '" ALP "'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The output should equal ' ALP '
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-21: returns empty for a field declared without a value'
+      _write_frontmatter 'test_scope:'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should be success
+      The output should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-22: returns empty for a 0-byte file'
+      : > "$_DOC"
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should be success
+      The output should equal ''
+    End
+  End
 End
 
 #
@@ -301,6 +329,27 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       The output should equal 't1'
     End
   End
+
+  Describe 'When: empty and whitespace boundaries'
+    It 'Then: [Edge] T-LIB-FMLS-08: returns empty for a list key without items'
+      _write_frontmatter 'owns:'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should be success
+      The output should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-09: trims whitespace around an item and strips its quotes'
+      _write_frontmatter 'owns:' '  -   "a/**"   '
+      When call fm_read_list "$_DOC" 'owns'
+      The output should equal 'a/**'
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-10: a key line with trailing whitespace still starts the list'
+      _write_frontmatter 'owns:   ' '  - a/**'
+      When call fm_read_list "$_DOC" 'owns'
+      The output should equal 'a/**'
+    End
+  End
 End
 
 #
@@ -345,6 +394,15 @@ Describe 'T-LIB-FMLL: fm_load_list()'
       When call fm_load_list "$_DOC" 'owns'
       The status should be success
       The value "${#_FM_LIST[@]}" should equal 0
+    End
+  End
+
+  Describe 'When: item boundaries'
+    It 'Then: [Edge] T-LIB-FMLL-05: an item containing spaces stays one element'
+      _write_frontmatter 'owns:' '  - a b/**'
+      When call fm_load_list "$_DOC" 'owns'
+      The value "${#_FM_LIST[@]}" should equal 1
+      The value "${_FM_LIST[0]}" should equal 'a b/**'
     End
   End
 End

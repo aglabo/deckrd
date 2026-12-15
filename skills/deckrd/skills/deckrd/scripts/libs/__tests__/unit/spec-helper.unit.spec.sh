@@ -282,6 +282,13 @@ Describe "spec_helper.sh"
         The status should be success
       End
     End
+
+    It '[Edge] T-LIB-SHCT-07: teardown is safe to call twice'
+      teardown_coder_tmpscript
+      When call teardown_coder_tmpscript
+      The status should be success
+      The variable _CODER_TMPSCRIPT should be undefined
+    End
   End
 
   # Pair of setup_naming_cache / teardown_naming_cache.

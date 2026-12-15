@@ -227,27 +227,18 @@ validate_and_normalize_with_fallback() {
 # @exitcode 0 Success
 # @exitcode 1 Derived scope is shorter than 2 characters
 derive_test_scope() {
-  local rest="$1"
-  local scope=""
-  local word
+  local scope="" word
+  local -a words
 
-  if [[ $rest != *[-_]* ]]; then
-    scope="${rest:0:3}"
+  if [[ $1 != *[-_]* ]]; then
+    scope="${1:0:3}"
   else
-    while [[ -n $rest ]]; do
-      word="${rest%%[-_]*}"
-      if [[ $rest == *[-_]* ]]; then
-        rest="${rest#*[-_]}"
-      else
-        rest=""
-      fi
-      if [[ -n $word ]]; then
-        scope+="${word:0:1}"
-      fi
-      if [[ ${#scope} -ge 4 ]]; then
-        break
-      fi
+    IFS='-_' read -r -a words <<< "$1"
+    # empty words (leading or repeated separators) contribute nothing
+    for word in "${words[@]}"; do
+      scope+="${word:0:1}"
     done
+    scope="${scope:0:4}"
   fi
 
   scope="${scope^^}"
@@ -411,6 +402,7 @@ create_module_dirs() {
   local namespace="${path%%/*}"
   local module="${path#*/}"
   local base="${DECKRD_DOCS_DIR}/${namespace}/${module}"
+  local subdir
 
   if [[ -d $base && $force == false ]]; then
     echo "Error: Module directory already exists: ${base}" >&2
@@ -488,8 +480,9 @@ resolve_prog() {
     echo "$prog"
     return 0
   fi
-  [[ -f ${DECKRD_LOCAL_DATA}/.project.json ]] || return 0
-  jq_read -r '.prog // empty' "${DECKRD_LOCAL_DATA}/.project.json" 2> /dev/null || true
+  local project_file="${DECKRD_LOCAL_DATA}/.project.json"
+  [[ -f $project_file ]] || return 0
+  jq_read -r '.prog // empty' "$project_file" 2> /dev/null || true
 }
 
 ##

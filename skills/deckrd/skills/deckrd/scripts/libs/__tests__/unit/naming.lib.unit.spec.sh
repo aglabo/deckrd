@@ -93,16 +93,6 @@ _nhr_write_dic() {
 
 Describe "naming.lib.sh"
 
-  Describe "T-LIB-NLD: naming.lib.sh loading"
-    Describe "When: the script is loaded"
-      It "Then: [Normal] T-LIB-NLD-01: the hacker_random function exists"
-        When call type hacker_random
-        The status should equal 0
-        The output should include "hacker_random"
-      End
-    End
-  End
-
   Describe "T-LIB-NHR: hacker_random"
     Describe "Given: the default hackers.dic exists independent of PROJECT_ROOT"
       Before "unset PROJECT_ROOT"
@@ -269,19 +259,48 @@ Describe "naming.lib.sh"
         End
       End
     End
+
+    Describe "Given: boundary dictionary inputs"
+      Before "setup_tmpdir"
+      After "teardown_tmpdir"
+
+      It "Then: [Edge] T-LIB-NHR-16: an empty path argument falls back to the default dictionary"
+        result=$(hacker_random "")
+        When call grep -qx "$result" "$_NHR_DECKRD_DIC"
+        The status should equal 0
+      End
+
+      It "Then: [Error] T-LIB-NHR-17: a 0-byte dictionary returns 1 with 'no entries'"
+        : >"${NAMING_TMPDIR}/empty.dic"
+        When call hacker_random "${NAMING_TMPDIR}/empty.dic"
+        The status should equal 1
+        The output should equal ""
+        The error should include "no entries found"
+      End
+
+      It "Then: [Error] T-LIB-NHR-18: a dictionary of only comments and whitespace lines returns 1"
+        blank_dic=$(_nhr_write_dic "blank.dic" "# c" "" "   " "  # indented")
+        When call hacker_random "$blank_dic"
+        The status should equal 1
+        The error should include "no entries found"
+      End
+
+      It "Then: [Error] T-LIB-NHR-19: a directory given as the dictionary returns 1"
+        When call hacker_random "$NAMING_TMPDIR"
+        The status should equal 1
+        The error should include "file not found"
+      End
+
+      It "Then: [Edge] T-LIB-NHR-20: an entry without a trailing newline is read"
+        printf 'solo' >"${NAMING_TMPDIR}/no_newline.dic"
+        When call hacker_random "${NAMING_TMPDIR}/no_newline.dic"
+        The status should equal 0
+        The output should equal "solo"
+      End
+    End
   End
 
   Describe "T-LIB-NAR: adjective_random"
-    Describe "naming.lib.sh loading"
-      Describe "When: the script is loaded"
-        It "Then: [Normal] T-LIB-NAR-01: the adjective_random function exists"
-          When call type adjective_random
-          The status should equal 0
-          The output should include "adjective_random"
-        End
-      End
-    End
-
     Describe "Given: the _ADJECTIVES array is defined"
       Describe "When: adjective_random is called with no arguments"
         It "Then: [Normal] T-LIB-NAR-02: returns a non-empty adjective"
@@ -313,34 +332,14 @@ Describe "naming.lib.sh"
   End
 
   Describe "T-LIB-NGF: generate_filename"
-    Describe "naming.lib.sh loading"
-      Describe "When: the script is loaded"
-        It "Then: [Normal] T-LIB-NGF-01: the generate_filename function exists"
-          When call type generate_filename
-          The status should equal 0
-          The output should include "generate_filename"
-        End
-      End
-    End
-
     Describe "Given: PROJECT_ROOT is set and hackers.dic exists"
       Before "PROJECT_ROOT=${SHELLSPEC_PROJECT_ROOT}"
 
       Describe "When: generate_filename is given a slug and a postfix"
-        It "Then: [Normal] T-LIB-NGF-02: returns status=0 and the output is non-empty"
-          When call generate_filename "myfile" "doc"
-          The status should equal 0
-          The output should not equal ""
-        End
-
         It "Then: [Normal] T-LIB-NGF-03: the output matches the <slug>-<token>-<timestamp>-<hash>-<postfix> format"
           When call generate_filename "myfile" "doc"
+          The status should equal 0
           The output should match pattern "myfile-[a-z0-9-][a-z0-9-]*-[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-doc"
-        End
-
-        It "Then: [Normal] T-LIB-NGF-04: the hash part matches 4 hex digits (fixed by spec)"
-          When call generate_filename "myfile" "doc"
-          The output should match pattern "*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-doc"
         End
       End
     End
@@ -465,17 +464,38 @@ Describe "naming.lib.sh"
           The error should include "max retries"
         End
 
-        It "Then: [Error] T-LIB-NGF-12: the max retries exceeded message is printed to stderr"
-          When call generate_filename "myfile" "doc"
-          The status should equal 1
-          The error should include "max retries"
-        End
-
         It "Then: [Error] T-LIB-NGF-13: stderr contains the slug name myfile"
           When call generate_filename "myfile" "doc"
           The status should equal 1
           The error should include "myfile"
         End
+      End
+    End
+
+    Describe "Given: boundary retry limits and arguments"
+      Before "setup_naming_cache"
+      After "teardown_naming_cache"
+
+      It "Then: [Edge] T-LIB-NGF-14: a retry limit of 1 is enough when nothing collides"
+        NAMING_MAX_RETRIES=1
+        When call generate_filename "myfile" "doc"
+        The status should equal 0
+        The output should start with "myfile-"
+      End
+
+      It "Then: [Edge] T-LIB-NGF-15: a retry limit of 1 fails on the first collision"
+        NAMING_MAX_RETRIES=1
+        _generate_filename() { printf '%s' "same-name"; }
+        _try_create_cache_file "same-name"
+        When call generate_filename "myfile" "doc"
+        The status should equal 1
+        The error should include "max retries (1)"
+      End
+
+      It "Then: [Edge] T-LIB-NGF-16: empty slug and postfix still give the separated format"
+        When call generate_filename "" ""
+        The status should equal 0
+        The output should match pattern "-*-??????-??????-????-"
       End
     End
   End
@@ -647,6 +667,20 @@ Describe "naming.lib.sh"
         End
       End
 
+    End
+
+    Describe "Given: an empty cache directory or file name"
+      It "Then: [Error] T-LIB-NTCC-04: an empty cache directory returns 1 with an error"
+        _FILENAME_CACHE_DIR=""
+        When call _try_create_cache_file "name"
+        The status should equal 1
+        The error should include "_FILENAME_CACHE_DIR is not set"
+      End
+
+      It "Then: [Error] T-LIB-NTCC-05: an empty file name returns 1"
+        When call _try_create_cache_file ""
+        The status should equal 1
+      End
     End
   End
 

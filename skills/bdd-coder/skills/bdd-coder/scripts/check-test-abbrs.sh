@@ -17,6 +17,8 @@ _SCRIPT_DIR="$(CDPATH='' cd -- "$_SCRIPT_DIR" && pwd)"
 
 # shellcheck source=libs/doc.lib.sh disable=SC1091
 . "${_SCRIPT_DIR}/libs/doc.lib.sh"
+# shellcheck source=check-ids/libs/scan-root.lib.sh disable=SC1091
+. "${_SCRIPT_DIR}/check-ids/libs/scan-root.lib.sh"
 
 # A heading line of any level
 _HEADING_LINE='^#+[[:blank:]]'
@@ -40,40 +42,6 @@ _ABBR_ROW='^\|[[:blank:]]*`([^`]+)`'
 #
 usage() {
   echo 'Usage: check-test-abbrs.sh [-h|--help]'
-}
-
-#
-# @description Print the root to scan: TEST_ID_CHECK_ROOT when set (git is not called),
-#   otherwise the git toplevel, or the cwd outside git or without git. Any other git
-#   failure is an error. LC_ALL=C keeps "outside git" recognizable. The caller must
-#   propagate the failure, as set -e does not stop in every context
-# @stdout The scan root
-# @stderr The first line of the message of the failing git
-# @exitcode 0 The scan root is printed
-# @exitcode 1 git fails inside what may be a repository
-#
-scan_root() {
-  if [[ -n ${TEST_ID_CHECK_ROOT:-} ]]; then
-    echo "$TEST_ID_CHECK_ROOT"
-    return 0
-  fi
-  if ! command -v git > /dev/null; then
-    echo .
-    return 0
-  fi
-  local root message
-  if root="$(LC_ALL=C git rev-parse --show-toplevel 2> /dev/null)"; then
-    echo "$root"
-    return 0
-  fi
-  # A second run keeps the warnings of a successful git out of the root
-  message="$(LC_ALL=C git rev-parse --show-toplevel 2>&1 > /dev/null)" || true
-  if [[ $message == *'not a git repository (or any'* ]]; then
-    echo .
-    return 0
-  fi
-  echo "Error: cannot find the git toplevel: ${message%%$'\n'*}" >&2
-  return 1
 }
 
 #

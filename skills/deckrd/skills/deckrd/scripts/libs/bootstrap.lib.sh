@@ -253,7 +253,6 @@ bootstrap_init() {
 # bootstrap_finalize - Lock all runtime variables as readonly
 #
 # Must be called after bootstrap_init().
-# Call after bootstrap_init().
 # SYMBOL is locked too, even when pre-set; it stays mutable only with --no-finalize.
 #
 # @return 0 always

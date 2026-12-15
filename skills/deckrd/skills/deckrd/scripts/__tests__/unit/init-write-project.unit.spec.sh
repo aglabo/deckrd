@@ -282,6 +282,26 @@ Describe "T-CLI-WPJ: init.sh: write_project"
     End
   End
 
+  # Empty existing values
+  Describe "When: boundary cases"
+    It "[Edge] T-CLI-WPJ-15: existing empty (0 byte) file -> regenerated, created_at == updated_at (ISO)"
+      _write_project_fixture ""
+      When call write_project
+      The status should equal 0
+      The stderr should include "Project written: ${PROJECT_FILE}"
+      The value "$(_project_query 'keys')" should equal "$_PROJECT_KEYS"
+      The value "$(_project_created_at_fresh)" should equal "true"
+    End
+
+    It "[Edge] T-CLI-WPJ-16: existing empty prog without --prog -> OPTIONS[prog] is written"
+      _write_project_fixture '{"prog":""}'
+      When call write_project
+      The status should equal 0
+      The stderr should include "Project written: ${PROJECT_FILE}"
+      The value "$(_project_query '.prog')" should equal '"go"'
+    End
+  End
+
   # Write failures (new and existing .project.json)
   Describe "When: error cases"
     It "[Error] T-CLI-WPJ-08: new file, jq fails on the write -> 1, Error:, no 'Project written', no file, no tmp left"

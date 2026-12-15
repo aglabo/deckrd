@@ -135,18 +135,8 @@ resolve_ai_model() {
     gpt-* | o1-* | o3-*)
       echo "$model"
       ;;
-    googleai/*)
-      raw_model="${model#googleai/}"
-      case "$raw_model" in
-        gemini-*) echo "$raw_model" ;;
-        *)
-          echo "Error: invalid model for google: ${raw_model}" >&2
-          return 1
-          ;;
-      esac
-      ;;
-    google/*)
-      raw_model="${model#google/}"
+    googleai/* | google/*)
+      raw_model="${model#*/}"
       case "$raw_model" in
         gemini-*) echo "$raw_model" ;;
         *)
@@ -158,28 +148,8 @@ resolve_ai_model() {
     gemini-*)
       echo "$model"
       ;;
-    github/*)
-      raw_model="${model#github/}"
-      case "$raw_model" in
-        claude-* | gpt-* | gemini-* | grok-*) echo "$raw_model" ;;
-        *)
-          echo "Error: invalid model for copilot: ${raw_model}" >&2
-          return 1
-          ;;
-      esac
-      ;;
-    github-copilot/*)
-      raw_model="${model#github-copilot/}"
-      case "$raw_model" in
-        claude-* | gpt-* | gemini-* | grok-*) echo "$raw_model" ;;
-        *)
-          echo "Error: invalid model for copilot: ${raw_model}" >&2
-          return 1
-          ;;
-      esac
-      ;;
-    copilot/*)
-      raw_model="${model#copilot/}"
+    github/* | github-copilot/* | copilot/*)
+      raw_model="${model#*/}"
       case "$raw_model" in
         claude-* | gpt-* | gemini-* | grok-*) echo "$raw_model" ;;
         *)
@@ -301,7 +271,9 @@ _ai_stdin_is_tty() {
 
 # run_ai - Run AI model with prompt via stdin pipe and return response
 #
-# @arg $1  string  AI model identifier: "<org>/<model>" or "<model>"
+# @arg $1  string  AI model identifier: "<org>/<model>" or "<model>". The anthropic/,
+#                  openai/, googleai/ and google/ prefixes are checked against the
+#                  model and removed (resolve_ai_model)
 # @arg $2  int     Timeout in seconds. Empty or omitted falls back to DECKRD_AI_TIMEOUT,
 #                  then to 300. See resolve_ai_timeout. It bounds the stdin read and the
 #                  CLI run separately, so the worst-case total wait is 2 x this value
@@ -310,7 +282,7 @@ _ai_stdin_is_tty() {
 # @stdout  string  AI response only. The 1 / 2 / 3 / 4 / 124 error branches write nothing
 # @stderr  string  Error reason on failure
 # @exitcode 0    Success
-# @exitcode 1    Unknown model / empty argument
+# @exitcode 1    Unknown model / empty argument / prefix and model do not match
 # @exitcode 2    CLI command not found
 # @exitcode 3    stdin is a terminal, is empty, or cannot be read
 # @exitcode 4    The CLI exited 0 with an empty response
@@ -349,8 +321,17 @@ run_ai() {
     return 2
   fi
 
+  # These providers' CLIs take the bare model name. opencode/ is part of the
+  # name opencode expects, and _build_ai_command strips the copilot prefixes
+  local cli_model="$model"
+  case "$model" in
+    anthropic/* | openai/* | googleai/* | google/*)
+      cli_model=$(resolve_ai_model "$model") || return 1
+      ;;
+  esac
+
   local _AI_CMD=()
-  _build_ai_command "$cli" "$model" _AI_CMD || {
+  _build_ai_command "$cli" "$cli_model" _AI_CMD || {
     echo "Error: unsupported model for $cli: $model" >&2
     return 1
   }

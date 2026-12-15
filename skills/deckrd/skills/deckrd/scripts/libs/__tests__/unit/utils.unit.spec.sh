@@ -94,6 +94,16 @@ _utils_spec_is_tmp_of() {
   [[ "$subject" == "$1".tmp.* && "${subject#"$1".tmp.}" =~ ^[A-Za-z0-9]{6}$ ]]
 }
 
+# _utils_spec_jq_empty_stdin - run jq_read with a 0-byte stdin
+_utils_spec_jq_empty_stdin() {
+  jq_read . </dev/null
+}
+
+# _utils_spec_write_empty_target - call write_json_file with an empty target inside the spec tmpdir
+_utils_spec_write_empty_target() {
+  (cd "$_UTILS_SPEC_TMPDIR" && write_json_file "" -n '{}')
+}
+
 Describe "utils.lib.sh"
 
   Before "_utils_spec_setup"
@@ -145,6 +155,15 @@ b"
       End
     End
 
+
+    Describe "When: edge cases (empty input)"
+      It "Then: [Edge] T-LIB-UJR-03-02: empty stdin gives empty output and status 0"
+        jqexe=jq
+        When call _utils_spec_jq_empty_stdin
+        The status should equal 0
+        The entire output should equal ""
+      End
+    End
   End
 
   # Target: normalize_dir_path
@@ -188,6 +207,9 @@ b"
         '///a//b' '/a/b'
         'C:\' 'C:'
         '' ''
+        '   ' '   '
+        '  a\b  ' '  a/b  '
+        'a//' 'a'
       End
 
       It "Then: [Edge] T-LIB-NDP-03-01: $1 is normalized to $2"
@@ -233,6 +255,9 @@ b"
         'a.md' '*' 'a.md'
         'a.md' '.m?' 'a.md'
         '' '.org' ''
+        '.org' '.org' ''
+        'org' '.org' 'org'
+        ' a.org ' '.org' ' a.org '
       End
 
       It "Then: [Edge] T-LIB-SSF-03-01: removing $2 from $1 gives $3"
@@ -400,6 +425,15 @@ b"
       End
     End
 
+
+    Describe "When: error cases (empty target)"
+      It "Then: [Error] T-LIB-WJF-02-06: an empty target path returns 1 and leaves no tmp"
+        When call _utils_spec_write_empty_target
+        The status should equal 1
+        The stderr should be present
+        The result of function _utils_spec_tmp_leftovers should equal ""
+      End
+    End
   End
 
 End
