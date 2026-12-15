@@ -419,6 +419,57 @@ Describe "kv-store.lib.sh (store)"
         The stderr should include "key must not be empty"
       End
     End
+
+    Describe "Given: an uninitialized store under set -u"
+      Describe "When: kv_get is called"
+        # The subshell body keeps nounset from leaking into other examples
+        _get_with_nounset() (
+          set -u
+          kv_get "$@"
+        )
+
+        Describe "Then: [N-054-08] - an unregistered store reads as empty without an unbound variable error"
+          It "[Normal] T-LIB-KSGT-14: returns 0, prints nothing on stderr and an empty string"
+            When call _get_with_nounset "nounset_get_store" "key1"
+            The status should equal 0
+            The stderr should equal ""
+            The output should equal ""
+          End
+
+          It "[Error] T-LIB-KSGT-15: an invalid key name on an unregistered store returns 1 and prints 'Error:'"
+            When call _get_with_nounset "nounset_bad_store" "my-key"
+            The status should equal 1
+            The stderr should include "Error:"
+          End
+
+          It "[Error] T-LIB-KSGT-16: a key outside the schema of a registered store returns 1 and prints 'Error: kv_get:'"
+            kv_init "nounset_schema_store" "name|alice"
+            When call _get_with_nounset "nounset_schema_store" "no_such_key"
+            The status should equal 1
+            The stderr should include "Error: kv_get:"
+          End
+
+          It "[Edge] T-LIB-KSGT-17: an unset key of an unregistered store holding another key returns 0 and an empty string"
+            kv_set "nounset_edge_store" "key1" "a"
+            When call _get_with_nounset "nounset_edge_store" "key2"
+            The status should equal 0
+            The stderr should equal ""
+            The output should equal ""
+          End
+
+          _read_then_reset() {
+            kv_get "$1" "key1" > /dev/null
+            kv_reset "$1"
+          }
+
+          It "[State] T-LIB-KSGT-18: reading an unregistered store does not register it, so kv_reset still returns 1"
+            When call _read_then_reset "nounset_unreg_store"
+            The status should equal 1
+            The stderr should include "Error: kv_reset: schema not registered"
+          End
+        End
+      End
+    End
   End
 
   Describe "T-LIB-KSST: kv_set"
@@ -858,6 +909,7 @@ Describe "kv-store.lib.sh (store)"
         It "Then: [Normal] T-LIB-KSLD-17: returns 0 and resets the changed value to the default"
           When call kv_load "reset_load_store" "${NAMING_TMPDIR}/nonexistent"
           The status should equal 0
+          The stderr should equal ""
           The result of function _get_reset_key1 should equal "default1"
         End
       End
@@ -1413,6 +1465,56 @@ Describe "kv-store.lib.sh (store)"
         End
       End
     End
+
+    Describe "Given: a changed value and a path that is a directory"
+      Before "setup_tmpdir; kv_init 'dirpath_load_store' 'key1|default1'; kv_set 'dirpath_load_store' 'key1' 'before'; mkdir \"\${NAMING_TMPDIR}/dirpath.kv\""
+      After "teardown_tmpdir"
+
+      Describe "When: kv_load is called"
+        Describe "Then: [N-054-05] - a path that is not a regular file is rejected"
+          It "[Error] T-LIB-KSLD-36: returns 1, prints 'Error: kv_load:' to stderr and keeps the value"
+            When call kv_load "dirpath_load_store" "${NAMING_TMPDIR}/dirpath"
+            The status should equal 1
+            The stderr should include "Error: kv_load:"
+            The value "$(kv_get 'dirpath_load_store' 'key1')" should equal "before"
+          End
+        End
+      End
+    End
+
+    Describe "Given: a path that is a symlink to a valid JSON file"
+      # _symlink_unsupported - Succeed when this host cannot create a symlink that jq reads through
+      #   (on Git Bash the link is real, but native jq.exe reads the link file itself, not its target)
+      _symlink_unsupported() {
+        local probe rc=1
+        probe="$(mktemp -d)" || return 0
+        { printf '%s' '{}' > "${probe}/target" \
+          && MSYS=winsymlinks:nativestrict ln -s "${probe}/target" "${probe}/link" 2> /dev/null \
+          && [[ -L "${probe}/link" ]] \
+          && jq -e . "${probe}/link" > /dev/null 2>&1; } || rc=0
+        rm -rf "$probe"
+        return "$rc"
+      }
+      _link_json() {
+        printf '%s' '{"key1":"loaded1"}' > "${NAMING_TMPDIR}/real.json"
+        MSYS=winsymlinks:nativestrict ln -s "${NAMING_TMPDIR}/real.json" "${NAMING_TMPDIR}/link.kv"
+      }
+      Before "setup_tmpdir; kv_init 'symlink_load_store' 'key1|default1'"
+      After "teardown_tmpdir"
+
+      Describe "When: kv_load is called"
+        Describe "Then: [N-054-05] - a symlink to a regular file counts as a regular file"
+          It "[Edge] T-LIB-KSLD-37: returns 0 and loads the values of the linked file"
+            Skip if "symbolic links are not supported on this host" _symlink_unsupported
+            _link_json
+            When call kv_load "symlink_load_store" "${NAMING_TMPDIR}/link"
+            The status should equal 0
+            The stderr should equal ""
+            The value "$(kv_get 'symlink_load_store' 'key1')" should equal "loaded1"
+          End
+        End
+      End
+    End
   End
 
   Describe "T-LIB-KSJB: _kv_json_to_buff"
@@ -1699,6 +1801,65 @@ Describe "kv-store.lib.sh (store)"
       End
     End
 
+    Describe "Given: a value starting with a slash is set"
+      Before "setup_tmpdir; kv_init 'slash_save_store' 'key1|default'"
+      After "teardown_tmpdir"
+
+      Describe "When: kv_save / kv_load is called"
+        Describe "Then: [N-054-07] - the value is saved as given and read back unchanged"
+          It "[Normal] T-LIB-KSSV-25: /usr/bin/env is written literally and restored by the round trip"
+            When call _round_trip_key1 "slash_save_store" "/usr/bin/env" "${NAMING_TMPDIR}/slash"
+            The status should equal 0
+            The contents of file "${NAMING_TMPDIR}/slash.kv" should equal '{"key1":"/usr/bin/env"}'
+            The value "$(kv_get 'slash_save_store' 'key1')" should equal "/usr/bin/env"
+          End
+
+          It "[Normal] T-LIB-KSSV-26: a/b without a leading slash is restored by the round trip"
+            When call _round_trip_key1 "slash_save_store" "a/b" "${NAMING_TMPDIR}/slash"
+            The status should equal 0
+            The value "$(kv_get 'slash_save_store' 'key1')" should equal "a/b"
+          End
+        End
+
+        Describe "Then: [N-054-07] - the failure behavior of kv_save is unchanged"
+          It "[Error] T-LIB-KSSV-27: /tmp/x saved to a path that is a directory returns 1 and leaves no temp file"
+            mkdir "${NAMING_TMPDIR}/slashdir.kv"
+            kv_set 'slash_save_store' 'key1' '/tmp/x'
+            When call kv_save 'slash_save_store' "${NAMING_TMPDIR}/slashdir"
+            The status should equal 1
+            The stderr should include "Error: kv_save: not a regular file"
+            The value "$(ls -A "${NAMING_TMPDIR}")" should equal "slashdir.kv"
+          End
+        End
+
+        Describe "Then: [N-054-07] - a special slash-leading value is restored by the round trip"
+          Parameters
+            '01' 'a lone slash' '/'
+            '02' 'a UNC-style path' '//server/share'
+            '03' 'a colon-separated path list' '/a:/b'
+          End
+
+          It "[Edge] T-LIB-KSSV-28-$1: $2 is restored"
+            When call _round_trip_key1 "slash_save_store" "$3" "${NAMING_TMPDIR}/slash"
+            The status should equal 0
+            The value "$(kv_get 'slash_save_store' 'key1')" should equal "$3"
+          End
+        End
+
+        Describe "Then: [N-054-07] - the file path given to jq is still resolved"
+          It "[Normal] T-LIB-KSSV-31: kv_load reads the saved file by its path and restores /usr/bin/env"
+            kv_set 'slash_save_store' 'key1' '/usr/bin/env'
+            kv_save 'slash_save_store' "${NAMING_TMPDIR}/fn"
+            kv_init 'slash_save_store' 'key1|default'
+            When call kv_load 'slash_save_store' "${NAMING_TMPDIR}/fn"
+            The status should equal 0
+            The stderr should equal ""
+            The value "$(kv_get 'slash_save_store' 'key1')" should equal "/usr/bin/env"
+          End
+        End
+      End
+    End
+
     Describe "Given: an empty-string value is set"
       Before "setup_tmpdir; kv_init 'empty_save_store' 'key1|default'"
       After "teardown_tmpdir"
@@ -1709,6 +1870,268 @@ Describe "kv-store.lib.sh (store)"
           The status should equal 0
           The contents of file "${NAMING_TMPDIR}/empty.kv" should equal '{"key1":""}'
           The value "$(kv_get "empty_save_store" "key1")" should equal "default"
+        End
+      End
+    End
+
+    Describe "Given: a store with a and b set and an existing keep.kv"
+      _setup_fail_store() {
+        setup_tmpdir
+        kv_init 'fail_store' $'a|\nb|'
+        kv_set 'fail_store' 'a' '1'
+        kv_set 'fail_store' 'b' '2'
+        printf '%s' '{"a":"OLD"}' > "${NAMING_TMPDIR}/keep.kv"
+      }
+      Before "_setup_fail_store"
+      After "teardown_tmpdir"
+
+      Describe "When: kv_save is called on a new path"
+        It "Then: [Normal] T-LIB-KSSV-14: returns 0 and writes the compact JSON"
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/new"
+          The status should equal 0
+          The value "$(jq -S -c . "${NAMING_TMPDIR}/new.kv")" should equal '{"a":"1","b":"2"}'
+        End
+      End
+
+      Describe "When: kv_save is called over the existing file"
+        It "Then: [Normal] T-LIB-KSSV-15: returns 0 and replaces the content"
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/keep"
+          The status should equal 0
+          The value "$(jq -S -c . "${NAMING_TMPDIR}/keep.kv")" should equal '{"a":"1","b":"2"}'
+        End
+      End
+
+      # _jq_fail_on_call - Run jq, except that call number $_jq_fail_call (counted in a file, as jq_read runs in a subshell) fails
+      _jq_fail_on_call() {
+        local n
+        n=$(($(cat "${NAMING_TMPDIR}/jq.count" 2> /dev/null || echo 0) + 1))
+        printf '%s' "$n" > "${NAMING_TMPDIR}/jq.count"
+        ((n == _jq_fail_call)) && return 1
+        jq "$@"
+      }
+
+      # _dir_listing - List the directory without the stub's call counter
+      _dir_listing() {
+        ls -A "${NAMING_TMPDIR}" | grep -v '^jq.count$'
+      }
+
+      Describe "When: kv_save is called while jq fails"
+        After "unset jqexe"
+
+        It "Then: [Error] T-LIB-KSSV-16: returns non-0 and keeps the existing file when jq is missing"
+          jqexe='deckrd-no-such-jq'
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/keep"
+          The status should not equal 0
+          The stderr should be defined
+          The contents of file "${NAMING_TMPDIR}/keep.kv" should equal '{"a":"OLD"}'
+        End
+
+      End
+
+      Describe "When: kv_save is called while jq fails on one call"
+        After "unset jqexe"
+
+        Parameters
+          '01' 'the first call' 1
+          '02' 'a call mid-loop' 2
+          '03' 'the final call' 3
+        End
+
+        It "Then: [Error] T-LIB-KSSV-17-$1: returns non-0 and keeps the existing file when jq fails on $2"
+          _jq_fail_call=$3
+          jqexe=_jq_fail_on_call
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/keep"
+          The status should not equal 0
+          The contents of file "${NAMING_TMPDIR}/keep.kv" should equal '{"a":"OLD"}'
+        End
+      End
+
+      Describe "When: kv_save is called while jq fails in other ways"
+        After "unset jqexe"
+
+        It "Then: [Error] T-LIB-KSSV-20: returns non-0 and keeps the existing file when the argument list is too long"
+          kv_set 'fail_store' 'a' "$(head -c 3000000 /dev/zero | tr '\0' x)"
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/keep"
+          The status should not equal 0
+          The stderr should be defined
+          The contents of file "${NAMING_TMPDIR}/keep.kv" should equal '{"a":"OLD"}'
+        End
+
+        It "Then: [Edge] T-LIB-KSSV-21: returns non-0 and does not create the file when there is no existing file"
+          _jq_fail_call=2
+          jqexe=_jq_fail_on_call
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/none"
+          The status should not equal 0
+          The path "${NAMING_TMPDIR}/none.kv" should not be exist
+        End
+
+        It "Then: [Edge] T-LIB-KSSV-22: leaves no temp file in the directory after a failure"
+          _jq_fail_call=2
+          jqexe=_jq_fail_on_call
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/keep"
+          The status should not equal 0
+          The value "$(_dir_listing)" should equal "keep.kv"
+        End
+      End
+
+      Describe "When: kv_save succeeds over the existing file"
+        It "Then: [Edge] T-LIB-KSSV-23: leaves no temp file in the directory"
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/keep"
+          The status should equal 0
+          The value "$(_dir_listing)" should equal "keep.kv"
+        End
+      End
+
+      Describe "When: kv_save is called and the .kv path is a directory"
+        It "Then: [Error] T-LIB-KSSV-24: returns 1, prints 'Error: kv_save:' and creates nothing inside or beside it"
+          mkdir "${NAMING_TMPDIR}/dir.kv"
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/dir"
+          The status should equal 1
+          The stderr should include "Error: kv_save:"
+          The value "$(ls -A "${NAMING_TMPDIR}/dir.kv")" should equal ""
+          The value "$(_dir_listing)" should equal $'dir.kv\nkeep.kv'
+        End
+      End
+    End
+
+    Describe "Given: a path that is a symlink to a regular file"
+      # _symlink_uncreatable - Succeed when this host cannot create a real symlink
+      _symlink_uncreatable() {
+        local probe rc=1
+        probe="$(mktemp -d)" || return 0
+        { : > "${probe}/target" \
+          && MSYS=winsymlinks:nativestrict ln -s "${probe}/target" "${probe}/link" 2> /dev/null \
+          && [[ -L "${probe}/link" ]]; } || rc=0
+        rm -rf "$probe"
+        return "$rc"
+      }
+
+      # _link - Create the symlink links/<name>.kv in the temp directory
+      #
+      # @arg $1 string Link name without the .kv extension
+      # @arg $2 string Link target, stored as given
+      _link() {
+        MSYS=winsymlinks:nativestrict ln -s "$2" "${NAMING_TMPDIR}/links/$1.kv"
+      }
+
+      _setup_link_store() {
+        setup_tmpdir
+        mkdir "${NAMING_TMPDIR}/data" "${NAMING_TMPDIR}/links"
+        printf '%s' '{"key1":"old"}' > "${NAMING_TMPDIR}/data/real.kv"
+        kv_init 'link_save_store' 'key1|default'
+        kv_set 'link_save_store' 'key1' 'saved_val'
+      }
+      Before "_setup_link_store"
+      After "teardown_tmpdir"
+
+      Describe "When: kv_save is called"
+        # _save_from_other_dir - Run kv_save from a cwd other than the directory of the link
+        #   A cwd two levels deep keeps a wrongly resolved "../data" inside the temp directory
+        _save_from_other_dir() (
+          mkdir -p "${NAMING_TMPDIR}/cwd/sub" && cd "${NAMING_TMPDIR}/cwd/sub" || return
+          kv_save "$@"
+        )
+
+        Describe "Then: [N-065-01] - the save is written through to the link target"
+          Skip if "symbolic links are not supported on this host" _symlink_uncreatable
+
+          It "[Normal] T-LIB-KSSV-32: an absolute link to a file in another directory is kept and its target updated"
+            _link state "${NAMING_TMPDIR}/data/real.kv"
+            When call kv_save "link_save_store" "${NAMING_TMPDIR}/links/state"
+            The status should equal 0
+            The stderr should equal ""
+            The path "${NAMING_TMPDIR}/links/state.kv" should be symlink
+            The contents of file "${NAMING_TMPDIR}/data/real.kv" should equal '{"key1":"saved_val"}'
+          End
+
+          It "[Normal] T-LIB-KSSV-33: the temp file is created next to the link target and moved onto the target"
+            mv() {
+              printf '%s\n' "$2" > "${NAMING_TMPDIR}/mv.src"
+              printf '%s\n' "$3" > "${NAMING_TMPDIR}/mv.dest"
+              command mv "$@"
+            }
+            _link state "${NAMING_TMPDIR}/data/real.kv"
+            When call kv_save "link_save_store" "${NAMING_TMPDIR}/links/state"
+            The status should equal 0
+            The contents of file "${NAMING_TMPDIR}/mv.src" should match pattern "${NAMING_TMPDIR}/data/real.kv.tmp.??????"
+            The contents of file "${NAMING_TMPDIR}/mv.dest" should equal "${NAMING_TMPDIR}/data/real.kv"
+          End
+
+          It "[Edge] T-LIB-KSSV-34: a relative link target is resolved against the directory of the link"
+            _link state '../data/real.kv'
+            When call _save_from_other_dir "link_save_store" "${NAMING_TMPDIR}/links/state"
+            The status should equal 0
+            The stderr should equal ""
+            The path "${NAMING_TMPDIR}/links/state.kv" should be symlink
+            The contents of file "${NAMING_TMPDIR}/data/real.kv" should equal '{"key1":"saved_val"}'
+          End
+
+          It "[Edge] T-LIB-KSSV-35: a two-level link chain is resolved to the final regular file"
+            _link mid '../data/real.kv'
+            _link state 'mid.kv'
+            When call kv_save "link_save_store" "${NAMING_TMPDIR}/links/state"
+            The status should equal 0
+            The stderr should equal ""
+            The path "${NAMING_TMPDIR}/links/state.kv" should be symlink
+            The path "${NAMING_TMPDIR}/links/mid.kv" should be symlink
+            The contents of file "${NAMING_TMPDIR}/data/real.kv" should equal '{"key1":"saved_val"}'
+          End
+        End
+
+        Describe "Then: [N-065-03] - the temp file is placed against the relative link target and removed"
+          Skip if "symbolic links are not supported on this host" _symlink_uncreatable
+
+          It "[Edge] T-LIB-KSSV-38: a relative link to another directory gets its temp file next to the target and leaves none behind"
+            mv() {
+              printf '%s\n' "$2" > "${NAMING_TMPDIR}/mv.src"
+              command mv "$@"
+            }
+            _link state '../data/real.kv'
+            When call _save_from_other_dir "link_save_store" "${NAMING_TMPDIR}/links/state"
+            The status should equal 0
+            The stderr should equal ""
+            The contents of file "${NAMING_TMPDIR}/mv.src" should match pattern "${NAMING_TMPDIR}/links/../data/real.kv.tmp.??????"
+            The value "$(ls -A "${NAMING_TMPDIR}/data")" should equal "real.kv"
+            The value "$(ls -A "${NAMING_TMPDIR}/links")" should equal "state.kv"
+          End
+        End
+      End
+
+      Describe "When: kv_save is called while readlink fails"
+        # _data_state - Print the content of data/real.kv and the listing of data/ as "content;listing"
+        _data_state() {
+          printf '%s;%s' "$(< "${NAMING_TMPDIR}/data/real.kv")" "$(ls -A "${NAMING_TMPDIR}/data")"
+        }
+
+        Describe "Then: [N-065-02] - the save is rejected and nothing is changed"
+          Skip if "symbolic links are not supported on this host" _symlink_uncreatable
+
+          It "[Error] T-LIB-KSSV-36: a failure on a single-level link returns 1, prints 'Error: kv_save:' and leaves no temp file"
+            readlink() { return 1; }
+            _link state "${NAMING_TMPDIR}/data/real.kv"
+            When call kv_save "link_save_store" "${NAMING_TMPDIR}/links/state"
+            The status should equal 1
+            The stderr should include "Error: kv_save:"
+            The path "${NAMING_TMPDIR}/links/state.kv" should be symlink
+            The value "$(_data_state)" should equal '{"key1":"old"};real.kv'
+            The value "$(ls -A "${NAMING_TMPDIR}/links")" should equal "state.kv"
+          End
+
+          It "[Edge] T-LIB-KSSV-37: a failure on the second link of a chain returns 1, prints 'Error: kv_save:' and leaves no temp file"
+            readlink() {
+              [[ $1 == */links/mid.kv ]] && return 1
+              command readlink "$@"
+            }
+            _link mid '../data/real.kv'
+            _link state 'mid.kv'
+            When call kv_save "link_save_store" "${NAMING_TMPDIR}/links/state"
+            The status should equal 1
+            The stderr should include "Error: kv_save:"
+            The path "${NAMING_TMPDIR}/links/state.kv" should be symlink
+            The path "${NAMING_TMPDIR}/links/mid.kv" should be symlink
+            The value "$(_data_state)" should equal '{"key1":"old"};real.kv'
+            The value "$(ls -A "${NAMING_TMPDIR}/links")" should equal $'mid.kv\nstate.kv'
+          End
         End
       End
     End

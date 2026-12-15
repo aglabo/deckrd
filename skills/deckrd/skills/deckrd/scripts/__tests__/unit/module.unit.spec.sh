@@ -1745,6 +1745,9 @@ Describe "module.sh"
           It "[Error] T-CLI-RTS-26: Should: exit with status 1 and output neither the body test_scope nor the derived scope"
             # alpha/parser derives PAR, so NOR could only come from the body line
             declare_unclosed_module_scope "alpha/parser" "trailing-space"
+            # The all-module scan rereads this file and would report the same errors
+            # shellcheck disable=SC2329
+            collect_declared_scopes() { return 0; }
             When call resolve_test_scope "alpha/parser"
             The status should equal 1
             The output should equal ""
@@ -1777,6 +1780,9 @@ Describe "module.sh"
         Describe "Then: [T-01-02-01] - the module.md is rejected as unclosed"
           It "[Edge] T-CLI-RTS-28: Should: exit with status 1 and output neither the written test_scope nor the derived scope"
             declare_unclosed_module_scope "alpha/parser" "no-newline"
+            # The all-module scan rereads this file and would report the same errors
+            # shellcheck disable=SC2329
+            collect_declared_scopes() { return 0; }
             When call resolve_test_scope "alpha/parser"
             The status should equal 1
             The output should equal ""

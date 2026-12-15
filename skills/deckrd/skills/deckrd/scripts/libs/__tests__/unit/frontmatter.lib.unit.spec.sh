@@ -66,6 +66,24 @@ _given_cached_then_removed() {
   rm -f "$_DOC"
 }
 
+# Write the argument to _DOC byte for byte
+# @arg $1 string Document content; backslash escapes are expanded
+_given_raw() {
+  printf '%b' "$1" > "$_DOC"
+}
+
+# Read an unclosed document once in the current shell, leaving it unclosed
+_given_unclosed_read_once() {
+  _given_raw '---\ntest_scope: AB\n'
+  fm_read_scalar "$_DOC" 'test_scope' > /dev/null 2>&1 || true
+}
+
+# Read an unclosed document once in the current shell, then rewrite it as closed
+_given_unclosed_read_then_closed() {
+  _given_unclosed_read_once
+  _given_scope 'AB'
+}
+
 # Unset AWK and read under set -u (called in the `When run` subshell)
 # @arg $@ arguments of fm_read_scalar
 # @stdout output of fm_read_scalar
@@ -104,6 +122,12 @@ _given_list_read_failed() {
   AWK='false' fm_read_list "$_DOC" 'owns' > /dev/null || true
 }
 
+# Read owns of an unclosed document once in the current shell, leaving it unclosed
+_given_unclosed_list_read_once() {
+  _given_raw '---\nowns:\n  - a/**\n'
+  fm_read_list "$_DOC" 'owns' > /dev/null 2>&1 || true
+}
+
 # --- Tests ---
 
 #
@@ -131,6 +155,28 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
       _given_scope "'SQT'"
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal 'SQT'
+    End
+
+    It 'Then: [Normal] T-LIB-FMSC-26: does not close the frontmatter on a delimiter followed by a space'
+      _write_frontmatter 'title: x' '--- ' 'test_scope: AB'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should be success
+      The output should equal 'AB'
+    End
+
+    It 'Then: [Normal] T-LIB-FMSC-27: does not read a field declared only in the body after the closing delimiter'
+      printf '%s\n' '---' 'title: x' '---' 'test_scope: XY' > "$_DOC"
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should be success
+      The output should equal ''
+    End
+
+    It 'Then: [Normal] T-LIB-FMSC-33: reads a closed frontmatter whose body ends without a newline'
+      _given_raw '---\ntest_scope: AB\n---\nbody'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 0
+      The output should equal 'AB'
+      The stderr should equal ''
     End
   End
 
@@ -190,6 +236,46 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
       The status should be success
       The output should equal 'ALP'
     End
+
+    It 'Then: [Error] T-LIB-FMSC-28: rejects a declared field in a frontmatter without a closing delimiter'
+      _given_raw '---\ntest_scope: AB\n'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Error] T-LIB-FMSC-29: rejects an undeclared field in a frontmatter without a closing delimiter'
+      _given_raw '---\ntitle: x\n'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Error] T-LIB-FMSC-30: does not close the frontmatter on a delimiter followed by a space at the end of the file'
+      _given_raw '---\ntest_scope: AB\n--- \n'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Error] T-LIB-FMSC-31: does not close the frontmatter on a final delimiter without a newline'
+      _given_raw '---\ntest_scope: AB\n---'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Error] T-LIB-FMSC-32: does not close the frontmatter on a final delimiter followed by CR without LF'
+      _given_raw '---\r\ntest_scope: AB\r\n---\r'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
   End
 
   Describe 'When: edge cases'
@@ -222,7 +308,9 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
     It 'Then: [Edge] T-LIB-FMSC-13: does not read a file whose first line is not a delimiter'
       _given_no_frontmatter
       When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should be success
       The output should equal ''
+      The stderr should equal ''
     End
 
     It 'Then: [Edge] T-LIB-FMSC-14: the second read returns from the cache'
@@ -266,6 +354,59 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
       The status should be success
       The output should equal ''
     End
+
+    It 'Then: [Edge] T-LIB-FMSC-23: reads the value without CR from a file whose lines all end in CRLF'
+      printf '%s\r\n' '---' 'test_scope: AB' '---' > "$_DOC"
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should be success
+      The output should equal 'AB'
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-24: keeps an empty pair of double quotes from a file whose lines all end in CRLF'
+      printf '%s\r\n' '---' 'test_scope: ""' '---' > "$_DOC"
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should be success
+      The output should equal '""'
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-25: does not read a field declared only in the body of a file whose lines all end in CRLF'
+      printf '%s\r\n' '---' 'title: x' '---' 'test_scope: XY' > "$_DOC"
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should be success
+      The output should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-34: rejects a file that has only the opening delimiter'
+      _given_raw '---\n'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-35: accepts a closing delimiter on line 2'
+      _given_raw '---\n---\n'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 0
+      The output should equal ''
+      The stderr should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-36: a failed read of an unclosed frontmatter is not cached and fails again'
+      _given_unclosed_read_once
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-37: returns the value after an unclosed frontmatter is closed'
+      _given_unclosed_read_then_closed
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 0
+      The output should equal 'AB'
+      The stderr should equal ''
+    End
   End
 End
 
@@ -290,6 +431,21 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       When call fm_read_list "$_DOC" 'tags'
       The output should equal 't1'
     End
+
+    It 'Then: [Normal] T-LIB-FMLS-11: returns the items without CR from a file whose lines all end in CRLF'
+      _given_raw '---\r\nowns:\r\n  - src/alpha/**\r\n  - src/shared/*.sh\r\n---\r\n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should be success
+      The output should equal $'src/alpha/**\nsrc/shared/*.sh'
+    End
+
+    It 'Then: [Normal] T-LIB-FMLS-15: a file without an opening delimiter is not reported as unclosed'
+      _given_raw '# heading\nowns:\n  - a/**\n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 0
+      The output should equal ''
+      The stderr should equal ''
+    End
   End
 
   Describe 'When: error cases'
@@ -313,6 +469,45 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       When call fm_read_list "$_DOC" 'owns'
       The status should be success
       The lines of output should equal 2
+    End
+
+    It 'Then: [Error] T-LIB-FMLS-12: does not read a list from a file without an opening delimiter'
+      _given_raw '# heading\r\nowns:\r\n  - a/**\r\n---\r\n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should be success
+      The output should equal ''
+    End
+
+    It 'Then: [Error] T-LIB-FMLS-16: rejects a list in a frontmatter without a closing delimiter'
+      _given_raw '---\nowns:\n  - a/**\n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Error] T-LIB-FMLS-17: does not close the frontmatter on a delimiter followed by a space at the end of the file'
+      _given_raw '---\nowns:\n  - a/**\n--- \n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Error] T-LIB-FMLS-18: does not close the frontmatter on a final delimiter without a newline'
+      _given_raw '---\nowns:\n  - a/**\n---'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Error] T-LIB-FMLS-19: rejects a list that ended before the end of an unclosed frontmatter'
+      _given_raw '---\nowns:\n  - a/**\ntitle: x\n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
     End
   End
 
@@ -349,6 +544,44 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       When call fm_read_list "$_DOC" 'owns'
       The output should equal 'a/**'
     End
+
+    It 'Then: [Edge] T-LIB-FMLS-13: does not read a list declared only in the body of a file whose lines all end in CRLF'
+      _given_raw '---\r\ntitle: x\r\n---\r\nowns:\r\n  - body/**\r\n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should be success
+      The output should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-14: does not close the frontmatter on a delimiter followed by a space'
+      _given_raw '---\r\ntitle: x\r\n--- \r\nowns:\r\n  - a/**\r\n---\r\n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should be success
+      The output should equal 'a/**'
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-20: does not close the frontmatter on a final delimiter followed by CR without LF'
+      _given_raw '---\r\nowns:\r\n  - a/**\r\n---\r'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-21: accepts a closing delimiter on line 2'
+      _given_raw '---\n---\n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 0
+      The output should equal ''
+      The stderr should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-22: a failed read of an unclosed frontmatter is not cached and fails again'
+      _given_unclosed_list_read_once
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
   End
 End
 
@@ -378,6 +611,16 @@ Describe 'T-LIB-FMLL: fm_load_list()'
       When call fm_load_list "$_DOC" 'owns'
       The status should be failure
       The value "${#_FM_LIST[@]}" should equal 0
+    End
+
+    It 'Then: [Error] T-LIB-FMLL-06: empties _FM_LIST and fails on a frontmatter without a closing delimiter'
+      _given_raw '---\nowns:\n  - a/**\n'
+      _FM_LIST=(stale)
+      When call fm_load_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The value "${#_FM_LIST[@]}" should equal 0
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
     End
   End
 

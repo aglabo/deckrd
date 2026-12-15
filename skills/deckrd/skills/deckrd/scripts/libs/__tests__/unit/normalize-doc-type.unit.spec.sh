@@ -70,26 +70,35 @@ Describe "T-LIB-NDT: normalize_doc_type"
       When run normalize_doc_type explore
       The status should equal 0
       The output should equal "review-explore"
+      The stderr should equal ""
     End
 
     It "T-LIB-NDT-08: harden -> review-harden"
       When run normalize_doc_type harden
       The status should equal 0
       The output should equal "review-harden"
+      The stderr should equal ""
     End
 
     It "T-LIB-NDT-09: fix -> review-fix"
       When run normalize_doc_type fix
       The status should equal 0
       The output should equal "review-fix"
+      The stderr should equal ""
     End
   End
+  Describe "review long forms are returned as is"
+    Parameters
+      "01" "review-explore"
+      "02" "review-harden"
+      "03" "review-fix"
+    End
 
-  Describe "phase long form is returned as is"
-    It "T-LIB-NDT-10: review-explore -> review-explore"
-      When run normalize_doc_type review-explore
+    It "T-LIB-NDT-26-$1: $2 -> $2"
+      When run normalize_doc_type "$2"
       The status should equal 0
-      The output should equal "review-explore"
+      The output should equal "$2"
+      The stderr should equal ""
     End
   End
 
@@ -97,6 +106,7 @@ Describe "T-LIB-NDT: normalize_doc_type"
     It "T-LIB-NDT-11: returns an error message with exit 1"
       When run normalize_doc_type invalid
       The status should equal 1
+      The output should equal ""
       The stderr should include "Error: unknown doc-type"
     End
   End
@@ -105,6 +115,7 @@ Describe "T-LIB-NDT: normalize_doc_type"
     It "T-LIB-NDT-12: returns an error message with exit 1"
       When run normalize_doc_type ""
       The status should equal 1
+      The output should equal ""
       The stderr should include "Error: doc-type is required"
     End
   End
@@ -176,7 +187,6 @@ Describe "T-LIB-NDT: normalize_doc_type"
       "02" "req "
       "03" " "
       "04" "-req"
-      "05" "review-"
     End
 
     It "T-LIB-NDT-23-$1: '$2' -> format error"
@@ -198,6 +208,36 @@ Describe "T-LIB-NDT: normalize_doc_type"
       When run normalize_doc_type
       The status should equal 1
       The stderr should include "Error: doc-type is required"
+    End
+  End
+
+  Describe "unknown review-* values are rejected"
+    Parameters
+      "01" "review-foo"
+      "02" "review-explore-x"
+    End
+
+    It "T-LIB-NDT-27-$1: $2 -> unknown doc-type"
+      When run normalize_doc_type "$2"
+      The status should equal 1
+      The output should equal ""
+      The stderr should include "Error: unknown doc-type: $2"
+    End
+  End
+
+  Describe "review-like values rejected by the format check"
+    Parameters
+      "01" "review-"
+      "02" "review-explore "
+      "03" "review-*"
+      "04" "REVIEW-FIX"
+    End
+
+    It "T-LIB-NDT-28-$1: '$2' -> format error"
+      When run normalize_doc_type "$2"
+      The status should equal 1
+      The output should equal ""
+      The stderr should include "Error: doc-type must match"
     End
   End
 End

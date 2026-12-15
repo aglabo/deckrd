@@ -41,19 +41,33 @@ Describe "ai-runner.sh"
 
     Describe "Given: model names with special options"
       Describe "When: _build_ai_command is called"
-        It "Then: [Normal] T-LIB-ABC-02: opusplan includes --thinking"
+        It "Then: [Normal] T-LIB-ABC-02: opusplan passes --model opusplan without --thinking"
           _cmd=()
           When call _build_ai_command "claude" "opusplan" _cmd
           The status should equal 0
-          The variable '_cmd[*]' should include "--thinking"
+          The variable '_cmd[1]' should equal "--model"
+          The variable '_cmd[2]' should equal "opusplan"
+          The variable '_cmd[*]' should not include "--thinking"
         End
 
-        It "Then: [Normal] T-LIB-ABC-03: sonnet-1m includes --context-window 1000000"
+        It "Then: [Normal] T-LIB-ABC-03: sonnet-1m passes --model sonnet[1m] without --context-window"
           _cmd=()
           When call _build_ai_command "claude" "sonnet-1m" _cmd
           The status should equal 0
-          The variable '_cmd[*]' should include "--context-window"
-          The variable '_cmd[*]' should include "1000000"
+          The variable '_cmd[1]' should equal "--model"
+          The variable '_cmd[2]' should equal "sonnet[1m]"
+          The variable '_cmd[*]' should not include "--context-window"
+          The variable '_cmd[*]' should not include "1000000"
+        End
+
+        It "Then: [Normal] T-LIB-ABC-17: sonnet stays --model sonnet without [1m], --context-window or --thinking"
+          _cmd=()
+          When call _build_ai_command "claude" "sonnet" _cmd
+          The status should equal 0
+          The variable '_cmd[*]' should include "--model sonnet --strict-mcp-config"
+          The variable '_cmd[*]' should not include "[1m]"
+          The variable '_cmd[*]' should not include "--context-window"
+          The variable '_cmd[*]' should not include "--thinking"
         End
 
         It "Then: [Normal] T-LIB-ABC-04: default does not include --model"

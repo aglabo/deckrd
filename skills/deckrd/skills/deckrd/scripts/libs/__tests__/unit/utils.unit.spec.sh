@@ -69,6 +69,22 @@ _utils_spec_tmp_leftovers() {
   find "$_UTILS_SPEC_TMPDIR" -name '*.tmp.*' -print
 }
 
+# _utils_spec_make_empty_target - set $target to data.json in the spec tmpdir as a 0-byte file
+_utils_spec_make_empty_target() {
+  target="${_UTILS_SPEC_TMPDIR}/data.json"
+  : >"$target"
+}
+
+# _utils_spec_no_output_error - print the error line write_json_file gives for $target
+_utils_spec_no_output_error() {
+  printf 'Error: write_json_file: jq produced no output: %s' "$target"
+}
+
+# _utils_spec_target_bytes - print the byte size of $target
+_utils_spec_target_bytes() {
+  wc -c <"$target" | tr -d ' '
+}
+
 # _utils_spec_dir_entries - list the entries of the directory $target points to
 #   (the trailing `/` makes ls follow a symlink to a directory)
 _utils_spec_dir_entries() {
@@ -379,6 +395,35 @@ b"
         The result of function _utils_spec_tmp_leftovers should equal ""
         The stderr should equal ""
       End
+
+      It "Then: [Error] T-LIB-WJF-02-07: when the target is 0 bytes and is the input, returns 1 with the no-output error, keeps 0 bytes, and leaves no tmp"
+        _utils_spec_make_empty_target
+
+        When call write_json_file "$target" -c '.a=1' "$target"
+        The status should equal 1
+        The stderr should equal "$(_utils_spec_no_output_error)"
+        The result of function _utils_spec_target_bytes should equal "0"
+        The result of function _utils_spec_tmp_leftovers should equal ""
+      End
+
+      It "Then: [Error] T-LIB-WJF-02-08: when the target is only a newline and is the input, returns 1 with the no-output error, keeps the newline, and leaves no tmp"
+        _utils_spec_make_target ''
+
+        When call write_json_file "$target" -c '.a=1' "$target"
+        The status should equal 1
+        The stderr should equal "$(_utils_spec_no_output_error)"
+        The result of function _utils_spec_target_bytes should equal "1"
+        The result of function _utils_spec_tmp_leftovers should equal ""
+      End
+
+      It "Then: [Error] T-LIB-WJF-02-09: when a valid target is the input and the filter yields nothing, returns 1 with the no-output error, keeps the target, and leaves no tmp"
+        _utils_spec_make_target '{"a":1}'
+        When call write_json_file "$target" -c 'empty' "$target"
+        The status should equal 1
+        The stderr should equal "$(_utils_spec_no_output_error)"
+        The contents of file "$target" should equal '{"a":1}'
+        The result of function _utils_spec_tmp_leftovers should equal ""
+      End
     End
 
     Describe "When: edge cases"
@@ -397,6 +442,16 @@ b"
         The status should equal 0
         The contents of file "$target" should equal '{"k":"v"}'
         The result of function _utils_spec_tmp_leftovers should equal ""
+      End
+
+      It "Then: [Edge] T-LIB-WJF-03-05: when the target is 0 bytes and -n produces output, it is replaced, returns 0, and leaves no tmp"
+        _utils_spec_make_empty_target
+
+        When call write_json_file "$target" -c -n '{"b":2}'
+        The status should equal 0
+        The contents of file "$target" should equal '{"b":2}'
+        The result of function _utils_spec_tmp_leftovers should equal ""
+        The stderr should equal ""
       End
 
       It "Then: [Edge] T-LIB-WJF-03-03: when target is a symlink to a directory, returns 1, leaves the link destination content unchanged, and leaves no tmp"
