@@ -7,6 +7,7 @@
 # https://opensource.org/licenses/MIT
 
 # shellcheck disable=SC1090
+# cspell:words xreq
 
 # ============================================================================
 # Test base
