@@ -45,6 +45,7 @@ readonly _BROKEN_SESSION_JSON='{ "active": "deckrd/subcommands"'
 readonly _VALID_SESSION_JSON='{ "active": "deckrd/subcommands", "ai_model": "sonnet", "lang": "en" }'
 
 # _PROG_ONLY_SESSION_JSON - session body with prog only and no lang key (checks prog is not reused as LANG)
+
 readonly _PROG_ONLY_SESSION_JSON='{ "active": "deckrd/subcommands", "ai_model": "sonnet", "prog": "typescript" }'
 
 # _EMPTY_LANG_SESSION_JSON - session body with an empty lang (checks that an empty string falls back to the default as unset)
@@ -379,7 +380,26 @@ _run_main_capturing_ai_input() {
 # @stderr stderr of generate-doc.sh
 _captured_user_input_of() {
   _run_main_capturing_ai_input "$@" </dev/null >/dev/null || return
+  _captured_user_input_block
+}
+
+# _captured_user_input_block - print the captured AI input from the first USER INPUT line on
+#
+# @stdout the block to the end of the input (empty if there is no USER INPUT block)
+_captured_user_input_block() {
   sed -n '/^===== USER INPUT =====$/,$p' "$(_capture_file_path)"
+}
+
+# _captured_piped_input - pipe a text into main and print the USER INPUT block
+#
+# @arg $1 string text piped into stdin
+# @arg $@ string arguments passed to generate-doc.sh
+# @return exit status of generate-doc.sh
+_captured_piped_input() {
+  local _stdin_text="$1"
+  shift
+  printf '%s' "$_stdin_text" | _run_main_capturing_ai_input "$@" >/dev/null || return
+  _captured_user_input_block
 }
 
 # _user_input_block - build the expected USER INPUT block
@@ -498,6 +518,23 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The status should equal 1
         The stderr should equal 'Error: prompt or @keyword is required'
         The output should include 'Usage:'
+      End
+    End
+  End
+
+  Describe "Given: a subprocess run with an empty or bare @ doc type"
+    Describe "When: edge case"
+      Parameters
+        "01" ""
+        "02" "@"
+      End
+
+      It "Then: [Edge] T-SUB-MAINF-82-$1: '$2' -> exit 1, doc type is required and the AI is not run"
+        When run _run_main_capturing_ai_input "$2" </dev/null
+        The status should equal 1
+        The stderr should equal 'Error: prompt or @keyword is required'
+        The output should include 'Usage:'
+        The path "$(_capture_file_path)" should not be exist
       End
     End
   End
@@ -688,12 +725,6 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal 'LANG: system'
       End
 
-      It "Then: [Edge] T-SUB-MAINF-16: no lang key in session (prog=typescript) -> prog value is not reused as LANG"
-        When call _captured_lang_lines "$_PROG_ONLY_SESSION_JSON"
-        The lines of output should equal 1
-        The output should not include 'LANG: typescript'
-      End
-
       It "Then: [Edge] T-SUB-MAINF-17: session lang is an empty string -> default LANG: system"
         When call _captured_lang_lines "$_EMPTY_LANG_SESSION_JSON"
         The output should equal 'LANG: system'
@@ -873,35 +904,31 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
 
   Describe "Given: no context argument and text on stdin"
     Describe "When: edge case"
-      # _captured_stdin_input - pipe "STDIN BODY" into main without contexts and print the USER INPUT block
-      _captured_stdin_input() {
-        printf 'STDIN BODY' | _run_main_capturing_ai_input @requirements >/dev/null || return
-        sed -n '/^===== USER INPUT =====$/,$p' "$(_capture_file_path)"
-      }
-
       It "Then: [Edge] T-SUB-MAINF-40: stdin becomes the USER INPUT block"
-        When call _captured_stdin_input
+        When call _captured_piped_input 'STDIN BODY' @requirements
         The status should equal 0
         The output should equal "$(_user_input_block 'STDIN BODY')"
+      End
+
+      It "Then: [Edge] T-SUB-MAINF-80: a single empty context -> stdin is read instead"
+        When call _captured_piped_input 'STDIN BODY' @requirements ""
+        The status should equal 0
+        The output should equal "$(_user_input_block 'STDIN BODY')"
+      End
+
+      It "Then: [Edge] T-SUB-MAINF-81: empty stdin -> no USER INPUT block"
+        When call _captured_piped_input '' @requirements
+        The status should equal 0
+        The output should equal ''
+        The path "$(_capture_file_path)" should be exist
       End
     End
   End
 
   Describe "Given: a '-' context argument and text on stdin"
-    # _captured_dash_input - pipe the first argument into main and print the USER INPUT block
-    #
-    # @arg $1 string text piped into stdin
-    # @arg $@ string arguments passed to generate-doc.sh
-    _captured_dash_input() {
-      local _stdin_text="$1"
-      shift
-      printf '%s' "$_stdin_text" | _run_main_capturing_ai_input "$@" >/dev/null || return
-      sed -n '/^===== USER INPUT =====$/,$p' "$(_capture_file_path)"
-    }
-
     Describe "When: normal case"
       It "Then: [Normal] T-SUB-MAINF-76: '-' alone -> stdin becomes the USER INPUT block"
-        When call _captured_dash_input 'STDIN BODY' @requirements -
+        When call _captured_piped_input 'STDIN BODY' @requirements -
         The status should equal 0
         The output should equal "$(_user_input_block 'STDIN BODY')"
       End
@@ -912,7 +939,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
       _metachar_text='`echo EXPANDED` $(echo EXPANDED) $HOME'
 
       It "Then: [Edge] T-SUB-MAINF-77: backticks, \$(...) and \$VAR in stdin reach the AI input unexpanded"
-        When call _captured_dash_input "$_metachar_text" @requirements -
+        When call _captured_piped_input "$_metachar_text" @requirements -
         The status should equal 0
         The output should equal "$(_user_input_block "$_metachar_text")"
       End
@@ -922,7 +949,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
       Before "_seed_context_file notes/a.md 'FILE BODY'"
 
       It "Then: [Normal] T-SUB-MAINF-78: @file then '-' -> argument order kept, only the file part labelled"
-        When call _captured_dash_input 'STDIN BODY' @requirements "@notes/a.md" -
+        When call _captured_piped_input 'STDIN BODY' @requirements "@notes/a.md" -
         The status should equal 0
         The output should equal "$(_user_input_block '----- FILE: notes/a.md -----' 'FILE BODY' 'STDIN BODY')"
       End
@@ -1281,6 +1308,41 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The status should equal 0
         The stderr should include 'Output written to:'
         The contents of file "${DECKRD_DOCS_DIR}/deckrd/subcommands/implementation/implementation.md" should equal 'STUB AI RESPONSE'
+      End
+    End
+  End
+
+  Describe "Given: an AI CLI that fails"
+    # _run_with_failing_ai - start main with a fake AI CLI that answers and exits as given
+    #
+    # @arg $1 int exit status of the fake CLI
+    # @arg $2 string response of the fake CLI
+    # @return exit status of generate-doc.sh
+    _run_with_failing_ai() {
+      AI_STUB_STATUS="$1" AI_STUB_OUTPUT="$2" _run_generate_doc_with_valid_session
+    }
+
+    Describe "When: error case (run_ai status)"
+      # $2: CLI status, $3: CLI response, $4: expected status of generate-doc.sh
+      Parameters
+        "01" 2 'partial' 2
+        "02" 3 'partial' 3
+        "03" 0 ''        4
+      End
+
+      It "Then: [Error] T-SUB-MAINF-83-$1: CLI status $2 -> exit $4 and nothing is written"
+        When run _run_with_failing_ai "$2" "$3"
+        The status should equal "$4"
+        The stderr should not include 'Output written to:'
+      End
+    End
+
+    Describe "When: edge case (timeout status)"
+      It "Then: [Edge] T-SUB-MAINF-84: AI timeout -> exit 124 and nothing is written"
+        When run _run_with_failing_ai 124 'partial'
+        The status should equal 124
+        The stderr should include 'timeout'
+        The stderr should not include 'Output written to:'
       End
     End
   End

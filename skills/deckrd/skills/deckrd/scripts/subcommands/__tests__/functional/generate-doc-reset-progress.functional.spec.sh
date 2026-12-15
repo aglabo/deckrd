@@ -257,6 +257,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
   Describe "Given: files that are not T- progress of the active module"
     Before '_seed_session "$_SESSION_JSON"'
     Before "_seed_files tasklist/ns/mod/N-007.tasklist.md checklist/ns/mod/N-007-01.checklist.md tasklist/ns/mod/T-01.notes.md checklist/ns/mod/memo.checklist.md tasklist/ns/other/T-01.tasklist.md checklist/ns/mod/sub/T-01-01.checklist.md"
+    Before "_seed_files tasklist/T-01.tasklist.md checklist/T-01-02.checklist.md checklist/ns/other/T-01-02.checklist.md"
 
     Describe "When: edge case (kept files)"
       Parameters
@@ -266,6 +267,9 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
         "04" checklist/ns/mod/memo.checklist.md
         "05" tasklist/ns/other/T-01.tasklist.md
         "06" checklist/ns/mod/sub/T-01-01.checklist.md
+        "07" tasklist/T-01.tasklist.md
+        "08" checklist/T-01-02.checklist.md
+        "09" checklist/ns/other/T-01-02.checklist.md
       End
 
       It "Then: [Edge] T-SUB-RTP-11-$1: @tasks --force -> keeps $2"
@@ -399,6 +403,37 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
     End
   End
 
+  Describe "Given: no session file"
+    Before "_seed_files tasklist/T-01.tasklist.md checklist/T-01-02.checklist.md"
+
+    Describe "When: edge case (missing session)"
+      It "Then: [Edge] T-SUB-RTP-31: no session.json -> exit 0, deletes nothing and warns"
+        When run _regenerate_tasks
+        The status should equal 0
+        The stderr should include "Warning: bdd-coder progress not cleared: no session file"
+        The contents of file "${DECKRD_DOCS_DIR}/tasks/tasks.md" should equal "NEW CONTENT"
+        The path "$(_temp_path tasklist/T-01.tasklist.md)" should be exist
+        The path "$(_temp_path checklist/T-01-02.checklist.md)" should be exist
+      End
+    End
+  End
+
+  Describe "Given: a session file that breaks while the AI runs"
+    Before '_seed_session "$_SESSION_JSON"'
+    Before "_seed_files tasklist/ns/mod/T-01.tasklist.md"
+
+    Describe "When: error case (unreadable session)"
+      It "Then: [Error] T-SUB-RTP-32: broken session.json -> exit 1 and deletes nothing"
+        # config_init rejects a session broken before the run, so break it from inside the AI run
+        When run _run_main_with 'run_ai() { cat >/dev/null; echo NEW; echo "{" >"$SESSION_FILE"; }' \
+          @tasks "test" --output tasks/tasks.md --force
+        The status should equal 1
+        The stderr should include "tasks.md was written"
+        The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
+      End
+    End
+  End
+
   Describe "Given: a session whose active module is an absolute path"
     Before "_seed_files tasklist/abs/T-01.tasklist.md"
 
@@ -430,6 +465,74 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
         The status should equal 0
         The stderr should include "Warning: bdd-coder progress not cleared"
         The path "$(_temp_path tasklist/ns/T-01.tasklist.md)" should be exist
+      End
+    End
+  End
+
+  Describe "Given: a session whose active module is \".\""
+    Before "_seed_files tasklist/T-01.tasklist.md checklist/T-01-02.checklist.md"
+
+    Describe "When: error case (current-directory segment)"
+      It "Then: [Error] T-SUB-RTP-28: .active . -> deletes nothing, warns and keeps the session"
+        # "tasklist/." is the tasklist directory itself if the module is not rejected
+        _session="$(printf '{ "active": ".", "bdd_coder": { "tasklist": "%s", "checklist": "%s" } }' \
+          "$(_temp_path tasklist/T-01.tasklist.md)" "$(_temp_path checklist/T-01-02.checklist.md)")"
+        _seed_session "$_session"
+        When run _regenerate_tasks
+        The status should equal 0
+        The stderr should include "Warning: bdd-coder progress not cleared: no usable active module: ."
+        The path "$(_temp_path tasklist/T-01.tasklist.md)" should be exist
+        The path "$(_temp_path checklist/T-01-02.checklist.md)" should be exist
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_session"
+      End
+    End
+  End
+
+  Describe "Given: a session whose active module is not two non-empty segments"
+    Describe "When: error case (segment count)"
+      # $2: .active, $3: the directory it would name if it were not rejected
+      Parameters
+        "01" 'ns' 'ns'
+        "02" 'ns/' 'ns'
+        "03" 'ns//mod' 'ns/mod'
+        "04" 'a/b/c' 'a/b/c'
+      End
+
+      It "Then: [Error] T-SUB-RTP-29-$1: .active $2 -> deletes nothing, warns and keeps the session"
+        _list="tasklist/$3/T-01.tasklist.md"
+        _check="checklist/$3/T-01-02.checklist.md"
+        _seed_files "$_list" "$_check"
+        _session="$(printf '{ "active": "%s", "bdd_coder": { "tasklist": "%s", "checklist": "%s" } }' \
+          "$2" "$(_temp_path "$_list")" "$(_temp_path "$_check")")"
+        _seed_session "$_session"
+        When run _regenerate_tasks
+        The status should equal 0
+        The stderr should include "Warning: bdd-coder progress not cleared: no usable active module: $2"
+        The path "$(_temp_path "$_list")" should be exist
+        The path "$(_temp_path "$_check")" should be exist
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_session"
+      End
+    End
+  End
+
+  Describe "Given: an odd but usable active module and progress files in the parent directories"
+    Before "_seed_files tasklist/T-01.tasklist.md checklist/T-01-02.checklist.md tasklist/ns/T-01.tasklist.md checklist/ns/T-01-02.checklist.md"
+
+    Describe "When: edge case (literal module segment)"
+      Parameters
+        "01" 'ns/*'
+        "02" 'ns/...'
+      End
+
+      It "Then: [Edge] T-SUB-RTP-30-$1: .active $2 -> keeps the parent directory files"
+        _seed_session "{ \"active\": \"$2\" }"
+        When run _regenerate_tasks
+        The status should equal 0
+        The path "$(_temp_path tasklist/T-01.tasklist.md)" should be exist
+        The path "$(_temp_path checklist/T-01-02.checklist.md)" should be exist
+        The path "$(_temp_path tasklist/ns/T-01.tasklist.md)" should be exist
+        The path "$(_temp_path checklist/ns/T-01-02.checklist.md)" should be exist
+        The stderr should be present
       End
     End
   End
