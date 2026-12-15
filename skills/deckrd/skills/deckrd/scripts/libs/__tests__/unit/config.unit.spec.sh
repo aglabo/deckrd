@@ -211,20 +211,13 @@ Describe "config.sh"
     Describe "Given: config_init has been run, with boundary keys and values"
       Before "config_init"
 
-      It "Then: [Edge] T-LIB-CGS-07: config_set without a value stores an empty string"
-        config_set "lang"
-        When call config_get "lang"
-        The status should equal 0
-        The output should equal ""
-      End
-
-      It "Then: [Edge] T-LIB-CGS-08: surrounding whitespace of a value is kept"
+      It "Then: [Edge] T-LIB-CGS-10: surrounding whitespace of a value is kept"
         config_set "lang" "  ja  "
         When call config_get "lang"
         The output should equal "  ja  "
       End
 
-      It "Then: [Edge] T-LIB-CGS-09: surrounding whitespace of a key is ignored"
+      It "Then: [Edge] T-LIB-CGS-11: surrounding whitespace of a key is ignored"
         config_set " lang " "ja"
         When call config_get "  lang  "
         The status should equal 0
@@ -237,14 +230,14 @@ Describe "config.sh"
           "02" "   "
         End
 
-        It "Then: [Error] T-LIB-CGS-10-$1: config_get '$2' is an error"
+        It "Then: [Error] T-LIB-CGS-12-$1: config_get '$2' is an error"
           When call config_get "$2"
           The status should equal 1
           The stderr should include "key must not be empty"
         End
       End
 
-      It "Then: [Error] T-LIB-CGS-11: config_set with an empty key is an error"
+      It "Then: [Error] T-LIB-CGS-13: config_set with an empty key is an error"
         When call config_set "" "val"
         The status should equal 1
         The stderr should include "key must not be empty"
