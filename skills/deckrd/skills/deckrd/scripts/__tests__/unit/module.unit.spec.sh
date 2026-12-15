@@ -1355,6 +1355,20 @@ Describe "module.sh"
       printf '%s\n' "---" "test_scope: ${scope}" "---" >"${DECKRD_DOCS_DIR}/${module_path}/workspaces/module/module.md"
     }
 
+    # Helper: create <namespace>/<module>/module.md with an unclosed frontmatter naming NOR.
+    # $1: module path; $2: trailing-space (test_scope: after a `--- ` line)
+    #     or no-newline (final --- without a newline)
+    # Sets unclosed_md to the path of the created file
+    # shellcheck disable=SC2329
+    declare_unclosed_module_scope() {
+      unclosed_md="${DECKRD_DOCS_DIR}/$1/workspaces/module/module.md"
+      mkdir -p "${unclosed_md%/*}"
+      case "$2" in
+        trailing-space) printf '%s\n' '---' "title: ${1#*/}" '--- ' 'test_scope: NOR' ;;
+        no-newline) printf '%s\n%s\n%s' '---' 'test_scope: NOR' '---' ;;
+      esac >"$unclosed_md"
+    }
+
     Before "setup_deckrd_tmpdir" "load_module_functions_for_resolve"
     Before "init_vars"
     After "teardown_deckrd_tmpdir"
@@ -1432,6 +1446,109 @@ Describe "module.sh"
         The status should equal 1
         The stderr should include "invalid test scope"
         The output should equal ""
+      End
+    End
+
+    Describe "Given: no explicit scope and a malformed test_scope declared in the module's own module.md"
+      Parameters
+        "01" "foo-bar"
+        "02" "toolong1"
+      End
+
+      It "[Error] T-CLI-RTS-19-$1: '$2' -> rejected, naming module.md"
+        declare_module_scope "alpha/normalize" "$2"
+        When call resolve_test_scope "alpha/normalize"
+        The status should equal 1
+        The output should equal ""
+        The stderr should include "invalid test scope '$2'"
+        The stderr should include "module.md"
+      End
+    End
+
+    Describe "Given: no explicit scope and a test_scope declared with empty quotes or an inline comment"
+      Parameters
+        "01" '""'
+        "02" "''"
+        "03" "NOR # note"
+      End
+
+      It "[Edge] T-CLI-RTS-20-$1: $2 -> rejected as is, naming module.md"
+        declare_module_scope "alpha/normalize" "$2"
+        When call resolve_test_scope "alpha/normalize"
+        The status should equal 1
+        The output should equal ""
+        The stderr should include "invalid test scope '$2'"
+        The stderr should include "module.md"
+      End
+    End
+
+    Describe "Given: no explicit scope and an empty test_scope in the module's own module.md"
+      Describe "When: call resolve_test_scope with only the module path"
+        Describe "Then: [T-01-01-01] - the empty declaration counts as none"
+          It "[Normal] T-CLI-RTS-21: Should: exit with status 0 and output the scope derived from the module name"
+            declare_module_scope "alpha/normalize" ""
+            When call resolve_test_scope "alpha/normalize"
+            The status should equal 0
+            The output should equal "NOR"
+            The stderr should equal ""
+          End
+
+          It "[Edge] T-CLI-RTS-24: Should: exit with status 0 and output the derived scope for a bare test_scope: line"
+            # Written directly: declare_module_scope always puts a space after the colon
+            mkdir -p "${DECKRD_DOCS_DIR}/alpha/normalize/workspaces/module"
+            printf '%s\n' "---" "test_scope:" "---" >"${DECKRD_DOCS_DIR}/alpha/normalize/workspaces/module/module.md"
+            When call resolve_test_scope "alpha/normalize"
+            The status should equal 0
+            The output should equal "NOR"
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: no explicit scope and a valid unique test_scope in the module's own module.md"
+      Describe "When: call resolve_test_scope with only the module path"
+        Describe "Then: [T-01-01-01] - the declaration wins over the derived scope"
+          It "[Normal] T-CLI-RTS-25: Should: exit with status 0 and output the declared scope, not the derived one"
+            # alpha/parser derives PAR, so NOR can only come from the declaration
+            declare_module_scope "alpha/parser" "NOR"
+            When call resolve_test_scope "alpha/parser"
+            The status should equal 0
+            The output should equal "NOR"
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: an explicit scope and a malformed test_scope declared in the module's own module.md"
+      Describe "When: call resolve_test_scope with a well-formed explicit scope"
+        Describe "Then: [T-01-02-02] - the malformed declaration is reported instead of a scope mismatch"
+          It "[Error] T-CLI-RTS-22: Should: exit with status 1 and report the malformed declaration, naming module.md"
+            declare_module_scope "alpha/normalize" "foo-bar"
+            When call resolve_test_scope "alpha/normalize" "XYZ"
+            The status should equal 1
+            The output should equal ""
+            The stderr should include "invalid test scope 'foo-bar' declared in"
+            The stderr should include "module.md"
+          End
+        End
+      End
+    End
+
+    Describe "Given: the module itself and another module declare the same malformed test_scope"
+      Describe "When: call resolve_test_scope with only the module path"
+        Describe "Then: [T-01-03-01] - the format check precedes conflict detection"
+          It "[Edge] T-CLI-RTS-23: Should: exit with status 1 and report the malformed declaration, not a conflict"
+            declare_module_scope "alpha/normalize" "foo-bar"
+            declare_module_scope "bravo/notation" "foo-bar"
+            When call resolve_test_scope "alpha/normalize"
+            The status should equal 1
+            The output should equal ""
+            The stderr should include "invalid test scope 'foo-bar' declared in"
+            The stderr should not include "conflicts"
+          End
+        End
       End
     End
 
@@ -1621,6 +1738,70 @@ Describe "module.sh"
         End
       End
     End
+
+    Describe "Given: no explicit scope and an own module.md whose only closing candidate is --- with a trailing space"
+      Describe "When: call resolve_test_scope with only the module path"
+        Describe "Then: [T-01-01-01] - the module.md is rejected as unclosed"
+          It "[Error] T-CLI-RTS-26: Should: exit with status 1 and output neither the body test_scope nor the derived scope"
+            # alpha/parser derives PAR, so NOR could only come from the body line
+            declare_unclosed_module_scope "alpha/parser" "trailing-space"
+            When call resolve_test_scope "alpha/parser"
+            The status should equal 1
+            The output should equal ""
+            The stderr should include "Error: unclosed frontmatter in ${unclosed_md}"
+            The stderr should include "Error: cannot read module declaration: ${unclosed_md}"
+          End
+        End
+      End
+    End
+
+    Describe "Given: another module's module.md whose only closing candidate is --- with a trailing space"
+      Describe "When: call resolve_test_scope with an explicit scope that does not conflict"
+        Describe "Then: [T-01-01-02] - the other module.md is rejected as unclosed"
+          It "[Error] T-CLI-RTS-27: Should: exit with status 1 and report the unclosed module.md, not a conflict"
+            # XYZ differs from NOR, so the failure can only come from the unclosed file
+            declare_unclosed_module_scope "bravo/notation" "trailing-space"
+            When call resolve_test_scope "alpha/normalize" "XYZ"
+            The status should equal 1
+            The output should equal ""
+            The stderr should include "Error: unclosed frontmatter in ${unclosed_md}"
+            The stderr should include "Error: cannot read module declaration: ${unclosed_md}"
+            The stderr should not include "conflicts"
+          End
+        End
+      End
+    End
+
+    Describe "Given: no explicit scope and an own module.md whose final --- has no newline before EOF"
+      Describe "When: call resolve_test_scope with only the module path"
+        Describe "Then: [T-01-02-01] - the module.md is rejected as unclosed"
+          It "[Edge] T-CLI-RTS-28: Should: exit with status 1 and output neither the written test_scope nor the derived scope"
+            declare_unclosed_module_scope "alpha/parser" "no-newline"
+            When call resolve_test_scope "alpha/parser"
+            The status should equal 1
+            The output should equal ""
+            The stderr should include "Error: unclosed frontmatter in ${unclosed_md}"
+            The stderr should include "Error: cannot read module declaration: ${unclosed_md}"
+          End
+        End
+      End
+    End
+
+    Describe "Given: another module's module.md whose final --- has no newline before EOF"
+      Describe "When: call resolve_test_scope with an explicit scope that does not conflict"
+        Describe "Then: [T-01-02-02] - the other module.md is rejected as unclosed"
+          It "[Edge] T-CLI-RTS-29: Should: exit with status 1 and report the unclosed module.md, not a conflict"
+            declare_unclosed_module_scope "bravo/notation" "no-newline"
+            When call resolve_test_scope "alpha/normalize" "XYZ"
+            The status should equal 1
+            The output should equal ""
+            The stderr should include "Error: unclosed frontmatter in ${unclosed_md}"
+            The stderr should include "Error: cannot read module declaration: ${unclosed_md}"
+            The stderr should not include "conflicts"
+          End
+        End
+      End
+    End
   End
 
   Describe "T-CLI-MMT: create_module_meta and CLI integration"
@@ -1682,7 +1863,7 @@ Describe "module.sh"
         It "[Error] T-CLI-MMT-03: Should: exit with status 1, report the conflicting module.md and write no module.md"
           When run bash "$SCRIPT" my-ns/my-mod --test-scope XY
           The status should equal 1
-          The output should include "Initializing module"
+          The output should not include "Initializing module"
           The stderr should include "conflict"
           The stderr should include "other-ns/othermod/workspaces/module/module.md"
           The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should not be exist
@@ -1875,7 +2056,7 @@ Describe "module.sh"
         It "[Error] T-CLI-MMT-14: Should: exit with status 1, report the conflicting module.md and write no module.md"
           When run bash "$SCRIPT" my-ns/my-mod
           The status should equal 1
-          The output should include "Initializing module"
+          The output should not include "Initializing module"
           The stderr should include "conflict"
           The stderr should include "third-ns/thirdmod/workspaces/module/module.md"
           The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should not be exist
@@ -2167,6 +2348,40 @@ Describe "T-CLI-MOP: module.sh: prog in session.json"
     The result of function _session_prog should equal "shell"
   End
 
+  It "[Normal] T-CLI-MOP-09: prog from .project.json migrates a legacy lang python: prog rust, lang removed, module registered"
+    _write_project_prog rust
+    write_session_fixture '{"active":null,"lang":"python"}'
+    When run bash "$SCRIPT" my-ns/newmod
+    The status should equal 0
+    The output should include "Session updated"
+    The value "$(session_query '[.prog, (.lang // "none"), (.modules | has("my-ns/newmod"))] | join(",")')" should equal "rust,none,true"
+  End
+
+  # _session_doc_paragraph <start-prefix> [doc] - the paragraph starting with <start-prefix>,
+  # searched only inside the "### `prog` and `lang`" section of references/session.md
+  _session_doc_paragraph() {
+    awk -v start="$1" '
+      /^#+ / { in_sec = ($0 == "### `prog` and `lang`"); on = 0; next }
+      in_sec && index($0, start) == 1 { on = 1 }
+      on && /^$/ { exit }
+      on' "${2:-${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/references/session.md}"
+  }
+  _lang_migration_paragraph() { _session_doc_paragraph 'Older session files' "$@"; }
+  _language_migration_paragraph() { _session_doc_paragraph 'The old `language` key' "$@"; }
+
+  It "[Normal] T-CLI-MOP-10: references/session.md names the commands that migrate a legacy lang"
+    When call _lang_migration_paragraph
+    The status should equal 0
+    The output should include '`init` (when the session already exists) and `update` move it to `prog`.'
+    The output should include '`project --prog` and `module` (when it sets a prog) drop it'
+  End
+
+  It "[Normal] T-CLI-MOP-11: references/session.md names the commands that migrate the old language key"
+    When call _language_migration_paragraph
+    The status should equal 0
+    The output should include 'The old `language` key is also moved to `prog` by `init` and `project`.'
+  End
+
   It "[Edge] T-CLI-MOP-05: no --prog and no .project.json -> new session.json has no prog"
     When run bash "$SCRIPT" my-ns/my-mod
     The status should equal 0
@@ -2197,5 +2412,512 @@ Describe "T-CLI-MOP: module.sh: prog in session.json"
     The status should equal 1
     The stderr should include "--prog cannot be changed by switching"
     The result of function _session_prog should equal "typescript"
+  End
+End
+
+# ============================================================================
+# module.sh: a rejected test scope leaves nothing behind
+# ============================================================================
+
+Describe "T-CLI-MRJ: module.sh: rejected test scope"
+  # Fixture: my-ns/other-mod declares MM (the scope derived for my-ns/my-mod); session.json snapshot kept
+  # shellcheck disable=SC2329
+  setup_scope_collision() {
+    setup_deckrd_tmpdir_with_project
+    mkdir -p "${DECKRD_DOCS_DIR}/my-ns/other-mod/workspaces/module"
+    printf '%s\n' "---" "title: other-mod" "test_scope: MM" "---" \
+      >"${DECKRD_DOCS_DIR}/my-ns/other-mod/workspaces/module/module.md"
+    printf '%s\n' '{"active":"my-ns/other-mod","modules":{"my-ns/other-mod":{"current_step":"module","completed":["module"],"documents":{},"test_scope":"MM"}}}' \
+      >"${DECKRD_LOCAL_DATA}/session.json"
+    cp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.orig.json"
+  }
+  # shellcheck disable=SC2329
+  session_unchanged() { cmp -s "${DECKRD_TMPDIR}/session.orig.json" "${DECKRD_LOCAL_DATA}/session.json"; }
+  # Shared assertion: no module directory ($1 = namespace/module) and session.json byte-identical
+  # shellcheck disable=SC2329
+  nothing_left_behind() { [[ ! -e ${DECKRD_DOCS_DIR}/$1 ]] && session_unchanged; }
+  Before "setup_scope_collision"
+  After "teardown_deckrd_tmpdir"
+
+  Describe "Given: a new module whose derived scope collides with another module"
+    Describe "When: run module.sh with the module path"
+      It "[Error] T-CLI-MRJ-01: Should: exit 1, create no module directory and leave session.json byte-identical"
+        When run bash "$SCRIPT" my-ns/my-mod
+        The status should equal 1
+        The stderr should include "conflicts with an existing module"
+        The output should equal ""
+        Assert nothing_left_behind my-ns/my-mod
+      End
+    End
+  End
+
+  Describe "Given: a new module and an explicit test scope with a bad format"
+    Describe "When: run module.sh with --test-scope mm"
+      It "[Error] T-CLI-MRJ-02: Should: exit 1, create no module directory and leave session.json byte-identical"
+        When run bash "$SCRIPT" my-ns/my-mod --test-scope mm
+        The status should equal 1
+        The stderr should include "invalid test scope 'mm'"
+        The output should equal ""
+        Assert nothing_left_behind my-ns/my-mod
+      End
+    End
+  End
+
+  Describe "Given: a new module whose name yields no derivable test scope"
+    Describe "When: run module.sh with 'my-ns/x'"
+      It "[Error] T-CLI-MRJ-03: Should: exit 1, create no module directory and leave session.json byte-identical"
+        When run bash "$SCRIPT" my-ns/x
+        The status should equal 1
+        The stderr should include "cannot derive a test scope from module name 'x'"
+        The output should equal ""
+        Assert nothing_left_behind my-ns/x
+      End
+    End
+  End
+
+  Describe "Given: another module's module.md cannot be read"
+    # The frontmatter reader runs awk: a failing awk makes the read fail on every platform (no chmod)
+    # shellcheck disable=SC2329
+    break_awk_command() { awk() { return 1; }; export -f awk; }
+    # shellcheck disable=SC2329
+    restore_awk_command() { unset -f awk; }
+    Before "break_awk_command"
+    After "restore_awk_command"
+
+    Describe "When: run module.sh with the module path"
+      It "[Error] T-CLI-MRJ-04: Should: exit 1, create no module directory and leave session.json byte-identical"
+        When run bash "$SCRIPT" my-ns/my-mod
+        The status should equal 1
+        The stderr should include "cannot read module declaration"
+        The output should equal ""
+        Assert nothing_left_behind my-ns/my-mod
+      End
+    End
+  End
+
+  Describe "Given: an existing module and --force with a colliding test scope"
+    # my-ns/my-mod exists with its own module.md (no test_scope), a marker file and registered progress
+    # shellcheck disable=SC2329
+    setup_existing_module_for_force() {
+      local base="${DECKRD_DOCS_DIR}/my-ns/my-mod"
+      mkdir -p "${base}/workspaces/module" "${base}/requirements"
+      printf '%s\n' "---" "title: my-mod" "---" >"${base}/workspaces/module/module.md"
+      printf 'keep\n' >"${base}/requirements/marker.txt"
+      printf '%s\n' '{"active":"my-ns/my-mod","modules":{"my-ns/my-mod":{"current_step":"spec","completed":["module","req"],"documents":{"req":"r.md"},"test_scope":"XY"},"my-ns/other-mod":{"current_step":"module","completed":["module"],"documents":{},"test_scope":"MM"}}}' \
+        >"${DECKRD_LOCAL_DATA}/session.json"
+      cp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.orig.json"
+      (cd "$base" && find . -type f -exec cksum {} + | sort && find . | sort) >"${DECKRD_TMPDIR}/module.orig.txt"
+    }
+    # shellcheck disable=SC2329
+    module_unchanged() {
+      (cd "${DECKRD_DOCS_DIR}/my-ns/my-mod" && find . -type f -exec cksum {} + | sort && find . | sort) \
+        | cmp -s - "${DECKRD_TMPDIR}/module.orig.txt"
+    }
+    Before "setup_existing_module_for_force"
+
+    Describe "When: run module.sh with --force --test-scope MM"
+      It "[Error] T-CLI-MRJ-05: Should: exit 1 and keep the module content and session.json unchanged"
+        When run bash "$SCRIPT" my-ns/my-mod --force --test-scope MM
+        The status should equal 1
+        The stderr should include "conflicts with an existing module"
+        The output should equal ""
+        Assert module_unchanged
+        Assert session_unchanged
+      End
+    End
+  End
+
+  Describe "Given: an existing module whose module.md declares a malformed test scope"
+    # shellcheck disable=SC2329
+    setup_malformed_declaration() {
+      mkdir -p "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module"
+      printf '%s\n' "---" "test_scope: foo-bar" "---" >"${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md"
+    }
+    Before "setup_malformed_declaration"
+
+    Describe "When: run module.sh with --force"
+      Describe "Then: [T-01-02-01] - the run is rejected before session.json is written"
+        It "[Error] T-CLI-MRJ-07: Should: exit 1, name module.md and leave session.json byte-identical"
+          When run bash "$SCRIPT" my-ns/my-mod --force
+          The status should equal 1
+          The stderr should include "invalid test scope 'foo-bar' declared in"
+          The stderr should include "module.md"
+          The output should equal ""
+          Assert session_unchanged
+        End
+      End
+    End
+  End
+
+  Describe "Given: a run rejected because the derived scope collides"
+    # The first run must fail (status 1); a Before hook that returns non-zero stops the example
+    # shellcheck disable=SC2329
+    reject_first_run() { bash "$SCRIPT" my-ns/my-mod >/dev/null 2>&1; [[ $? -eq 1 ]]; }
+    Before "reject_first_run"
+
+    Describe "When: retry with a valid --test-scope"
+      It "[Transition] T-CLI-MRJ-06: Should: fail first, then create the module and register it as active"
+        When run bash "$SCRIPT" my-ns/my-mod --test-scope MYM
+        The status should equal 0
+        The output should include "Session updated"
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/requirements" should be directory
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/specifications" should be directory
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/implementation" should be directory
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/tasks" should be directory
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces" should be directory
+        The contents of file "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should include "test_scope: MYM"
+        The value "$(jq -r '.active' "${DECKRD_LOCAL_DATA}/session.json")" should equal "my-ns/my-mod"
+      End
+    End
+  End
+End
+
+# ============================================================================
+# module.sh --force: an explicit test scope is written into an existing module.md
+# ============================================================================
+
+Describe "T-CLI-MWR: module.sh: write explicit test scope into existing module.md"
+  # Fixture: my-ns/my-mod exists with the module.md lines given as arguments
+  # shellcheck disable=SC2329
+  setup_existing_module_md() {
+    setup_deckrd_tmpdir_with_project
+    MODULE_MD="${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md"
+    mkdir -p "${MODULE_MD%/*}"
+    printf '%s\n' "$@" >"$MODULE_MD"
+  }
+  # shellcheck disable=SC2329
+  scope_line_count() { grep -c '^test_scope:' "$MODULE_MD"; }
+  # shellcheck disable=SC2329
+  module_md_is() { cmp -s "$MODULE_MD" <(printf '%s\n' "$@"); }
+  After "teardown_deckrd_tmpdir"
+
+  Describe "Given: an existing module.md without test_scope"
+    Before "setup_existing_module_md --- 'title: my-mod' --- '' 'custom body'"
+
+    Describe "When: run module.sh with --force --test-scope ABC"
+      It "[Normal] T-CLI-MWR-01: Should: write one test_scope line and keep the rest of module.md"
+        When run bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC
+        The status should equal 0
+        The output should include "Session updated"
+        The contents of file "$MODULE_MD" should include "test_scope: ABC"
+        The contents of file "$MODULE_MD" should include "title: my-mod"
+        The contents of file "$MODULE_MD" should include "custom body"
+        The value "$(scope_line_count)" should equal "1"
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/requirements" should be directory
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/specifications" should be directory
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/implementation" should be directory
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/tasks" should be directory
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md with an empty test_scope line"
+    Before "setup_existing_module_md --- 'title: my-mod' 'test_scope:' --- '' 'custom body'"
+
+    Describe "When: run module.sh with --force --test-scope ABC"
+      It "[Edge] T-CLI-MWR-02: Should: fill the empty line without adding a second test_scope line"
+        When run bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC
+        The status should equal 0
+        The output should include "Session updated"
+        The contents of file "$MODULE_MD" should include "test_scope: ABC"
+        The contents of file "$MODULE_MD" should include "title: my-mod"
+        The contents of file "$MODULE_MD" should include "custom body"
+        The value "$(scope_line_count)" should equal "1"
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md declaring a different test_scope"
+    Before "setup_existing_module_md --- 'title: my-mod' 'test_scope: XYZ' ---"
+
+    Describe "When: run module.sh with --force --test-scope ABC"
+      It "[Error] T-CLI-MWR-03: Should: exit 1 and leave module.md declaring XYZ"
+        When run bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC
+        The status should equal 1
+        The stderr should include "already declares test scope 'XYZ'"
+        The contents of file "$MODULE_MD" should include "test_scope: XYZ"
+        The contents of file "$MODULE_MD" should not include "ABC"
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md of 0 bytes"
+    # shellcheck disable=SC2329
+    empty_module_md() { : >"$MODULE_MD"; }
+    Before "setup_existing_module_md" "empty_module_md"
+
+    Describe "When: run module.sh with --force --test-scope ABC"
+      It "[Error] T-CLI-MWR-05: Should: exit 1 with an error and leave module.md empty"
+        When run bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC
+        The status should equal 1
+        The output should equal ""
+        The stderr should include "Error: no frontmatter in"
+        The file "$MODULE_MD" should be empty file
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md without frontmatter"
+    # shellcheck disable=SC2329
+    print_seeded_session() { printf '%s\n' '{"active":"other-ns/other-mod","modules":{}}'; }
+    # shellcheck disable=SC2329
+    seed_session_json() {
+      mkdir -p "$DECKRD_LOCAL_DATA"
+      print_seeded_session >"${DECKRD_LOCAL_DATA}/session.json"
+    }
+    # shellcheck disable=SC2329
+    session_json_is_seeded() {
+      cmp -s "${DECKRD_LOCAL_DATA}/session.json" <(print_seeded_session)
+    }
+    Before "setup_existing_module_md '# my-mod' 'custom body'" "seed_session_json"
+
+    Describe "When: run module.sh with --force --test-scope ABC"
+      It "[Error] T-CLI-MWR-06: Should: exit 1 with an error and change or create nothing"
+        When run bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC
+        The status should equal 1
+        The output should equal ""
+        The stderr should equal "Error: no frontmatter in ${MODULE_MD}"
+        Assert module_md_is '# my-mod' 'custom body'
+        Assert session_json_is_seeded
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/requirements" should not be exist
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/specifications" should not be exist
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/implementation" should not be exist
+        The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/tasks" should not be exist
+      End
+    End
+
+    Describe "When: run module.sh with --force and no --test-scope"
+      It "[Edge] T-CLI-MWR-21: Should: succeed and leave module.md unchanged"
+        When run bash "$SCRIPT" my-ns/my-mod --force
+        The status should equal 0
+        The output should include "Session updated"
+        Assert module_md_is '# my-mod' 'custom body'
+      End
+    End
+  End
+
+  # shellcheck disable=SC2329
+  write_crlf_module_md() { printf '%s\r\n' "$@" >"$MODULE_MD"; }
+  # shellcheck disable=SC2329
+  crlf_module_md_is() { cmp -s "$MODULE_MD" <(printf '%s\r\n' "$@"); }
+  # No read precedes the write, so _FM_SCALAR_CACHE cannot answer the asserted read
+  # shellcheck disable=SC2329
+  write_scope_abc() {
+    source_module_script
+    set_meta_scope "$MODULE_MD" ABC
+  }
+  # shellcheck disable=SC2329
+  source_module_script() { . "$SCRIPT"; }
+
+  Describe "Given: an existing CRLF module.md with an empty test_scope line"
+    Before "setup_existing_module_md" "write_crlf_module_md --- 'title: my-mod' 'test_scope:' --- 'custom body'"
+
+    Describe "When: run module.sh with --force --test-scope ABC"
+      It "[Edge] T-CLI-MWR-08: Should: fill the empty line with CRLF and keep the other lines"
+        When run bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC
+        The status should equal 0
+        The output should include "Session updated"
+        Assert crlf_module_md_is '---' 'title: my-mod' 'test_scope: ABC' '---' 'custom body'
+      End
+    End
+
+    Describe "When: call fm_read_scalar for test_scope after set_meta_scope ABC"
+      Before "write_scope_abc"
+
+      It "[Edge] T-CLI-MWR-12: Should: read the filled test_scope as ABC without CR"
+        When call fm_read_scalar "$MODULE_MD" test_scope
+        The status should equal 0
+        The output should equal "ABC"
+      End
+    End
+  End
+
+  Describe "Given: an existing CRLF module.md without test_scope"
+    Before "setup_existing_module_md" "write_crlf_module_md --- 'title: my-mod' --- 'custom body'"
+
+    Describe "When: run module.sh with --force --test-scope ABC"
+      It "[Edge] T-CLI-MWR-07: Should: add the test_scope line with CRLF and keep the other lines"
+        When run bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC
+        The status should equal 0
+        The output should include "Session updated"
+        Assert crlf_module_md_is '---' 'test_scope: ABC' 'title: my-mod' '---' 'custom body'
+      End
+    End
+
+    Describe "When: call fm_read_scalar for test_scope after set_meta_scope ABC"
+      Before "write_scope_abc"
+
+      It "[Edge] T-CLI-MWR-11: Should: read the added test_scope as ABC without CR"
+        When call fm_read_scalar "$MODULE_MD" test_scope
+        The status should equal 0
+        The output should equal "ABC"
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md with test_scope only in the body"
+    Before "setup_existing_module_md --- 'title: my-mod' --- '' 'test_scope: XYZ'"
+
+    Describe "When: run module.sh with --force --test-scope ABC"
+      It "[Edge] T-CLI-MWR-09: Should: add test_scope to the frontmatter and keep the body line"
+        When run bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC
+        The status should equal 0
+        The output should include "Session updated"
+        Assert module_md_is '---' 'test_scope: ABC' 'title: my-mod' '---' '' 'test_scope: XYZ'
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md with an empty test_scope line in both the frontmatter and the body"
+    Before "setup_existing_module_md --- 'title: my-mod' 'test_scope:' --- '' 'test_scope:'"
+
+    Describe "When: run module.sh with --force --test-scope ABC"
+      It "[Edge] T-CLI-MWR-10: Should: fill the frontmatter line only and keep the body line"
+        When run bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC
+        The status should equal 0
+        The output should include "Session updated"
+        Assert module_md_is '---' 'title: my-mod' 'test_scope: ABC' '---' '' 'test_scope:'
+      End
+    End
+  End
+
+  # A frontmatter with no closing --- has no boundary between frontmatter and body
+  Describe "Given: an existing module.md whose frontmatter has no closing ---"
+    Before "setup_existing_module_md --- 'title: my-mod' '' 'custom body' 'test_scope:'" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-01-01-01] - the call is rejected before anything is written"
+        It "[Error] T-CLI-MWR-13: Should: return 1 with an error and leave module.md unchanged"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 1
+          The stderr should include "frontmatter"
+          Assert module_md_is '---' 'title: my-mod' '' 'custom body' 'test_scope:'
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md whose frontmatter has no closing --- and no test_scope line"
+    Before "setup_existing_module_md --- 'title: my-mod' 'custom body'" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-01-01-01] - the call is rejected before a test_scope line is inserted"
+        It "[Error] T-CLI-MWR-14: Should: return 1 with an error and leave module.md unchanged"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 1
+          The stderr should include "Error: unclosed frontmatter in"
+          Assert module_md_is '---' 'title: my-mod' 'custom body'
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md with a closed frontmatter and no test_scope line"
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-01-01-01] - the test_scope line is added directly after the opening ---"
+        It "[Normal] T-CLI-MWR-15: Should: return 0 and add only the test_scope line as line 2"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 0
+          Assert module_md_is '---' 'test_scope: ABC' 'title: my-mod' '---' 'custom body'
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing CRLF module.md with test_scope only in the body"
+    Before "setup_existing_module_md" "write_crlf_module_md --- 'title: my-mod' --- 'test_scope: XYZ'" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-01-01-01] - the test_scope search stops at the CRLF closing"
+        It "[Normal] T-CLI-MWR-16: Should: return 0, add test_scope as line 2 and keep the body line"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 0
+          Assert crlf_module_md_is '---' 'test_scope: ABC' 'title: my-mod' '---' 'test_scope: XYZ'
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing CRLF module.md with an empty test_scope line in both the frontmatter and the body"
+    Before "setup_existing_module_md" "write_crlf_module_md --- 'title: my-mod' 'test_scope:' --- 'test_scope:'" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-01-01-02] - the rewrite stops at the CRLF closing"
+        It "[Normal] T-CLI-MWR-17: Should: return 0, fill the frontmatter line only and keep the body line"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 0
+          Assert crlf_module_md_is '---' 'title: my-mod' 'test_scope: ABC' '---' 'test_scope:'
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md whose only closing candidate is --- with a trailing space"
+    Before "setup_existing_module_md --- 'title: my-mod' '--- ' 'custom body'" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-01-02-01] - the call is rejected as unclosed"
+        It "[Error] T-CLI-MWR-18: Should: return 1 with an error and leave module.md unchanged"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 1
+          The stderr should equal "Error: unclosed frontmatter in ${MODULE_MD}"
+          Assert module_md_is '---' 'title: my-mod' '--- ' 'custom body'
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md whose only closing candidate is a final --- without newline"
+    # shellcheck disable=SC2329
+    print_module_md_without_final_newline() { printf -- '---\ntitle: my-mod\n---'; }
+    # shellcheck disable=SC2329
+    write_module_md_without_final_newline() { print_module_md_without_final_newline >"$MODULE_MD"; }
+    # shellcheck disable=SC2329
+    module_md_is_without_final_newline() { cmp -s "$MODULE_MD" <(print_module_md_without_final_newline); }
+    Before "setup_existing_module_md" "write_module_md_without_final_newline" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-01-02-02] - the call is rejected as unclosed"
+        It "[Error] T-CLI-MWR-19: Should: return 1 with an error and leave module.md byte-identical"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 1
+          The stderr should equal "Error: unclosed frontmatter in ${MODULE_MD}"
+          Assert module_md_is_without_final_newline
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md with --- plus a trailing space before an empty test_scope line"
+    Before "setup_existing_module_md --- 'title: my-mod' '--- ' 'test_scope:' --- 'custom body'" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-01-03-01] - the line is not a closing and test_scope is filled in place"
+        It "[Edge] T-CLI-MWR-20: Should: return 0 and fill the empty line without adding another"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 0
+          Assert module_md_is '---' 'title: my-mod' '--- ' 'test_scope: ABC' '---' 'custom body'
+        End
+      End
+    End
+  End
+
+  Describe "Given: ABC was written into an existing module.md by --force --test-scope ABC"
+    # shellcheck disable=SC2329
+    write_abc_first() { bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC >/dev/null 2>&1; }
+    Before "setup_existing_module_md --- 'title: my-mod' ---"
+    Before "write_abc_first"
+
+    Describe "When: run module.sh for another module with --test-scope ABC"
+      It "[Edge] T-CLI-MWR-04: Should: exit 1 as a conflict and create no directory for the other module"
+        When run bash "$SCRIPT" my-ns/third-mod --test-scope ABC
+        The status should equal 1
+        The stderr should include "conflicts with an existing module"
+        The stderr should include "my-ns/my-mod/workspaces/module/module.md"
+        The path "${DECKRD_DOCS_DIR}/my-ns/third-mod" should not be exist
+      End
+    End
   End
 End

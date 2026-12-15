@@ -178,6 +178,60 @@ Describe "T-CLI-MUS: module.sh: update_session"
     End
   End
 
+  Describe "When: a legacy programming-language lang"
+    It "[Normal] T-CLI-MUS-08: lang typescript with prog go -> prog go (not typescript), lang removed, module entry written"
+      _write_session_fixture '{"active":null,"lang":"typescript"}'
+      When call update_session my-ns/my-mod MM go
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(session_prog_and_lang)" should equal "go,none"
+      The value "$(_session_query '.modules["my-ns/my-mod"]')" should equal "$_SESSION_MODULE_ENTRY"
+    End
+
+    It "[Edge] T-CLI-MUS-09: lang ja (document language) with prog go -> prog go, lang ja kept"
+      _write_session_fixture '{"active":null,"lang":"ja"}'
+      When call update_session my-ns/my-mod MM go
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(session_prog_and_lang)" should equal "go,ja"
+    End
+
+    It "[Edge] T-CLI-MUS-10: existing prog go with lang python and prog rust -> prog rust, lang python kept"
+      _write_session_fixture '{"prog":"go","lang":"python"}'
+      When call update_session my-ns/my-mod MM rust
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(session_prog_and_lang)" should equal "rust,python"
+    End
+
+    It "[Edge] T-CLI-MUS-11: empty prog with lang python -> no prog added, lang python kept, module entry written"
+      _write_session_fixture '{"active":null,"lang":"python"}'
+      When call update_session my-ns/my-mod MM ""
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(session_prog_and_lang)" should equal ",python"
+      The value "$(_session_query '.modules["my-ns/my-mod"]')" should equal "$_SESSION_MODULE_ENTRY"
+    End
+  End
+
+  Describe "When: prog is null or empty next to a legacy lang"
+    It "[Edge] T-CLI-MUS-13: null prog counts as absent -> prog go, legacy lang python removed"
+      _write_session_fixture '{"prog":null,"lang":"python"}'
+      When call update_session my-ns/my-mod MM go
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(session_prog_and_lang)" should equal "go,none"
+    End
+
+    It "[Edge] T-CLI-MUS-14: empty prog counts as absent -> prog go, legacy lang python removed"
+      _write_session_fixture '{"prog":"","lang":"python"}'
+      When call update_session my-ns/my-mod MM go
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(session_prog_and_lang)" should equal "go,none"
+    End
+  End
+
   Describe "When: error cases (write_json_file fails)"
     It "[Error] T-CLI-MUS-03: existing session.json + write_json_file fails -> Error on stderr, status 1, no summary, content unchanged, no tmp left"
       _write_session_fixture "$_SESSION_EXISTING"
@@ -197,6 +251,19 @@ Describe "T-CLI-MUS: module.sh: update_session"
       The stderr should include "Error: update_session: failed to write: ${SESSION_FILE}"
       The stdout should not include "Session updated"
       The path "$SESSION_FILE" should not be exist
+      The value "$(_list_session_tmp)" should be blank
+    End
+  End
+
+  Describe "When: error cases (write_json_file fails on a legacy session)"
+    It "[Error] T-CLI-MUS-12: lang python with prog go + write_json_file fails -> Error on stderr, status 1, no summary, content unchanged (lang kept), no tmp left"
+      _write_session_fixture '{"active":null,"lang":"python"}'
+      _mock_write_json_file_fail
+      When call update_session my-ns/my-mod MM go
+      The status should equal 1
+      The stderr should include "Error: update_session: failed to write: ${SESSION_FILE}"
+      The stdout should not include "Session updated"
+      The contents of file "$SESSION_FILE" should equal '{"active":null,"lang":"python"}'
       The value "$(_list_session_tmp)" should be blank
     End
   End

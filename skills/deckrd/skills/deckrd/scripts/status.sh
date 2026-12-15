@@ -12,12 +12,14 @@
 # @description
 #   Displays the current status of the active module and workflow progress.
 #   Reads from .local/deckrd/session.json
+#   Takes no options and no positional arguments; any other argument is rejected
+#   before the session is read. -h / --help are accepted and ignored.
 #
 # @example
 #   status.sh
 #
 # @exitcode 0 Success
-# @exitcode 1 Error (no session, no jq, etc.)
+# @exitcode 1 Error (unknown option, unexpected argument, no session, no jq, etc.)
 #
 # @author atsushifx
 # @version 0.1.1
@@ -36,6 +38,7 @@ _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 unset _SCRIPT_DIR
 
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
+. "${DECKRD_LIB_DIR}/args.lib.sh"
 validate_env || exit 1
 
 # ============================================================================
@@ -80,7 +83,21 @@ display_progress() {
   done
 }
 
+##
+# @description Entry point: parse_args (no declared options) -> init_vars -> check_session -> report
+#   Arguments are checked first, so a rejected argument never reads or changes the session.
+# @arg $@ string No arguments are accepted ("--" alone and -h / --help are tolerated)
+# @exitcode 0 Report printed
+# @exitcode 1 Rejected argument, no session, or no active module
+# @stdout The status report
+# @stderr `Error:` lines (parse_args message such as `Unknown option: <opt>`)
 main() {
+  args_init
+  parse_args "$@" || {
+    echo "Error: ${ARGS_ERROR}" >&2
+    exit 1
+  }
+
   init_vars
   check_session || exit 1
 
