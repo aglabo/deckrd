@@ -24,20 +24,33 @@ readonly _KV_STORE_LOADED=1
 # Global associative array of registered stores: store_name → store_name (the schema itself is in "_KV_SCHEMA_<store>")
 declare -Ag _KV_SCHEMA
 
-# _kv_schema_iter - Iterate over schema entries, calling callback for each key/default pair
+# _kv_reset_defaults - Set every schema key of a store to its default value
 #
-# @arg $1 string Store name (used to look up schema array)
-# @arg $2 string Callback function name; called as: callback key default
-_kv_schema_iter() {
-  local store="$1"
-  local callback="$2"
-
-  local -n _kv_schema_ref="_KV_SCHEMA_${store}"
+# @arg $1 string Store name
+_kv_reset_defaults() {
+  local -n _kv_schema_ref="_KV_SCHEMA_$1"
+  local -n _kv_buf="_KV_$1"
   local key
-
   for key in "${!_kv_schema_ref[@]}"; do
-    "$callback" "$key" "${_kv_schema_ref[$key]}"
+    _kv_buf["$key"]="${_kv_schema_ref[$key]}"
   done
+}
+
+# _kv_check_key - Reject a key that the schema of a registered store does not have
+#
+# An unregistered store accepts any key.
+#
+# @arg $1 string Caller name used in the error message
+# @arg $2 string Store name
+# @arg $3 string Normalized key
+# @stderr Error message on rejection
+# @return 0 if accepted, 1 if the key is not in the schema
+_kv_check_key() {
+  [[ -n ${_KV_SCHEMA[$2]+set} ]] || return 0
+  local -n _kv_schema_ref="_KV_SCHEMA_$2"
+  [[ -n ${_kv_schema_ref[$3]+set} ]] && return 0
+  echo "Error: $1: key '$3' is not in schema for store '$2'" >&2
+  return 1
 }
 
 # _kv_normalize_key - Normalize and validate a key name
@@ -112,15 +125,7 @@ kv_init() {
   _KV_SCHEMA["$store"]="$store"
 
   declare -Ag "_KV_${store}"
-
-  local -n _kv_buf="_KV_${store}"
-  local _kv_set_default
-  # shellcheck disable=SC2329
-  _kv_set_default() {
-    _kv_buf["$1"]="${2}"
-  }
-  _kv_schema_iter "$store" _kv_set_default
-  unset -f _kv_set_default
+  _kv_reset_defaults "$store"
 }
 
 # kv_get - Get value from store
@@ -133,13 +138,7 @@ kv_get() {
   local key="$2"
   key="$(_kv_normalize_key "$key")" || return $?
 
-  if [[ -n ${_KV_SCHEMA[$store]+set} ]]; then
-    local -n _kv_schema_ref="_KV_SCHEMA_${store}"
-    if [[ -z ${_kv_schema_ref[$key]+set} ]]; then
-      echo "Error: kv_get: key '${key}' is not in schema for store '${store}'" >&2
-      return 1
-    fi
-  fi
+  _kv_check_key kv_get "$store" "$key" || return 1
 
   local -n _kv_buf="_KV_${store}"
   printf '%s' "${_kv_buf[$key]:-}"
@@ -147,25 +146,47 @@ kv_get() {
 
 # kv_set - Set value in store
 #
+# Omission of the value is decided by the argument count, so an explicit "" is stored.
+# The buffer is declared as a global associative array, so an unregistered store keeps each key apart.
+#
 # @arg $1 string Store name
 # @arg $2 string Key name
-# @arg $3 string Value
+# @arg $3 string (optional) Value. Omitted: the key's schema default
+#              (empty string for an unregistered store)
+# @stderr Error message on failure
+# @return 0 on success, 1 on an invalid key or a key outside the schema
 kv_set() {
   local store="$1"
   local key="$2"
   local value="${3:-}"
   key="$(_kv_normalize_key "$key")" || return $?
 
-  if [[ -n ${_KV_SCHEMA[$store]+set} ]]; then
+  _kv_check_key kv_set "$store" "$key" || return 1
+
+  if (($# < 3)) && [[ -n ${_KV_SCHEMA[$store]+set} ]]; then
     local -n _kv_schema_ref="_KV_SCHEMA_${store}"
-    if [[ -z ${_kv_schema_ref[$key]+set} ]]; then
-      echo "Error: kv_set: key '${key}' is not in schema for store '${store}'" >&2
-      return 1
-    fi
+    value="${_kv_schema_ref[$key]}"
   fi
 
+  declare -Ag "_KV_${store}"
   local -n _kv_buf="_KV_${store}"
   _kv_buf["$key"]="$value"
+}
+
+# kv_reset - Restore every schema key of a registered store to its default value
+#
+# @arg $1 string Store name
+# @stderr Error message on failure
+# @return 0 on success, 1 on schema error
+kv_reset() {
+  local store="$1"
+
+  if [[ -z ${_KV_SCHEMA[$store]+set} ]]; then
+    echo "Error: kv_reset: schema not registered for store '${store}'" >&2
+    return 1
+  fi
+
+  _kv_reset_defaults "$store"
 }
 
 # _kv_normalize_filename - Derive stem from a basename for .kv file naming
@@ -208,6 +229,7 @@ _kv_normalize_filename() {
 #               e.g. "/foo/bar/kv.json"   → "/foo/bar/kv.kv"
 #                    "/foo/bar/session"   → "/foo/bar/session.kv"
 #                    "/foo/bar/.project" → "/foo/bar/.project.kv"
+# @arg $2 string (optional) Caller name used in the trailing-"/" error message
 # @stdout Resolved path with .kv extension
 _kv_file_path() {
   local path="$1"
@@ -218,7 +240,7 @@ _kv_file_path() {
 
   # Reject paths ending with "/" (no filename component)
   if [[ $path == */ ]]; then
-    echo "Error: _kv_file_path: path must not end with '/': '${path}'" >&2
+    echo "Error: ${2:-_kv_file_path}: path must not end with '/': '${path}'" >&2
     return 1
   fi
 
@@ -243,44 +265,33 @@ _kv_file_path() {
 # @stdout Resolved .kv file path
 # @return 0 on success, 1 on error
 kv_store_path() {
-  local path="$1"
-  local stem
+  local file
+  file="$(_kv_file_path "$1" kv_store_path)" || return 1
 
-  # Normalize Windows backslashes to forward slashes
-  path="${path//\\/\/}"
-
-  # Reject paths ending with "/" (no filename component)
-  if [[ $path == */ ]]; then
-    echo "Error: kv_store_path: path must not end with '/': '${path}'" >&2
-    return 1
-  fi
-
-  # Extract basename and derive stem (validate once here)
-  local base="${path##*/}"
-  stem="$(_kv_normalize_filename "$base")" || return 1
-
-  if [[ $path == */* ]]; then
-    local dir="${path%/*}"
-    printf '%s/%s.kv' "$dir" "$stem"
-  else
+  if [[ $file != */* ]]; then
     if [[ -z ${DECKRD_LOCAL_DATA:-} ]]; then
       echo "Error: kv_store_path: DECKRD_LOCAL_DATA is not set" >&2
       return 1
     fi
-    printf '%s/%s.kv' "$DECKRD_LOCAL_DATA" "$stem"
+    file="${DECKRD_LOCAL_DATA}/${file}"
   fi
+  printf '%s' "$file"
 }
 
 # _kv_json_to_buff - Load a JSON string into a KV buffer
 #
-# Validates JSON keys against the schema while populating _KV_<store> from the JSON string.
-# On an unknown key it fails, and entries read before that key may already be stored.
-# Empty-string values fall back to schema defaults (${value:-${default}}).
-# Caller is responsible for ensuring the string is valid JSON.
+# Checks the whole JSON first, then sets each key of the JSON with kv_set. The store is not reset first.
+# On a top-level value other than an object, an array or object value (empty ones included), or an unknown key, it fails without changing the store.
+# It also fails without changing the store when the jq call that builds the schema key list, or the one that reads the keys and values, exits non-zero.
+# The same applies when the reading call exits 0 without writing its end record.
+# String values are stored as decoded by jq, except that NUL (the field delimiter) and CR (stripped by jq_read) are removed.
+# Keys missing from the JSON keep their current values. Empty-string and null values get the schema default.
+# An empty object ({}) sets every schema key to its default ("clear all") and returns 0.
+# Caller is responsible for ensuring the string is one valid JSON value.
 #
 # @arg $1 string Store name
-# @arg $2 string JSON string (must be valid JSON)
-# @return 0 on success, 1 on schema error or unknown key
+# @arg $2 string JSON string (must be one valid JSON value; the caller rejects several values and empty or whitespace-only input)
+# @return 0 on success, 1 on schema error, unknown key, top-level non-object value, array/object value, or a failure of jq while building the schema key list or reading the keys and values (no end record included)
 _kv_json_to_buff() {
   local store="$1"
   local json="$2"
@@ -291,41 +302,74 @@ _kv_json_to_buff() {
   fi
 
   local -n _kv_schema_chk="_KV_SCHEMA_${store}"
-  local -n _kv_buf="_KV_${store}"
 
   # Build schema key list as JSON array for unknown-key detection
   local schema_keys_json
-  schema_keys_json=$(printf '%s\n' "${!_kv_schema_chk[@]}" \
-    | jq_read -Rcs '[split("\n")[] | select(. != "")]')
+  if ! schema_keys_json=$(printf '%s\n' "${!_kv_schema_chk[@]}" \
+    | jq_read -Rcs '[split("\n")[] | select(. != "")]'); then
+    echo "Error: _kv_json_to_buff: jq failed to build the schema key list" >&2
+    return 1
+  fi
 
-  # Validate keys and load values in a single jq invocation.
-  # Unknown keys produce a sentinel "ERROR\t<key>" line.
-  # Output: "key\tvalue" per entry (TSV via @tsv).
-  local k v
-  while IFS=$'\t' read -r k v; do
-    if [[ $k == "ERROR" ]]; then
-      echo "Error: _kv_json_to_buff: unknown key '${v}'" >&2
+  # Validate keys and read values in a single jq invocation.
+  # Each entry is three NUL-terminated fields: error message (empty if valid), key, value.
+  # An error is emitted alone, so every check is done before the store changes.
+  # jq ends its output with a lone "end" field; the shell adds "loaded" only when jq exits 0.
+  # Both are needed: the last reads then leave error=end and k=loaded.
+  local error k='' v
+  local -a keys=() values=()
+  while IFS= read -r -d '' error && IFS= read -r -d '' k && IFS= read -r -d '' v; do
+    if [[ -n $error ]]; then
+      echo "Error: _kv_json_to_buff: ${error}" >&2
       return 1
     fi
-    _kv_buf["$k"]="${v:-${_kv_schema_chk[$k]}}"
-  done < <(jq_read -r --argjson schema "$schema_keys_json" '
-    to_entries[] |
-    if (.key as $k | $schema | index($k) | not) then ["ERROR", .key]
-    else [.key, .value]
-    end | @tsv
-  ' <<< "$json")
+    keys+=("$k")
+    values+=("$v")
+  done < <(jq_read -j --argjson schema "$schema_keys_json" --arg q "'" '
+    def fail(msg): msg, "", "";
+    if type != "object" then fail("top-level JSON \(type) is not supported")
+    else
+      to_entries
+      | (map(select(.value | type == "array" or type == "object")) | first) as $bad
+      | (map(select(.key as $k | $schema | index($k) | not)) | first) as $unknown
+      | if $bad then fail("array or object value for key \($q)\($bad.key)\($q)")
+        elif $unknown then fail("unknown key \($q)\($unknown.key)\($q)")
+        else .[] | "", .key, (.value | if type == "string" then split("\u0000") | join("") else [.] | @tsv end)
+        end
+    end, "end" | . + "\u0000"
+  ' <<< "$json" && printf 'loaded\0')
+
+  if [[ "${error}:${k}" != "end:loaded" ]]; then
+    echo "Error: _kv_json_to_buff: jq failed to read the JSON" >&2
+    return 1
+  fi
+
+  if ((${#keys[@]} == 0)); then
+    kv_reset "$store"
+    return
+  fi
+
+  local i
+  for i in "${!keys[@]}"; do
+    # An empty value is omitted from the arguments, so kv_set stores the schema default
+    kv_set "$store" "${keys[$i]}" ${values[$i]:+"${values[$i]}"}
+  done
 }
 
 # kv_load - Load store from file
 #
+# The file replaces the store contents: a key missing from the file gets its schema default.
+# A missing file loads the defaults. On any error no value changes.
+#
 # @arg $1 string Store name
 # @arg $2 string Path (directory + basename; .kv extension applied automatically)
-# @return 0 on success (including file-not-found with default init), 1 on schema error, invalid JSON, or unknown key
+# @stderr Error message on failure
+# @return 0 on success (including file-not-found with default init), 1 on unresolvable path, schema error, invalid JSON, more than one JSON value, file without JSON content (0-byte, only a UTF-8 BOM and/or whitespace, or a truncated UTF-8 BOM), unknown key, top-level non-object value, array/object value, or a failure of jq while building the schema key list or reading the keys and values (no end record included)
 kv_load() {
   local store="$1"
   local path="$2"
   local file
-  file="$(_kv_file_path "$path")"
+  file="$(_kv_file_path "$path")" || return 1
 
   if [[ -z ${_KV_SCHEMA[$store]+set} ]]; then
     echo "Error: kv_load: schema not registered for store '${store}'" >&2
@@ -333,25 +377,42 @@ kv_load() {
   fi
 
   if [[ ! -f $file ]]; then
-    local -n _kv_buf="_KV_${store}"
-    local _kv_set_default
-    # shellcheck disable=SC2329
-    _kv_set_default() {
-      _kv_buf["$1"]="${2}"
-    }
-    _kv_schema_iter "$store" _kv_set_default
-    unset -f _kv_set_default
+    _kv_reset_defaults "$store"
     return 0
   fi
 
-  if ! jq_read empty "$file" 2> /dev/null; then
+  local count
+  if ! count="$(jq_read -s length "$file" 2> /dev/null)"; then
     echo "Error: kv_load: invalid JSON file '${file}'" >&2
     return 1
   fi
 
-  local json
-  json="$(< "$file")"
-  _kv_json_to_buff "$store" "$json"
+  if ((count > 1)); then
+    echo "Error: kv_load: more than one JSON value in file '${file}'" >&2
+    return 1
+  fi
+
+  # jq succeeds on a file without any JSON value, a truncated UTF-8 BOM included
+  if ((count == 0)); then
+    echo "Error: kv_load: no JSON content in file '${file}'" >&2
+    return 1
+  fi
+
+  # _kv_json_to_buff keeps the keys missing from the file, so reset first and restore the old values on failure
+  local -n _kv_cur="_KV_${store}"
+  local -A _kv_prev=()
+  local key
+  for key in "${!_kv_cur[@]}"; do
+    _kv_prev["$key"]="${_kv_cur[$key]}"
+  done
+
+  _kv_reset_defaults "$store"
+  if ! _kv_json_to_buff "$store" "$(< "$file")"; then
+    for key in "${!_kv_prev[@]}"; do
+      _kv_cur["$key"]="${_kv_prev[$key]}"
+    done
+    return 1
+  fi
 }
 
 # _kv_buff_to_json - Serialize an associative array to compact JSON
@@ -374,12 +435,13 @@ _kv_buff_to_json() {
 #
 # @arg $1 string Store name
 # @arg $2 string Path (directory + basename; .kv extension applied automatically)
-# @return 0 on success, 1 on schema error
+# @stderr Error message on failure
+# @return 0 on success, 1 on unresolvable path or schema error
 kv_save() {
   local store="$1"
   local path="$2"
   local file
-  file="$(_kv_file_path "$path")"
+  file="$(_kv_file_path "$path")" || return 1
 
   if [[ -z ${_KV_SCHEMA[$store]+set} ]]; then
     echo "Error: kv_save: schema not registered for store '${store}'" >&2

@@ -168,14 +168,20 @@ config_get() {
 
 # config_set - Set value in CONFIG
 #
+# An omitted value (decided by argument count) stores the key's schema default.
+# An explicit "" stores the empty string.
+#
 # @arg $1 string Key name
-# @arg $2 string Value
+# @arg $2 string Value (optional)
 # @note config_set updates the in-memory CONFIG store only.
 #       Changes are NOT automatically written back to session.json.
 config_set() {
   local key="$1"
-  local value="${2:-}"
-  kv_set "config" "$key" "$value"
+  if (($# < 2)); then
+    kv_set "config" "$key"
+  else
+    kv_set "config" "$key" "$2"
+  fi
 }
 
 # config_all - Output all CONFIG entries as key=value lines

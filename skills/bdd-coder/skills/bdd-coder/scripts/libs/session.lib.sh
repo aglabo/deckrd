@@ -43,7 +43,7 @@ session_init() {
 #
 # @arg $1 string JSON file path
 # @arg $2 string Buffer name (store name)
-# @return 0 on success (including file-not-found with default init), 1 on schema error, invalid JSON, or unknown key
+# @return 0 on success (including file-not-found with default init), 1 on any kv_load error (schema error, invalid JSON, no JSON content, unknown key, or unsupported value)
 session_load() {
   local file="$1"
   local buffer="$2"
@@ -80,14 +80,20 @@ session_get() {
 
 # session_set - Set value in buffer
 #
+# An omitted value (decided by argument count) stores the key's schema default.
+# An explicit "" stores the empty string.
+#
 # @arg $1 string Buffer name (store name)
 # @arg $2 string Key name
-# @arg $3 string Value
+# @arg $3 string Value (optional)
 session_set() {
   local buffer="$1"
   local key="$2"
-  local value="${3:-}"
-  kv_set "$buffer" "$key" "$value"
+  if (($# < 3)); then
+    kv_set "$buffer" "$key"
+  else
+    kv_set "$buffer" "$key" "$3"
+  fi
 }
 
 # session_lang_migration_needed - Tell whether session.json needs the lang -> prog migration

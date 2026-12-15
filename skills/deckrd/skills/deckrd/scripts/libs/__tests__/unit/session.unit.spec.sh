@@ -105,17 +105,24 @@ Describe "session.sh"
         The status should equal 0
         The output should equal ""
       End
-    End
 
-    Describe "When: boundary arguments are given"
-      It "Then: [Edge] T-LIB-SGS-06: omitting the value sets an empty string"
+      It "Then: [Normal] T-LIB-SGS-06: an omitted value stores the schema default"
+        session_set BUF "lang" "ja"
         session_set BUF "lang"
         When call session_get BUF "lang"
         The status should equal 0
-        The output should equal ""
+        The output should equal "en"
       End
 
-      It "Then: [Edge] T-LIB-SGS-07: whitespace around a value is kept"
+      It "Then: [Error] T-LIB-SGS-07: an omitted value on a key outside the schema returns exit 1"
+        When call session_set BUF "no_such_key"
+        The status should equal 1
+        The stderr should include "Error:"
+      End
+    End
+
+    Describe "When: boundary arguments are given"
+      It "Then: [Edge] T-LIB-SGS-09: whitespace around a value is kept"
         session_set BUF "lang" "  ja  "
         When call session_get BUF "lang"
         The output should equal "  ja  "
@@ -209,15 +216,17 @@ Describe "session.sh"
     End
 
     Describe "Given: a 0-byte session file"
-      Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\""
+      Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\"; session_set BUF ai_model opus"
       After "teardown_deckrd_tmpdir"
 
-      It "Then: [Edge] T-LIB-SLOAD-09: loading returns 0 and keeps the initial defaults"
+      _get_empty_ai_model() { session_get BUF "ai_model"; }
+
+      It "Then: [Error] T-LIB-SLOAD-09: loading returns 1 and keeps the current value"
         : >"${DECKRD_LOCAL}/session.kv"
-        session_load "${DECKRD_LOCAL}/session" BUF
-        When call session_get BUF "ai_model"
-        The status should equal 0
-        The output should equal "sonnet"
+        When call session_load "${DECKRD_LOCAL}/session" BUF
+        The status should equal 1
+        The stderr should equal "Error: kv_load: no JSON content in file '${DECKRD_LOCAL}/session.kv'"
+        The result of function _get_empty_ai_model should equal "opus"
       End
     End
   End
