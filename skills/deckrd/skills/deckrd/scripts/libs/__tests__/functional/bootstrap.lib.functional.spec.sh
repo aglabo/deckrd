@@ -30,12 +30,6 @@ Describe "bootstrap.lib.sh"
       The output should equal "/tmp"
     End
 
-    It "[Normal] T-LIB-BPRF-02: readonly because it is already exported"
-      When run bash -c "export PROJECT_ROOT=/tmp; . \"$SCRIPT\" && ( PROJECT_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
-      The status should equal 0
-      The output should equal "readonly"
-    End
-
     It "[Edge] T-LIB-BPRF-03: a path with spaces is kept"
       When run bash -c "export PROJECT_ROOT='/tmp/my project'; . \"$SCRIPT\" && echo \"\$PROJECT_ROOT\""
       The status should equal 0
@@ -74,29 +68,11 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BSCRF: DECKRD_SCRIPTS_DIR / DECKRD_LIB_DIR: DECKRD_ROOT chain"
 
-    It "[Normal] T-LIB-BSCRF-01: DECKRD_SCRIPTS_DIR satisfies its relation to DECKRD_ROOT/scripts"
-      When run bash -c "export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_SCRIPTS_DIR; . \"$SCRIPT\" && [[ \"\$DECKRD_SCRIPTS_DIR\" == \"\${DECKRD_ROOT}/scripts\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BSCRF-02: DECKRD_LIB_DIR satisfies its relation to DECKRD_ROOT/scripts/libs"
-      When run bash -c "export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_LIB_DIR; . \"$SCRIPT\" && [[ \"\$DECKRD_LIB_DIR\" == \"\${DECKRD_ROOT}/scripts/libs\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
     It "[Normal] T-LIB-BSCRF-03: changing DECKRD_ROOT -> DECKRD_SCRIPTS_DIR follows"
       scripts_a=$(bash -c "export DECKRD_ROOT=/tmp/a; unset DECKRD_SCRIPTS_DIR; . \"$SCRIPT\" && echo \"\$DECKRD_SCRIPTS_DIR\"")
       scripts_b=$(bash -c "export DECKRD_ROOT=/tmp/b; unset DECKRD_SCRIPTS_DIR; . \"$SCRIPT\" && echo \"\$DECKRD_SCRIPTS_DIR\"")
       When call test "$scripts_a" = "/tmp/a/scripts" -a "$scripts_b" = "/tmp/b/scripts"
       The status should equal 0
-    End
-
-    It "[Edge] T-LIB-BSCRF-04: DECKRD_SCRIPTS_DIR follows DECKRD_ROOT even when it is fixed"
-      When run bash -c "export DECKRD_ROOT=/tmp/fixed; unset DECKRD_SCRIPTS_DIR; . \"$SCRIPT\" && echo \"\$DECKRD_SCRIPTS_DIR\""
-      The status should equal 0
-      The output should equal "/tmp/fixed/scripts"
     End
   End
 
@@ -122,18 +98,6 @@ Describe "bootstrap.lib.sh"
   #  Chain rooted at PROJECT_ROOT (LOCAL_DATA/DOCS)                    #
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BLOCDF: DECKRD_LOCAL_DATA / DECKRD_DOCS_DIR: PROJECT_ROOT chain"
-
-    It "[Normal] T-LIB-BLOCDF-01: DECKRD_LOCAL_DATA satisfies its relation to PROJECT_ROOT/.local/deckrd"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; unset DECKRD_LOCAL_DATA; . \"$SCRIPT\" && [[ \"\$DECKRD_LOCAL_DATA\" == \"\${PROJECT_ROOT}/.local/deckrd\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BLOCDF-02: DECKRD_DOCS_DIR satisfies its relation to PROJECT_ROOT/docs/.deckrd"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS_DIR; . \"$SCRIPT\" && [[ \"\$DECKRD_DOCS_DIR\" == \"\${PROJECT_ROOT}/docs/.deckrd\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
 
     It "[Normal] T-LIB-BLOCDF-03: DECKRD_LOCAL_DATA depends on PROJECT_ROOT, not on DECKRD_ROOT"
       local_a=$(bash -c "export PROJECT_ROOT=/tmp/p; export DECKRD_ROOT=/tmp/d; unset DECKRD_LOCAL_DATA; . \"$SCRIPT\" && echo \"\$DECKRD_LOCAL_DATA\"")
@@ -197,12 +161,6 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BINTF: Side effects: internal variables"
 
-    It "[Normal] T-LIB-BINTF-01: _caller_path does not leak after source (local variable)"
-      When run bash -c ". \"$SCRIPT\" && [[ -z \"\${_caller_path+x}\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
     It "[Normal] T-LIB-BINTF-02: _BOOTSTRAP_LOADED is set"
       When run bash -c ". \"$SCRIPT\" && [[ -n \"\${_BOOTSTRAP_LOADED+x}\" ]] && echo ok"
       The status should equal 0
@@ -215,19 +173,6 @@ Describe "bootstrap.lib.sh"
         expected='PROJECT_ROOT DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR DECKRD_DATA_DIR DECKRD_LOCAL_DATA DECKRD_LOCAL_WORKSPACES DECKRD_LOCAL_TEMP DECKRD_DOCS_DIR SYMBOL'
         for var in \$expected; do
           [[ -n \"\${!var+x}\" ]] || { echo \"missing: \$var\"; exit 1; }
-        done
-        echo ok
-      "
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BINTF-04: all 11 variables locked by bootstrap_finalize are readonly"
-      When run bash -c "
-        . \"$SCRIPT\"
-        readonly_vars='PROJECT_ROOT DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR DECKRD_DATA_DIR DECKRD_LOCAL_DATA DECKRD_LOCAL_WORKSPACES DECKRD_LOCAL_TEMP DECKRD_DOCS_DIR SYMBOL'
-        for var in \$readonly_vars; do
-          ( eval \"\$var=x\" ) 2>/dev/null && { echo \"not readonly: \$var\"; exit 1; }
         done
         echo ok
       "

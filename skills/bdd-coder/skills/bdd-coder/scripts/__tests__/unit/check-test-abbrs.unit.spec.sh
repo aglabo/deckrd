@@ -235,6 +235,10 @@ Describe 'T-ABR-ABCK: check_abbrs()'
         '08' 'an English heading with a trailing space and tab' 1 1 "${_EN_HEADING}"$' \t\n'"$_AA_ROW"
         '09' 'a CRLF declaration with an English heading' 1 1 "${_EN_HEADING}"$'\r\n'"${_AA_ROW}"$'\r'
         '10' 'no English heading with trailing text' 1 2 "${_EN_HEADING} (old)"$'\n'"$_AA_ROW" "$_AA_TABLE"
+        '11' 'no blank or a tab before an abbreviation' 2 1 "${_HEADING}"$'\n|`AA` | x |\n|\t`BB` | x |'
+        '12' 'an indented row' 1 1 "${_HEADING}"$'\n  | `AA` | x |'
+        '13' 'a name padded inside the backquotes' 1 1 "${_HEADING}"$'\n| ` AA ` | x |'
+        '14' 'a table of indented rows' 2 1 "${_HEADING}"$'\n  | `AA` | x |\n\t| `BB` | x |'
       End
 
       It "Then: [Normal] T-ABR-ABCK-01-$1: reads $2"
@@ -255,6 +259,13 @@ Describe 'T-ABR-ABCK: check_abbrs()'
         '05' 'a row in a tilde fence opened with backquotes' $'~~~ `x`\n| `AA` | x |\n~~~'
         '06' 'a row after a level one heading' $'# 別の章\n| `AA` | x |'
         '07' 'backquotes outside the first column' '| x | `AA` |'
+        '08' 'rows with empty backquotes' $'| `` | x |\n| `` | x |'
+        '09' 'an indented row in an indented fence' $'  ```\n  | `AA` | x |\n  ```'
+        '10' 'an indented row after a level one heading' $'# 別の章\n  | `AA` | x |'
+        '11' 'indented backquotes outside the first column' $'  | x | `AA` |'
+        '12' 'a row with only spaces in the backquotes' $'|   `   ` | x |'
+        '13' 'a row with only a tab in the backquotes' $'| `\t` | x |'
+        '14' 'two rows with only blanks in the backquotes' $'| `  ` | x |\n| `\t` | x |\n|   `  ` | x |'
       End
 
       It "Then: [Normal] T-ABR-ABCK-02-$1: ignores $2"
@@ -262,6 +273,7 @@ Describe 'T-ABR-ABCK: check_abbrs()'
         When run _run_check
         The status should be success
         The output should equal "$_ONE_EACH"
+        The stderr should equal ''
       End
     End
 
@@ -272,9 +284,28 @@ Describe 'T-ABR-ABCK: check_abbrs()'
       The status should be success
       The output should equal "$_ONE_EACH"
     End
+
+    It 'Then: [Normal] T-ABR-ABCK-13: counts an empty declaration without an abbreviation'
+      _write_texts '' "$_AA_TABLE"
+      mkdir -p "${_FIXTURE}/${_P1%/*}"
+      : >"${_FIXTURE}/${_P1}"
+      When run _run_check
+      The status should be success
+      The output should equal 'OK: 1 abbreviations, 2 declarations'
+      The stderr should equal ''
+    End
   End
 
   Describe 'When: error cases'
+    It 'Then: [Error] T-ABR-ABCK-14: fails when the only declaration is empty'
+      mkdir -p "${_FIXTURE}/${_P1%/*}"
+      : >"${_FIXTURE}/${_P1}"
+      When run _run_check
+      The status should be failure
+      The output should equal ''
+      The stderr should equal "$_NONE"
+    End
+
     Describe 'a duplicate'
       # Branch number, description, expected error output, abbreviations per declaration
       Parameters
@@ -291,11 +322,16 @@ Describe 'T-ABR-ABCK: check_abbrs()'
       End
     End
 
-    Describe 'a duplicate across the headings'
+    Describe 'a duplicate across the headings, or that differs in blanks'
       # Branch number, description, expected error output, content of P1, content of P2
       Parameters
         '01' 'in two declarations' "${_DUP} AA: ${_P1}, ${_P2}" "${_EN_HEADING}"$'\n'"$_AA_ROW" "$_AA_TABLE"
         '02' 'in one declaration' "$_DUP_P1" "${_AA_TABLE}"$'\n'"${_EN_HEADING}"$'\n'"$_AA_ROW"
+        '03' 'of a padded name and the same name unpadded' "${_DUP} AA: ${_P1}, ${_P2}" "${_HEADING}"$'\n| ` AA ` | x |' "$_AA_TABLE"
+        '04' 'of an indented row in one declaration' "$_DUP_P1" "${_HEADING}"$'\n| `AA` | x |\n  | `AA` | x |'
+        '05' 'of an indented row across declarations' "${_DUP} AA: ${_P1}, ${_P2}" "$_AA_TABLE" "${_HEADING}"$'\n  | `AA` | x |'
+        '06' 'of a padded name in one declaration' "$_DUP_P1" "${_HEADING}"$'\n| `AA` | x |\n| ` AA ` | x |'
+        '07' 'of an indented and padded row across declarations' "${_DUP} AA: ${_P1}, ${_P2}" "$_AA_TABLE" "${_HEADING}"$'\n  | ` AA ` | x |'
       End
 
       It "Then: [Error] T-ABR-ABCK-12-$1: reports a duplicate $2"
@@ -447,6 +483,8 @@ Describe 'T-ABR-ABMN: main()'
         '03' 'DECKRD_DOCS before DECKRD_DOCS_DIR' meta/a/m/workspaces/module/module.md DECKRD_DOCS=meta DECKRD_DOCS_DIR=other
         '04' 'DECKRD_DOCS_DIR when DECKRD_DOCS is empty' meta/a/m/workspaces/module/module.md DECKRD_DOCS= DECKRD_DOCS_DIR=meta
         '05' 'docs/.deckrd when both are empty' "$_P1" DECKRD_DOCS= DECKRD_DOCS_DIR=
+        '06' 'docs/.deckrd when MODULE_DOCS_SUBDIR is empty' "$_P1" MODULE_DOCS_SUBDIR=
+        '07' 'the current directory when TEST_ID_CHECK_ROOT is empty' "$_P1" TEST_ID_CHECK_ROOT=
       End
 
       It "Then: [Normal] T-ABR-ABMN-06-$1: reads the declarations under $2"
@@ -506,6 +544,21 @@ Describe 'T-ABR-ABMN: main()'
       The status should be failure
       The output should equal ''
       The stderr should equal 'Error: Unexpected argument: extra'
+    End
+
+    Describe 'an empty or padded argument'
+      # Branch number, description, argument
+      Parameters
+        '01' 'an empty argument' ''
+        '02' 'an option with surrounding blanks' ' --help '
+      End
+
+      It "Then: [Error] T-ABR-ABMN-13-$1: rejects $2"
+        When run _run_check "$3"
+        The status should equal 1
+        The output should equal ''
+        The stderr should equal "Error: Unexpected argument: $3"
+      End
     End
 
     Describe 'a docs directory starting with ~'

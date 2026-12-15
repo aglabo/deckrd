@@ -197,6 +197,17 @@ Describe "T-CLI-ST: status.sh"
         The output should include "DECKRD Status"
         The output should include "my-ns/my-mod"
       End
+
+      It "[Normal] T-CLI-ST-20: Should: show the completed steps and the current step of a registered module"
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "Current Step:  req"
+        The output should include "Completed:     module, req"
+        The output should include "  [✓] module"
+        The output should include "  [✓] req"
+        The output should include "  [ ] spec"
+      End
     End
   End
 
@@ -373,6 +384,49 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
+  # Column 1 is the test number, column 2 the category, column 3 what the session lacks, column 4 the session.json,
+  # column 5 the current step shown, column 6 the line the progress list must contain.
+  # Missing module data is shown as nothing completed; it never stops the report
+  Describe "Given: session.json without progress data for the active module"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Parameters
+      '01' 'Error' 'the active module is missing from modules' '{"active":"my-ns/my-mod","modules":{}}' '' '  [ ] req'
+      '02' 'Error' 'there is no modules key' '{"active":"my-ns/my-mod"}' '' '  [ ] req'
+      '03' 'Edge' 'the module entry has no completed list' '{"active":"my-ns/my-mod","modules":{"my-ns/my-mod":{"current_step":"req"}}}' 'req' '  [•] req'
+      '04' 'Edge' 'the completed list is empty' '{"active":"my-ns/my-mod","modules":{"my-ns/my-mod":{"current_step":"req","completed":[]}}}' 'req' '  [•] req'
+    End
+
+    Describe "When: run status"
+      It "[$2] T-CLI-ST-19-${1}: Should: exit 0 with no jq error and report nothing completed when $3"
+        printf '%s' "$4" >"${DECKRD_LOCAL}/session.json"
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "Active Module: ${_ACTIVE_MODULE}"
+        The output should include "Current Step:  $5"
+        The output should include "Completed:     none"
+        The output should include "$6"
+        The output should not include "[✓]"
+      End
+    End
+  End
+  Describe "Given: session.json that is not valid JSON"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Error] T-CLI-ST-23: Should: exit non-zero with an error on stderr and print no status report"
+        printf '%s' '{"active": "broken' >"${DECKRD_LOCAL}/session.json"
+        When run bash "$SCRIPT"
+        The status should be failure
+        The stderr should not equal ""
+        The output should not include "DECKRD Status"
+      End
+    End
+  End
+
   Describe "Given: workflow progress values at the boundaries"
     Include "$SCRIPT"
     _progress() {
@@ -387,7 +441,7 @@ Describe "T-CLI-ST: status.sh"
       End
 
       It "[Edge] T-CLI-ST-17: Should: not check a step from a longer or space-suffixed name"
-        When call _progress "modules, xreq, spec , impl" ""
+        When call _progress "modules, prerequisite, spec , impl" ""
         The output should equal "$(printf '%s\n' 'Workflow Progress:' '  [ ] module' '  [ ] req' '  [ ] spec' '  [✓] impl' '  [ ] tasks')"
       End
 

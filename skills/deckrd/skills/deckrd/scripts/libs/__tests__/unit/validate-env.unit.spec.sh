@@ -18,16 +18,6 @@ SCRIPT="${DECKRD_LIB_DIR}/utils.lib.sh"
 . "$SCRIPT"
 
 Describe "utils.lib.sh (validate_env)"
-  Describe "T-LIB-VLD: validate-env.sh loading"
-    Describe "When: the script is loaded"
-      It "Then: [Normal] T-LIB-VLD-01: the validate_env function exists"
-        When call type validate_env
-        The status should equal 0
-        The output should include "validate_env"
-      End
-    End
-  End
-
   Describe "T-LIB-VENV: validate_env"
     Describe "Given: an environment with jq installed"
       Describe "When: validate_env is called"

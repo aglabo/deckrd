@@ -399,4 +399,24 @@ Describe "T-CLI-SHPO: spec_helper.sh: path_outside_repo"
     When call path_outside_repo "$_RELATIVE_LOCAL_PATH"
     The status should be failure
   End
+
+  It '[Normal] T-CLI-SHPO-03: Should: report an absolute path elsewhere as outside'
+    When call path_outside_repo "/nonexistent/elsewhere"
+    The status should be success
+  End
+
+  It '[Normal] T-CLI-SHPO-04: Should: report a path under the repository as not outside'
+    When call path_outside_repo "${SHELLSPEC_PROJECT_ROOT}/${_RELATIVE_LOCAL_PATH}"
+    The status should be failure
+  End
+
+  It '[Edge] T-CLI-SHPO-05: Should: report a sibling sharing the repository prefix as outside'
+    When call path_outside_repo "${SHELLSPEC_PROJECT_ROOT}-sibling/x"
+    The status should be success
+  End
+
+  It '[Edge] T-CLI-SHPO-06: Should: report a path with leading whitespace as not outside'
+    When call path_outside_repo " /nonexistent"
+    The status should be failure
+  End
 End

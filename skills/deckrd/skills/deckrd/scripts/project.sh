@@ -118,8 +118,9 @@ ensure_deckrd_dir() {
 
 ##
 # @description Write project JSON file
-# @description On update, created_at is preserved, and project_type / prog / ai_model are taken
-#   from the existing file when they were not given on the command line
+# @description On update, created_at is preserved (a missing, null or empty one becomes the
+#   timestamp of this run), and project_type / prog / ai_model are taken from the existing
+#   file when they were not given on the command line
 # @var OPTIONS     project, project_type, prog, ai_model (project_type / prog / ai_model may be updated)
 #   The write goes through write_json_file (temporary file + mv), so a failure
 #   leaves the existing file as it was and no temporary file behind.
@@ -133,10 +134,11 @@ write_project() {
   local created_at existing_type existing_model existing_prog
   if [[ -f $PROJECT_FILE ]]; then
     # Update: preserve created_at, merge existing fields for omitted options
-    created_at=$(jq_read -r '.created_at // empty' "$PROJECT_FILE" 2> /dev/null || echo "$timestamp")
+    created_at=$(jq_read -r '.created_at // empty' "$PROJECT_FILE" 2> /dev/null || true)
     existing_type=$(jq_read -r '.project_type // empty' "$PROJECT_FILE" 2> /dev/null || true)
     existing_model=$(jq_read -r '.ai_model // empty' "$PROJECT_FILE" 2> /dev/null || true)
     existing_prog=$(jq_read -r '.prog // empty' "$PROJECT_FILE" 2> /dev/null || true)
+    created_at="${created_at:-$timestamp}"
     [[ -z ${OPTIONS[project_type]} ]] && OPTIONS[project_type]="$existing_type"
     [[ ${OPTIONS_SET[ai_model]:-false} != true ]] && [[ -n $existing_model ]] && OPTIONS[ai_model]="$existing_model"
     [[ ${OPTIONS_SET[prog]:-false} != true ]] && [[ -n $existing_prog ]] && OPTIONS[prog]="$existing_prog"

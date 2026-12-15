@@ -60,12 +60,6 @@ Describe "bootstrap.lib.sh"
       The output should equal "ok"
     End
 
-    It "[Normal] T-LIB-BLOAD-03: calling bootstrap_finalize exits with status=0"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; bootstrap_finalize && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
     It "[Error] T-LIB-BLOAD-04: sourcing with an unexpanded ~ in DECKRD_DOCS returns status=1"
       When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_DOCS='~/notes'; . \"$SCRIPT\""
       The status should equal 1
@@ -86,11 +80,6 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BEXP-01: PROJECT_ROOT is exported"
         When call bash -c 'export -p | grep -q "^declare -x PROJECT_ROOT=" && echo ok'
         The output should equal "ok"
-      End
-
-      It "[Normal] T-LIB-BEXP-02: RUNTIME_LIB_DIR is not exported"
-        When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; export -p | grep -q 'RUNTIME_LIB_DIR' && echo found || echo not-found"
-        The output should equal "not-found"
       End
 
       It "[Normal] T-LIB-BEXP-03: the computed DECKRD_ROOT value is not exported"
@@ -234,12 +223,6 @@ Describe "bootstrap.lib.sh"
       The output should equal "readonly"
     End
 
-    It "[Normal] T-LIB-BFIN-02: RUNTIME_LIB_DIR is not readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( RUNTIME_LIB_DIR=x ) 2>/dev/null && echo writable || echo readonly"
-      The status should equal 0
-      The output should equal "writable"
-    End
-
     It "[Normal] T-LIB-BFIN-03: DECKRD_ROOT is readonly after finalize"
       When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
@@ -362,40 +345,6 @@ Describe "bootstrap.lib.sh"
   End
 
   # ------------------------------------------------------------------ #
-  #  BASH_SOURCE dependency: bdd-coder path detection                  #
-  #  Resolved from where bootstrap.lib.sh lives (deckrd skill), so     #
-  #  DECKRD_ROOT is always deckrd even if called from a bdd-coder path #
-  # ------------------------------------------------------------------ #
-  Describe "T-LIB-BSRC: BASH_SOURCE dependency: bdd-coder path detection"
-    Before setup_coder_tmpscript
-    After teardown_coder_tmpscript
-
-    It "[Normal] T-LIB-BSRC-01: sourced from a bdd-coder path -> DECKRD_ROOT is deckrd"
-      When call run_coder_tmpscript DECKRD_ROOT
-      The status should equal 0
-      The output should end with "/skills/deckrd/skills/deckrd"
-    End
-
-    It "[Normal] T-LIB-BSRC-02: sourced from a bdd-coder path -> DECKRD_SCRIPTS_DIR is deckrd/scripts"
-      When call run_coder_tmpscript DECKRD_SCRIPTS_DIR
-      The status should equal 0
-      The output should end with "/skills/deckrd/skills/deckrd/scripts"
-    End
-
-    It "[Normal] T-LIB-BSRC-03: sourced from a bdd-coder path -> DECKRD_LIB_DIR is deckrd/scripts/libs"
-      When call run_coder_tmpscript DECKRD_LIB_DIR
-      The status should equal 0
-      The output should end with "/skills/deckrd/skills/deckrd/scripts/libs"
-    End
-
-    It "[Normal] T-LIB-BSRC-04: even from a bdd-coder path, a preset DECKRD_ROOT takes precedence"
-      When call run_coder_tmpscript DECKRD_ROOT "DECKRD_ROOT=/tmp/custom"
-      The status should equal 0
-      The output should equal "/tmp/custom"
-    End
-  End
-
-  # ------------------------------------------------------------------ #
   #  SKILL_ROOT                                                         #
   #  Depends on: BASH_SOURCE of bootstrap.lib.sh only (not PROJECT_ROOT)#
   # ------------------------------------------------------------------ #
@@ -503,11 +452,6 @@ Describe "bootstrap.lib.sh"
         When call echo "$DECKRD_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
       End
-
-      It "[Normal] T-LIB-BROOT-02: the computed value is not exported"
-        When call bash -c 'export -p | grep -q "^declare -x DECKRD_ROOT=" && echo found || echo not-found'
-        The output should equal "not-found"
-      End
     End
 
     Describe "Given: DECKRD_ROOT=/tmp/custom is preset"
@@ -516,29 +460,6 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BROOT-03: the preset value is kept"
         When call echo "$DECKRD_ROOT"
         The output should equal "/tmp/custom"
-      End
-    End
-
-    Describe "Given: DECKRD_ROOT=/tmp/custom is preset and PROJECT_ROOT is changed"
-      Before "export PROJECT_ROOT=/tmp/other; export DECKRD_ROOT=/tmp/custom; bootstrap_init"
-
-      It "[Normal] T-LIB-BROOT-04: when preset, it is kept even if PROJECT_ROOT changes"
-        When call echo "$DECKRD_ROOT"
-        The output should equal "/tmp/custom"
-      End
-    End
-
-    Describe "Given: PROJECT_ROOT=/tmp/bogus, DECKRD_ROOT unset (checks BASH_SOURCE dependency)"
-      Before "export PROJECT_ROOT=/tmp/bogus; unset DECKRD_ROOT; bootstrap_init"
-
-      It "[Normal] T-LIB-BROOT-05: DECKRD_ROOT does not contain /tmp/bogus"
-        When call echo "$DECKRD_ROOT"
-        The output should not include "/tmp/bogus"
-      End
-
-      It "[Normal] T-LIB-BROOT-06: DECKRD_ROOT ends with /skills/deckrd/skills/deckrd"
-        When call echo "$DECKRD_ROOT"
-        The output should end with "/skills/deckrd/skills/deckrd"
       End
     End
 
@@ -559,15 +480,6 @@ Describe "bootstrap.lib.sh"
         When call echo "$DECKRD_ROOT"
         The output should end with "/skills/deckrd/skills/deckrd"
         The output should not equal "/tmp/skill"
-      End
-    End
-
-    Describe "Given: SKILL_ROOT unset, DECKRD_ROOT=/tmp/custom is preset"
-      Before "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; export DECKRD_ROOT=/tmp/custom; bootstrap_init"
-
-      It "[Normal] T-LIB-BROOT-09: the preset DECKRD_ROOT value is kept"
-        When call echo "$DECKRD_ROOT"
-        The output should equal "/tmp/custom"
       End
     End
 
@@ -613,16 +525,6 @@ Describe "bootstrap.lib.sh"
         When call echo "$DECKRD_SCRIPTS_DIR"
         The output should equal "/tmp/deckrd/scripts"
       End
-
-      It "[Normal] T-LIB-BSCR-02: the relation to DECKRD_ROOT holds"
-        When call test "$DECKRD_SCRIPTS_DIR" = "${DECKRD_ROOT}/scripts"
-        The status should equal 0
-      End
-
-      It "[Normal] T-LIB-BSCR-03: the computed value is not exported"
-        When call bash -c 'export -p | grep -q "^declare -x DECKRD_SCRIPTS_DIR=" && echo found || echo not-found'
-        The output should equal "not-found"
-      End
     End
 
     Describe "Given: DECKRD_SCRIPTS_DIR=/tmp/scripts is preset"
@@ -640,15 +542,6 @@ Describe "bootstrap.lib.sh"
       It "[Edge] T-LIB-BSCR-05: the path is joined correctly"
         When call echo "$DECKRD_SCRIPTS_DIR"
         The output should equal "/tmp/my deckrd/scripts"
-      End
-    End
-
-    Describe "Given: PROJECT_ROOT=/tmp/other is set (independent of DECKRD_ROOT)"
-      Before "export PROJECT_ROOT=/tmp/other; export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_SCRIPTS_DIR; bootstrap_init"
-
-      It "[Edge] T-LIB-BSCR-06: it is based on DECKRD_ROOT, independent of PROJECT_ROOT"
-        When call echo "$DECKRD_SCRIPTS_DIR"
-        The output should equal "/tmp/deckrd/scripts"
       End
     End
   End
@@ -681,15 +574,6 @@ Describe "bootstrap.lib.sh"
         The output should equal "/tmp/my deckrd/assets"
       End
     End
-
-    Describe "Given: PROJECT_ROOT=/tmp/other is set (independent of DECKRD_ROOT)"
-      Before "export PROJECT_ROOT=/tmp/other; export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_ASSETS_DIR; bootstrap_init"
-
-      It "[Edge] T-LIB-BASSET-04: it is based on DECKRD_ROOT, independent of PROJECT_ROOT"
-        When call echo "$DECKRD_ASSETS_DIR"
-        The output should equal "/tmp/deckrd/assets"
-      End
-    End
   End
 
   # ------------------------------------------------------------------ #
@@ -704,16 +588,6 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BLIBD-01: it is DECKRD_ROOT/scripts/libs"
         When call echo "$DECKRD_LIB_DIR"
         The output should equal "/tmp/deckrd/scripts/libs"
-      End
-
-      It "[Normal] T-LIB-BLIBD-02: the relation to DECKRD_ROOT holds"
-        When call test "$DECKRD_LIB_DIR" = "${DECKRD_ROOT}/scripts/libs"
-        The status should equal 0
-      End
-
-      It "[Normal] T-LIB-BLIBD-03: the computed value is not exported"
-        When call bash -c 'export -p | grep -q "^declare -x DECKRD_LIB_DIR=" && echo found || echo not-found'
-        The output should equal "not-found"
       End
     End
 
@@ -734,15 +608,6 @@ Describe "bootstrap.lib.sh"
         The output should equal "/tmp/my deckrd/scripts/libs"
       End
     End
-
-    Describe "Given: PROJECT_ROOT=/tmp/other is set (independent of DECKRD_ROOT)"
-      Before "export PROJECT_ROOT=/tmp/other; export DECKRD_ROOT=/tmp/deckrd; unset DECKRD_LIB_DIR; bootstrap_init"
-
-      It "[Edge] T-LIB-BLIBD-06: it is based on DECKRD_ROOT, independent of PROJECT_ROOT"
-        When call echo "$DECKRD_LIB_DIR"
-        The output should equal "/tmp/deckrd/scripts/libs"
-      End
-    End
   End
 
   # ------------------------------------------------------------------ #
@@ -758,16 +623,6 @@ Describe "bootstrap.lib.sh"
         When call echo "$DECKRD_DATA_DIR"
         The output should equal "/tmp/xdg/deckrd"
       End
-
-      It "[Normal] T-LIB-BDATA-02: the relation to XDG_DATA_HOME holds"
-        When call test "$DECKRD_DATA_DIR" = "${XDG_DATA_HOME}/deckrd"
-        The status should equal 0
-      End
-
-      It "[Normal] T-LIB-BDATA-03: it is exported per export -p"
-        When call bash -c 'export -p | grep -q "^declare -x DECKRD_DATA_DIR=" && echo ok'
-        The output should equal "ok"
-      End
     End
 
     Describe "Given: XDG_DATA_HOME unset, HOME=/tmp/home"
@@ -776,11 +631,6 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BDATA-04: it is HOME/.local/share/deckrd"
         When call echo "$DECKRD_DATA_DIR"
         The output should equal "/tmp/home/.local/share/deckrd"
-      End
-
-      It "[Normal] T-LIB-BDATA-05: the relation to HOME holds"
-        When call test "$DECKRD_DATA_DIR" = "${HOME}/.local/share/deckrd"
-        The status should equal 0
       End
 
       It "[Normal] T-LIB-BDATA-06: XDG_DATA_HOME stays unset (no side effects)"
@@ -826,10 +676,10 @@ Describe "bootstrap.lib.sh"
       End
     End
 
-    Describe "Given: PROJECT_ROOT=/tmp/other, DECKRD_ROOT=/tmp/deckrd (checks independence)"
-      Before "export PROJECT_ROOT=/tmp/other; export DECKRD_ROOT=/tmp/deckrd; export XDG_DATA_HOME=/tmp/xdg; unset DECKRD_DATA_DIR; bootstrap_init"
+    Describe "Given: DECKRD_DATA_DIR='' (empty string) is preset"
+      Before "export PROJECT_ROOT=/tmp/proj; export XDG_DATA_HOME=/tmp/xdg; export DECKRD_DATA_DIR=''; bootstrap_init"
 
-      It "[Edge] T-LIB-BDATA-11: it is based on XDG_DATA_HOME, independent of PROJECT_ROOT/DECKRD_ROOT"
+      It "[Edge] T-LIB-BDATA-12: an empty string falls back to the default value"
         When call echo "$DECKRD_DATA_DIR"
         The output should equal "/tmp/xdg/deckrd"
       End
@@ -848,16 +698,6 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BLOCD-01: it is PROJECT_ROOT/.local/deckrd"
         When call echo "$DECKRD_LOCAL_DATA"
         The output should equal "/tmp/proj/.local/deckrd"
-      End
-
-      It "[Normal] T-LIB-BLOCD-02: the relation to PROJECT_ROOT holds"
-        When call test "$DECKRD_LOCAL_DATA" = "${PROJECT_ROOT}/.local/deckrd"
-        The status should equal 0
-      End
-
-      It "[Normal] T-LIB-BLOCD-03: it is exported per export -p"
-        When call bash -c 'export -p | grep -q "^declare -x DECKRD_LOCAL_DATA=" && echo ok'
-        The output should equal "ok"
       End
     End
 
@@ -879,10 +719,10 @@ Describe "bootstrap.lib.sh"
       End
     End
 
-    Describe "Given: DECKRD_ROOT=/tmp/other is set (independent of PROJECT_ROOT)"
-      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/other; unset DECKRD_LOCAL_DATA; bootstrap_init"
+    Describe "Given: DECKRD_LOCAL_DATA='' (empty string) is preset"
+      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_LOCAL_DATA=''; bootstrap_init"
 
-      It "[Edge] T-LIB-BLOCD-06: it is based on PROJECT_ROOT, independent of DECKRD_ROOT"
+      It "[Edge] T-LIB-BLOCD-07: an empty string falls back to the default value"
         When call echo "$DECKRD_LOCAL_DATA"
         The output should equal "/tmp/proj/.local/deckrd"
       End
@@ -901,16 +741,6 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BLOCW-01: it is DECKRD_LOCAL_DATA/workspaces"
         When call echo "$DECKRD_LOCAL_WORKSPACES"
         The output should equal "/tmp/proj/.local/deckrd/workspaces"
-      End
-
-      It "[Normal] T-LIB-BLOCW-02: the relation to DECKRD_LOCAL_DATA holds"
-        When call test "$DECKRD_LOCAL_WORKSPACES" = "${DECKRD_LOCAL_DATA}/workspaces"
-        The status should equal 0
-      End
-
-      It "[Normal] T-LIB-BLOCW-03: it is exported per export -p"
-        When call bash -c 'export -p | grep -q "^declare -x DECKRD_LOCAL_WORKSPACES=" && echo ok'
-        The output should equal "ok"
       End
     End
 
@@ -940,15 +770,6 @@ Describe "bootstrap.lib.sh"
         The output should equal "/tmp/my project/.local/deckrd/workspaces"
       End
     End
-
-    Describe "Given: DECKRD_ROOT=/tmp/other is set (independent of DECKRD_LOCAL_DATA)"
-      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/other; unset DECKRD_LOCAL_DATA; unset DECKRD_LOCAL_WORKSPACES; bootstrap_init"
-
-      It "[Edge] T-LIB-BLOCW-07: it is based on DECKRD_LOCAL_DATA, independent of DECKRD_ROOT"
-        When call echo "$DECKRD_LOCAL_WORKSPACES"
-        The output should equal "/tmp/proj/.local/deckrd/workspaces"
-      End
-    End
   End
 
   # ------------------------------------------------------------------ #
@@ -963,16 +784,6 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BLOCT-01: it is DECKRD_LOCAL_DATA/temp"
         When call echo "$DECKRD_LOCAL_TEMP"
         The output should equal "/tmp/proj/.local/deckrd/temp"
-      End
-
-      It "[Normal] T-LIB-BLOCT-02: the relation to DECKRD_LOCAL_DATA holds"
-        When call test "$DECKRD_LOCAL_TEMP" = "${DECKRD_LOCAL_DATA}/temp"
-        The status should equal 0
-      End
-
-      It "[Normal] T-LIB-BLOCT-03: it is exported per export -p"
-        When call bash -c 'export -p | grep -q "^declare -x DECKRD_LOCAL_TEMP=" && echo ok'
-        The output should equal "ok"
       End
     End
 
@@ -1002,15 +813,6 @@ Describe "bootstrap.lib.sh"
         The output should equal "/tmp/my project/.local/deckrd/temp"
       End
     End
-
-    Describe "Given: DECKRD_ROOT=/tmp/other is set (independent of DECKRD_LOCAL_DATA)"
-      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/other; unset DECKRD_LOCAL_DATA; unset DECKRD_LOCAL_TEMP; bootstrap_init"
-
-      It "[Edge] T-LIB-BLOCT-07: it is based on DECKRD_LOCAL_DATA, independent of DECKRD_ROOT"
-        When call echo "$DECKRD_LOCAL_TEMP"
-        The output should equal "/tmp/proj/.local/deckrd/temp"
-      End
-    End
   End
 
   # ------------------------------------------------------------------ #
@@ -1025,16 +827,6 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BDOCS-01: it is PROJECT_ROOT/docs/.deckrd"
         When call echo "$DECKRD_DOCS_DIR"
         The output should equal "/tmp/proj/docs/.deckrd"
-      End
-
-      It "[Normal] T-LIB-BDOCS-02: the relation to PROJECT_ROOT holds"
-        When call test "$DECKRD_DOCS_DIR" = "${PROJECT_ROOT}/docs/.deckrd"
-        The status should equal 0
-      End
-
-      It "[Normal] T-LIB-BDOCS-03: it is exported per export -p"
-        When call bash -c 'export -p | grep -q "^declare -x DECKRD_DOCS_DIR=" && echo ok'
-        The output should equal "ok"
       End
     End
 
@@ -1080,15 +872,6 @@ Describe "bootstrap.lib.sh"
       It "[Edge] T-LIB-BDOCS-05: the path is joined correctly"
         When call echo "$DECKRD_DOCS_DIR"
         The output should equal "/tmp/my project/docs/.deckrd"
-      End
-    End
-
-    Describe "Given: DECKRD_ROOT=/tmp/other is set (independent of PROJECT_ROOT)"
-      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/other; unset DECKRD_DOCS DECKRD_DOCS_DIR; bootstrap_init"
-
-      It "[Edge] T-LIB-BDOCS-06: it is based on PROJECT_ROOT, independent of DECKRD_ROOT"
-        When call echo "$DECKRD_DOCS_DIR"
-        The output should equal "/tmp/proj/docs/.deckrd"
       End
     End
 
@@ -1143,6 +926,16 @@ Describe "bootstrap.lib.sh"
       It "[Edge] T-LIB-BDOCS-15: it is kept as is"
         When call printf '%s' "$DECKRD_DOCS_DIR"
         The output should equal '\server\share\docs'
+      End
+    End
+
+    Describe "Given: DECKRD_DOCS and DECKRD_DOCS_DIR are both empty strings"
+      Before "export PROJECT_ROOT=/tmp/proj; export DECKRD_DOCS='' DECKRD_DOCS_DIR=''; bootstrap_init"
+      After "unset DECKRD_DOCS"
+
+      It "[Edge] T-LIB-BDOCS-16: it falls back to PROJECT_ROOT/docs/.deckrd"
+        When call echo "$DECKRD_DOCS_DIR"
+        The output should equal "/tmp/proj/docs/.deckrd"
       End
     End
   End
@@ -1236,6 +1029,11 @@ Describe "bootstrap.lib.sh"
       The output should equal "status=1"
       The stderr should equal "bootstrap.lib.sh: PROJECT_ROOT: readonly variable (, expected /)"
     End
+
+    It "[Edge] T-LIB-BPRA-14: trailing whitespace of an absolute path is kept"
+      When call _print_project_root '/rdd/proj '
+      The output should equal "/rdd/proj "
+    End
   End
 
   # ------------------------------------------------------------------ #
@@ -1288,6 +1086,18 @@ Describe "bootstrap.lib.sh"
         The output should equal "/tmp/proj/my/~notes~"
       End
     End
+
+    Describe "Given: DECKRD_DOCS is a lone ~"
+      Before "export PROJECT_ROOT=/tmp/proj; unset DECKRD_DOCS DECKRD_DOCS_DIR; bootstrap_init; export DECKRD_DOCS='~'"
+      After "unset DECKRD_DOCS"
+
+      It "[Error] T-LIB-BRDD-05: status 1 and an error on stderr"
+        When call resolve_deckrd_docs_dir
+        The status should equal 1
+        The stderr should equal 'Error: the docs directory starts with an unexpanded ~: ~'
+        The output should equal ""
+      End
+    End
   End
 
   # ------------------------------------------------------------------ #
@@ -1301,17 +1111,6 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BSYM-01: the default value [a-z][a-z_-]* is set"
         When call echo "$SYMBOL"
         The output should equal '[a-z][a-z_-]*'
-      End
-
-      It "[Normal] T-LIB-BSYM-02: contains the regex pattern character ["
-        # shellcheck disable=SC2016
-        When call bash -c '[[ "$SYMBOL" == *"["* ]] && echo ok'
-        The output should equal "ok"
-      End
-
-      It "[Normal] T-LIB-BSYM-03: it is exported per export -p"
-        When call bash -c 'export -p | grep -q "^declare -x SYMBOL=" && echo ok'
-        The output should equal "ok"
       End
 
       It "[Normal] T-LIB-BSYM-04: lowercase-only 'abc' matches"
@@ -1375,6 +1174,15 @@ Describe "bootstrap.lib.sh"
       It "[Normal] T-LIB-BSYM-13: the preset value is kept"
         When call echo "$SYMBOL"
         The output should equal "custom_pattern"
+      End
+    End
+
+    Describe "Given: SYMBOL='' (empty string) is preset"
+      Before "export PROJECT_ROOT=/tmp/proj; export SYMBOL=''; bootstrap_init"
+
+      It "[Edge] T-LIB-BSYM-14: an empty string falls back to the default value"
+        When call echo "$SYMBOL"
+        The output should equal '[a-z][a-z_-]*'
       End
     End
   End

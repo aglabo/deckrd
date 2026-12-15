@@ -205,6 +205,7 @@ Describe 'T-RUN-PDA: check_dart_line'
         '01' 'a test( call without a title literal' 'test(title, f);'
         '02' 'a testWidgets( call without a title literal' 'testWidgets(title, f);'
         '03' 'a blank before the quote' "test( 'T-ABC-AA-01: x', f);"
+        '04' 'an empty title literal' "test('', f);"
       End
 
       It "Then: [Error] T-RUN-PDA-04-$1: reports $2"
@@ -405,6 +406,8 @@ Describe 'T-RUN-PDA: check_dart_line'
         '01' 'a case keyword after another character' "// test('T-ABC-AA-01: x', f);"
         '02' 'a case keyword not followed by (' "test.skip('T-ABC-AA-01: x', f);"
         '03' 'a group keyword after another character' "// group('T-ABC-BB: x', () {"
+        '04' 'an empty line' ''
+        '05' 'a blank line' $' \t '
       End
 
       It "Then: [Edge] T-RUN-PDA-06-$1: ignores $2"

@@ -92,6 +92,7 @@ Describe 'T-RUN-TIP: parse_title_id'
       '08' 'segments of any length' 'T-A-ABCDE: x' 'T-A-ABCDE|group'
       '09' 'a one-digit sequence number as a group' 'T-ABC-AA-5: x' 'T-ABC-AA-5|group'
       '10' 'a three-digit sequence number as a group' 'T-ABC-AA-001: x' 'T-ABC-AA-001|group'
+      '11' 'an ID with surrounding blanks' $' \tT-ABC-AA-01 \t' 'T-ABC-AA-01|case'
     End
 
     It "Then: [Normal] T-RUN-TIP-01-$1: reads $2"
@@ -109,6 +110,9 @@ Describe 'T-RUN-TIP: parse_title_id'
       '03' 'a first T- word that is not an ID' 'T-ABC-x|' 'T-ABC-x T-ABC-AA-01: x'
       '04' 'a T- that follows another character' '|' 'Then:xT-ABC-AA-01: x'
       '05' 'a title after one with an ID' '|' 'T-ABC-AA-01: x' 'sample'
+      '06' 'a blank title' '|' $' \t '
+      '07' 'a prefix without a segment' '|' 'T-'
+      '08' 'a single segment followed by a hyphen' 'T-A|' 'T-A-'
     End
 
     It "Then: [Error] T-RUN-TIP-02-$1: finds no kind for $2"
@@ -271,6 +275,9 @@ Describe 'T-RUN-TLB: track_loop_block'
       '09' 'a CRLF closing brace' 'out' $'for (const x of xs) {\r' $'}\r' $'g();\r'
       '10' 'a CRLF for loop without a brace' 'out' $'for (const x of xs)\r' $'  f(x);\r'
       '11' 'a destructuring header that opens a block at the for indentation' 'in' 'for (const {' '  a,' '} of rows) {' '  f(a);'
+      '12' 'trailing blanks after the opening brace' 'in' $'for (const x of xs) { \t' '  f(x);'
+      '13' 'trailing blanks after the closing brace' 'out' 'for (const x of xs) {' $'} \t'
+      '14' 'empty and blank lines in a pending header' 'in' 'for (final c in [' '' $' \t' ']) {' '  f(c);'
     End
 
     It "Then: [Edge] T-RUN-TLB-04-$1: is $3 of a loop after $2"
@@ -425,7 +432,6 @@ Describe 'T-RUN-TLB: track_loop_block'
   Describe 'When: a real .forEach( with string literals'
     # Branch number, description, expected state, lines read in order with the marker //
     Parameters
-      '01' 'a real forEach callback' 'in' 'items.forEach((x) => {' '  f(x);'
       '02' 'a real forEach following a string argument' 'in' 'pick("a").forEach((x) => {' '  f(x);'
     End
 

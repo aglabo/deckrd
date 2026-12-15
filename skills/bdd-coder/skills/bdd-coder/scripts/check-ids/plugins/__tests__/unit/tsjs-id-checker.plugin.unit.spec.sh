@@ -306,6 +306,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
         '06' 'a wrapped ID without a trailing - after )(' $'it.each(rows)(\n  \'T-CFG-GI-03: x\', f\n)' '1 1 1' 2 "case ID without a trailing '-' in it.each: T-CFG-GI-03"
         '07' 'a wrapped ID without a trailing - after `(' $'it.each`a`(\n  \'T-CFG-GI-03: x\', f\n)' '1 1 1' 2 "case ID without a trailing '-' in it.each: T-CFG-GI-03"
         '08' 'a test.each ID without a trailing - after )( and blanks' $'test.each<Row>(rows)(  \n  \'T-CFG-GI-03: x\', f\n)' '1 1 1' 2 "case ID without a trailing '-' in test.each: T-CFG-GI-03"
+        '09' 'an empty title literal' "it.each(rows)('', fn)" '1 0 1' 2 'no case ID'
       End
 
       It "Then: [Error] T-RUN-PTS-32-$1: reports $2"
@@ -422,6 +423,7 @@ Describe 'T-RUN-PTS: check_tsjs_line'
         '02' 'the line end' 'test('
         '03' 'the line end after an indent' $' \tit('
         '04' 'a space and a quoted title' "it( 'T-ABC-AA-01: x'"
+        '05' 'an empty title literal' "it('', fn)"
       End
 
       It "Then: [Error] T-RUN-PTS-05-$1: reports a case keyword before $2"
@@ -688,6 +690,8 @@ Describe 'T-RUN-PTS: check_tsjs_line'
         '04' 'a group keyword joined to its quote' "describe'T-ABC-AA: x'"
         '05' 'a group keyword after another character' "// describe('T-ABC-AA: x'"
         '06' 'a case keyword after another character' "// it('T-ABC-AA-01: x'"
+        '07' 'an empty line' ''
+        '08' 'a blank line' $' \t '
       End
 
       It "Then: [Edge] T-RUN-PTS-07-$1: ignores $2"

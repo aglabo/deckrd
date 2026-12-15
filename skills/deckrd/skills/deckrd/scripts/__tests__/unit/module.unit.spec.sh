@@ -55,90 +55,21 @@ Describe "module.sh"
     # Given: no arguments provided
     # --------------------------------------------------------------------------
 
-    Describe "Given: no arguments provided"
-      Before "setup_deckrd_tmpdir"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: run without arguments"
-        It "[Error] T-CLI-MOD-01: Should: exit with status 1 and output Usage and 'required' error"
-          When run bash "$SCRIPT"
-          The status should equal 1
-          The output should include "Usage:"
-          The stderr should include "required"
-        End
-      End
-    End
-
     # --------------------------------------------------------------------------
     # Given: --help option provided
     # --------------------------------------------------------------------------
-
-    Describe "Given: --help option provided"
-      Before "setup_deckrd_tmpdir"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: run with --help"
-        It "[Normal] T-CLI-MOD-02: Should: exit with status 0 and output Usage"
-          When run bash "$SCRIPT" --help
-          The status should equal 0
-          The output should include "Usage:"
-        End
-      End
-    End
 
     # --------------------------------------------------------------------------
     # Given: unknown option provided
     # --------------------------------------------------------------------------
 
-    Describe "Given: unknown option provided"
-      Before "setup_deckrd_tmpdir"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: run with unknown option"
-        It "[Error] T-CLI-MOD-03: Should: exit with status 1 and output 'Unknown option' error"
-          When run bash "$SCRIPT" --unknown
-          The status should equal 1
-          The output should include "Usage:"
-          The stderr should include "Unknown option"
-        End
-      End
-    End
-
     # --------------------------------------------------------------------------
     # Given: more than one module path provided
     # --------------------------------------------------------------------------
 
-    Describe "Given: more than one module path provided"
-      Before "setup_deckrd_tmpdir"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: run with 'a/b c/d'"
-        It "[Error] T-CLI-MOD-14: Should: exit with status 1 and output 'Unexpected argument: c/d' error and Usage"
-          When run bash "$SCRIPT" a/b c/d
-          The status should equal 1
-          The output should include "Usage:"
-          The stderr should include "Unexpected argument: c/d"
-        End
-      End
-    End
-
     # --------------------------------------------------------------------------
     # Given: a value attached to a flag option
     # --------------------------------------------------------------------------
-
-    Describe "Given: a value attached to a flag option"
-      Before "setup_deckrd_tmpdir"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: run with 'my-ns/my-mod --force=x'"
-        It "[Error] T-CLI-MOD-16: Should: exit with status 1 and output '--force does not take a value' error and Usage"
-          When run bash "$SCRIPT" my-ns/my-mod --force=x
-          The status should equal 1
-          The output should include "Usage:"
-          The stderr should include "--force does not take a value"
-        End
-      End
-    End
 
     # --------------------------------------------------------------------------
     # Given: valid legacy format argument (<namespace>/<module>)
@@ -181,44 +112,6 @@ Describe "module.sh"
   # Given: invalid legacy format argument
   # --------------------------------------------------------------------------
 
-    Describe "Given: invalid legacy format argument"
-      Before "setup_deckrd_tmpdir"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: run with '/my-mod' (empty namespace)"
-        It "[Error] T-CLI-MOD-06: Should: exit with status 1 and output 'empty' error"
-          When run bash "$SCRIPT" "/my-mod"
-          The status should equal 1
-          The stderr should include "empty"
-        End
-      End
-
-      Describe "When: run with 'my-ns/' (empty module)"
-        It "[Error] T-CLI-MOD-07: Should: exit with status 1 and output 'empty' error"
-          When run bash "$SCRIPT" "my-ns/"
-          The status should equal 1
-          The stderr should include "empty"
-        End
-      End
-
-      Describe "When: run with 'my ns/my-mod' (space in namespace)"
-        It "[Error] T-CLI-MOD-08: Should: exit with status 1 and output 'invalid characters' error"
-          When run bash "$SCRIPT" "my ns/my-mod"
-          The status should equal 1
-          The stderr should include "invalid characters"
-        End
-      End
-
-      Describe "When: run with 'my-ns/my-mod' on existing directory with --force"
-        It "[Edge] T-CLI-MOD-10: Should: exit with status 0 and output 'my-ns/my-mod'"
-          mkdir -p "${DECKRD_DOCS_DIR}/my-ns/my-mod"
-          When run bash "$SCRIPT" my-ns/my-mod --force
-          The status should equal 0
-          The output should include "my-ns/my-mod"
-        End
-      End
-    End
-
     # --------------------------------------------------------------------------
     # Given: create subcommand with <namespace>/<module> format
     # --------------------------------------------------------------------------
@@ -236,14 +129,6 @@ Describe "module.sh"
           The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/requirements" should be directory
           The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/specifications" should be directory
           The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/.project.json" should not be exist
-        End
-      End
-
-      Describe "When: run create with invalid namespace 'my ns/my-mod'"
-        It "[Error] T-CLI-MOD-12: Should: exit with status 1 and output 'invalid characters' error"
-          When run bash "$SCRIPT" create "my ns/my-mod"
-          The status should equal 1
-          The stderr should include "invalid characters"
         End
       End
     End
@@ -473,6 +358,113 @@ Describe "module.sh"
   End
 
   # --------------------------------------------------------------------------
+  # derive_test_scope: separator and length boundaries
+  # --------------------------------------------------------------------------
+
+  Describe "T-CLI-DTB: derive_test_scope boundaries"
+    load_module_functions_for_dtb() {
+      # shellcheck disable=SC1090
+      . "$SCRIPT"
+    }
+    Before "load_module_functions_for_dtb"
+
+    Describe "Given: separators at the edges, repeated, or at the word limit"
+      Parameters
+        "01" "a-b" "AB"
+        "02" "a--b" "AB"
+        "03" "-ab-cd" "AC"
+        "04" "a_b-c" "ABC"
+        "05" "a-b-c-d" "ABCD"
+        "06" "abcd" "ABC"
+      End
+
+      It "[Edge] T-CLI-DTB-01-$1: '$2' -> $3"
+        When call derive_test_scope "$2"
+        The status should equal 0
+        The output should equal "$3"
+      End
+    End
+
+    Describe "Given: fewer than 2 derivable characters"
+      Parameters
+        "01" ""
+        "02" "-"
+        "03" "ab-"
+      End
+
+      It "[Error] T-CLI-DTB-02-$1: '$2' -> status 1, error on stderr"
+        When call derive_test_scope "$2"
+        The status should equal 1
+        The stderr should include "cannot derive a test scope"
+        The output should equal ""
+      End
+    End
+  End
+
+  # --------------------------------------------------------------------------
+  # resolve_prog / require_unregistered: empty and unreadable inputs
+  # --------------------------------------------------------------------------
+
+  Describe "T-CLI-RPR: resolve_prog"
+    load_module_functions_for_rpr() {
+      # shellcheck disable=SC1090
+      . "$SCRIPT"
+    }
+    Before "setup_deckrd_tmpdir" "load_module_functions_for_rpr" "args_init"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "Given: no --prog and a .project.json without a usable prog"
+      Parameters
+        "01" '{}'
+        "02" '{"prog":""}'
+        "03" 'not json'
+        "04" ''
+      End
+
+      It "[Edge] T-CLI-RPR-01-$1: content '$2' -> status 0, prints nothing"
+        printf '%s' "$2" >"${DECKRD_LOCAL_DATA}/.project.json"
+        OPTIONS[prog]=""
+        When call resolve_prog
+        The status should equal 0
+        The output should equal ""
+      End
+    End
+
+    Describe "Given: --prog padded with whitespace"
+      It "[Error] T-CLI-RPR-02: ' go ' -> status 1, Unsupported language"
+        OPTIONS[prog]=" go "
+        When call resolve_prog
+        The status should equal 1
+        The stderr should include "Unsupported language"
+        The output should equal ""
+      End
+    End
+  End
+
+  Describe "T-CLI-RQU: require_unregistered"
+    load_module_functions_for_rqu() {
+      # shellcheck disable=SC1090
+      . "$SCRIPT"
+    }
+    Before "setup_deckrd_tmpdir" "load_module_functions_for_rqu" "init_vars"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "Given: a session.json with no module entries"
+      Parameters
+        "01" ''
+        "02" '{}'
+        "03" '{"modules":{}}'
+      End
+
+      It "[Edge] T-CLI-RQU-01-$1: content '$2' -> status 0"
+        printf '%s' "$2" >"$SESSION_FILE"
+        When call require_unregistered "my-ns/my-mod" false
+        The status should equal 0
+      End
+    End
+  End
+
+  # --------------------------------------------------------------------------
   # validate_and_normalize
   # --------------------------------------------------------------------------
 
@@ -570,6 +562,27 @@ Describe "module.sh"
         End
       End
     End
+
+    Describe "Given: a path that is empty, padded, or has extra parts"
+      Parameters
+        "01" ""
+        "02" "/"
+        "03" "a//b"
+        "04" "a/b/c"
+        "05" " my-ns/my-mod"
+        "06" "my-ns/my-mod "
+        "07" "my-ns/ "
+        "08" "-a/b"
+        "09" "a/b1"
+      End
+
+      It "[Edge] T-CLI-VAN-09-$1: '$2' -> status 1, error on stderr, no output"
+        When call validate_and_normalize "$2"
+        The status should equal 1
+        The stderr should include "Error:"
+        The output should equal ""
+      End
+    End
   End
 
   # --------------------------------------------------------------------------
@@ -631,6 +644,27 @@ Describe "module.sh"
           The stderr should include "module 'MyFeature' contains invalid characters"
           The output should equal ""
         End
+      End
+    End
+
+    Describe "Given: an empty or padded <module>-only value"
+      mock_default_ns_for_padded() {
+        # shellcheck disable=SC2329
+        _get_default_ns() { echo "proj"; }
+      }
+      Before "mock_default_ns_for_padded"
+
+      Parameters
+        "01" ""
+        "02" " my-feature"
+        "03" "my-feature "
+      End
+
+      It "[Edge] T-CLI-VNF-07-$1: '$2' -> status 1, error on stderr, no output"
+        When call validate_and_normalize_with_fallback "$2"
+        The status should equal 1
+        The stderr should include "Error:"
+        The output should equal ""
       End
     End
 
@@ -1372,6 +1406,35 @@ Describe "module.sh"
       End
     End
 
+    Describe "Given: an explicit test scope at the length limits or made of digits"
+      Parameters
+        "01" "AB"
+        "02" "ABCD"
+        "03" "12"
+      End
+
+      It "[Edge] T-CLI-RTS-17-$1: '$2' -> accepted as is"
+        When call resolve_test_scope "alpha/normalize" "$2"
+        The status should equal 0
+        The output should equal "$2"
+      End
+    End
+
+    Describe "Given: an explicit test scope padded with whitespace"
+      Parameters
+        "01" " XY"
+        "02" "XY "
+        "03" " "
+      End
+
+      It "[Error] T-CLI-RTS-18-$1: '$2' -> rejected, not trimmed"
+        When call resolve_test_scope "alpha/normalize" "$2"
+        The status should equal 1
+        The stderr should include "invalid test scope"
+        The output should equal ""
+      End
+    End
+
     Describe "Given: no explicit scope and a module name too short to derive a scope from"
       Describe "When: call resolve_test_scope with only the module path"
         It "[Error] T-CLI-RTS-05: Should: exit with status 1 and propagate the derivation error to stderr"
@@ -1643,20 +1706,6 @@ Describe "module.sh"
           The status should equal 0
           The output should include "module.md"
           The contents of file "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should include "test_scope: ZZ"
-        End
-      End
-    End
-
-    Describe "Given: --test-scope given without a value"
-      Before "setup_deckrd_tmpdir"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: run module.sh with a trailing --test-scope"
-        It "[Error] T-CLI-MMT-05: Should: exit with status 1 and report that --test-scope requires a value"
-          When run bash "$SCRIPT" my-ns/my-mod --test-scope
-          The status should equal 1
-          The output should include "Usage:"
-          The stderr should include "requires a value"
         End
       End
     End

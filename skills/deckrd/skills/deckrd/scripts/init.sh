@@ -308,7 +308,6 @@ _init_session_preserve() {
 
 ##
 # @description Initialize session.json.
-#   A new file records the programming language in `prog`, and the document
 #   A new file records the programming language in `prog`, and `lang` (document
 #   language) only when --lang was given.
 #   An existing file is kept; an older `lang` holding a programming language is

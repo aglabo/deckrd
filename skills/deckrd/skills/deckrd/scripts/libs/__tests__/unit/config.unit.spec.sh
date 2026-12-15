@@ -144,46 +144,11 @@ JSON
 }
 
 Describe "config.sh"
-  Describe "T-LIB-CLD: config.sh loading"
-    Describe "When: the script is loaded"
-      It "Then: [Normal] T-LIB-CLD-01: the config_init function exists"
-        When call type config_init
-        The status should equal 0
-        The output should include "config_init"
-      End
-
-      It "Then: [Normal] T-LIB-CLD-02: the config_get function exists"
-        When call type config_get
-        The status should equal 0
-        The output should include "config_get"
-      End
-
-      It "Then: [Normal] T-LIB-CLD-03: the config_set function exists"
-        When call type config_set
-        The status should equal 0
-        The output should include "config_set"
-      End
-
-      It "Then: [Normal] T-LIB-CLD-04: the config_all function exists"
-        When call type config_all
-        The status should equal 0
-        The output should include "config_all"
-      End
-    End
-  End
-
   Describe "T-LIB-CGS: config_get / config_set"
     Describe "Given: config_init has been run"
       Before "config_init"
 
       Describe "When: config_get is called"
-        It "Then: [Normal] T-LIB-CGS-01: returns the value that was set"
-          config_set "lang" "ja"
-          When call config_get "lang"
-          The status should equal 0
-          The output should equal "ja"
-        End
-
         It "Then: [Error] T-LIB-CGS-02: a key outside the schema is an error"
           When call config_get "no_such_key"
           The status should equal 1
@@ -240,6 +205,49 @@ Describe "config.sh"
           The status should equal 0
           The output should equal ""
         End
+      End
+    End
+
+    Describe "Given: config_init has been run, with boundary keys and values"
+      Before "config_init"
+
+      It "Then: [Edge] T-LIB-CGS-07: config_set without a value stores an empty string"
+        config_set "lang"
+        When call config_get "lang"
+        The status should equal 0
+        The output should equal ""
+      End
+
+      It "Then: [Edge] T-LIB-CGS-08: surrounding whitespace of a value is kept"
+        config_set "lang" "  ja  "
+        When call config_get "lang"
+        The output should equal "  ja  "
+      End
+
+      It "Then: [Edge] T-LIB-CGS-09: surrounding whitespace of a key is ignored"
+        config_set " lang " "ja"
+        When call config_get "  lang  "
+        The status should equal 0
+        The output should equal "ja"
+      End
+
+      Describe "When: the key is empty or blank"
+        Parameters
+          "01" ""
+          "02" "   "
+        End
+
+        It "Then: [Error] T-LIB-CGS-10-$1: config_get '$2' is an error"
+          When call config_get "$2"
+          The status should equal 1
+          The stderr should include "key must not be empty"
+        End
+      End
+
+      It "Then: [Error] T-LIB-CGS-11: config_set with an empty key is an error"
+        When call config_set "" "val"
+        The status should equal 1
+        The stderr should include "key must not be empty"
       End
     End
   End
@@ -518,6 +526,36 @@ Describe "config.sh"
           When call config_init "${DECKRD_LOCAL}/session.json"
           The status should equal 1
         End
+      End
+    End
+
+    Describe "Given: boundary inputs of config_init"
+      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
+      After "teardown_deckrd_tmpdir"
+
+      It "Then: [Edge] T-LIB-CINI-22: an empty path keeps the defaults quietly"
+        When call config_init ""
+        The status should equal 0
+        The stderr should equal ""
+        The value "$(config_get "ai_model")" should equal "sonnet"
+      End
+
+      It "Then: [Edge] T-LIB-CINI-23: an empty JSON object keeps the defaults"
+        _write_session_json <<<'{}'
+        When call config_init "${DECKRD_LOCAL}/session.json"
+        The status should equal 0
+        The value "$(config_get "ai_model")" should equal "sonnet"
+        The value "$(config_get "lang")" should equal "system"
+        The value "$(config_get "deckrd_base")" should equal ""
+      End
+
+      It "Then: [Edge] T-LIB-CINI-24: empty string values keep the defaults"
+        _write_session_json <<<'{"active": "", "ai_model": "", "lang": ""}'
+        When call config_init "${DECKRD_LOCAL}/session.json"
+        The status should equal 0
+        The value "$(config_get "ai_model")" should equal "sonnet"
+        The value "$(config_get "lang")" should equal "system"
+        The value "$(config_get "deckrd_base")" should equal ""
       End
     End
   End

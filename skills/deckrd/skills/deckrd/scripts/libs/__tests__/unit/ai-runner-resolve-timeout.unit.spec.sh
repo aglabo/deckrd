@@ -177,6 +177,16 @@ Describe "T-LIB-RAIT: ai-runner.lib.sh resolve_ai_timeout"
       End
     End
   End
+
+  Describe "Given: boundary positional values"
+    Before "_apply_env '$_SENTINEL_ENV_TIMEOUT'"
+
+    It "Then: [Edge] T-LIB-RAIT-06: 0 is a value, not a missing argument"
+      When call _resolve_with_arg "0"
+      The status should equal 0
+      The output should equal "0"
+    End
+  End
 End
 
 # Confirms that run_ai of ai-runner.lib.sh receives the timeout seconds from resolve_ai_timeout and
