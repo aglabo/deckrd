@@ -510,6 +510,20 @@ _arest_parse_after_init() {
   parse_args x
 }
 
+# _apas_parse - declare args_passthrough, run parse_args, and print ARGS_REST
+#
+# @arg $@ string args arguments passed to parse_args
+# @stdout output of _arest_print_rest
+# @return exit status of parse_args
+_apas_parse() {
+  local rc=0
+  args_init
+  args_passthrough
+  parse_args "$@" || rc=$?
+  _arest_print_rest
+  return "$rc"
+}
+
 Describe "args.lib.sh"
   Describe "T-LIB-AINI: args_init"
     Describe "When: normal cases"
@@ -1105,6 +1119,18 @@ Describe "args.lib.sh"
         The status should equal 1
         The variable ARGS_ERROR should equal "Unexpected argument: x"
         The output should equal ""
+        The stderr should equal ""
+      End
+    End
+  End
+
+  Describe "T-LIB-APAS: args_passthrough"
+    Describe "When: normal cases"
+      It "Then: [Normal] T-LIB-APAS-01: undeclared options are appended to ARGS_REST in order"
+        When call _apas_parse --alpha -b --gamma
+        The status should equal 0
+        The output should equal $'count=3\n[--alpha]\n[-b]\n[--gamma]'
+        The variable ARGS_ERROR should equal ""
         The stderr should equal ""
       End
     End

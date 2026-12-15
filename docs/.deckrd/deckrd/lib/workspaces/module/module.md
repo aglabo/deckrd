@@ -50,6 +50,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `AINI`    | `args_init` (args.lib.sh)                                                  |
 | `AMLD`    | Loading ai-runner.lib.sh (model resolution spec)                           |
 | `AMRM`    | `resolve_ai_model` (ai-runner.lib.sh)                                      |
+| `APAS`    | `args_passthrough` (args.lib.sh)                                           |
 | `APEX`    | `_args_positional`, via `parse_args` (args.lib.sh)                         |
 | `APOS`    | `args_positional` (args.lib.sh)                                            |
 | `ARLD`    | Loading ai-runner.lib.sh (CLI resolution spec)                             |

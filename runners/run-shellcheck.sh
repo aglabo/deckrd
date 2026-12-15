@@ -19,41 +19,56 @@ cd "${SCRIPT_ROOT}/.."
 # shellcheck source=runners/libs/utils.lib.sh
 . "${SCRIPT_ROOT}/libs/utils.lib.sh"
 
+# load argument parser library
+# shellcheck source=runners/libs/args.lib.sh
+. "${SCRIPT_ROOT}/libs/args.lib.sh"
+
 # Config file path relative to the global config directory
 readonly CONFIG_GLOBAL_RELPATH='shellcheckrc'
 
 # Config file path relative to PROJECT_ROOT
 readonly CONFIG_LOCAL_RELPATH='configs/shellcheckrc'
 
+# @description Print the usage to stderr
+_usage() {
+  echo "Usage: run-shellcheck.sh [--rcfile|-r <file>] [--] [path...]" >&2
+}
+
+# @description Parse arguments
+# @arg $@ Command line arguments
+# @set OPTIONS[RCFILE] --rcfile value, or $SHELLCHECKRC
+# @set ARGS_REST Paths to check
+# @stderr Parse error message
+# @exitcode 0 Parsed, 1 Parse error
+_parse_args() {
+  args_init
+  args_value RCFILE "${SHELLCHECKRC:-}" --rcfile -r
+  args_rest
+
+  if ! parse_args "$@"; then
+    echo "$ARGS_ERROR" >&2
+    return 1
+  fi
+}
+
 # @description Run shellcheck on .sh files. Spec files are skipped. Directory scans also skip
 #              node_modules, .tools, .local and temp directories at any depth.
 #              The rc file is taken from --rcfile, then $SHELLCHECKRC, then the checked-in config,
 #              then the global config
-# @arg $@ string Options (--rcfile|-r <file>) followed by paths to check
+# @arg $@ string Options (--rcfile|-r <file>) and paths to check
 # @stderr "Error: <not-found message>" when no rc file is found
 # @exitcode 0 All checks passed, or no .sh files found
-# @exitcode 1 Lint error or unknown option
+# @exitcode 1 Lint error or invalid option
 # @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
 main() {
-  local rcfile="${SHELLCHECKRC:-}"
-  while [[ $# -gt 0 ]]; do
-    case "$1" in
-      --rcfile | -r)
-        rcfile="$2"
-        shift 2
-        ;;
-      --)
-        shift
-        break
-        ;;
-      -*)
-        echo "Unknown option: $1" >&2
-        return 1
-        ;;
-      *) break ;;
-    esac
-  done
-  local -a targets=("$@")
+  _parse_args "$@" || return 1
+  if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
+    _usage
+    return 0
+  fi
+
+  local rcfile="${OPTIONS[RCFILE]}"
+  local -a targets=("${ARGS_REST[@]+"${ARGS_REST[@]}"}")
   if [[ ${#targets[@]} -eq 0 ]]; then
     targets=(".")
   fi
