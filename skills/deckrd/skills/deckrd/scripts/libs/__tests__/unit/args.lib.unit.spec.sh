@@ -976,16 +976,22 @@ Describe "args.lib.sh"
         The variable ARGS_ERROR should equal "Unexpected argument:  --force"
       End
 
-      It "Then: [Error] T-LIB-PARG-28: a bare \"--\" is an unknown option"
+      It "Then: [Normal] T-LIB-PARG-28: a bare \"--\" ends the options and is accepted"
         When call _parg_parse_flag --force --
-        The status should equal 1
-        The variable ARGS_ERROR should equal "Unknown option: --"
+        The status should equal 0
+        The variable ARGS_ERROR should equal ""
       End
 
       It "Then: [Error] T-LIB-PARG-29: an empty argument with no positional declared is rejected"
         When call _parg_parse_flag --force ""
         The status should equal 1
         The variable ARGS_ERROR should equal "Unexpected argument: "
+      End
+
+      It "Then: [Error] T-LIB-PARG-30: an option-like token after \"--\" is a positional"
+        When call _parg_parse_flag --force -- --force
+        The status should equal 1
+        The variable ARGS_ERROR should equal "Unexpected argument: --force"
       End
     End
   End
