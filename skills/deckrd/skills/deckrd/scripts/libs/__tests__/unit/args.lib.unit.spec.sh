@@ -524,6 +524,84 @@ _apas_parse() {
   return "$rc"
 }
 
+# _apas_parse_flag - declare the flag --force and args_passthrough, run parse_args, and print force and ARGS_REST
+#
+# @arg $@ string args arguments passed to parse_args
+# @stdout line 1: force=<OPTIONS[force]> / following: output of _arest_print_rest
+# @return exit status of parse_args
+_apas_parse_flag() {
+  local rc=0
+  args_init
+  args_flag force --force
+  args_passthrough
+  parse_args "$@" || rc=$?
+  echo "force=${OPTIONS[force]-<unset>}"
+  _arest_print_rest
+  return "$rc"
+}
+
+# _apas_parse_value - declare the value option --model and args_passthrough, run parse_args, and print model and ARGS_REST
+#
+# @arg $@ string args arguments passed to parse_args
+# @stdout line 1: model=<OPTIONS[model]> / following: output of _arest_print_rest
+# @return exit status of parse_args
+_apas_parse_value() {
+  local rc=0
+  args_init
+  args_value model "" --model
+  args_passthrough
+  parse_args "$@" || rc=$?
+  echo "model=${OPTIONS[model]-<unset>}"
+  _arest_print_rest
+  return "$rc"
+}
+
+# _apas_parse_after_init - declare args_passthrough, call args_init again, then run parse_args and print ARGS_REST
+#
+# @arg $@ string args arguments passed to parse_args
+# @stdout output of _arest_print_rest
+# @return exit status of parse_args
+_apas_parse_after_init() {
+  local rc=0
+  args_init
+  args_passthrough
+  args_init
+  parse_args "$@" || rc=$?
+  _arest_print_rest
+  return "$rc"
+}
+
+# _apas_parse_help - declare args_passthrough, run parse_args, and print SHOW_HELP and ARGS_REST
+#
+# @arg $@ string args arguments passed to parse_args
+# @stdout line 1: help=<OPTIONS[SHOW_HELP]> / following: output of _arest_print_rest
+# @return exit status of parse_args
+_apas_parse_help() {
+  local rc=0
+  args_init
+  args_passthrough
+  parse_args "$@" || rc=$?
+  echo "help=${OPTIONS[SHOW_HELP]-<unset>}"
+  _arest_print_rest
+  return "$rc"
+}
+
+# _apas_parse_project - declare args_positional project and args_passthrough, run parse_args, and print project and ARGS_REST
+#
+# @arg $@ string args arguments passed to parse_args
+# @stdout line 1: project=<OPTIONS[project]> / following: output of _arest_print_rest
+# @return exit status of parse_args
+_apas_parse_project() {
+  local rc=0
+  args_init
+  args_positional project
+  args_passthrough
+  parse_args "$@" || rc=$?
+  echo "project=${OPTIONS[project]-<unset>}"
+  _arest_print_rest
+  return "$rc"
+}
+
 Describe "args.lib.sh"
   Describe "T-LIB-AINI: args_init"
     Describe "When: normal cases"
@@ -1184,6 +1262,60 @@ Describe "args.lib.sh"
         The status should equal 0
         The output should equal $'count=3\n[--alpha]\n[-b]\n[--gamma]'
         The variable ARGS_ERROR should equal ""
+        The stderr should equal ""
+      End
+
+      It "Then: [Normal] T-LIB-APAS-02: a declared flag is applied and not collected"
+        When call _apas_parse_flag --force --other
+        The status should equal 0
+        The output should equal $'force=true\ncount=1\n[--other]'
+        The stderr should equal ""
+      End
+
+      It "Then: [Normal] T-LIB-APAS-03: a declared value option in = form is applied and not collected"
+        When call _apas_parse_value --model=opus
+        The status should equal 0
+        The output should equal $'model=opus\ncount=0'
+        The stderr should equal ""
+      End
+    End
+
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-APAS-04: args_init cancels args_passthrough"
+        When call _apas_parse_after_init --unknown
+        The status should equal 1
+        The variable ARGS_ERROR should equal "Unknown option: --unknown"
+        The output should equal "count=0"
+        The stderr should equal ""
+      End
+    End
+
+    Describe "When: edge cases"
+      It "Then: [Edge] T-LIB-APAS-05: an undeclared = form token is kept unmodified"
+        When call _apas_parse '--name=a=b c'
+        The status should equal 0
+        The output should equal $'count=1\n[--name=a=b c]'
+        The stderr should equal ""
+      End
+
+      It "Then: [Edge] T-LIB-APAS-06: --help is collected instead of requesting help"
+        When call _apas_parse_help --help
+        The status should equal 0
+        The output should equal $'help=false\ncount=1\n[--help]'
+        The stderr should equal ""
+      End
+
+      It "Then: [Edge] T-LIB-APAS-07: \"--\" is collected"
+        When call _apas_parse --
+        The status should equal 0
+        The output should equal $'count=1\n[--]'
+        The stderr should equal ""
+      End
+
+      It "Then: [Edge] T-LIB-APAS-08: a bare '-' is still a positional"
+        When call _apas_parse_project -
+        The status should equal 0
+        The output should equal $'project=-\ncount=0'
         The stderr should equal ""
       End
     End
