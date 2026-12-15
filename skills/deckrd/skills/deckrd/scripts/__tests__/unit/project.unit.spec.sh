@@ -33,6 +33,9 @@ Describe "T-CLI-PRJ: project.sh"
   _project_ai_model() {
     jq -r '.ai_model' "${DECKRD_LOCAL_DATA}/.project.json"
   }
+  _project_updated_at() {
+    jq -r '.updated_at' "${DECKRD_LOCAL_DATA}/.project.json"
+  }
   # Fixture: an existing .project.json whose ai_model is "opus"
   _setup_existing_opus_project() {
     mkdir -p "$DECKRD_LOCAL_DATA"
@@ -405,6 +408,28 @@ JSON
     End
   End
 
+  # Column 1 is the test number, column 2 the category, column 3 what created_at is, column 4 the existing file.
+  # Whatever created_at held, it is replaced by the timestamp of this run, which is also the written updated_at
+  Describe "updating an existing .project.json whose created_at is missing, null or empty"
+    Parameters
+      '01' 'Normal' 'a missing' '{"project":"oldapp","updated_at":"2025-01-01T00:00:00Z"}'
+      '02' 'Edge'   'a null'    '{"project":"oldapp","created_at":null,"updated_at":"2025-01-01T00:00:00Z"}'
+      '03' 'Edge'   'an empty' '{"project":"oldapp","created_at":"","updated_at":"2025-01-01T00:00:00Z"}'
+    End
+
+    It "[$2] T-CLI-PRJ-74-${1}: $3 created_at is replaced by the timestamp of this run, equal to updated_at"
+      mkdir -p "$DECKRD_LOCAL_DATA"
+      printf '%s' "$4" >"${DECKRD_LOCAL_DATA}/.project.json"
+      When run bash "$SCRIPT" --project newapp
+      The status should equal 0
+      The output should include "newapp"
+      The result of function _project_created_at should not equal ""
+      The result of function _project_created_at should not equal "null"
+      The result of function _project_created_at should not equal "2025-01-01T00:00:00Z"
+      The result of function _project_created_at should equal "$(_project_updated_at)"
+    End
+  End
+
   Describe "neither jq nor jaq is available"
     mock_validate_env_failure() {
       # shellcheck disable=SC2329
@@ -568,6 +593,17 @@ JSON
       The status should equal 1
       The stderr should include "Error: write_project: failed to write: ${DECKRD_LOCAL_DATA}/.project.json"
       The contents of file "${DECKRD_LOCAL_DATA}/.project.json" should equal "$_EXISTING_PROJECT"
+      The value "$(_list_project_tmp)" should be blank
+    End
+
+    It "[Error] T-CLI-PRJ-77: an existing .project.json without created_at and write_json_file fails -> status 1, content unchanged, no tmp"
+      _EXISTING_PROJECT_WITHOUT_CREATED_AT='{"project":"oldapp"}'
+      mkdir -p "$DECKRD_LOCAL_DATA"
+      printf '%s' "$_EXISTING_PROJECT_WITHOUT_CREATED_AT" >"${DECKRD_LOCAL_DATA}/.project.json"
+      When call _write_project_with_failing_write
+      The status should equal 1
+      The stderr should include "Error: write_project: failed to write: ${DECKRD_LOCAL_DATA}/.project.json"
+      The contents of file "${DECKRD_LOCAL_DATA}/.project.json" should equal "$_EXISTING_PROJECT_WITHOUT_CREATED_AT"
       The value "$(_list_project_tmp)" should be blank
     End
 

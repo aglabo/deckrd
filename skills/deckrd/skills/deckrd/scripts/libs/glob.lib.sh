@@ -26,13 +26,18 @@ declare -gA _GLOB_REGEX_CACHE=()
 
 #
 # @description Convert a glob into a fully anchored ERE.
-#   `**` spans directory separators, a single `*` does not.
+#   `**` spans directory separators, a single `*` does not. Every other character
+#   matches itself: the ERE operators are escaped (the backslash first, so the
+#   escapes added later are not doubled), and `.` becomes `[.]`.
 # @arg $1 string Glob pattern
 # @stdout Anchored ERE
 # @exitcode 0 always
 #
 glob_to_regex() {
-  local glob="$1"
+  local glob="$1" ch
+  for ch in $'\\' '+' '?' '(' ')' '{' '}' '|' '^' '$' '[' ']'; do
+    glob="${glob//"$ch"/\\$ch}"
+  done
   glob="${glob//./[.]}"
   glob="${glob//\*\*/$'\001'}"
   glob="${glob//\*/[^\/]*}"
@@ -52,11 +57,13 @@ glob_to_regex() {
 #
 path_matches_glob() {
   local path="$1" glob="$2" regex
-  if [[ -n ${_GLOB_REGEX_CACHE[$glob]+x} ]]; then
+  if [[ -n $glob && -n ${_GLOB_REGEX_CACHE[$glob]+x} ]]; then
     regex="${_GLOB_REGEX_CACHE[$glob]}"
   else
     regex="$(glob_to_regex "$glob")"
-    _GLOB_REGEX_CACHE[$glob]="$regex"
+    if [[ -n $glob ]]; then
+      _GLOB_REGEX_CACHE[$glob]="$regex"
+    fi
   fi
   [[ $path =~ $regex ]]
 }
@@ -92,29 +99,60 @@ file_list_by_globs() {
   local root="$1"
   shift
   [[ $# -gt 0 ]] || return 0
-  local glob
-  local -a rg_args=() find_args=()
-  for glob in "$@"; do
-    rg_args+=(-g "$glob")
-    find_args+=(-o -name "$glob")
-  done
-  # must follow the positive globs
-  rg_args+=(-g '!node_modules')
   local listing
   listing="$(
     cd "$root" || exit
-    if command -v rg > /dev/null 2>&1; then
-      # exit 1: no match
-      rg --files "${rg_args[@]}" || {
-        status=$?
-        [[ $status -eq 1 ]] || exit "$status"
-      }
-    else
-      # :1 drops the leading -o
-      find . \( -type d \( -name 'node_modules' -o -name '.?*' \) -prune \) -o -type f \( "${find_args[@]:1}" \) -print
-    fi
+    _glob_list_files "$@"
   )" || return
   # avoid printing an empty line
   [[ -n $listing ]] || return 0
   sed 's|\\|/|g; s|^\./||' <<< "$listing"
+}
+
+# _glob_list_files - List the files of the current directory that match any glob, with rg when installed
+#
+# @arg ... File name globs
+# @stdout One path per line, as rg or find prints it
+# @return 0 Listed, including when nothing matched; non-zero when the listing failed
+_glob_list_files() {
+  if command -v rg > /dev/null 2>&1; then
+    _glob_list_with_rg "$@"
+  else
+    _glob_list_with_find "$@"
+  fi
+}
+
+# _glob_list_with_rg - List the files that match any glob with rg
+#
+# @arg ... File name globs
+# @stdout One path per line
+# @return 0 Listed, including when nothing matched (rg exit 1); the exit status of rg otherwise
+_glob_list_with_rg() {
+  local glob status
+  local -a rg_args=()
+  for glob in "$@"; do
+    rg_args+=(-g "$glob")
+  done
+  # must follow the positive globs
+  rg_args+=(-g '!node_modules')
+  # exit 1: no match
+  rg --files "${rg_args[@]}" || {
+    status=$?
+    [[ $status -eq 1 ]] || return "$status"
+  }
+}
+
+# _glob_list_with_find - List the files that match any glob with find, pruning hidden directories and node_modules
+#
+# @arg ... File name globs
+# @stdout One path per line
+# @return The exit status of find
+_glob_list_with_find() {
+  local glob
+  local -a find_args=()
+  for glob in "$@"; do
+    find_args+=(-o -name "$glob")
+  done
+  # :1 drops the leading -o
+  find . \( -type d \( -name 'node_modules' -o -name '.?*' \) -prune \) -o -type f \( "${find_args[@]:1}" \) -print
 }

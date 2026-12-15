@@ -236,6 +236,9 @@ Describe 'T-ABR-ABCK: check_abbrs()'
         '09' 'a CRLF declaration with an English heading' 1 1 "${_EN_HEADING}"$'\r\n'"${_AA_ROW}"$'\r'
         '10' 'no English heading with trailing text' 1 2 "${_EN_HEADING} (old)"$'\n'"$_AA_ROW" "$_AA_TABLE"
         '11' 'no blank or a tab before an abbreviation' 2 1 "${_HEADING}"$'\n|`AA` | x |\n|\t`BB` | x |'
+        '12' 'an indented row' 1 1 "${_HEADING}"$'\n  | `AA` | x |'
+        '13' 'a name padded inside the backquotes' 1 1 "${_HEADING}"$'\n| ` AA ` | x |'
+        '14' 'a table of indented rows' 2 1 "${_HEADING}"$'\n  | `AA` | x |\n\t| `BB` | x |'
       End
 
       It "Then: [Normal] T-ABR-ABCK-01-$1: reads $2"
@@ -257,6 +260,12 @@ Describe 'T-ABR-ABCK: check_abbrs()'
         '06' 'a row after a level one heading' $'# 別の章\n| `AA` | x |'
         '07' 'backquotes outside the first column' '| x | `AA` |'
         '08' 'rows with empty backquotes' $'| `` | x |\n| `` | x |'
+        '09' 'an indented row in an indented fence' $'  ```\n  | `AA` | x |\n  ```'
+        '10' 'an indented row after a level one heading' $'# 別の章\n  | `AA` | x |'
+        '11' 'indented backquotes outside the first column' $'  | x | `AA` |'
+        '12' 'a row with only spaces in the backquotes' $'|   `   ` | x |'
+        '13' 'a row with only a tab in the backquotes' $'| `\t` | x |'
+        '14' 'two rows with only blanks in the backquotes' $'| `  ` | x |\n| `\t` | x |\n|   `  ` | x |'
       End
 
       It "Then: [Normal] T-ABR-ABCK-02-$1: ignores $2"
@@ -264,6 +273,7 @@ Describe 'T-ABR-ABCK: check_abbrs()'
         When run _run_check
         The status should be success
         The output should equal "$_ONE_EACH"
+        The stderr should equal ''
       End
     End
 
@@ -312,11 +322,16 @@ Describe 'T-ABR-ABCK: check_abbrs()'
       End
     End
 
-    Describe 'a duplicate across the headings'
+    Describe 'a duplicate across the headings, or that differs in blanks'
       # Branch number, description, expected error output, content of P1, content of P2
       Parameters
         '01' 'in two declarations' "${_DUP} AA: ${_P1}, ${_P2}" "${_EN_HEADING}"$'\n'"$_AA_ROW" "$_AA_TABLE"
         '02' 'in one declaration' "$_DUP_P1" "${_AA_TABLE}"$'\n'"${_EN_HEADING}"$'\n'"$_AA_ROW"
+        '03' 'of a padded name and the same name unpadded' "${_DUP} AA: ${_P1}, ${_P2}" "${_HEADING}"$'\n| ` AA ` | x |' "$_AA_TABLE"
+        '04' 'of an indented row in one declaration' "$_DUP_P1" "${_HEADING}"$'\n| `AA` | x |\n  | `AA` | x |'
+        '05' 'of an indented row across declarations' "${_DUP} AA: ${_P1}, ${_P2}" "$_AA_TABLE" "${_HEADING}"$'\n  | `AA` | x |'
+        '06' 'of a padded name in one declaration' "$_DUP_P1" "${_HEADING}"$'\n| `AA` | x |\n| ` AA ` | x |'
+        '07' 'of an indented and padded row across declarations' "${_DUP} AA: ${_P1}, ${_P2}" "$_AA_TABLE" "${_HEADING}"$'\n  | ` AA ` | x |'
       End
 
       It "Then: [Error] T-ABR-ABCK-12-$1: reports a duplicate $2"
