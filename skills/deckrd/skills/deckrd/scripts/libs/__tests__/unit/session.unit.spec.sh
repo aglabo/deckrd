@@ -220,6 +220,21 @@ Describe "session.sh"
         End
       End
     End
+
+    Describe "Given: a 0-byte session file"
+      Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\"; session_set BUF ai_model opus"
+      After "teardown_deckrd_tmpdir"
+
+      _get_empty_ai_model() { session_get BUF "ai_model"; }
+
+      It "Then: [Error] T-LIB-SLOAD-09: loading returns 1 and keeps the current value"
+        : >"${DECKRD_LOCAL}/session.kv"
+        When call session_load "${DECKRD_LOCAL}/session" BUF
+        The status should equal 1
+        The stderr should equal "Error: kv_load: no JSON content in file '${DECKRD_LOCAL}/session.kv'"
+        The result of function _get_empty_ai_model should equal "opus"
+      End
+    End
   End
 
   Describe "T-LIB-SSAVE: session_save"
