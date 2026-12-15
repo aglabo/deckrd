@@ -32,6 +32,30 @@ _GLT_SUFFIX_GLOB='runners/*.sh'
 
 # Functions
 
+# _glpm_matches_only_itself <text> - succeed when <text> matches itself as a glob and a longer path does not
+#   Rejects an implementation that reads a character of <text> as an ERE operator and so matches too much
+_glpm_matches_only_itself() {
+  path_matches_glob "$1" "$1" && ! path_matches_glob "x$1" "$1"
+}
+
+# _glpm_run_errexit_empty_glob - call path_matches_glob '' '' in a `set -e` subshell and
+#   print 'continued' if the caller can continue
+_glpm_run_errexit_empty_glob() {
+  (
+    set -e
+    path_matches_glob '' ''
+    echo 'continued'
+  )
+}
+
+# _glpm_match_empty_twice - call path_matches_glob '' '' twice and print both statuses
+_glpm_match_empty_twice() {
+  local first=0 second=0
+  path_matches_glob '' '' || first=$?
+  path_matches_glob '' '' || second=$?
+  echo "first=${first} second=${second}"
+}
+
 # _flls_setup - create an empty scan root for each example
 _flls_setup() {
   _FLLS_ROOT="$(mktemp -d)"
@@ -174,6 +198,28 @@ Describe 'T-LIB-GLPM: path_matches_glob()'
       When call path_matches_glob 'scripts/a.sh' "$_GLT_SHALLOW_GLOB"
       The status should be success
     End
+
+    # Column 1 is the test case ID branch, column 2 the glob, column 3 the character under test.
+    # Each glob must match itself and nothing longer (see _glpm_matches_only_itself)
+    Describe 'an ERE operator in the glob matches itself'
+      Parameters
+        '01' 'a+b'    '+'
+        '02' 'a?b'    '?'
+        '03' 'a(b)c'  '( and )'
+        '04' 'a{2}b'  '{ and }'
+        '05' 'a|b'    '|'
+        '06' 'a^b'    '^'
+        '07' 'a$b'    '$'
+        '08' 'a[b]c'  '[ and ]'
+        '09' 'a\b'    '\'
+      End
+
+      It "Then: [Normal] T-LIB-GLPM-08-${1}: ${3} matches itself"
+        When call _glpm_matches_only_itself "$2"
+        The status should be success
+        The stderr should equal ""
+      End
+    End
   End
 
   Describe 'When: error cases'
@@ -190,6 +236,22 @@ Describe 'T-LIB-GLPM: path_matches_glob()'
     It "Then: [Error] T-LIB-GLPM-02-02: does not match from the middle of a path"
       When call path_matches_glob 'other/runners/a.spec.sh' "$_GLT_RECURSIVE_GLOB"
       The status should be failure
+    End
+
+    # Column 1 is the test case ID branch, column 2 the path, column 3 the glob, column 4 what the glob must not mean
+    Describe 'an ERE operator in the glob is not read as an operator'
+      Parameters
+        '01' 'aab' 'a+b'    '+ is not a quantifier'
+        '02' 'ab'  'a?b'    '? is not optional'
+        '03' 'abd' 'a[bc]d' '[bc] is not a character class'
+        '04' 'a'   'a|b'    '| is not an alternation'
+      End
+
+      It "Then: [Error] T-LIB-GLPM-09-${1}: ${4}"
+        When call path_matches_glob "$2" "$3"
+        The status should be failure
+        The stderr should equal ""
+      End
     End
   End
 
@@ -211,9 +273,77 @@ Describe 'T-LIB-GLPM: path_matches_glob()'
 
     # When call runs in the current shell, so the cache filled by the call can be read right after
     It "Then: [Edge] T-LIB-GLPM-04: leaves the converted ERE in the cache of the current shell"
+      BeforeCall '_GLOB_REGEX_CACHE=()'
       When call path_matches_glob 'runners/a.sh' "$_GLT_SUFFIX_GLOB"
       The status should be success
       The value "${_GLOB_REGEX_CACHE[$_GLT_SUFFIX_GLOB]:-}" should equal '^runners/[^/]*[.]sh$'
+    End
+
+    # Column 1 is the test case ID branch, column 2 the path, column 3 the glob, column 4 the expected status,
+    # column 5 the behavior
+    Describe 'wildcards and anchoring beside a literal operator'
+      Parameters
+        '01' 'src/a+b.sh'   'src/a+*.sh' 0 '* beside a literal matches within a segment'
+        '02' 'src/a+b/c.sh' 'src/a+*.sh' 1 '* beside a literal does not cross /'
+        '03' 'src/a+b/c.sh' 'src/a+**'   0 '** beside a literal crosses /'
+        '04' 'xa+by'        'a+b'        1 'the match is anchored at both ends'
+      End
+
+      It "Then: [Edge] T-LIB-GLPM-10-${1}: ${5}"
+        When call path_matches_glob "$2" "$3"
+        The status should equal "$4"
+        The stderr should equal ""
+      End
+    End
+
+    # Same columns. A glob that is an invalid ERE when unescaped must not print an ERE error
+    Describe 'an operator in the glob is a literal and never an ERE error'
+      Parameters
+        '01' 'a('  'a('    0 'an unbalanced ( matches itself and prints nothing to stderr'
+        '02' 'ac'  'ab?c'  1 '? beside a literal does not make the previous character optional'
+        '03' 'a'   '[a]'   1 '[a] is not a character class'
+      End
+
+      It "Then: [Edge] T-LIB-GLPM-11-${1}: ${5}"
+        When call path_matches_glob "$2" "$3"
+        The status should equal "$4"
+        The stderr should equal ""
+      End
+    End
+
+    It "Then: [Edge] T-LIB-GLPM-12-01: an empty path matches an empty glob, prints nothing to stderr and caches nothing"
+      BeforeCall '_GLOB_REGEX_CACHE=()'
+      When call path_matches_glob '' ''
+      The status should be success
+      The stderr should equal ""
+      The value "${#_GLOB_REGEX_CACHE[@]}" should equal 0
+    End
+
+    It "Then: [Error] T-LIB-GLPM-12-02: a non-empty path does not match an empty glob and nothing is printed to stderr"
+      When call path_matches_glob 'a' ''
+      The status should be failure
+      The stderr should equal ""
+    End
+
+    It "Then: [Edge] T-LIB-GLPM-12-03: a set -e caller continues after an empty path and an empty glob"
+      When call _glpm_run_errexit_empty_glob
+      The status should be success
+      The output should equal 'continued'
+      The stderr should equal ""
+    End
+
+    It "Then: [Edge] T-LIB-GLPM-12-04: a second call with an empty path and an empty glob also returns 0"
+      When call _glpm_match_empty_twice
+      The status should be success
+      The output should equal 'first=0 second=0'
+      The stderr should equal ""
+    End
+
+    It "Then: [Edge] T-LIB-GLPM-12-05: a non-empty glob is still cached under the glob itself"
+      BeforeCall '_GLOB_REGEX_CACHE=()'
+      When call path_matches_glob 'a.txt' '*.txt'
+      The status should be success
+      The value "${_GLOB_REGEX_CACHE['*.txt']:-}" should equal '^[^/]*[.]txt$'
     End
   End
 
