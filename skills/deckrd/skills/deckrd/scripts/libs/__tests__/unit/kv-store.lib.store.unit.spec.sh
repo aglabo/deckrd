@@ -1415,6 +1415,84 @@ Describe "kv-store.lib.sh (store)"
     End
   End
 
+  Describe "T-LIB-KSJB: _kv_json_to_buff"
+    Describe "Given: a store whose values differ from the defaults"
+      Before "kv_init 'json_buff_store' $'name|def_n\nmode|def_m'; kv_set 'json_buff_store' 'name' 'cur_n'; kv_set 'json_buff_store' 'mode' 'cur_m'"
+
+      Describe "When: _kv_json_to_buff is called with a JSON object holding only some schema keys"
+        Describe "Then: [N-045-01] - only the keys of the JSON are overwritten"
+          It "[Normal] T-LIB-KSJB-01: returns 0, sets 'mode' and keeps 'name' as it is"
+            When call _kv_json_to_buff "json_buff_store" '{"mode":"new_m"}'
+            The status should equal 0
+            The stderr should equal ""
+            The value "$(kv_get 'json_buff_store' 'mode')" should equal "new_m"
+            The value "$(kv_get 'json_buff_store' 'name')" should equal "cur_n"
+          End
+        End
+      End
+
+      Describe "When: _kv_json_to_buff is called with an empty JSON object"
+        Describe "Then: [N-045-02] - every key is set to its schema default"
+          It "[Normal] T-LIB-KSJB-02: returns 0 with no stderr and sets 'name' and 'mode' to their defaults"
+            When call _kv_json_to_buff "json_buff_store" '{}'
+            The status should equal 0
+            The stderr should equal ""
+            The value "$(kv_get 'json_buff_store' 'name')" should equal "def_n"
+            The value "$(kv_get 'json_buff_store' 'mode')" should equal "def_m"
+          End
+        End
+      End
+
+      Describe "When: _kv_json_to_buff is called with an empty-string or null value"
+        Parameters
+          '01' 'an empty-string value' '{"name":""}'
+          '02' 'a null value' '{"name":null}'
+        End
+
+        Describe "Then: [N-045-04] - that key gets its default and absent keys keep their values"
+          It "[Edge] T-LIB-KSJB-05-$1: $2 sets the key to its default and keeps 'mode'"
+            When call _kv_json_to_buff "json_buff_store" "$3"
+            The status should equal 0
+            The stderr should equal ""
+            The value "$(kv_get 'json_buff_store' 'name')" should equal "def_n"
+            The value "$(kv_get 'json_buff_store' 'mode')" should equal "cur_m"
+          End
+        End
+      End
+
+      Describe "When: _kv_json_to_buff is called with JSON it rejects"
+        Parameters
+          '01' 'an unknown key after a valid key' '{"name":"new_n","unknown":"x"}' "unknown key 'unknown'"
+          '02' 'a top-level array' '[1]' 'top-level JSON array is not supported'
+          '03' 'an array value after a valid key' '{"name":"new_n","mode":["a"]}' "array or object value for key 'mode'"
+          '04' 'an object value after a valid key' '{"name":"new_n","mode":{"a":1}}' "array or object value for key 'mode'"
+          '05' 'an empty array value after a valid key' '{"name":"new_n","mode":[]}' "array or object value for key 'mode'"
+          '06' 'an empty object value after a valid key' '{"name":"new_n","mode":{}}' "array or object value for key 'mode'"
+        End
+
+        Describe "Then: [N-045-03] - nothing is assigned"
+          It "[Error] T-LIB-KSJB-03-$1: $2 returns 1 and keeps every value"
+            When call _kv_json_to_buff "json_buff_store" "$3"
+            The status should equal 1
+            The stderr should include "Error: _kv_json_to_buff: $4"
+            The value "$(kv_get 'json_buff_store' 'name')" should equal "cur_n"
+            The value "$(kv_get 'json_buff_store' 'mode')" should equal "cur_m"
+          End
+        End
+      End
+    End
+
+    Describe "Given: a store with no registered schema"
+      Describe "When: _kv_json_to_buff is called"
+        It "[Error] T-LIB-KSJB-04: returns 1 and prints 'Error: _kv_json_to_buff:' to stderr"
+          When call _kv_json_to_buff "json_buff_noschema_store" '{"name":"x"}'
+          The status should equal 1
+          The stderr should include "Error: _kv_json_to_buff: schema not registered for store 'json_buff_noschema_store'"
+        End
+      End
+    End
+  End
+
   Describe "T-LIB-KSSV: kv_save"
     Describe "Given: a store with no registered schema"
       Describe "When: kv_save is called"

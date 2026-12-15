@@ -280,12 +280,13 @@ kv_store_path() {
 
 # _kv_json_to_buff - Load a JSON string into a KV buffer
 #
-# Checks the whole JSON first, then resets the store with kv_reset and sets each key of the JSON with kv_set.
+# Checks the whole JSON first, then sets each key of the JSON with kv_set. The store is not reset first.
 # On a top-level value other than an object, an array or object value (empty ones included), or an unknown key, it fails without changing the store.
 # It also fails without changing the store when the jq call that builds the schema key list, or the one that reads the keys and values, exits non-zero.
 # The same applies when the reading call exits 0 without writing its end record.
 # String values are stored as decoded by jq, except that NUL (the field delimiter) and CR (stripped by jq_read) are removed.
-# Keys missing from the JSON, and empty-string and null values, get the schema default.
+# Keys missing from the JSON keep their current values. Empty-string and null values get the schema default.
+# An empty object ({}) sets every schema key to its default ("clear all") and returns 0.
 # Caller is responsible for ensuring the string is one valid JSON value.
 #
 # @arg $1 string Store name
@@ -343,7 +344,11 @@ _kv_json_to_buff() {
     return 1
   fi
 
-  kv_reset "$store"
+  if ((${#keys[@]} == 0)); then
+    kv_reset "$store"
+    return
+  fi
+
   local i
   for i in "${!keys[@]}"; do
     # An empty value is omitted from the arguments, so kv_set stores the schema default
@@ -393,7 +398,21 @@ kv_load() {
     return 1
   fi
 
-  _kv_json_to_buff "$store" "$(< "$file")"
+  # _kv_json_to_buff keeps the keys missing from the file, so reset first and restore the old values on failure
+  local -n _kv_cur="_KV_${store}"
+  local -A _kv_prev=()
+  local key
+  for key in "${!_kv_cur[@]}"; do
+    _kv_prev["$key"]="${_kv_cur[$key]}"
+  done
+
+  _kv_reset_defaults "$store"
+  if ! _kv_json_to_buff "$store" "$(< "$file")"; then
+    for key in "${!_kv_prev[@]}"; do
+      _kv_cur["$key"]="${_kv_prev[$key]}"
+    done
+    return 1
+  fi
 }
 
 # _kv_buff_to_json - Serialize an associative array to compact JSON
