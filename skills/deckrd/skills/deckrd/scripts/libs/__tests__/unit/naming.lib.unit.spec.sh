@@ -259,6 +259,45 @@ Describe "naming.lib.sh"
         End
       End
     End
+
+    Describe "Given: boundary dictionary inputs"
+      Before "setup_tmpdir"
+      After "teardown_tmpdir"
+
+      It "Then: [Edge] T-LIB-NHR-16: an empty path argument falls back to the default dictionary"
+        result=$(hacker_random "")
+        When call grep -qx "$result" "$_NHR_DECKRD_DIC"
+        The status should equal 0
+      End
+
+      It "Then: [Error] T-LIB-NHR-17: a 0-byte dictionary returns 1 with 'no entries'"
+        : >"${NAMING_TMPDIR}/empty.dic"
+        When call hacker_random "${NAMING_TMPDIR}/empty.dic"
+        The status should equal 1
+        The output should equal ""
+        The error should include "no entries found"
+      End
+
+      It "Then: [Error] T-LIB-NHR-18: a dictionary of only comments and whitespace lines returns 1"
+        blank_dic=$(_nhr_write_dic "blank.dic" "# c" "" "   " "  # indented")
+        When call hacker_random "$blank_dic"
+        The status should equal 1
+        The error should include "no entries found"
+      End
+
+      It "Then: [Error] T-LIB-NHR-19: a directory given as the dictionary returns 1"
+        When call hacker_random "$NAMING_TMPDIR"
+        The status should equal 1
+        The error should include "file not found"
+      End
+
+      It "Then: [Edge] T-LIB-NHR-20: an entry without a trailing newline is read"
+        printf 'solo' >"${NAMING_TMPDIR}/no_newline.dic"
+        When call hacker_random "${NAMING_TMPDIR}/no_newline.dic"
+        The status should equal 0
+        The output should equal "solo"
+      End
+    End
   End
 
   Describe "T-LIB-NAR: adjective_random"
