@@ -387,7 +387,7 @@ Describe "T-CLI-ST: status.sh"
       End
 
       It "[Edge] T-CLI-ST-17: Should: not check a step from a longer or space-suffixed name"
-        When call _progress "modules, xreq, spec , impl" ""
+        When call _progress "modules, prerequisite, spec , impl" ""
         The output should equal "$(printf '%s\n' 'Workflow Progress:' '  [ ] module' '  [ ] req' '  [ ] spec' '  [✓] impl' '  [ ] tasks')"
       End
 
