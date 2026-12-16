@@ -15,7 +15,7 @@ _AGLA_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/libs"
 # shellcheck source=libs/args.lib.sh disable=SC1091
 . "${_AGLA_LIB_DIR}/args.lib.sh"
 
-DEFAULT_INPUT="skills/_data/hackers.meta.yaml"
+DEFAULT_INPUT="skills/deckrd/_data/hackers.meta.yaml"
 
 usage() {
   cat << EOF
@@ -32,9 +32,9 @@ ARGS:
   INPUT_FILE  Input YAML file (ignored if -i is set; default: ${DEFAULT_INPUT})
 
 EXAMPLES:
-  $(basename "$0") skills/_data/hackers.meta.yaml
+  $(basename "$0") ${DEFAULT_INPUT}
   cat hackers.meta.yaml | $(basename "$0") -i
-  $(basename "$0") -o hacker-list.txt skills/_data/hackers.meta.yaml
+  $(basename "$0") -o hacker-list.txt ${DEFAULT_INPUT}
 EOF
 }
 
@@ -129,7 +129,7 @@ main() {
   fi
 
   local result generated_at header
-  result=$(yq -r '.[] | .short' "$input_source" | awk 'NF' | sort -u)
+  result=$(yq -r '.[] | select(.short != null) | .short' "$input_source" | awk 'NF' | sort -u)
   generated_at=$(date '+%Y-%m-%d %H:%M:%S %Z')
   header="# @(#) Hacker Name List -- generated: ${generated_at} from ${input_source}"
 

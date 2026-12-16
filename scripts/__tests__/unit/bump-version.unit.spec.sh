@@ -27,9 +27,14 @@ Describe "T-BV-SR: source guard"
   End
 End
 
+# Creates the directories that hold the version files of plugin <name>
+_mkdirs() {
+  mkdir -p "$1/.claude-plugin" "$1/skills/$2/.claude-plugin" "$1/skills/$2/skills/$2"
+}
+
 _setup_tree() {
   _TREE="$(mktemp -d)"
-  mkdir -p "${_TREE}/.claude-plugin" "${_TREE}/skills/a/.claude-plugin" "${_TREE}/skills/a/skills/a"
+  _mkdirs "$_TREE" a
   printf '{\n  "version": "0.1.0",\n  "dep": { "version": "9.9.9" }\n}\n' >"${_TREE}/package.json"
   printf '{ "metadata": { "version": "0.2.0" } }\n' >"${_TREE}/.claude-plugin/marketplace.json"
   printf '{ "name": "a" }\n' >"${_TREE}/skills/a/.claude-plugin/plugin.json"
@@ -206,6 +211,178 @@ Describe "T-BV-PA: _parse_args"
           When call _parse_args v0.7.0
           The status should be failure
           The stderr should include "is not a valid semver"
+        End
+      End
+    End
+  End
+End
+
+# ── T-BV-RT: PROJECT_ROOT of the script ──────────────────────────────────────
+# Every Case runs a COPY of the script inside a fixture repo (FIX), never the real tree.
+
+_rt_hash_files() {
+  (cd "$1" && find . -name .git -prune -o -type f -exec sha256sum {} + | sort)
+}
+
+_rt_make_repo() {
+  local dir="$1" name="$2"
+  _mkdirs "$dir" "$name"
+  printf '{\n  "version": "0.1.0"\n}\n' >"${dir}/package.json"
+  printf '{ "metadata": { "version": "0.1.0" } }\n' >"${dir}/.claude-plugin/marketplace.json"
+  printf '{\n  "version": "0.1.0"\n}\n' >"${dir}/skills/${name}/.claude-plugin/plugin.json"
+  printf -- '---\nmetadata:\n  version: 0.1.0\n---\n' >"${dir}/skills/${name}/skills/${name}/SKILL.md"
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$dir" init -q
+}
+
+_rt_setup() {
+  FIX="$(mktemp -d)"
+  OTHER="$(mktemp -d)"
+  PLAIN="$(mktemp -d)"
+  _rt_make_repo "$FIX" a
+  _rt_make_repo "$OTHER" o
+  mkdir -p "${FIX}/scripts/libs"
+  cp "${SHELLSPEC_PROJECT_ROOT}/scripts/bump-version.sh" "${FIX}/scripts/"
+  cp "${SHELLSPEC_PROJECT_ROOT}/scripts/libs/args.lib.sh" "${FIX}/scripts/libs/"
+  _RT_OTHER_BEFORE="$(_rt_hash_files "$OTHER")"
+}
+
+_rt_teardown() {
+  rm -rf "$FIX" "$OTHER" "$PLAIN"
+}
+
+# Runs <script> from <cwd>, then prints the FIX version and whether OTHER changed
+# _rt_bump_via <cwd> <script> [args...]
+_rt_bump_via() {
+  local rc=0 out other=changed
+  out="$(cd "$1" && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 bash "$2" "${@:3}" 2>&1)" || rc=$?
+  [[ "$(_rt_hash_files "$OTHER")" == "$_RT_OTHER_BEFORE" ]] && other=unchanged
+  printf '%s\nfix=%s other=%s\n' "$out" "$(grep -m1 -oE '[0-9]+\.[0-9]+\.[0-9]+' "${FIX}/package.json")" "$other"
+  return "$rc"
+}
+
+# Runs the fixture script by its absolute path
+# _rt_bump <cwd> [args...]
+_rt_bump() {
+  _rt_bump_via "$1" "${FIX}/scripts/bump-version.sh" "${@:2}"
+}
+
+_rt_no_symlink() {
+  ! { ln -s "$OTHER" "${PLAIN}/l" 2>/dev/null && [[ -L ${PLAIN}/l ]]; }
+}
+
+_rt_bump_via_symlink() {
+  ln -s "${FIX}/scripts/bump-version.sh" "${OTHER}/bump.sh"
+  _rt_bump_via "$OTHER" ./bump.sh "$@"
+}
+
+_rt_bump_without_git() {
+  rm -rf "${FIX:?}/.git"
+  _rt_bump "$OTHER" "$@"
+}
+
+_rt_real_hashes() {
+  (cd "$SHELLSPEC_PROJECT_ROOT" && sha256sum package.json deckrd.json .claude-plugin/marketplace*.json \
+    skills/*/.claude-plugin/plugin.json skills/*/skills/*/SKILL.md 2>/dev/null)
+}
+
+Describe "T-BV-RT: PROJECT_ROOT"
+  BeforeAll '_RT_REAL_BEFORE="$(_rt_real_hashes)"'
+  BeforeEach '_rt_setup'
+  AfterEach '_rt_teardown'
+
+  Describe "Given: a script copy inside its own repo and another repo elsewhere"
+    Describe "When: it runs from the other repo"
+      Describe "Then: [T-01-01] - the target is the repo the script belongs to"
+        It "[Normal] T-BV-RT-01: the script's repo is bumped, the other repo is untouched"
+          When run _rt_bump "$OTHER" 1.0.0
+          The status should be success
+          The output should include "fix=1.0.0 other=unchanged"
+        End
+      End
+    End
+
+    Describe "When: --dry-run runs from the other repo"
+      Describe "Then: [T-01-02] - the plan is for the script's repo and nothing is written"
+        It "[Normal] T-BV-RT-05: plans skills/a, changes no file"
+          When run _rt_bump "$OTHER" --dry-run 1.0.0
+          The status should be success
+          The output should include "(dry-run)"
+          The output should include "0.1.0 → 1.0.0 skills/a/.claude-plugin/plugin.json"
+          The output should not include "skills/o/"
+          The output should include "fix=0.1.0 other=unchanged"
+        End
+      End
+    End
+
+    Describe "When: it is invoked through a relative path from the other repo"
+      Describe "Then: [T-01-03] - the script's repo is bumped"
+        It "[Edge] T-BV-RT-06: ../<fixture>/scripts/bump-version.sh"
+          When run _rt_bump_via "$OTHER" "../${FIX##*/}/scripts/bump-version.sh" 1.0.0
+          The status should be success
+          The output should include "fix=1.0.0 other=unchanged"
+        End
+      End
+    End
+
+    Describe "When: it is invoked through a symlink in the other repo"
+      Describe "Then: [T-01-03] - the symlink is resolved to the script's repo"
+        It "[Edge] T-BV-RT-07: ./bump.sh -> <fixture>/scripts/bump-version.sh"
+          Skip if "symlinks are unavailable" _rt_no_symlink
+          When run _rt_bump_via_symlink 1.0.0
+          The status should be success
+          The output should include "fix=1.0.0 other=unchanged"
+        End
+      End
+    End
+
+    Describe "When: the script is outside any git repo and runs from the other repo"
+      Describe "Then: [T-01-03] - the root is the script's parent directory"
+        It "[Edge] T-BV-RT-08: no git repository around the script"
+          When run _rt_bump_without_git 1.0.0
+          The status should be success
+          The output should include "fix=1.0.0 other=unchanged"
+        End
+      End
+    End
+
+    Describe "When: it runs from its own repo"
+      Describe "Then: [T-01-01] - the repo is bumped"
+        It "[Normal] T-BV-RT-02: from the repo root"
+          When run _rt_bump "$FIX" 1.0.0
+          The status should be success
+          The output should include "fix=1.0.0 other=unchanged"
+        End
+      End
+    End
+
+    Describe "When: it runs from a subdirectory of its own repo"
+      Describe "Then: [T-01-01] - the repo root is bumped"
+        It "[Normal] T-BV-RT-03: from skills/a"
+          When run _rt_bump "${FIX}/skills/a" 1.0.0
+          The status should be success
+          The output should include "fix=1.0.0 other=unchanged"
+        End
+      End
+    End
+
+    Describe "When: it runs from a directory outside any repo"
+      Describe "Then: [T-01-01] - the script's repo is bumped"
+        It "[Normal] T-BV-RT-04: from a plain directory"
+          When run _rt_bump "$PLAIN" 1.0.0
+          The status should be success
+          The output should include "fix=1.0.0 other=unchanged"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the whole group above has run"
+    Describe "When: the real repo's version files are hashed again"
+      Describe "Then: [T-01-04] - none of them was written"
+        It "[Normal] T-BV-RT-09: the hashes equal those taken before the group"
+          When call _rt_real_hashes
+          The output should include "package.json"
+          The output should eq "$_RT_REAL_BEFORE"
         End
       End
     End
