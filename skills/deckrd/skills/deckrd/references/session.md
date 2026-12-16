@@ -61,8 +61,14 @@ The `DECKRD_LOCAL_DATA` environment variable overrides it. Default: `<repo-root>
 
 Older session files stored the programming language in `lang`.
 `init` (when the session already exists) and `update` move it to `prog`.
-They do so only when `prog` is absent and `lang` is a language `init --prog` supports (`bash` included).
-Every other key is kept.
+`project --prog` and `module` (when it sets a prog) drop it and store the given language as `prog`.
+They do so only when `prog` is absent (missing, null or empty).
+The `lang` value must also be a language `init --prog` supports (`bash` included).
+A document language such as `ja` stays in `lang`. Every other key is kept.
+An existing `prog` always wins over the old `lang`, and a given `--prog` wins over both.
+
+The old `language` key is also moved to `prog` by `init` and `project`.
+An existing `prog` wins over `language`, and a given `--prog` wins over both.
 
 ### `bdd_coder` (written by bdd-coder)
 
