@@ -9,12 +9,17 @@
 
 set -euo pipefail
 
+# The most IDs one call reserves. IDs are N-%03d, so 1000 is the first count that
+# leaves the 3-digit width, and it is far more than a task list needs
+readonly _MAX_COUNT=1000
+
 #
-# @description Check the arguments of reserve_n_id
+# @description Check the arguments of reserve_n_id. The digits are counted before the
+#   count is compared, so that a huge value never reaches the arithmetic
 # @arg $1 string The local data directory
 # @arg $2 string The count
 # @stderr The rejected argument
-# @exitcode 0 The directory is not empty and the count is a positive integer
+# @exitcode 0 The directory is not empty and the count is a positive integer up to 1000
 # @exitcode 1 Otherwise
 #
 _check_args() {
@@ -26,6 +31,10 @@ _check_args() {
     echo "Error: count must be a positive integer: $2" >&2
     return 1
   }
+  if ((${#2} > ${#_MAX_COUNT})) || (($2 > _MAX_COUNT)); then
+    echo "Error: count must be at most ${_MAX_COUNT}: $2" >&2
+    return 1
+  fi
 }
 
 #
@@ -73,7 +82,7 @@ _reserve_next() {
 #   file <local_dir>/id-reservations/N-NNN, kept so that it is never reused.
 #   Numbers over 999 take more digits. IDs reserved before a failure stay reserved
 # @arg $1 string The absolute path of the deckrd local data directory
-# @arg $2 number How many IDs to reserve, a positive integer (1 when omitted)
+# @arg $2 number How many IDs to reserve, a positive integer up to 1000 (1 when omitted)
 # @stdout The reserved IDs, one per line, in ascending order
 # @stderr The rejected argument, or the directory or entry that cannot be created
 # @exitcode 0 All the IDs are reserved

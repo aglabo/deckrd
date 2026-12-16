@@ -551,6 +551,16 @@ Describe 'T-RUN-LST: check-test-ids.sh file listing and scan root'
       The status should be success
       The output should equal 'OK: 2 files, 2 group IDs, 2 case IDs'
     End
+
+    It 'Then: [Normal] T-RUN-LST-09: scans a relative TEST_ID_CHECK_ROOT from the cwd even with CDPATH exported'
+      _write_file sub/b.spec.sh "$_GROUP_LINE" "$_CASE_LINE"
+      _write_pairs decoy/sub/c.spec.sh "Describe 'T-ABC-CC: x'" decoy/sub/d.spec.sh "Describe 'T-ABC-DD: x'"
+      export TEST_ID_CHECK_ROOT=sub CDPATH="${_FIXTURE}/decoy"
+      When run _run_check
+      The status should be success
+      The output should equal "$_ONE_EACH"
+      The stderr should equal ''
+    End
   End
 
   Describe 'When: error cases'
