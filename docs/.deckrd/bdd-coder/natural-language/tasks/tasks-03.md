@@ -18,6 +18,7 @@ source: specifications-index.md
 > Cases that read a document are static checks. They do not prove that the agent follows the text.
 > Rule prefixes: NUM = numbering, MOD = module, REC = recording, RES = resolution.
 > Script and function names follow DR-60.
+> Paths are under `skills/deckrd/skills/deckrd/`.
 
 ---
 
@@ -25,7 +26,7 @@ source: specifications-index.md
 
 | Test Target                                                              | Scenarios | Cases | Status  |
 | ------------------------------------------------------------------------ | --------- | ----- | ------- |
-| T-07: Task file writing (#416, Phase 2, Commit 1)                        | 26        | 64    | pending |
+| T-07: Task file writing (#416, Phase 2, Commit 1)                        | 28        | 67    | pending |
 | T-08: `rev --to tasks` in the task file form (#416, Phase 2, Commit 2)   | 8         | 14    | pending |
 | T-09: No detailed task list in `/deckrd tasks` (#416, Phase 2, Commit 3) | 4         | 5     | pending |
 
@@ -57,7 +58,7 @@ source: specifications-index.md
 - [ ] **T-07-01-04**: Writes the output to a temporary file first
   - Target: `generate-doc.sh`
   - Scenario: Given a module without a deckrd task file, When the tasks are generated
-  - Expected: Then the output is in a temporary file and `tasks/` holds no new task file
+  - Expected: Then the output is in the retry directory of the module and `tasks/` holds no new task file
 
 - [ ] **T-07-01-05**: Keeps the meaning in the summary
   - Target: `finalize-tasks.sh`
@@ -119,7 +120,7 @@ source: specifications-index.md
   - Expected: Then the stub is called once for each unit
 
 - [ ] **T-07-03-05**: Keeps a file within 100 cases
-  - Target: `skills/deckrd/assets/prompts/tasks.prompt.md`
+  - Target: `assets/prompts/tasks.prompt.md`
   - Scenario: Given targets that total more than 100 cases and no target exceeds 100 cases, When the generation prompt is read
   - Expected: Then it limits each file to at most 100 cases
 
@@ -137,10 +138,10 @@ source: specifications-index.md
   - Scenario: Given a kept run with one passed unit and one failed unit, When `--retry` runs
   - Expected: Then only the failed unit is called
 
-- [ ] **T-07-05-02**: Writes after all outputs pass
+- [ ] **T-07-05-02**: Keeps the checked outputs
   - Target: `generate-doc.sh`
   - Scenario: Given a kept run whose failed unit now passes, When `--retry` runs
-  - Expected: Then the checked outputs of both units are in `<temp_dir>`
+  - Expected: Then `<temp_dir>/deckrd-work/<ns>/<module>/retry/` holds the checked outputs of both units
 
 - [ ] **T-07-05-03**: Discards kept outputs without `--retry`
   - Target: `generate-doc.sh`
@@ -150,7 +151,7 @@ source: specifications-index.md
 #### T-07-06: The prompt limits ID references
 
 - [ ] **T-07-06-01**: Forbid citing existing tasks
-  - Target: `skills/deckrd/assets/prompts/tasks.prompt.md`
+  - Target: `assets/prompts/tasks.prompt.md`
   - Scenario: Given the generation prompt, When it is read
   - Expected: Then it forbids citing existing tasks by ID
 
@@ -187,12 +188,12 @@ source: specifications-index.md
 - [ ] **T-07-10-01**: Writes no task file
   - Target: `finalize-tasks.sh`
   - Scenario: Given an output that fails a Verification Gate check, When it is finalized
-  - Expected: Then `tasks/` holds no new task file
+  - Expected: Then `tasks/` holds no new task file, with status 1
 
 - [ ] **T-07-10-02**: Takes no number
   - Target: `finalize-tasks.sh`
   - Scenario: Given an output that fails a Verification Gate check, When it is finalized
-  - Expected: Then both index files keep their values
+  - Expected: Then both index files keep their values, with status 1
 
 - [ ] **T-07-10-03**: Allows the same command to run again
   - Target: `finalize-tasks.sh`
@@ -202,27 +203,27 @@ source: specifications-index.md
 - [ ] **T-07-10-04**: Writes no file on a duplicate Case ID
   - Target: `finalize-tasks.sh`
   - Scenario: Given an output with two Cases of the same ID, When it is finalized
-  - Expected: Then no task file is written and no number is taken
+  - Expected: Then no task file is written and no number is taken, with status 1
 
 - [ ] **T-07-10-05**: Rejects a Case without Expected
   - Target: `finalize-tasks.sh`
   - Scenario: Given an output with a Case that lacks `Expected`, When it is finalized
-  - Expected: Then no task file is written
+  - Expected: Then no task file is written, with status 1
 
 - [ ] **T-07-10-06**: Rejects a Scenario without a category
   - Target: `finalize-tasks.sh`
   - Scenario: Given an output with a Scenario outside every category heading, When it is finalized
-  - Expected: Then no task file is written
+  - Expected: Then no task file is written, with status 1
 
 - [ ] **T-07-10-07**: Rejects a missing category
   - Target: `finalize-tasks.sh`
   - Scenario: Given an output without any Edge Case, When it is finalized
-  - Expected: Then no task file is written
+  - Expected: Then no task file is written, with status 1
 
 - [ ] **T-07-10-08**: Rejects a target over 40 Scenarios
   - Target: `finalize-tasks.sh`
   - Scenario: Given an output with 41 Scenarios in one Test Target, When it is finalized
-  - Expected: Then no task file is written
+  - Expected: Then no task file is written, with status 1
 
 #### T-07-11: One AI call fails
 
@@ -251,19 +252,19 @@ source: specifications-index.md
 - [ ] **T-07-12-01**: Writes no file when the `task-file` index is broken
   - Target: `finalize-tasks.sh`
   - Scenario: Given a non-numeric `task-file` index, When a checked output is finalized
-  - Expected: Then it fails and no task file is written
+  - Expected: Then the status is 2 and no task file is written
 
 - [ ] **T-07-12-02**: Writes no file when the T-xx index is broken
   - Target: `finalize-tasks.sh`
   - Scenario: Given a non-numeric T-xx index, When a checked output is finalized
-  - Expected: Then it fails and no task file is written
+  - Expected: Then the status is 2 and no task file is written
 
 #### T-07-13: A file write fails
 
 - [ ] **T-07-13-01**: Removes the files of the run
   - Target: `finalize-tasks.sh`
   - Scenario: Given two checked outputs where writing the second fails, When they are finalized
-  - Expected: Then the first file of this run is removed
+  - Expected: Then the status is 2 and the first file of this run is removed
 
 - [ ] **T-07-13-02**: Keeps the session list after a failed write
   - Target: `finalize-tasks.sh`
@@ -303,7 +304,7 @@ source: specifications-index.md
 
 - [ ] **T-07-16-02**: Writes nothing for an ignored file name
   - Target: `finalize-tasks.sh`
-  - Scenario: Given an output for the unit `api-key`, When it is finalized
+  - Scenario: Given a sandbox whose `.gitignore` holds `**/*api-key*` and an output for the unit `api-key`, When it is finalized
   - Expected: Then the status is 1 and no file is written
 
 #### T-07-17: A Case lacks a field
@@ -342,7 +343,7 @@ source: specifications-index.md
 #### T-07-20: A test target exceeds the file size
 
 - [ ] **T-07-20-01**: Never splits a test target
-  - Target: `skills/deckrd/assets/prompts/tasks.prompt.md`
+  - Target: `assets/prompts/tasks.prompt.md`
   - Scenario: Given one test target with more than 100 cases, When the generation prompt is read
   - Expected: Then it forbids splitting one test target across files
 
@@ -414,6 +415,29 @@ source: specifications-index.md
   - Target: `generate-doc.sh`
   - Scenario: Given two units where the AI call of one fails, When `failed.txt` in the retry directory is read
   - Expected: Then one line holds the failed unit name, a tab, and a reason
+
+### [Normal] Normal Cases
+
+#### T-07-27: Units and retry directory of a generation
+
+- [ ] **T-07-27-01**: Takes one `--unit` per unit
+  - Target: `generate-doc.sh`
+  - Scenario: Given a stubbed AI command, When `generate-doc.sh` runs with `--unit a --unit b`
+  - Expected: Then the stub is called once for each unit
+
+- [ ] **T-07-27-02**: Puts the outputs in the retry directory
+  - Target: `generate-doc.sh`
+  - Scenario: Given a stubbed AI command, When `generate-doc.sh` runs with `--unit a --unit b`
+  - Expected: Then `<temp_dir>/deckrd-work/<ns>/<module>/retry/` holds `a.md` and `b.md`
+
+### [Error] Error Cases
+
+#### T-07-28: A retry that fails again
+
+- [ ] **T-07-28-01**: Writes nothing when the retry fails
+  - Target: `generate-doc.sh`
+  - Scenario: Given a kept run whose failed unit fails again, When `--retry` runs
+  - Expected: Then `tasks/` is unchanged and both index files keep their values
 
 ---
 
@@ -509,7 +533,7 @@ source: specifications-index.md
 #### T-08-08: More cases than one file holds
 
 - [ ] **T-08-08-01**: Keep each file within 100 cases
-  - Target: `skills/deckrd/assets/prompts/rev.prompt.md`
+  - Target: `assets/prompts/rev.prompt.md`
   - Scenario: Given targets that total more than 100 cases, When the reverse engineering prompt is read
   - Expected: Then it limits each file to at most 100 cases
 
@@ -585,7 +609,6 @@ source: specifications-index.md
 | DR-61 slugs and ignored names                               | T-07-01-05, T-07-16-01, T-07-16-02, T-07-21-03, T-07-21-04                 |
 | DR-63 checks and retry                                      | T-07-05-01 to T-07-05-03, T-07-10-04 to T-07-11-04, T-07-15-01, T-07-15-02 |
 | NUM R-032 output check boundaries                           | T-07-17-01, T-07-17-02, T-07-22-01                                         |
-| NUM R-037 and R-042 (prompt, ignored rename)                | T-07-06-01                                                                 |
 | NUM R-009, DR-44, DR-47                                     | T-07-23-01, T-07-24-01                                                     |
 | NUM R-012, REQ-F-010                                        | T-09-04-01                                                                 |
 | NUM R-018, REQ-F-036                                        | T-07-07-01, T-08-02-01, T-08-02-02, T-08-08-01                             |
@@ -593,6 +616,9 @@ source: specifications-index.md
 | REQ-C-006, AC-038, DR-57                                    | T-07-25-01                                                                 |
 | Plan 416 Phase 2 Commits 1 and 2 (script calls)             | T-07-09-01, T-08-03-01                                                     |
 | DR-68                                                       | T-07-26-01, T-07-26-02, T-07-26-03                                         |
+| DR-69                                                       | T-07-27-01, T-07-27-02, T-07-28-01, T-07-10-01, T-07-12-01                 |
+| NUM R-037                                                   | T-07-02-06, T-07-06-01                                                     |
+| NUM R-042                                                   | T-07-16-02                                                                 |
 
 ---
 
@@ -600,6 +626,6 @@ source: specifications-index.md
 
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
-| T-07        | 28     | 26    | 10   | [OK]   |
+| T-07        | 30     | 27    | 10   | [OK]   |
 | T-08        | 6      | 5     | 3    | [OK]   |
 | T-09        | 2      | 1     | 2    | [OK]   |

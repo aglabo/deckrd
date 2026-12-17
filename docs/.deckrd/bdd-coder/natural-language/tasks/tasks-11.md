@@ -149,12 +149,12 @@ source: specifications-index.md
 
 - [ ] **T-30-11-01**: The absence is reported
   - Target: `append-gap-task.sh`
-  - Scenario: Given a Target that no task file holds, When the gap task is requested
+  - Scenario: Given a gap whose origin task is superseded and no live task holds its Target, When the gap task is requested
   - Expected: Then the output states that no task file matches, with exit status 1
 
 - [ ] **T-30-11-02**: No task is added and no number is taken
   - Target: `append-gap-task.sh`
-  - Scenario: Given a Target that no task file holds, When the gap task is requested
+  - Scenario: Given a gap whose origin task is superseded and no live task holds its Target, When the gap task is requested
   - Expected: Then every task file and `tasks.t-id.index` are unchanged
 
 #### T-30-12: Given a Target that is in two task files, When the gap task is requested
@@ -194,7 +194,7 @@ source: specifications-index.md
 
 - [ ] **T-30-16-01**: Add no task at all
   - Target: `append-gap-task.sh`
-  - Scenario: Given two gap lines where the second has no matching Target, When they are added
+  - Scenario: Given two gap lines where no live task holds the Target of the second origin, When they are added
   - Expected: Then it exits with status 1 and every file is unchanged
 
 #### T-30-17: Stale `task-id` index
@@ -209,7 +209,7 @@ source: specifications-index.md
 - [ ] **T-30-18-01**: Report and add nothing (static check)
   - Target: `id-manager` role
   - Scenario: Given the add-gaps section, When the handling of such a Target is read
-  - Expected: Then the matching files, or none, are reported and no task is added
+  - Expected: Then the matching files, or none, are reported and no task is added (fixed string: `no task is added`)
 
 ### [Edge] Edge Cases
 
@@ -217,7 +217,7 @@ source: specifications-index.md
 
 - [ ] **T-30-19-01**: Other modules are not considered
   - Target: `append-gap-task.sh`
-  - Scenario: Given a Target held only by a task file of another module, When the gap task is requested for this module
+  - Scenario: Given an origin ID that only a task file of another module holds, When the gap task is requested for this module
   - Expected: Then it reports no match and changes neither module
 
 #### T-30-20: Given a Target held by several tasks of one file, When the gap task is added
@@ -259,14 +259,7 @@ source: specifications-index.md
 
 - [ ] **T-30-25-01**: Match case exactly
   - Target: `append-gap-task.sh`
-  - Scenario: Given a Target `Parser` and a task file naming `parser`, When the gap is added
-  - Expected: Then it exits with status 1 and adds nothing
-
-#### T-30-26: Target held by a superseded task
-
-- [ ] **T-30-26-01**: Ignore the superseded task
-  - Target: `append-gap-task.sh`
-  - Scenario: Given a Target held only by a superseded task, When the gap is added
+  - Scenario: Given a superseded origin task naming `Parser` and a live task naming `parser`, When the gap is added
   - Expected: Then it exits with status 1 and adds nothing
 
 #### T-30-27: Line with an `N-` origin
@@ -287,13 +280,22 @@ source: specifications-index.md
 
 - [ ] **T-30-29-01**: Drop the largest-plus-one rule (static check)
   - Target: `id-manager` role
-  - Scenario: Given the add-gaps section, When it is searched for numbering from the largest Target plus 1
+  - Scenario: Given the add-gaps section, When it is searched for `Take the next Target number: the largest`
   - Expected: Then there is no match
 
 - [ ] **T-30-29-02**: Drop the `T-99` stop (static check)
   - Target: `id-manager` role
   - Scenario: Given the add-gaps section, When it is searched for a failure at `T-99`
   - Expected: Then there is no match
+
+### [Error] Error Cases
+
+#### T-30-30: Unknown module
+
+- [ ] **T-30-30-01**: Stop for an unknown module
+  - Target: `append-gap-task.sh`
+  - Scenario: Given a module that does not exist, When the script runs
+  - Expected: Then it exits with status 2 and changes no file
 
 ---
 
@@ -467,7 +469,7 @@ source: specifications-index.md
 | DR-46 changes made by testable scripts            | T-30-01-01, T-30-24-01                                         |
 | RES R-034                                         | T-30-11-01, T-30-12-01                                         |
 | RES R-039                                         | T-30-04-01                                                     |
-| RES R-040                                         | T-30-05-01, T-30-25-01, T-30-26-01                             |
+| RES R-040                                         | T-30-05-01, T-30-11-01, T-30-25-01                             |
 | RES R-041                                         | T-30-16-01, T-30-27-01                                         |
 | Plan 417 Phase 4 commit 5 (README and workflow)   | T-31-01-01 to T-31-04-04                                       |
 | MOD R-007, R-008, R-009                           | T-31-01-03, T-31-02-03, T-31-04-03                             |
@@ -475,6 +477,7 @@ source: specifications-index.md
 | REC R-008, R-009                                  | T-31-01-05, T-31-01-06, T-31-04-04                             |
 | RES R-019, R-020, R-027                           | T-30-09-01 to T-30-10-02, T-30-18-01, T-30-29-01               |
 | REQ-C-005 wide numbers                            | T-30-29-02                                                     |
+| DR-64                                             | T-30-30-01                                                     |
 
 ---
 
@@ -482,5 +485,5 @@ source: specifications-index.md
 
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
-| T-30        | 17     | 10    | 12   | [OK]   |
+| T-30        | 17     | 11    | 11   | [OK]   |
 | T-31        | 16     | 5     | 4    | [OK]   |

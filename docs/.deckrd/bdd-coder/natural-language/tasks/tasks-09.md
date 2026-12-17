@@ -25,8 +25,8 @@ source: specifications-index.md
 
 | Test Target                                                            | Scenarios | Cases | Status  |
 | ---------------------------------------------------------------------- | --------- | ----- | ------- |
-| T-25: `tasklist-builder` detailed task list (#417, Phase 3, Commit 4)  | 27        | 36    | pending |
-| T-26: completion, checklists, and `--resume` (#417, Phase 3, Commit 5) | 35        | 47    | pending |
+| T-25: `tasklist-builder` detailed task list (#417, Phase 3, Commit 4)  | 28        | 37    | pending |
+| T-26: completion, checklists, and `--resume` (#417, Phase 3, Commit 5) | 34        | 46    | pending |
 
 ---
 
@@ -274,6 +274,15 @@ source: specifications-index.md
   - Scenario: Given a four-word summary whose slug exceeds 40 characters, When the list is named
   - Expected: Then the slug ends at the last whole word within 40 characters
 
+### [Error] Error Cases
+
+#### T-25-28: Unknown module
+
+- [ ] **T-25-28-01**: Stop for an unknown module
+  - Target: `create-tasklist.sh`
+  - Scenario: Given a module that does not exist, When the script runs
+  - Expected: Then it exits with status 2 and creates no file
+
 ---
 
 ## T-26: completion, checklists, and `--resume` (#417, Phase 3, Commit 5)
@@ -345,7 +354,7 @@ source: specifications-index.md
 
 - [ ] **T-26-08-01**: Print the recorded paths
   - Target: `check-resume.sh`
-  - Scenario: Given a recorded detailed list and checklist, When the script runs
+  - Scenario: Given a recorded detailed list and checklist, When `check-resume.sh` runs without arguments
   - Expected: Then it prints `TASKLIST:` and `CHECKLIST:` lines
 
 #### T-26-09: The skill calls the completion scripts
@@ -472,7 +481,7 @@ source: specifications-index.md
 - [ ] **T-26-20-01**: Keep it in the progress record (static check)
   - Target: `bdd-coder` skill
   - Scenario: Given the skill files, When the handling of a failed Scenario is read
-  - Expected: Then `bdd_coder` stays `in-progress` with that item
+  - Expected: Then `bdd_coder` stays `in-progress` with that item (fixed string: `stays in-progress`)
 
 - [ ] **T-26-20-02**: Restart it with `--resume` (static check)
   - Target: `bdd-coder` skill
@@ -586,13 +595,6 @@ source: specifications-index.md
 
 ### [Normal] Normal Cases
 
-#### T-26-35: Call without arguments
-
-- [ ] **T-26-35-01**: Read the progress record
-  - Target: `check-resume.sh`
-  - Scenario: Given an unfinished record with a list and a checklist, When `check-resume.sh` runs without arguments
-  - Expected: Then it prints their `TASKLIST:` and `CHECKLIST:` lines
-
 ---
 
 ## Coverage Check
@@ -654,7 +656,8 @@ source: specifications-index.md
 | REC R-008, R-025, DR-43                          | T-26-12-01, T-26-21-01                                                                                           |
 | NUM R-020, REQ-F-036, Plan 417 P3C1 shared check | T-26-22-01 to T-26-23-02                                                                                         |
 | DR-46 same input, same result                    | T-26-34-01                                                                                                       |
-| DR-68                                            | T-26-35-01                                                                                                       |
+| DR-68                                            | T-26-08-01                                                                                                       |
+| DR-64                                            | T-25-28-01                                                                                                       |
 
 ---
 
@@ -662,5 +665,5 @@ source: specifications-index.md
 
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
-| T-25        | 23     | 2     | 11   | [OK]   |
-| T-26        | 18     | 18    | 11   | [OK]   |
+| T-25        | 23     | 3     | 11   | [OK]   |
+| T-26        | 17     | 18    | 11   | [OK]   |
