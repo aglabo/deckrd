@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Module Selection and Setup for Natural-Language Requests"
-based-on: requirements.md v2.0.0
+based-on: requirements.md v3.0.0
 dictionary: universal-dictionary.md v1.0.0
 status: Draft
-version: 1.0.0
+version: 2.0.0
 created: "2026-12-17"
 ---
 
@@ -28,6 +28,7 @@ It covers these requirements:
 - REQ-F-001 to REQ-F-004
 - REQ-F-008
 - REQ-F-019 to REQ-F-022
+- REQ-F-034
 
 Implementation details are explicitly out of scope.
 
@@ -68,28 +69,29 @@ The active module changes only with the user's consent.
 ### 2.2 Design Assumptions
 
 - The active module (UD-CON-003) is read from the session record.
-- The module builder infers, normalizes, creates, and returns. It does not invoke other roles.
+- The `module-builder` agent infers, normalizes, creates, and returns. It does not invoke other roles.
 - The bdd-coder skill holds every dialogue with the user and calls each role in turn.
 - A module name consists only of lowercase a-z, hyphen, and underscore (REQ-C-003).
-- Index files (UD-ART-005) are numbered and created on demand.
+- Index files (UD-ART-005) are created on demand and used for numbering.
   `specifications-numbering.md` defines that behavior.
 
 <!-- impl-note: the session record is session.json.
-The module areas called "task area" and "temporary area" here are tasks/ and temp/.
+The module areas called "tasks area" and "temporary area" here are tasks/ and temp/.
 Natural-language modules live under docs/.deckrd/naturallanguage/. -->
 
 ### 2.3 External Design Summary
 
 > **Source**: External design dialogue (Phase E) and confirmed design direction (Phase D).
+> Neither is recorded as a document.
 
 #### Feature Decomposition
 
-| Unit             | Responsibility                                                 | REQ Coverage             |
-| ---------------- | -------------------------------------------------------------- | ------------------------ |
-| Name Inference   | Infer the module name from the request and normalize it        | REQ-F-003, REQ-F-021     |
-| Target Selection | Choose between the active module and a natural-language module | REQ-F-001, 002, 008, 020 |
-| Module Setup     | Create a new natural-language module, or reuse an existing one | REQ-F-004, REQ-F-019     |
-| Module Switch    | Ask the user, then register and activate the module on consent | REQ-F-022                |
+| Unit             | Responsibility                                                 | REQ Coverage                    |
+| ---------------- | -------------------------------------------------------------- | ------------------------------- |
+| Name Inference   | Infer the module name from the request and normalize it        | REQ-F-003, REQ-F-021            |
+| Target Selection | Choose between the active module and a natural-language module | REQ-F-001, 002, 008, 020        |
+| Module Setup     | Create a new natural-language module, or reuse an existing one | REQ-F-004, REQ-F-019, REQ-F-034 |
+| Module Switch    | Ask the user, then register and activate the module on consent | REQ-F-022                       |
 
 #### Unit Interaction Map
 
@@ -120,13 +122,10 @@ Task Recording is defined in `specifications-recording.md`.
 #### Data Flow Diagram
 
 ```text
-[Request] --> [Infer Name] --> [Normalize] --> [Select Target] --> [Create or Reuse] --> [Target Module]
-                                    |                 ^
-                                    v                 |
-                             [Validate Name]   [Session Record]
-                                    |
-                                    v
-                             [Ask for a Name]
+[Request] --> [Infer Name] --> [Normalize] --> [Validate Name] --> [Select Target] --> [Create or Reuse] --> [Target Module]
+                                    ^                |                    ^
+                                    |                v                    |
+                                    +------- [Ask for a Name]      [Session Record]
 ```
 
 ### 2.4 Non-Goals
@@ -139,24 +138,24 @@ Task Recording is defined in `specifications-recording.md`.
 
 ### 2.5 Behavioral Design Decisions
 
-> "No Design Decisions defined in source REQUIREMENTS."
-
-The design decisions of the source requirements are all linked Decision Records. See Section 2.6.
+The source REQUIREMENTS define no DD items. Their design decisions are linked Decision Records. See Section 2.6.
 
 ### 2.6 Related Decision Records
 
 > **Reference**: Formal DRs affecting this specification.
 > `decision-records.md` is authoritative.
 
-| DR-ID | Title                                                           | Phase | Impact on This Spec                                                              |
-| ----- | --------------------------------------------------------------- | ----- | -------------------------------------------------------------------------------- |
-| DR-01 | Record natural-language tasks as task files in a deckrd module  | —     | A differing name leads to a natural-language module (Proposed)                   |
-| DR-02 | Add tasks to the active module when the inferred name equals it | —     | Fixes the target selection, including the case with no active module (Proposed)  |
-| DR-03 | A natural-language module contains only tasks/ and temp/        | —     | Limits what module setup creates (Proposed)                                      |
-| DR-04 | Git-tracked index files for numbering                           | —     | Leaves the test scope of each module to the specification (Proposed)             |
-| DR-05 | Add a module-builder agent                                      | —     | Separates name inference and creation from the dialogue with the user (Proposed) |
-
-`—` means that the record states no phase.
+| DR-ID | Title                                                                                    | Phase         | Impact on This Spec                                                              |
+| ----- | ---------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------- |
+| DR-01 | Record natural-language tasks as task files in a deckrd module                           | req           | A differing name leads to a natural-language module (Proposed)                   |
+| DR-02 | Add tasks to the active module when the inferred name equals it                          | req           | Fixes the target selection, including the case with no active module (Proposed)  |
+| DR-03 | A natural-language module contains only tasks/ and temp/ (partially superseded by DR-17) | req           | Limits what module setup creates                                                 |
+| DR-04 | Git-tracked index files for numbering                                                    | req           | Leaves the test scope of each module to the specification (Proposed)             |
+| DR-05 | Add a module-builder agent                                                               | req           | Separates name inference and creation from the dialogue with the user (Proposed) |
+| DR-15 | Validate every module name before creating anything                                      | review-harden | User-given names, and a name that cannot be asked for                            |
+| DR-16 | Compare the inferred name with the active module name without its namespace              | review-harden | Target selection                                                                 |
+| DR-17 | Resolve a test scope collision of a new module by a numeric suffix                       | review-harden | Scope value and where it is recorded                                             |
+| DR-18 | Warn before the switch answer and register only the session entry                        | review-harden | Warning order and registration                                                   |
 
 ### 2.7 DD to DR Promotion Criteria
 
@@ -185,28 +184,28 @@ The design decisions of the source requirements are all linked Decision Records.
 
 ### 3.1 Input Domain
 
-| Item               | Class    | Description                                                                                   |
-| ------------------ | -------- | --------------------------------------------------------------------------------------------- |
-| Request            | Contract | A natural-language request (UD-CON-001) given to bdd-coder                                    |
-| Active module      | Contract | The active module (UD-CON-003) named in the session record. It MAY be absent                  |
-| User-given name    | Contract | A module name that the user supplies when the inferred name is invalid                        |
-| Switch answer      | Contract | Consent or refusal to switch modules. It MAY be unavailable when the question cannot be asked |
-| Recorded run state | Contract | The bdd-coder run status in the session record. A status other than "done" causes a warning   |
+| Item                | Class    | Description                                                                                   |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| Request             | Contract | A natural-language request (UD-CON-001) given to bdd-coder                                    |
+| Active module       | Contract | The active module (UD-CON-003) named in the session record. It MAY be absent                  |
+| User-given name     | Contract | A module name that the user supplies when the inferred name is invalid                        |
+| Switch answer       | Contract | Consent or refusal to switch modules. It MAY be unavailable when the question cannot be asked |
+| Recorded run status | Contract | The bdd-coder run status in the session record. A status other than "done" causes a warning   |
 
 ### 3.2 Output Semantics
 
-| Item                     | Class     | Description                                                                                                             |
-| ------------------------ | --------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Target module            | Contract  | The one module that receives the task file (UD-ART-001) and the basic task lists (UD-ART-002) of the request            |
-| New module contents      | Contract  | A new natural-language module (UD-CON-002) has only a task area and a temporary area, and no other design documents     |
-| Module name report       | Contract  | When the target differs from the active module (UD-CON-003), the output contains the target module name                 |
-| Switch question          | Contract  | In the same case, the user is asked whether to switch to the target module                                              |
-| Run-state warning        | Contract  | When the recorded run status is not "done", a warning precedes any change of the active module                          |
-| Name error               | Contract  | When a name stays invalid, the system reports an error, asks the user for a name, and creates no module                 |
-| Test scope adjustment    | Contract  | When the test scope of a new module collides with an existing one, a digit is appended and the resulting scope is shown |
-| Existing content kept    | Guarantee | Reusing a module changes none of its existing task files (UD-ART-001) or basic task lists (UD-ART-002)                  |
-| Session record integrity | Guarantee | Registering a module keeps the entries of other modules and the recorded bdd-coder run state                            |
-| Consent-only switching   | Guarantee | Selecting, creating, or reusing a module never changes the active module by itself                                      |
+| Item                     | Class     | Description                                                                                                                                    |
+| ------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Target module            | Contract  | The one module that receives the task file (UD-ART-001) and the basic task lists (UD-ART-002) of the request                                   |
+| New module contents      | Contract  | A new natural-language module (UD-CON-002) has only a tasks area, a temporary area, and its module declaration (`workspaces/module/module.md`) |
+| Module name report       | Contract  | When the target differs from the active module (UD-CON-003), or no active module exists, the output contains the target module name            |
+| Switch question          | Contract  | In the same case, the user is asked whether to switch to the target module                                                                     |
+| Run-status warning       | Contract  | When the recorded run status is absent or not "done", a warning is shown before the user answers the switch question                           |
+| Name error               | Contract  | When a name stays invalid, the system reports an error, asks the user for a name, and creates no module                                        |
+| Test scope adjustment    | Contract  | The test scope of a new module is recorded in its module declaration and shown (R-013, R-014)                                                  |
+| Existing content kept    | Guarantee | Reusing a module changes none of its existing task files (UD-ART-001) or basic task lists (UD-ART-002)                                         |
+| Session record integrity | Guarantee | Registering keeps the entries of other modules, the recorded bdd-coder run state, and an existing entry of the module itself                   |
+| Consent-only switching   | Guarantee | Selecting, creating, or reusing a module never changes the active module by itself                                                             |
 
 <!-- impl-note: module setup is a shared library (scripts/libs/module-setup.lib.sh),
 also used by the deckrd module command.
@@ -222,41 +221,46 @@ The recorded run status is bdd_coder.status in session.json. -->
 
 Evaluation MUST follow this order:
 
-| Rule ID | Step | Class    | Condition                                                                                                    | Outcome                                                                                                                                              |
-| ------- | ---: | -------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R-001   |    1 | Contract | A module name is inferred from a natural-language request (UD-CON-001)                                       | Convert to lowercase. Replace each character other than a-z, hyphen, and underscore with a hyphen. Merge repeated hyphens. Trim hyphens at both ends |
-| R-002   |    2 | Contract | The normalized name is empty or does not start with a letter                                                 | MUST report an error and ask the user for a name. MUST NOT create a module                                                                           |
-| R-003   |    3 | Contract | A valid name exists                                                                                          | MUST read the active module (UD-CON-003) from the session record and compare names                                                                   |
-| R-004   |    4 | Contract | An active module exists and its name equals the inferred name                                                | The target is the active module. No natural-language module (UD-CON-002) is created. No switch is asked                                              |
-| R-005   |    5 | Contract | No active module exists, or the names differ, and the natural-language module of that name exists            | The target is that module. It is reused, and a new task file (UD-ART-001) is added to it                                                             |
-| R-006   |    6 | Contract | No active module exists, or the names differ, and no such natural-language module exists                     | MUST create it with only a task area and a temporary area. MUST NOT create requirements, specifications, or implementation documents                 |
-| R-007   |    7 | Contract | The natural-language path finishes, and the target differs from the active module or no active module exists | MUST output the target module name and ask whether to switch to it                                                                                   |
-| R-008   |    8 | Contract | R-007 applies and the recorded bdd-coder run status is not "done"                                            | MUST warn before the active module changes                                                                                                           |
-| R-009   |    9 | Contract | The user consents                                                                                            | MUST register the module in the session record and make it active, by the same process as the deckrd module command                                  |
-| R-010   |   10 | Contract | The user declines, or the question cannot be asked                                                           | MUST NOT switch. The recorded tasks stay in the target module                                                                                        |
+| Rule ID | Step | Class    | Condition                                                                                                                     | Outcome                                                                                                                                                        |
+| ------- | ---: | -------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-001   |    1 | Contract | A module name is inferred from a natural-language request (UD-CON-001)                                                        | Convert to lowercase. Replace each character other than a-z, hyphen, and underscore with a hyphen. Merge repeated hyphens. Trim hyphens at both ends           |
+| R-002   |    2 | Contract | The normalized name is empty, does not start with a letter, or yields no test scope of at least 2 characters                  | MUST report an error and ask the user for a name. MUST NOT create a module                                                                                     |
+| R-011   |    3 | Contract | The user supplies a name                                                                                                      | MUST apply R-001 and R-002 to it, and ask again while it is invalid                                                                                            |
+| R-012   |    4 | Contract | No name can be obtained                                                                                                       | MUST end with an error. No module is created, no ID is assigned, and nothing is written                                                                        |
+| R-003   |    5 | Contract | A valid name exists                                                                                                           | MUST read the active module (UD-CON-003) from the session record and compare names without the namespace. The active module name is compared as recorded       |
+| R-004   |    6 | Contract | An active module exists and its name equals the inferred name                                                                 | The target is the active module, and the new task file (UD-ART-001) is added to it. No natural-language module (UD-CON-002) is created. No switch is asked     |
+| R-005   |    7 | Contract | No active module exists, or the names differ, and the natural-language module of that name exists                             | The target is that module. It is reused, and a new task file (UD-ART-001) is added to it                                                                       |
+| R-006   |    8 | Contract | No active module exists, or the names differ, and no such natural-language module exists                                      | MUST create it with only a tasks area, a temporary area, and its module declaration. MUST NOT create requirements, specifications, or implementation documents |
+| R-013   |    9 | Contract | The derived test scope of a new module is in use in a module declaration or the session record                                | MUST append the smallest unused number, starting at 2, shortening the base so that the scope has at most 4 characters                                          |
+| R-014   |   10 | Contract | The test scope of a new module is settled                                                                                     | MUST record it in the module declaration and show it                                                                                                           |
+| R-007   |   11 | Contract | The task file and the basic task lists are recorded, and the target differs from the active module or no active module exists | MUST output the target module name and ask whether to switch to it                                                                                             |
+| R-008   |   12 | Contract | The switch question is about to be asked, and the run status is absent or not "done"                                          | MUST show the warning before the user answers                                                                                                                  |
+| R-009   |   13 | Contract | The user consents                                                                                                             | MUST change only the session record: register the module when it has no entry, and make it active. An existing entry is kept                                   |
+| R-010   |   14 | Contract | The user declines, or the question cannot be asked                                                                            | MUST NOT switch. The recorded tasks stay in the target module                                                                                                  |
 
 No reordering is permitted.
 
-Numbering adds files to the task area, such as index files (UD-ART-005).
+Numbering adds files to the tasks area, such as index files (UD-ART-005).
 Those files follow `specifications-numbering.md`.
 
 ---
 
 ## 5. Edge Cases
 
-| Input                                                                       | Class     | Classification                                                                   | REQ                  | Rationale                                                   |
-| --------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------- |
-| Inferred name "My Feature"                                                  | Contract  | Normalized to "my-feature"                                                       | REQ-F-021            | Uppercase letters and spaces are not valid in a name        |
-| Inferred name with no valid letter, such as digits only                     | Contract  | Error, and the user is asked for a name                                          | REQ-F-021            | Nothing valid remains after normalization                   |
-| Inferred name that starts with an underscore after normalization            | Contract  | Error, and the user is asked for a name                                          | REQ-F-021            | A module name must start with a letter                      |
-| Inferred name equals the active module (UD-CON-003)                         | Contract  | Active module is the target, with no switch question                             | REQ-F-002, REQ-F-022 | The tasks concern that module                               |
-| No active module                                                            | Contract  | Natural-language module (UD-CON-002) is the target, and the switch is asked      | REQ-F-020, REQ-F-022 | The target differs from the recorded state                  |
-| A module of the same name exists in another namespace and is not active     | Contract  | Natural-language module is the target                                            | REQ-F-001            | Only equality with the active module selects another target |
-| The natural-language module of that name already exists                     | Contract  | Module is reused                                                                 | REQ-F-019            | A new task file never replaces an old one                   |
-| An earlier run created the module but recorded no tasks                     | Contract  | The next run reuses the module                                                   | REQ-F-019            | The module already exists                                   |
-| Decomposition asks questions or yields no task after the module was created | Contract  | The empty module remains, and the next run reuses it                             | REQ-F-019            | An empty module is harmless                                 |
-| The recorded bdd-coder run status is not "done" and the user consents       | Contract  | Warning first, then switch                                                       | REQ-F-022            | An unfinished run belongs to the earlier module             |
-| The user declines the switch                                                | Guarantee | Active module is unchanged, and the recorded files stay in the unselected module | REQ-F-022            | Recording does not depend on the switch                     |
+| Input                                                                           | Class     | Classification                                                               | REQ                  | Rationale                                                   |
+| ------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------- |
+| Inferred name "My Feature"                                                      | Contract  | Normalized to "my-feature"                                                   | REQ-F-021            | Uppercase letters and spaces are not valid in a name        |
+| Inferred name with no valid letter, such as digits only                         | Contract  | Error, and the user is asked for a name                                      | REQ-F-021            | Nothing valid remains after normalization                   |
+| Inferred name that starts with an underscore after normalization                | Contract  | Error, and the user is asked for a name                                      | REQ-F-021            | A module name must start with a letter                      |
+| Inferred name equals the active module (UD-CON-003)                             | Contract  | Active module is the target, with no switch question                         | REQ-F-002, REQ-F-022 | The tasks concern that module                               |
+| No active module                                                                | Contract  | Natural-language module (UD-CON-002) is the target, and the switch is asked  | REQ-F-020, REQ-F-022 | The target differs from the recorded state                  |
+| A module of the same name exists in another namespace and is not active         | Contract  | Natural-language module is the target                                        | REQ-F-001            | Only equality with the active module selects another target |
+| The natural-language module of that name already exists                         | Contract  | Module is reused                                                             | REQ-F-019            | A new task file never replaces an old one                   |
+| An earlier run created the module but recorded no tasks                         | Contract  | The next run reuses the module                                               | REQ-F-019            | The module already exists                                   |
+| Decomposition asks questions or yields no task after the module was created     | Contract  | The empty module remains, and the next run reuses it                         | REQ-F-019            | An empty module is harmless                                 |
+| The recorded bdd-coder run status is absent or not "done" and the user consents | Contract  | Warning first, then switch                                                   | REQ-F-022            | An unfinished run belongs to the earlier module             |
+| The user declines the switch                                                    | Guarantee | Active module is unchanged, and the recorded files stay in the target module | REQ-F-022            | Recording does not depend on the switch                     |
+| A reused module already has a session entry                                     | Guarantee | Its recorded progress is unchanged                                           | REQ-F-022            | Registration never resets an entry                          |
 
 ---
 
@@ -284,7 +288,7 @@ Those files follow `specifications-numbering.md`.
 | REQ-F-018      | —                          | Covered in: `specifications-numbering.md`  |
 | REQ-F-019      | R-005                      | Reuse of an existing module                |
 | REQ-F-020      | R-005, R-006               | No active module                           |
-| REQ-F-021      | R-001, R-002               | Normalization and rejection                |
+| REQ-F-021      | R-001, R-002, R-011, R-012 | Normalization and rejection                |
 | REQ-F-022      | R-007, R-008, R-009, R-010 | Switch after confirmation                  |
 | REQ-F-023      | —                          | Covered in: `specifications-numbering.md`  |
 | REQ-F-024      | —                          | Covered in: `specifications-resolution.md` |
@@ -294,25 +298,24 @@ Those files follow `specifications-numbering.md`.
 | REQ-F-028      | —                          | Covered in: `specifications-resolution.md` |
 | REQ-F-029      | —                          | Covered in: `specifications-recording.md`  |
 | REQ-F-033      | —                          | Covered in: `specifications-numbering.md`  |
+| REQ-F-034      | R-002, R-013, R-014        | Unique test scope                          |
+| REQ-F-035      | —                          | Covered in: `specifications-resolution.md` |
 
 ---
 
 ## 7. Open Questions
 
-> **Status**: COMPLETE
+> **Status**: OPEN
 
-| # | Question                                                                                                                                                   | Source               | Impact                                                                  |
-| - | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------- |
-| 1 | Is a user-given name normalized and checked again by R-001 and R-002? What happens when the user cannot be asked for a name?                               | REQ-F-021            | Retry and stop behavior of name errors                                  |
-| 2 | Is only the module name, without its namespace, compared with the inferred name?                                                                           | REQ-F-002, REQ-F-008 | Target selection for an active module (UD-CON-003) in any namespace     |
-| 3 | An existing active module name may contain characters that R-001 replaces, such as digits. Such a name can never equal an inferred name. Is that intended? | REQ-F-002, REQ-C-003 | Requests about that module go to a natural-language module (UD-CON-002) |
-| 4 | Does the warning apply when the session record holds no bdd-coder run status?                                                                              | REQ-F-022            | Whether a warning appears before the first run                          |
-| 5 | Dictionary candidate: Target module                                                                                                                        | REQ-F-001, REQ-F-002 | The term is used across the split files without a canonical definition  |
+| # | Question                            | Source               | Impact                                                                 |
+| - | ----------------------------------- | -------------------- | ---------------------------------------------------------------------- |
+| 1 | Dictionary candidate: Target module | REQ-F-001, REQ-F-002 | The term is used across the split files without a canonical definition |
 
 ---
 
 ## 8. Change History
 
-| Date       | Version | Description           |
-| ---------- | ------- | --------------------- |
-| 2026-12-17 | 1.0.0   | Initial specification |
+| Date       | Version | Description                                             |
+| ---------- | ------- | ------------------------------------------------------- |
+| 2026-12-17 | 1.0.0   | Initial specification                                   |
+| 2026-12-17 | 2.0.0   | State the phase of DR-01 to DR-05; apply DR-15 to DR-18 |
