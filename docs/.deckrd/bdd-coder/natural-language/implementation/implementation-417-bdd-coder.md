@@ -2,7 +2,7 @@
 title: "Implementation Plan: bdd-coder natural-language tasks (bdd-coder plugin, Issue #417)"
 based-on: specifications-index.md v1.3.4
 status: Draft
-version: 1.8.0
+version: 1.9.0
 created: "2026-12-17"
 ---
 
@@ -297,7 +297,143 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 
 ---
 
-## 3. Change History
+## 3. Interfaces
+
+The contracts below apply to the commits in Section 2. Scripts are under `<B>/scripts/`.
+
+### 3.1 Common Rules
+
+- Exit status 0 is success.
+- Status 1 means the input or a record rule rejects the call.
+- Status 2 means a module or file cannot be read or written.
+- Errors go to stderr.
+- A leftover `tasks.md` gives status 1.
+- An unknown module gives status 2. `get-reserved-id.sh` gives status 1 for it (numbering: R-001).
+
+### 3.2 Command Line
+
+| Script                | Arguments                             | Standard input       |
+| --------------------- | ------------------------------------- | -------------------- |
+| `get-reserved-id.sh`  | `<ns>/<module> <kind>`                | none                 |
+| `setup-module.sh`     | `[--activate] -- <name>`              | none                 |
+| `write-tasks.sh`      | `<ns>/<module>`                       | `===` sections       |
+| `find-task.sh`        | `<ID> [<module>]`                     | none                 |
+| `create-tasklist.sh`  | `<ID> <ns>/<module> <summary>`        | none                 |
+| `create-checklist.sh` | `<tasklist> <ID>`                     | checklist content    |
+| `mark-done.sh`        | `<record> <Scenario ID> [--run-done]` | `<Case ID> <status>` |
+| `renumber-ids.sh`     | `<ns>/<module> <file>...`             | `FOLLOW:` lines      |
+| `append-gap-task.sh`  | `<ns>/<module>`                       | `GAPS:` lines        |
+
+`check-resume.sh` takes no argument and reads the progress record.
+`check-dup-ids.sh` takes no argument and examines every module.
+`DECKRD_LOCK_WAIT` shortens the lock wait, and a lock file is `<index file name>.lock`.
+The kinds of `get-reserved-id.sh` are `task-file`, `task-id` and `n-id`.
+
+### 3.3 Output
+
+| Script                | Standard output                                            |
+| --------------------- | ---------------------------------------------------------- |
+| `get-reserved-id.sh`  | the number: 2 digits, or 3 for `n-id`; wider numbers stay  |
+| `setup-module.sh`     | `MODULE: naturallanguage/<name>` and `TEST_SCOPE: <SCOPE>` |
+| `write-tasks.sh`      | the names of the written files                             |
+| `find-task.sh`        | `TASK: <ID> \| <ns>/<module> \| <path>` per item           |
+| `create-tasklist.sh`  | `TASKLIST: <path>` or `STATUS: complete`                   |
+| `create-checklist.sh` | `CHECKLIST: <path>`                                        |
+| `check-resume.sh`     | `TASKLIST:` and `CHECKLIST:` lines, or `STATUS: nothing`   |
+| `renumber-ids.sh`     | `ASK: <T-xx> <N-xxx>...` for a missing answer              |
+| `append-gap-task.sh`  | `STATUS: reused` for a gap that was already added          |
+
+### 3.4 Module Functions
+
+`module_normalize` in `libs/module.lib.sh`:
+
+- lowercases the name
+- turns spaces and other invalid characters into `-`
+- merges repeated `-` and trims them at both ends
+- keeps `_`
+
+For example, `api.v2` becomes `api-v`.
+
+The test scope is the initials of the words, at most 4, for a name with `-` or `_`.
+Otherwise it is the first 3 characters. It is uppercase.
+A used scope takes a numeric suffix, from 2. A long base is shortened, as in `OTT2` or `LO10`.
+
+`make_slug <text> [_]` returns at most 4 words and 40 characters, in kebab-case.
+With `_` it returns snake_case. An empty result gives status 1.
+
+### 3.5 Record Files
+
+`write-tasks.sh` reads one section per file. A line `=== <file name>` starts each section.
+
+- A task file is `task-<xx>-<slug>.tasks.md`, with `source: natural-language` and `summary`.
+- A basic task list is `N-<xx>-<slug>.tasklist.md`, with `title`, `module` and `parent`.
+- Each list item is a check box line with its ID, followed by `Scope`, `Handoff` and `Depends-on`.
+- `Handoff` is a quoted block. `Depends-on` holds `N-xx-yy` IDs or `-`.
+- A missing or repeated ID, an unknown parent, or an existing file name gives status 1.
+- An ignored file name or an empty slug gives status 1. `.gitignore` stays unchanged.
+- A missing `tasks/` is created. A failed write gives status 2.
+
+A detailed task list is `<ns>/<module>/temp/<slug>-<adjective>-<hash>.tasklist.md`.
+
+- Each item holds `Target`, `Record` and `Task file`.
+- `Target` is the parent `T-xx`. `Record` is the basic task list path, or `-`.
+- A missing `temp/` is created.
+- A range skips finished items. One named item is kept even when finished.
+
+### 3.6 Completion and Resume
+
+- The Case statuses are `DONE`, `DONE_WITH_CONCERNS`, `SKIPPED` and `BLOCKED`.
+- A Scenario is finished only when every Case is `DONE` or `DONE_WITH_CONCERNS`.
+- A partly completed target has the Task Summary status `in progress`.
+- `mark-done.sh` and `create-checklist.sh` exit 2 for a missing file and 1 for an unknown ID.
+- `check-resume.sh` exits 2 for a missing list or task file.
+- It exits 1 for a superseded parent. With no record it exits 0.
+
+### 3.7 Session Record
+
+| Writer                    | Fields of `bdd_coder`                            |
+| ------------------------- | ------------------------------------------------ |
+| `create-tasklist.sh`      | list path and `in-progress`; other fields `null` |
+| `mark-done.sh --run-done` | `status: done`                                   |
+| orchestrator              | calls both scripts; it stays the only writer     |
+
+Without `session.json`, both scripts warn and continue.
+`setup-module.sh --activate` creates a missing record. A broken one gives status 2.
+
+### 3.8 Renumbering and Gaps
+
+- `FOLLOW: T-01 N-001 N-002` names the lists that follow. `FOLLOW: T-01 -` means none.
+- A gap line has the form `GAPS: <origin ID> [<category>] <Input> -> <Expected>`.
+- The Target of a gap is the first `Target:` value of the origin task, or else its heading name.
+- A task file matches on that exact name, without spaces and backticks around it.
+
+### 3.9 Test Method
+
+- Skill, role and document checks are static. They search for fixed strings.
+- A search for a removed name excludes `__tests__/`.
+- Ignore rule checks run `git check-ignore --no-index`.
+- A test of the list name stubs `adjective_random`.
+- A write failure test replaces the move step with a stub that fails on a chosen file.
+- ID assignment by the `id-manager` role is a manual check on a fixture module.
+
+Fixed strings of the module selection checks:
+
+- `without the namespace`, `not normalized`, `active module`
+- `no switch question`
+- `natural-language module`, `switch`, `name`, `error`
+- `nothing is written`, `warning`, `do not switch`
+
+Fixed strings of the README and workflow checks:
+
+- `tasks/`, `active module`, `natural-language module`, `consent`
+- `temp/`, `new list`, `--resume`, `recorded`
+- `new detailed task list`
+- `duplicate`, `quality gate`, `renumber`, `user instruction`
+- `module-builder`, `switch`, `unfinished`
+
+---
+
+## 4. Change History
 
 | Date       | Version | Description                                       |
 | ---------- | ------- | ------------------------------------------------- |
@@ -317,3 +453,4 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 | 2026-12-17 | 1.7.1   | Cite the updated specifications                   |
 | 2026-12-17 | 1.7.2   | Cite the updated specifications                   |
 | 2026-12-17 | 1.8.0   | Name the scripts and apply DR-61 to DR-66         |
+| 2026-12-17 | 1.9.0   | Add the interfaces fixed during task planning     |
