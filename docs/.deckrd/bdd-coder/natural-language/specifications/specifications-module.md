@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Module Selection and Setup for Natural-Language Requests"
-based-on: requirements.md v6.2.0
+based-on: requirements.md v7.0.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 2.2.3
+version: 2.2.4
 created: "2026-12-17"
 ---
 
@@ -331,3 +331,4 @@ None.
 | 2026-12-17 | 2.2.1   | Apply the fix review findings                                  |
 | 2026-12-17 | 2.2.2   | Cite requirements 6.1.0                                        |
 | 2026-12-17 | 2.2.3   | Cite requirements 6.2.0                                        |
+| 2026-12-17 | 2.2.4   | Cite requirements 7.0.0                                        |
