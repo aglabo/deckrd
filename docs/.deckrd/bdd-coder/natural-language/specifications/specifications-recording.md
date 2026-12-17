@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Natural-Language Task Recording"
-based-on: requirements.md v6.2.0
+based-on: requirements.md v7.0.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 4.4.0
+version: 4.4.1
 created: "2026-12-17"
 ---
 
@@ -363,3 +363,4 @@ None.
 | 2026-12-17 | 4.3.1   | Apply the fix review findings                                  |
 | 2026-12-17 | 4.3.2   | Cite requirements 6.1.0                                        |
 | 2026-12-17 | 4.4.0   | Apply DR-57                                                    |
+| 2026-12-17 | 4.4.1   | Cite requirements 7.0.0                                        |
