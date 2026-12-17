@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 4.0.0
+version: 5.0.0
 created: "2026-12-17"
 ---
 
@@ -656,7 +656,7 @@ Changing only the session record adds no file at registration and loses no recor
 ## DR-19: Keep implementation progress in tracked records - 2026-12-17 18:05:05
 
 **Phase**: review-harden
-**Status**: Accepted
+**Status**: Partially superseded by DR-41
 
 ### Context
 
@@ -1145,8 +1145,8 @@ Users keep their commands, and every ID is resolved by one set of rules.
 ## DR-29: Store every task in task-<xx> files and drop tasks.md - 2026-12-17 18:37:04
 
 **Phase**: review-harden
-**Status**: Accepted
-**Supersedes**: DR-09 (task document), DR-23 (Decision 3)
+**Status**: Partially superseded by DR-39
+**Supersedes**: DR-09, DR-23 (in part)
 
 ### Context
 
@@ -1523,6 +1523,120 @@ Both ways of creating a module then give the same scope.
 
 ---
 
+## DR-39: Renumber only the later duplicates inside a task file - 2026-12-17 19:04:53
+
+**Phase**: review-explore
+**Status**: Accepted
+**Supersedes**: DR-29 (Decision 6)
+
+### Context
+
+DR-29 repairs a duplicate `T-xx` inside a file by renumbering the whole file.
+That changes IDs that were not duplicated.
+
+### Decision
+
+1. Decision 1: Only the second and later tasks with the same `T-xx` take new numbers.
+2. Decision 2: The IDs under a renumbered task follow its new number.
+3. Decision 3: The file name does not change.
+
+### Alternatives Considered
+
+- Renumber the file and all its tasks. Rejected: tests and commits lose references that were valid.
+
+### Rationale
+
+A repair changes only what is ambiguous.
+
+### Consequences
+
+- Positive:
+  - Valid references stay valid.
+- Negative:
+  - Renumbering has a second form for this case.
+
+### Related
+
+- requirements/requirements.md: REQ-F-026
+- decision-records.md: DR-29
+
+---
+
+## DR-40: Report and end when nothing is left to implement - 2026-12-17 19:04:53
+
+**Phase**: review-explore
+**Status**: Accepted
+
+### Context
+
+A run can name work whose Scenarios are all complete. The outcome was not defined.
+
+### Decision
+
+1. Decision 1: The run reports that the work is complete and ends without an error. No list is made.
+
+### Alternatives Considered
+
+- Ask whether to run again. Rejected: naming one Scenario already runs it again.
+
+### Rationale
+
+This treats a run with no work like a request with no task (DR-21).
+
+### Consequences
+
+- Positive:
+  - No empty list or checklist is made.
+- Negative:
+  - Running all Scenarios again takes one command per Scenario.
+
+### Related
+
+- requirements/requirements.md: REQ-F-012
+- decision-records.md: DR-19
+
+---
+
+## DR-41: Do not run a request task that has no basic task list - 2026-12-17 19:04:53
+
+**Phase**: review-explore
+**Status**: Accepted
+**Supersedes**: DR-19 (Decision 2)
+
+### Context
+
+A failed recording can leave a task without a basic task list.
+DR-19 lets a task without a list run from its task file.
+
+### Decision
+
+1. Decision 1: A task without a basic task list in a request task file stops with an error.
+2. Decision 2: A task in a `source: deckrd` file runs from its task file, as before.
+
+### Alternatives Considered
+
+- Run it from the task file. Rejected: a partial record would be implemented without notice.
+
+### Rationale
+
+A request always records lists, so a missing list shows a partial record.
+
+### Consequences
+
+- Positive:
+  - A partial record is not implemented by mistake.
+- Negative:
+  - The user has to repair the record before running it.
+
+### Related
+
+- requirements/requirements.md: REQ-F-009
+- requirements/requirements.md: REQ-F-012
+- decision-records.md: DR-19
+- decision-records.md: DR-37
+
+---
+
 ## Change History
 
 | Date       | Version | Description                                                                                                        |
@@ -1531,3 +1645,4 @@ Both ways of creating a module then give the same scope.
 | 2026-12-17 | 2.0.0   | Add DR-12: Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run (supersedes DR-07) |
 | 2026-12-17 | 3.0.0   | Add DR-13..DR-28 from the spec harden review (DR-17 supersedes DR-03 in part)                                      |
 | 2026-12-17 | 4.0.0   | Add DR-29..DR-38 (DR-29 supersedes DR-09 and DR-23 in part, DR-34 supersedes DR-05 in part)                        |
+| 2026-12-17 | 5.0.0   | Add DR-39..DR-41 (DR-39 supersedes DR-29 in part, DR-41 supersedes DR-19 in part)                                  |
