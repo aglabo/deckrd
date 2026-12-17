@@ -27,7 +27,7 @@ source: specifications-index.md
 | Test Target                                          | Scenarios | Cases | Status  |
 | ---------------------------------------------------- | --------- | ----- | ------- |
 | T-01: CI workflow triggers (#416, Phase 0, Commit 1) | 3         | 7     | pending |
-| T-02: `get_reserved_id` (#416, Phase 1, Commit 1)    | 27        | 81    | pending |
+| T-02: `get_reserved_id` (#416, Phase 1, Commit 1)    | 29        | 85    | pending |
 
 ---
 
@@ -555,6 +555,34 @@ source: specifications-index.md
   - Scenario: Given no `task-file` index and a file `task-08-a.tasks.md`, When a number is requested
   - Expected: Then stdout is `09`
 
+### [Normal] Normal Cases
+
+#### T-02-28: Lock names and index creation form
+
+- [ ] **T-02-28-01**: Name the lock after the index
+  - Target: `get_reserved_id`
+  - Scenario: Given an `mv` wrapper that records the lock files, When an `n-id` number is requested
+  - Expected: Then the recorded lock is `temp/tasks.n-tasklist.index.lock`
+
+- [ ] **T-02-28-02**: Shorten the wait by variable
+  - Target: `get_reserved_id`
+  - Scenario: Given a leftover lock file, `DECKRD_LOCK_WAIT=1`, and a `sleep` stub that adds up its arguments, When a number is requested
+  - Expected: Then the status is 2 and the total is at most 1 second
+
+- [ ] **T-02-28-03**: Create indexes for a module directory
+  - Target: `create_index_files`
+  - Scenario: Given a module directory without index files, When the function runs with that directory
+  - Expected: Then the three index files exist under its `tasks/`
+
+### [Edge] Edge Cases
+
+#### T-02-29: Wait variable above the limit
+
+- [ ] **T-02-29-01**: Keep the upper limit
+  - Target: `get_reserved_id`
+  - Scenario: Given a leftover lock file, `DECKRD_LOCK_WAIT=600`, and a `sleep` stub that adds up its arguments, When a number is requested
+  - Expected: Then the total is at most 180 seconds
+
 ---
 
 ## Coverage Check
@@ -582,7 +610,7 @@ source: specifications-index.md
 | Edge Case: empty or non-numeric index                  | T-02-12-01, T-02-12-02                                                       |
 | Edge Case: N-xx index holds 7                          | T-02-01-01, T-02-01-02                                                       |
 | Edge Case: T-xx index holds 100                        | T-02-22-01                                                                   |
-| Edge Case: T-xx index missing, tasks up to T-06        | T-02-02-02                                                                   |
+| Edge Case: T-xx index missing, tasks up to T-05        | T-02-02-02                                                                   |
 | Edge Case: missing index, no existing number           | T-02-02-06                                                                   |
 | Edge Case: leftover exclusive access                   | T-02-11-01                                                                   |
 | Edge Case: task writing fails after a number was taken | T-02-01-05                                                                   |
@@ -600,6 +628,7 @@ source: specifications-index.md
 | Plan 416 Phase 0 commit 1, DR-45 (CI triggers)         | T-01-01-01 to T-01-03-02                                                     |
 | NUM R-001, 3.1 module form                             | T-02-15-01, T-02-15-02                                                       |
 | NUM R-004, DR-56                                       | T-02-20-01                                                                   |
+| DR-68                                                  | T-02-28-01, T-02-28-02, T-02-28-03, T-02-29-01                               |
 
 ---
 
@@ -608,4 +637,4 @@ source: specifications-index.md
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
 | T-01        | 4      | 1     | 2    | [OK]   |
-| T-02        | 33     | 39    | 9    | [OK]   |
+| T-02        | 36     | 39    | 10   | [OK]   |

@@ -432,7 +432,7 @@ These checks are run by hand and are not `it()` cases (DR-66).
 - M-06: Give each list its own number.
   Given a task with two basic task lists, When IDs are assigned. Then the two `N-xx` numbers are consecutive.
 - M-07: Follow the module's `T-xx`.
-  Given an active module whose tasks end at `T-06`, When one task is assigned. Then it gets `T-07`.
+  Given an active module whose tasks end at `T-05`, When one task is assigned. Then it gets `T-06`.
 - M-08: Write no record.
   Given a broken `n-id` index, When IDs are assigned. Then no task file or basic task list is written.
 - M-09: Report the failure.
@@ -444,11 +444,11 @@ These checks are run by hand and are not `it()` cases (DR-66).
 - M-12: Stop before the `N-xx` numbers.
   Given a broken `task-id` index, When IDs are assigned. Then the `task-file` index is advanced and the `n-id` index is unchanged.
 - M-13: Start numbering on demand.
-  Given a new natural-language module, When IDs are assigned. Then the IDs start at `task-01`, `T-02` and `N-001`.
+  Given a new natural-language module, When IDs are assigned. Then the IDs start at `task-01`, `T-01` and `N-001`.
 - M-14: Keep taken numbers as gaps.
   Given a broken `n-id` index, When assignment fails after a `T-xx` was taken. Then the `task-id` index stays advanced.
 - M-15: Do not reissue a skipped number.
-  Given a failed run that took `T-02`, When the next run assigns a task after the index repair. Then the task gets `T-03`.
+  Given a failed run that took `T-01`, When the next run assigns a task after the index repair. Then the task gets `T-02`.
 - M-16: Keep no separate reservation.
   Given an empty local data directory, When IDs are assigned. Then no `id-reservations/` entry is created.
 - M-17: Number from the target module.

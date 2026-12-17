@@ -25,7 +25,7 @@ source: specifications-index.md
 
 | Test Target                                                          | Scenarios | Cases | Status  |
 | -------------------------------------------------------------------- | --------- | ----- | ------- |
-| T-27: `check-dup-ids.sh` (#417, Phase 4, Commit 1)                   | 19        | 23    | pending |
+| T-27: `check-dup-ids.sh` (#417, Phase 4, Commit 1)                   | 20        | 24    | pending |
 | T-28: duplicate check in `quality-gate.md` (#417, Phase 4, Commit 2) | 5         | 7     | pending |
 | T-29: user-directed `renumber-ids.sh` (#417, Phase 4, Commit 3)      | 32        | 49    | pending |
 
@@ -193,6 +193,15 @@ source: specifications-index.md
   - Target: `check-dup-ids.sh`
   - Scenario: Given a module that has no `tasks/` directory, When the check runs
   - Expected: Then it exits with status 0
+
+### [Normal] Normal Cases
+
+#### T-27-20: Check every module without arguments
+
+- [ ] **T-27-20-01**: Examine all modules
+  - Target: `check-dup-ids.sh`
+  - Scenario: Given a duplicate file number in the second of two modules, When `check-dup-ids.sh` runs without arguments
+  - Expected: Then the status is 1 and the files of that module are reported
 
 ---
 
@@ -632,6 +641,7 @@ source: specifications-index.md
 | RES R-016, R-017                                         | T-29-09-01 to T-29-11-01                                                               |
 | RES R-025, DR-46                                         | T-29-13-01, T-29-13-02, T-29-22-01                                                     |
 | RES R-030, DR-39                                         | T-29-32-01                                                                             |
+| DR-68                                                    | T-27-20-01                                                                             |
 
 ---
 
@@ -639,6 +649,6 @@ source: specifications-index.md
 
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
-| T-27        | 2      | 11    | 10   | [OK]   |
+| T-27        | 3      | 11    | 10   | [OK]   |
 | T-28        | 3      | 2     | 2    | [OK]   |
 | T-29        | 23     | 11    | 15   | [OK]   |

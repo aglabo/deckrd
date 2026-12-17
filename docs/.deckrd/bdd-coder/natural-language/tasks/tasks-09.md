@@ -26,7 +26,7 @@ source: specifications-index.md
 | Test Target                                                            | Scenarios | Cases | Status  |
 | ---------------------------------------------------------------------- | --------- | ----- | ------- |
 | T-25: `tasklist-builder` detailed task list (#417, Phase 3, Commit 4)  | 27        | 36    | pending |
-| T-26: completion, checklists, and `--resume` (#417, Phase 3, Commit 5) | 34        | 46    | pending |
+| T-26: completion, checklists, and `--resume` (#417, Phase 3, Commit 5) | 35        | 47    | pending |
 
 ---
 
@@ -584,6 +584,15 @@ source: specifications-index.md
   - Scenario: Given a completion already recorded, When the same input is recorded again
   - Expected: Then the basic task list is unchanged
 
+### [Normal] Normal Cases
+
+#### T-26-35: Call without arguments
+
+- [ ] **T-26-35-01**: Read the progress record
+  - Target: `check-resume.sh`
+  - Scenario: Given an unfinished record with a list and a checklist, When `check-resume.sh` runs without arguments
+  - Expected: Then it prints their `TASKLIST:` and `CHECKLIST:` lines
+
 ---
 
 ## Coverage Check
@@ -645,6 +654,7 @@ source: specifications-index.md
 | REC R-008, R-025, DR-43                          | T-26-12-01, T-26-21-01                                                                                           |
 | NUM R-020, REQ-F-036, Plan 417 P3C1 shared check | T-26-22-01 to T-26-23-02                                                                                         |
 | DR-46 same input, same result                    | T-26-34-01                                                                                                       |
+| DR-68                                            | T-26-35-01                                                                                                       |
 
 ---
 
@@ -653,4 +663,4 @@ source: specifications-index.md
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
 | T-25        | 23     | 2     | 11   | [OK]   |
-| T-26        | 17     | 18    | 11   | [OK]   |
+| T-26        | 18     | 18    | 11   | [OK]   |
