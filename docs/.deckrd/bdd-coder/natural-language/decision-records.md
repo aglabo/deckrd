@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 5.10.0
+version: 5.10.1
 created: "2026-12-17"
 ---
 
@@ -2809,15 +2809,15 @@ A plain `it()` case can pass there without testing anything.
 
 ### Decision
 
-1. Decision 1: ID assignment gets no new script. T-15 is checked by running the role on a fixture.
+1. Decision 1: ID assignment gets no new script. Running the role on a fixture checks it.
 2. Decision 2: Ignore rule cases run `git check-ignore --no-index`.
    Status 0 means ignored. Status 1 means not ignored.
-3. Decision 3: T-10-08-01 moves to a "Manual Checks" section.
+3. Decision 3: The check that `review` stops on `tasks.md` moves to a "Manual Checks" section.
    It is not counted as an `it()` case.
 
 ### Scope
 
-- Applies to: T-10-08-01, T-15, and every case that runs `git check-ignore`.
+- Applies to: ID assignment, the `review` stop check, and every case that runs `git check-ignore`.
 - Not decided here: how often manual checks are run (decided at release).
 
 ### Alternatives Considered
@@ -2826,7 +2826,7 @@ A plain `it()` case can pass there without testing anything.
   Rejected: `get-reserved-id.sh` already makes every index change.
 - Run `git check-ignore` without `--no-index`.
   Rejected: a tracked file is never reported as ignored.
-- Keep T-10-08-01 in the `it()` list.
+- Keep the `review` stop check in the `it()` list.
   Rejected: ShellSpec cannot run the agent command.
 
 ### Rationale
@@ -2928,3 +2928,4 @@ The checklist and renumbering scripts already read standard input.
 | 2026-12-17 | 5.8.0   | Add DR-58: Split the deckrd tasks into several task files                                                                      |
 | 2026-12-17 | 5.9.0   | Add DR-59: Create the task files on `--force` when none exists                                                                 |
 | 2026-12-17 | 5.10.0  | Add DR-60: Name the scripts and share the module functions in a library; add DR-61 to DR-67 for the open items (harden review) |
+| 2026-12-17 | 5.10.1  | Name the manual checks of DR-66 without task IDs                                                                               |
