@@ -2,7 +2,7 @@
 title: "Requirements: bdd-coder natural-language tasks in a deckrd module"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 6.2.0
+version: 7.0.0
 created: "2026-12-17"
 ---
 
@@ -70,7 +70,7 @@ This module holds the requirements of the whole EPIC.
 | Issue                   | Plugin      | Scope                                                                    | Requirements and DRs                                                                                                                                                                                                              |
 | ----------------------- | ----------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | EPIC (#415)             | both        | This module: requirements and decision records                           | all                                                                                                                                                                                                                               |
-| Child: deckrd (#416)    | `deckrd`    | Several task files per module, T-xx continuation, `/deckrd module` setup | REQ-F-016, REQ-F-015 (module creation part), REQ-F-018, REQ-F-023, REQ-F-033, DR-09, DR-10, DR-13, DR-14, DR-29, REQ-F-036, REQ-F-037 to REQ-F-039, REQ-NF-004, DR-42 to DR-48, DR-50 to DR-57, REQ-C-006                         |
+| Child: deckrd (#416)    | `deckrd`    | Several task files per module, T-xx continuation, `/deckrd module` setup | REQ-F-016, REQ-F-015 (module creation part), REQ-F-018, REQ-F-023, REQ-F-033, DR-09, DR-10, DR-13, DR-14, DR-29, REQ-F-036, REQ-F-037 to REQ-F-039, REQ-NF-004, DR-42 to DR-48, DR-50 to DR-58, REQ-C-006                         |
 | Child: bdd-coder (#417) | `bdd-coder` | Natural-language path, module-builder, basic task lists, ID resolution   | REQ-F-001 to REQ-F-015, REQ-F-017, REQ-F-019 to REQ-F-022, REQ-F-024 to REQ-F-029, REQ-F-034, REQ-F-035, DR-01 to DR-08, DR-11, DR-12, DR-15 to DR-28, DR-30 to DR-41, REQ-NF-004, DR-43 to DR-46, DR-49, DR-50, DR-57, REQ-C-006 |
 
 The bdd-coder child depends on the deckrd child.
@@ -200,6 +200,7 @@ Both changes reach main at once (DR-45).
 | DR-55 | Stop `rev --to tasks --force` on an existing task file                                                         | ../decision-records.md |
 | DR-56 | Bound the lock wait at 3 minutes                                                                               | ../decision-records.md |
 | DR-57 | Use one form for every slug                                                                                    | ../decision-records.md |
+| DR-58 | Split the deckrd tasks into several task files                                                                 | ../decision-records.md |
 
 ## 4. Functional Requirements
 
@@ -537,8 +538,8 @@ THEN the system SHALL continue the T-xx numbers after the last T-xx of the modul
 **Rationale**: T-xx must identify one task in a module.
 The index file is git tracked and holds one natural number, like `tasks.index`.
 Its name is `tasks/tasks.t-id.index`.
-`/deckrd tasks` still stops when the deckrd task file exists and `--force` is not given.
-With `--force` it adds new tasks to that file (REQ-F-023).
+`/deckrd tasks` still stops when a deckrd task file exists and `--force` is not given.
+With `--force` it adds new task files (REQ-F-023).
 Its T-xx numbers come from the index, after the highest T-xx of the module.
 
 **Acceptance Criteria**:
@@ -691,10 +692,10 @@ When the module equals the active one, the system does not ask.
 - EARS Type: Event-driven
 
 ```text
-GIVEN the deckrd task file of a module already exists
+GIVEN a deckrd task file of a module already exists
   WHEN the user runs /deckrd tasks --force
-THEN the system SHALL add new tasks to that file with new T-xx numbers from the T-xx index,
-  and SHALL mark the earlier tasks of that file as superseded,
+THEN the system SHALL write the new tasks to new task files with new T-xx numbers from the T-xx index,
+  and SHALL mark the earlier tasks of every deckrd task file as superseded,
   and SHALL NOT delete any task, task list, checklist, or task file.
 
   The system SHALL put the marker on the line directly under each task heading.
@@ -908,7 +909,7 @@ THEN the system SHALL accept T01-02, T01-01..03, T01-*, N-007-01..03, and N-007-
 | ------ | ---------------------------------------- |
 | AC-032 | An existing input form is still accepted |
 
-### REQ-F-036: The deckrd task file and the rename of tasks.md
+### REQ-F-036: The deckrd task files and the rename of tasks.md
 
 - EARS Type: Event-driven
 
@@ -916,9 +917,11 @@ THEN the system SHALL accept T01-02, T01-01..03, T01-*, N-007-01..03, and N-007-
 GIVEN a module of deckrd
   WHEN /deckrd tasks or /deckrd rev --to tasks writes its tasks
 THEN the system SHALL write task-<xx>-<slug>.tasks.md with source: deckrd in the frontmatter,
-  and SHALL keep at most one such file in a module.
-  When the file exists and /deckrd rev --to tasks --force runs, the system SHALL stop and change nothing.
-  <slug> SHALL be built from the module name in the form of REQ-C-006.
+  and SHALL split the tasks into one or more such files by module or function unit.
+  A file SHOULD hold at most 100 cases, and a test target SHALL NOT be split across files.
+  The system SHALL generate each file on its own.
+  When a deckrd task file exists and /deckrd rev --to tasks --force runs, the system SHALL stop and change nothing.
+  <slug> SHALL be built from the name of the file's module or function unit in the form of REQ-C-006.
   The system SHALL record the file name in documents.tasks of session.json.
   When /deckrd update --update finds tasks.md, the system SHALL rename it to that form in every module.
   The rename SHALL set source: deckrd and SHALL NOT change any T-xx.
@@ -1238,7 +1241,7 @@ Scenario: --force adds new tasks and deletes nothing
   And   it has task-02-foo.tasks.md and N-001-bar.tasklist.md
   And   it has a detailed task list for T-03
   When  the user runs /deckrd tasks --force for "alpha"
-  Then  new tasks are added to task-01-alpha.tasks.md, numbered after the highest T-xx of the module
+  Then  new tasks are written to a new deckrd task file, numbered after the highest T-xx of the module
   And   T-01 to T-05 are marked superseded and remain
   And   the detailed task list for T-03 remains
   And   task-02-foo.tasks.md and N-001-bar.tasklist.md are unchanged
@@ -1398,6 +1401,15 @@ Scenario: Every slug has one form
   Given the module "my_new_feature_for_task_lists"
   When  /deckrd tasks builds the slug of the task file from the module name
   Then  the slug is "my-new-feature-for"
+
+# AC-039: Many tasks are split into several files
+# Requirement: REQ-F-036
+Scenario: Many tasks are split into several files
+  Given the implementation plan of "alpha" leads to about 250 cases
+  When  the user runs /deckrd tasks
+  Then  several deckrd task files are written
+  And   each test target is in one file
+  And   the T-xx numbers are unique across the files
 ```
 
 ## 9. Open Questions
@@ -1440,7 +1452,7 @@ None.
 | REQ-F-033  | AC-028                 | Functional     |
 | REQ-F-034  | AC-031                 | Functional     |
 | REQ-F-035  | AC-032                 | Functional     |
-| REQ-F-036  | AC-033, AC-034         | Functional     |
+| REQ-F-036  | AC-033, AC-034, AC-039 | Functional     |
 | REQ-F-037  | AC-035                 | Functional     |
 | REQ-F-038  | AC-036                 | Functional     |
 | REQ-F-039  | AC-037                 | Functional     |
@@ -1472,3 +1484,4 @@ None.
 | 2026-12-17 | 6.0.0   | Apply DR-42 to DR-54; add REQ-F-037 to 039, REQ-NF-004, and AC-035 to 037                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | 2026-12-17 | 6.1.0   | Apply the fix review findings; add the DR-55 and DR-56 behaviors                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 2026-12-17 | 6.2.0   | Add REQ-C-006, AC-038, and DR-57; state the unit of an N-xx task                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 2026-12-17 | 7.0.0   | Allow several deckrd task files (DR-58); add AC-039                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
