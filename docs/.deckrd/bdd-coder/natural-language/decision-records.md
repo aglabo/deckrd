@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 1.0.0
+version: 2.0.0
 created: "2026-12-17"
 ---
 
@@ -141,7 +141,7 @@ created: "2026-12-17"
 
 ## DR-07: Write detailed task lists to the module temp/
 
-- Status: Proposed
+- Status: Partially superseded by DR-12（file name and reuse of the detailed task list）
 - Context: `tasklist-builder` writes `<slug>-<adjective>.tasklist.md` under `<temp_dir>/tasklist/<active>/`.
   Lists of different modules share that directory, which can conflict.
   The detailed list is temporary and feeds the checklist.
@@ -280,3 +280,89 @@ created: "2026-12-17"
   Renumbering breaks references to the old ID in tests and commits.
   The user should choose files that are not yet referenced.
 - Related: REQ-F-024 to REQ-F-026
+
+---
+
+## DR-12: Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run - 2026-12-17 17:30:56
+
+**Phase**: req
+**Status**: Accepted
+**Supersedes**: DR-07 (file name and reuse of the detailed task list)
+
+### Context
+
+DR-07 names a detailed task list `<ID>-<slug>.tasklist.md` and reuses or updates it by that ID.
+The user rejected that reuse in the spec design review.
+A half-done implementation must not be carried into a later run.
+
+The work has these levels:
+
+- A T-xx task is a basic requirement.
+- It is decomposed into N-xx basic task lists under `tasks/`.
+- Each task in an N-xx basic task list is a Scenario.
+
+A detailed task list is a temporary list, made at implementation time under `<ns>/<module>/temp/`.
+
+### Decision
+
+1. Decision 1: The file name of a detailed task list is `<slug>-<adjective>-<hash>.tasklist.md`.
+   It holds no T-xx or N-xx ID.
+   `/bdd-coder` takes only the ID of a task or basic task list recorded under `tasks/`.
+2. Decision 2: Every new run makes a new detailed task list.
+   An interrupted or earlier list is not reused or updated, even when the Scenario IDs are the same.
+3. Decision 3: Resuming an interrupted session with `--resume` is not a new run.
+
+### Scope
+
+- Applies to: detailed task lists under `<ns>/<module>/temp/` of a deckrd module.
+- Unchanged from DR-07:
+  - The list is written to the `temp/` of the module that holds the specified task or basic task list.
+  - The file is git-ignored.
+  - The Scope of each item is the real module name.
+- Not decided here:
+  - How the adjective and the hash are generated → decided in spec.
+  - When earlier lists are deleted → decided in spec.
+  - Reuse and rebuild of checklists → decided in spec.
+
+### Alternatives Considered
+
+- Name the list `<ID>-<slug>.tasklist.md`, find it by ID, and reuse or update it (DR-07).
+  Rejected: a later run would take over a half-done implementation.
+- Leave the ID out of the name, and find the list to reuse by the frontmatter field `task_id`.
+  Rejected: it also reuses a half-done implementation.
+
+### Rationale
+
+The main reason is that each run starts without the progress of an earlier one.
+The detailed task list is temporary and only feeds the checklist, so it need not outlive its run.
+The adjective and the hash keep the file names of different runs apart.
+
+### Consequences
+
+- Positive:
+  - A half-done implementation is not carried into a new run.
+  - File names of different runs do not collide.
+- Negative:
+  - Earlier lists stay in `temp/` and accumulate.
+  - A file name does not show which task the list belongs to.
+  - A new run does not keep the progress recorded in an earlier list.
+- Revisit Trigger:
+  - Users need a new run to continue from the progress of an earlier list, and `--resume` cannot do it.
+
+### Related
+
+- requirements/requirements.md: REQ-F-012
+- requirements/requirements.md: REQ-F-029
+- decision-records.md: DR-07
+- decision-records.md: DR-06
+- GitHub Issue: #415
+- GitHub Issue: #417
+
+---
+
+## Change History
+
+| Date       | Version | Description                                                                                                        |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-17 | 1.0.0   | Initial release with DR-01..DR-11                                                                                  |
+| 2026-12-17 | 2.0.0   | Add DR-12: Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run (supersedes DR-07) |
