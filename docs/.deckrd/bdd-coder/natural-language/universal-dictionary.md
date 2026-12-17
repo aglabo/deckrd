@@ -2,7 +2,7 @@
 title: "Universal Dictionary: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 1.0.0
+version: 1.1.0
 created: "2026-12-17"
 ---
 
@@ -140,13 +140,43 @@ A single task inside a basic task list, identified by an N-xx-yy ID under the ID
 - Evidence: DR-12 Context "Each task in an N-xx basic task list is a Scenario."; confirmed design note (items are Scenarios N-xx-yy)
 - Related rules: DR-12
 
+### UD-CON-006 Target
+
+A unit under implementation that tasks name. A basic task list covers one Target.
+
+- Abstraction: Concept
+- Perspective: common
+- Settlement: Confirmed
+- Evidence: requirements.md v4.0.0; DR-06
+- Related rules: REQ-F-027 / DR-06 / DR-24
+
+### UD-CON-007 Target module
+
+The one module that receives the task file and the basic task lists of a natural-language request.
+
+- Abstraction: Concept
+- Perspective: common
+- Settlement: Confirmed
+- Evidence: DR-02
+- Related rules: REQ-F-001 / REQ-F-002 / REQ-F-022 / DR-16
+
+### UD-CON-008 Gap
+
+A missing item that checklist building reports for a Target. It is added as a new basic requirement task.
+
+- Abstraction: Concept
+- Perspective: common
+- Settlement: Confirmed
+- Evidence: DR-24
+- Related rules: REQ-F-027 / DR-24
+
 ---
 
 ## 3. Artifacts
 
 ### UD-ART-001 Task file
 
-A tracked file of a module that records basic requirement tasks. It is either the task document of deckrd or a file made for a natural-language request, and a module can hold several.
+A tracked file of a module that records basic requirement tasks. It is made by `/deckrd tasks` or for a natural-language request, and a module can hold several.
 
 - Abstraction: Concept
 - Perspective: common
@@ -209,7 +239,7 @@ A tracked file of a module that holds the next number to be assigned for one kin
 
 ### UD-ST-001 Superseded
 
-The state of a basic requirement task that has been replaced by newer tasks through a forced task generation. The task and its ID remain on record.
+The state of a basic requirement task that has been replaced by newer tasks through a forced task addition. The task and its ID remain on record.
 
 - Abstraction: State/Decision
 - Perspective: common
@@ -222,7 +252,7 @@ The state of a basic requirement task that has been replaced by newer tasks thro
 
 ## 5. Inconsistencies with DRs
 
-The DR text was checked against `decision-records.md` v2.0.0.
+The DR text was checked against `decision-records.md` v4.0.0.
 
 None identified.
 
@@ -233,3 +263,4 @@ None identified.
 | Date       | Version | Description                                                                                                                                                                                                               |
 | ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-17 | 1.0.0   | Initial release (UD-CON-001 to UD-CON-005, UD-ART-001 to UD-ART-005, UD-ST-001). Checked against requirements.md v2.0.0 and decision-records.md v2.0.0 (DR-07 read as partially superseded by DR-12): no conflicts found. |
+| 2026-12-17 | 1.1.0   | Add UD-CON-006 to UD-CON-008 (Target, Target module, Gap); align UD-ART-001 and UD-ST-001 with DR-29                                                                                                                      |
