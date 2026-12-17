@@ -1,8 +1,8 @@
 ---
 title: "Implementation Plan: bdd-coder natural-language tasks (bdd-coder plugin, Issue #417)"
-based-on: specifications-index.md v1.3.4
+based-on: specifications-index.md v1.4.0
 status: Draft
-version: 1.9.0
+version: 1.10.0
 created: "2026-12-17"
 ---
 
@@ -45,8 +45,8 @@ The agent writes the content and asks the user, but does not edit the files dire
 
 - Prior Art / Reference PR: none (no PoC or reference PR)
 - Specifications:
-  - index: `specifications/specifications-index.md` v1.3.4
-  - numbering: `specifications/specifications-numbering.md` v4.2.0
+  - index: `specifications/specifications-index.md` v1.4.0
+  - numbering: `specifications/specifications-numbering.md` v4.3.0
   - module: `specifications/specifications-module.md` v2.3.0
   - recording: `specifications/specifications-recording.md` v4.5.0
   - resolution: `specifications/specifications-resolution.md` v4.2.0
@@ -308,6 +308,7 @@ The contracts below apply to the commits in Section 2. Scripts are under `<B>/sc
 - Status 2 means a module or file cannot be read or written.
 - Errors go to stderr.
 - A leftover `tasks.md` gives status 1.
+  `get-reserved-id.sh` is exempt, and its callers run the `tasks.md` check.
 - An unknown module gives status 2. `get-reserved-id.sh` gives status 1 for it (numbering: R-001).
 
 ### 3.2 Command Line
@@ -364,6 +365,8 @@ With `_` it returns snake_case. An empty result gives status 1.
 ### 3.5 Record Files
 
 `write-tasks.sh` reads one section per file. A line `=== <file name>` starts each section.
+It writes each section unchanged under that name (DR-69).
+The `tasklist-builder` role builds the content and each slug with `make_slug`.
 
 - A task file is `task-<xx>-<slug>.tasks.md`, with `source: natural-language` and `summary`.
 - A basic task list is `N-<xx>-<slug>.tasklist.md`, with `title`, `module` and `parent`.
@@ -420,8 +423,10 @@ Fixed strings of the module selection checks:
 
 - `without the namespace`, `not normalized`, `active module`
 - `no switch question`
-- `natural-language module`, `switch`, `name`, `error`
+- `natural-language module`, `asks whether to switch`, `error`
+- `report the target module`, `ask for another module name`
 - `nothing is written`, `warning`, `do not switch`
+- `keep the records in the target module`
 
 Fixed strings of the README and workflow checks:
 
@@ -430,6 +435,32 @@ Fixed strings of the README and workflow checks:
 - `new detailed task list`
 - `duplicate`, `quality gate`, `renumber`, `user instruction`
 - `module-builder`, `switch`, `unfinished`
+
+Fixed strings of the `module-builder` checks:
+
+- `infer the module name`, `return the module name`, `return an error status`
+- `do not create or edit module files`, `do not ask the user`, `do not call other roles`
+- `do not create requirements`
+
+Fixed strings of the recording checks:
+
+- `source: natural-language`, `parent: T-`, `N-<xx>-<yy>`
+- `Scope: <module>`, `title, module, and parent`, `Scope, Handoff, and Depends-on`
+- `summary:`, `Depends-on: N-`, `make_slug`
+- `run decomposition again with the answers`, `before the answers`, `write no specification`
+- `skip Phases 2 to 5`, `do not report success`, `repair them by hand`
+- `nothing was recorded`, `output the questions`
+
+Fixed strings of the run, repair, and gap checks:
+
+- `implement nothing`, `stays in-progress`, `No duplicate file number`
+- `Phase 5 does not start`, `only when the user instructs`, `any module`
+- `duplicate check`, `which lists follow`, `change no file`
+- `no task is added`
+
+The gap checks also require this role sentence to be gone:
+
+- `Take the next Target number: the largest`
 
 ---
 
@@ -454,3 +485,4 @@ Fixed strings of the README and workflow checks:
 | 2026-12-17 | 1.7.2   | Cite the updated specifications                   |
 | 2026-12-17 | 1.8.0   | Name the scripts and apply DR-61 to DR-66         |
 | 2026-12-17 | 1.9.0   | Add the interfaces fixed during task planning     |
+| 2026-12-18 | 1.10.0  | Apply DR-69 and the second fix review findings    |

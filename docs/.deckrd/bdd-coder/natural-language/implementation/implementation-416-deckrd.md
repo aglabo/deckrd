@@ -2,7 +2,7 @@
 title: "Implementation Plan: bdd-coder natural-language tasks (deckrd plugin, Issue #416)"
 based-on: specifications-index.md v1.4.0
 status: Draft
-version: 2.3.0
+version: 2.4.0
 created: "2026-12-17"
 ---
 
@@ -40,7 +40,7 @@ The agent writes the content and asks the user, but does not edit the files dire
 - Prior Art / Reference PR: none (no PoC or reference PR)
 - Specifications:
   - `specifications/specifications-index.md` v1.4.0
-  - `specifications/specifications-numbering.md` v4.2.0 (the rules implemented by this plan)
+  - `specifications/specifications-numbering.md` v4.3.0 (the rules implemented by this plan)
   - `specifications/specifications-module.md` v2.3.0
   - `specifications/specifications-recording.md` v4.5.0
   - `specifications/specifications-resolution.md` v4.2.0
@@ -344,23 +344,25 @@ This section fixes the conventions that the tests rely on. Paths follow Section 
 | Renamed unit      | The frontmatter `summary` keeps the lost meaning                         |
 | Superseded task   | `status: superseded` on the line directly under the task heading         |
 | Session record    | `documents.tasks` is a list of task file names                           |
+| Recorded list     | `tasks_md` and the `Task ID` of each item are read to judge the record   |
 
 ### 3.2 Scripts and functions
 
-| Name                      | Call                                        | Output and effect                                |
-| ------------------------- | ------------------------------------------- | ------------------------------------------------ |
-| `get_reserved_id`         | `<ns>/<module> <kind>`                      | Padded number on stdout                          |
-| `get-reserved-id.sh`      | Same as the function                        | Output and status of the library, unchanged      |
-| `create_index_files`      | `<module dir>`                              | No stdout; keeps an existing file                |
-| `module.sh`               | As before                                   | Also creates `temp/` and the three indexes       |
-| `finalize-tasks.sh`       | `<ns>/<module> [--force]`, outputs on stdin | Checks, numbers, and writes task files           |
-| `make_slug`               | `<text>`, or `<text> _`                     | Kebab-case, or snake_case                        |
-| `guard_rev_existing`      | `rev --to tasks`                            | Stops when a deckrd task file exists             |
-| `rename_tasks_md`         | `update --update`                           | Renames `tasks.md` and updates `documents.tasks` |
-| `update.sh`               | Without `--update`                          | Lists the rename targets only                    |
-| `check-tasks-md.sh`       | `[<ns>/<module>]`                           | Checks the given or the active module            |
-| `clear_superseded_record` | After a `--force` addition                  | Clears or keeps the `bdd_coder` record           |
-| `/deckrd tasks --retry`   | After a failed AI call                      | Generates only the failed units                  |
+| Name                      | Call                                                 | Output and effect                                |
+| ------------------------- | ---------------------------------------------------- | ------------------------------------------------ |
+| `get_reserved_id`         | `<ns>/<module> <kind>`                               | Padded number on stdout                          |
+| `get-reserved-id.sh`      | Same as the function                                 | Output and status of the library, unchanged      |
+| `generate-doc.sh`         | `@tasks ... --unit <name>` (one per unit), `--retry` | Outputs in the retry directory                   |
+| `create_index_files`      | `<module dir>`                                       | No stdout; keeps an existing file                |
+| `module.sh`               | As before                                            | Also creates `temp/` and the three indexes       |
+| `finalize-tasks.sh`       | `<ns>/<module> [--force]`, outputs on stdin          | Checks, numbers, and writes task files           |
+| `make_slug`               | `<text>`, or `<text> _`                              | Kebab-case, or snake_case                        |
+| `guard_rev_existing`      | `rev --to tasks`                                     | Stops when a deckrd task file exists             |
+| `rename_tasks_md`         | `update --update`                                    | Renames `tasks.md` and updates `documents.tasks` |
+| `update.sh`               | Without `--update`                                   | Lists the rename targets only                    |
+| `check-tasks-md.sh`       | `[<ns>/<module>]`                                    | Checks the given or the active module            |
+| `clear_superseded_record` | After a `--force` addition                           | Clears or keeps the `bdd_coder` record           |
+| `/deckrd tasks --retry`   | After a failed AI call                               | Generates only the failed units                  |
 
 The kinds are `task-file`, `task-id`, and `n-id`.
 The padded width is 2 digits for `task-file` and `task-id`, and 3 digits for `n-id`.
@@ -372,17 +374,20 @@ A failed run keeps these files in `<temp_dir>/deckrd-work/<ns>/<module>/retry/`:
 - `<unit name>.md` for each passed output
 - `failed.txt`, one line per failed unit: the name, a tab, and the reason
 
+When the ignore rules match the file name of a rename, the slug is `tasks` (DR-69).
+The frontmatter `summary` then keeps the module name.
+
 ### 3.3 Exit statuses
 
-| Name                 | 0                                  | 1                               | 2                           |
-| -------------------- | ---------------------------------- | ------------------------------- | --------------------------- |
-| `get_reserved_id`    | Issued                             | Argument, kind, or module error | Index, lock, or write error |
-| `create_index_files` | Created or kept                    | -                               | Lock or write error         |
-| `module.sh`          | Done                               | Index creation failed           | -                           |
-| `make_slug`          | Slug made                          | No slug character remains       | -                           |
-| `finalize-tasks.sh`  | Written                            | Ignored file name               | -                           |
-| `update.sh`          | Done                               | Conflict or partial rename      | -                           |
-| `check-tasks-md.sh`  | No `tasks.md`, or no active module | `tasks.md` exists               | Unknown module              |
+| Name                 | 0                                  | 1                                 | 2                           |
+| -------------------- | ---------------------------------- | --------------------------------- | --------------------------- |
+| `get_reserved_id`    | Issued                             | Argument, kind, or module error   | Index, lock, or write error |
+| `create_index_files` | Created or kept                    | -                                 | Lock or write error         |
+| `module.sh`          | Done                               | Index creation failed             | -                           |
+| `make_slug`          | Slug made                          | No slug character remains         | -                           |
+| `finalize-tasks.sh`  | Written                            | Check failed or ignored file name | Numbering or write failed   |
+| `update.sh`          | Done                               | Conflict or partial rename        | -                           |
+| `check-tasks-md.sh`  | No `tasks.md`, or no active module | `tasks.md` exists                 | Unknown module              |
 
 - Errors of `get_reserved_id` go to stderr. A lock timeout names the index path and the lock path.
 - On a stale index, `get_reserved_id` issues no number and sets the index to the next free number.
@@ -419,25 +424,26 @@ A failed run keeps these files in `<temp_dir>/deckrd-work/<ns>/<module>/retry/`:
 
 ## 4. Change History
 
-| Date       | Version | Description                                            |
-| ---------- | ------- | ------------------------------------------------------ |
-| 2026-12-17 | 1.0.0   | Initial implementation plan                            |
-| 2026-12-17 | 1.1.0   | Add T-xx numbering flow; drop early detailed lists     |
-| 2026-12-17 | 1.2.0   | Apply DR-42 to DR-44; name the deletion to remove      |
-| 2026-12-17 | 1.2.1   | Cite the updated specification rules                   |
-| 2026-12-17 | 1.3.0   | Add the branch layout and the CI commit (DR-45)        |
-| 2026-12-17 | 1.4.0   | Make every file change in scripts (DR-46)              |
-| 2026-12-17 | 1.5.0   | Migrate the session record on rename                   |
-| 2026-12-17 | 1.5.1   | State how unfinished records are handled on rename     |
-| 2026-12-17 | 1.6.0   | Apply DR-47 to DR-51 and the remaining findings        |
-| 2026-12-17 | 1.6.1   | Cite requirements 6.0.0 based specifications           |
-| 2026-12-17 | 1.7.0   | Add the entry script for the tasks.md check            |
-| 2026-12-17 | 1.7.1   | Apply the fix review findings                          |
-| 2026-12-17 | 1.7.2   | Cite the updated specifications and apply DR-55, DR-56 |
-| 2026-12-17 | 1.7.3   | Cite the updated specifications                        |
-| 2026-12-17 | 1.8.0   | Apply DR-57                                            |
-| 2026-12-17 | 1.9.0   | Fail the tasks.md check on an unknown module           |
-| 2026-12-17 | 2.0.0   | Apply DR-58                                            |
-| 2026-12-17 | 2.1.0   | Create the files on --force when none exists (DR-59)   |
-| 2026-12-17 | 2.2.0   | Name the scripts (DR-60) and apply DR-61 to DR-66      |
-| 2026-12-17 | 2.3.0   | Add the interfaces fixed while writing the tasks       |
+| Date       | Version | Description                                                             |
+| ---------- | ------- | ----------------------------------------------------------------------- |
+| 2026-12-17 | 1.0.0   | Initial implementation plan                                             |
+| 2026-12-17 | 1.1.0   | Add T-xx numbering flow; drop early detailed lists                      |
+| 2026-12-17 | 1.2.0   | Apply DR-42 to DR-44; name the deletion to remove                       |
+| 2026-12-17 | 1.2.1   | Cite the updated specification rules                                    |
+| 2026-12-17 | 1.3.0   | Add the branch layout and the CI commit (DR-45)                         |
+| 2026-12-17 | 1.4.0   | Make every file change in scripts (DR-46)                               |
+| 2026-12-17 | 1.5.0   | Migrate the session record on rename                                    |
+| 2026-12-17 | 1.5.1   | State how unfinished records are handled on rename                      |
+| 2026-12-17 | 1.6.0   | Apply DR-47 to DR-51 and the remaining findings                         |
+| 2026-12-17 | 1.6.1   | Cite requirements 6.0.0 based specifications                            |
+| 2026-12-17 | 1.7.0   | Add the entry script for the tasks.md check                             |
+| 2026-12-17 | 1.7.1   | Apply the fix review findings                                           |
+| 2026-12-17 | 1.7.2   | Cite the updated specifications and apply DR-55, DR-56                  |
+| 2026-12-17 | 1.7.3   | Cite the updated specifications                                         |
+| 2026-12-17 | 1.8.0   | Apply DR-57                                                             |
+| 2026-12-17 | 1.9.0   | Fail the tasks.md check on an unknown module                            |
+| 2026-12-17 | 2.0.0   | Apply DR-58                                                             |
+| 2026-12-17 | 2.1.0   | Create the files on --force when none exists (DR-59)                    |
+| 2026-12-17 | 2.2.0   | Name the scripts (DR-60) and apply DR-61 to DR-66                       |
+| 2026-12-17 | 2.3.0   | Add the interfaces fixed while writing the tasks                        |
+| 2026-12-18 | 2.4.0   | Apply DR-69: rename of ignored names, generation call and exit statuses |
