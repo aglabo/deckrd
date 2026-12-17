@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Module Selection and Setup for Natural-Language Requests"
-based-on: requirements.md v5.0.0
+based-on: requirements.md v6.2.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 2.1.1
+version: 2.2.3
 created: "2026-12-17"
 ---
 
@@ -53,6 +53,7 @@ This specification cites them by UD-ID and does not redefine them.
 | UD-ART-001 | Task file                |
 | UD-ART-002 | Basic task list          |
 | UD-ART-005 | Index file               |
+| UD-CON-007 | Target module            |
 
 ---
 
@@ -134,7 +135,7 @@ Task Recording is defined in `specifications-recording.md`.
 
 - Writing specifications ← REQ: Out of Scope #1
 - Implementation through the RGR cycle ← REQ: Out of Scope #2
-- Handling existing task lists in the temporary directory ← REQ: Out of Scope #3
+- Handling existing task lists under `<temp_dir>/tasklist/` ← REQ: Out of Scope #3
 
 ### 2.5 Behavioral Design Decisions
 
@@ -156,8 +157,9 @@ The source REQUIREMENTS define no DD items. Their design decisions are linked De
 | DR-16 | Compare the inferred name with the active module name without its namespace              | review-harden | Target selection                                                                 |
 | DR-17 | Resolve a test scope collision of a new module by a numeric suffix                       | review-harden | Scope value and where it is recorded                                             |
 | DR-18 | Warn before the switch answer and register only the session entry                        | review-harden | Warning order and registration                                                   |
-| DR-36 | Keep every progress entry when a module is registered                                    | review-harden | Progress entries kept at registration                                            |
+| DR-36 | Keep every progress entry when a module is registered                                    | review-harden | Progress records kept at registration                                            |
 | DR-38 | Derive the test scope as the deckrd module command does                                  | review-harden | Test scope derivation                                                            |
+| DR-46 | Change files with scripts that can be tested                                             | review-harden | Module setup by scripts                                                          |
 
 ### 2.7 DD to DR Promotion Criteria
 
@@ -206,8 +208,9 @@ The source REQUIREMENTS define no DD items. Their design decisions are linked De
 | Name error               | Contract  | When a name stays invalid, the system reports an error, asks the user for a name, and creates no module                                        |
 | Test scope adjustment    | Contract  | The test scope of a new module is recorded in its module declaration and shown (R-013, R-014)                                                  |
 | Existing content kept    | Guarantee | Reusing a module changes none of its existing task files (UD-ART-001) or basic task lists (UD-ART-002)                                         |
-| Session record integrity | Guarantee | Registering keeps the entries of other modules, every bdd-coder progress entry, and an existing entry of the module itself                     |
+| Session record integrity | Guarantee | Registering keeps the entries of other modules, every bdd-coder progress record, and an existing entry of the module itself                    |
 | Consent-only switching   | Guarantee | Selecting, creating, or reusing a module never changes the active module by itself                                                             |
+| Scripted changes         | Guarantee | Every change to a file or record is made by a function or script. The same input gives the same result                                         |
 
 <!-- impl-note: module setup is a shared library (scripts/libs/module-setup.lib.sh),
 also used by the deckrd module command.
@@ -270,41 +273,43 @@ Those files follow `specifications-numbering.md`.
 
 ## 6. Requirements Traceability
 
-| Requirement ID | Spec Rule                  | Notes                                      |
-| -------------- | -------------------------- | ------------------------------------------ |
-| REQ-F-001      | R-005, R-006               | Differing name                             |
-| REQ-F-002      | R-004                      | Equal name                                 |
-| REQ-F-003      | R-001                      | Characters of the inferred name            |
-| REQ-F-004      | R-006                      | Contents of a new module                   |
-| REQ-F-005      | —                          | Covered in: `specifications-numbering.md`  |
-| REQ-F-006      | —                          | Covered in: `specifications-recording.md`  |
-| REQ-F-007      | —                          | Covered in: `specifications-recording.md`  |
-| REQ-F-008      | R-003                      | Source of the active module                |
-| REQ-F-009      | —                          | Covered in: `specifications-recording.md`  |
-| REQ-F-010      | —                          | Covered in: `specifications-recording.md`  |
-| REQ-F-011      | —                          | Covered in: `specifications-recording.md`  |
-| REQ-F-012      | —                          | Covered in: `specifications-recording.md`  |
-| REQ-F-013      | —                          | Covered in: `specifications-resolution.md` |
-| REQ-F-014      | —                          | Covered in: `specifications-resolution.md` |
-| REQ-F-015      | —                          | Covered in: `specifications-numbering.md`  |
-| REQ-F-016      | —                          | Covered in: `specifications-numbering.md`  |
-| REQ-F-017      | —                          | Covered in: `specifications-resolution.md` |
-| REQ-F-018      | —                          | Covered in: `specifications-numbering.md`  |
-| REQ-F-019      | R-005                      | Reuse of an existing module                |
-| REQ-F-020      | R-005, R-006               | No active module                           |
-| REQ-F-021      | R-001, R-002, R-011, R-012 | Normalization and rejection                |
-| REQ-F-022      | R-007, R-008, R-009, R-010 | Switch after confirmation                  |
-| REQ-F-023      | —                          | Covered in: `specifications-numbering.md`  |
-| REQ-F-024      | —                          | Covered in: `specifications-resolution.md` |
-| REQ-F-025      | —                          | Covered in: `specifications-resolution.md` |
-| REQ-F-026      | —                          | Covered in: `specifications-resolution.md` |
-| REQ-F-027      | —                          | Covered in: `specifications-resolution.md` |
-| REQ-F-028      | —                          | Covered in: `specifications-resolution.md` |
-| REQ-F-029      | —                          | Covered in: `specifications-recording.md`  |
-| REQ-F-033      | —                          | Covered in: `specifications-numbering.md`  |
-| REQ-F-034      | R-002, R-013, R-014        | Unique test scope                          |
-| REQ-F-035      | —                          | Covered in: `specifications-resolution.md` |
-| REQ-F-036      | —                          | Covered in: `specifications-numbering.md`  |
+| Requirement ID         | Spec Rule                  | Notes                                      |
+| ---------------------- | -------------------------- | ------------------------------------------ |
+| REQ-F-001              | R-005, R-006               | Differing name                             |
+| REQ-F-002              | R-004                      | Equal name                                 |
+| REQ-F-003              | R-001                      | Characters of the inferred name            |
+| REQ-F-004              | R-006                      | Contents of a new module                   |
+| REQ-F-005              | —                          | Covered in: `specifications-numbering.md`  |
+| REQ-F-006              | —                          | Covered in: `specifications-recording.md`  |
+| REQ-F-007              | —                          | Covered in: `specifications-recording.md`  |
+| REQ-F-008              | R-003                      | Source of the active module                |
+| REQ-F-009              | —                          | Covered in: `specifications-recording.md`  |
+| REQ-F-010              | —                          | Covered in: `specifications-recording.md`  |
+| REQ-F-011              | —                          | Covered in: `specifications-recording.md`  |
+| REQ-F-012              | —                          | Covered in: `specifications-recording.md`  |
+| REQ-F-013              | —                          | Covered in: `specifications-resolution.md` |
+| REQ-F-014              | —                          | Covered in: `specifications-resolution.md` |
+| REQ-F-015              | —                          | Covered in: `specifications-numbering.md`  |
+| REQ-F-016              | —                          | Covered in: `specifications-numbering.md`  |
+| REQ-F-017              | —                          | Covered in: `specifications-resolution.md` |
+| REQ-F-018              | —                          | Covered in: `specifications-numbering.md`  |
+| REQ-F-019              | R-005                      | Reuse of an existing module                |
+| REQ-F-020              | R-005, R-006               | No active module                           |
+| REQ-F-021              | R-001, R-002, R-011, R-012 | Normalization and rejection                |
+| REQ-F-022              | R-007, R-008, R-009, R-010 | Switch after confirmation                  |
+| REQ-F-023              | —                          | Covered in: `specifications-numbering.md`  |
+| REQ-F-024              | —                          | Covered in: `specifications-resolution.md` |
+| REQ-F-025              | —                          | Covered in: `specifications-resolution.md` |
+| REQ-F-026              | —                          | Covered in: `specifications-resolution.md` |
+| REQ-F-027              | —                          | Covered in: `specifications-resolution.md` |
+| REQ-F-028              | —                          | Covered in: `specifications-resolution.md` |
+| REQ-F-029              | —                          | Covered in: `specifications-recording.md`  |
+| REQ-F-033              | —                          | Covered in: `specifications-numbering.md`  |
+| REQ-F-034              | R-002, R-013, R-014        | Unique test scope                          |
+| REQ-F-035              | —                          | Covered in: `specifications-resolution.md` |
+| REQ-F-036              | —                          | Covered in: `specifications-numbering.md`  |
+| REQ-F-037 to REQ-F-039 | —                          | Covered in: `specifications-numbering.md`  |
+| REQ-NF-004             | Section 3.2                | Scripted changes                           |
 
 ---
 
@@ -316,9 +321,13 @@ None.
 
 ## 8. Change History
 
-| Date       | Version | Description                                             |
-| ---------- | ------- | ------------------------------------------------------- |
-| 2026-12-17 | 1.0.0   | Initial specification                                   |
-| 2026-12-17 | 2.0.0   | State the phase of DR-01 to DR-05; apply DR-15 to DR-18 |
-| 2026-12-17 | 2.1.0   | Apply DR-36 and DR-38                                   |
-| 2026-12-17 | 2.1.1   | Add the REQ-F-036 traceability row                      |
+| Date       | Version | Description                                                    |
+| ---------- | ------- | -------------------------------------------------------------- |
+| 2026-12-17 | 1.0.0   | Initial specification                                          |
+| 2026-12-17 | 2.0.0   | State the phase of DR-01 to DR-05; apply DR-15 to DR-18        |
+| 2026-12-17 | 2.1.0   | Apply DR-36 and DR-38                                          |
+| 2026-12-17 | 2.1.1   | Add the REQ-F-036 traceability row                             |
+| 2026-12-17 | 2.2.0   | Follow requirements 6.0.0 and the decision records up to DR-54 |
+| 2026-12-17 | 2.2.1   | Apply the fix review findings                                  |
+| 2026-12-17 | 2.2.2   | Cite requirements 6.1.0                                        |
+| 2026-12-17 | 2.2.3   | Cite requirements 6.2.0                                        |
