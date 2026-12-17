@@ -2,7 +2,7 @@
 title: "Requirements: bdd-coder natural-language tasks in a deckrd module"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 3.0.0
+version: 4.0.0
 created: "2026-12-17"
 ---
 
@@ -47,6 +47,7 @@ The work covers these items:
 - Creating detailed task lists (for a T-xx or N-xx) in `<ns>/<module>/temp/` with `tasklist-builder`
 - Resolving the module of an N-xx or T-xx ID (active module, or `/bdd-coder [<module>] <ID>`)
 - Adding the `module-builder` agent
+- Writing the tasks of `/deckrd tasks` to a `task-<xx>` file, and renaming `tasks.md` with `/deckrd update`
 
 **Out of Scope**:
 
@@ -62,11 +63,11 @@ Issue #415 becomes the EPIC.
 It has two child issues, one for the deckrd plugin and one for the bdd-coder plugin.
 This module holds the requirements of the whole EPIC.
 
-| Issue                   | Plugin      | Scope                                                                    | Requirements and DRs                                                                                                                                  |
-| ----------------------- | ----------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| EPIC (#415)             | both        | This module: requirements and decision records                           | all                                                                                                                                                   |
-| Child: deckrd (#416)    | `deckrd`    | Several task files per module, T-xx continuation, `/deckrd module` setup | REQ-F-016, REQ-F-015 (module creation part), REQ-F-018, REQ-F-023, REQ-F-033, DR-09, DR-10, DR-13, DR-14                                              |
-| Child: bdd-coder (#417) | `bdd-coder` | Natural-language path, module-builder, basic task lists, ID resolution   | REQ-F-001 to REQ-F-015, REQ-F-017, REQ-F-019 to REQ-F-022, REQ-F-024 to REQ-F-029, REQ-F-034, REQ-F-035, DR-01 to DR-08, DR-11, DR-12, DR-15 to DR-28 |
+| Issue                   | Plugin      | Scope                                                                    | Requirements and DRs                                                                                                                                                  |
+| ----------------------- | ----------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EPIC (#415)             | both        | This module: requirements and decision records                           | all                                                                                                                                                                   |
+| Child: deckrd (#416)    | `deckrd`    | Several task files per module, T-xx continuation, `/deckrd module` setup | REQ-F-016, REQ-F-015 (module creation part), REQ-F-018, REQ-F-023, REQ-F-033, DR-09, DR-10, DR-13, DR-14, DR-29, REQ-F-036                                            |
+| Child: bdd-coder (#417) | `bdd-coder` | Natural-language path, module-builder, basic task lists, ID resolution   | REQ-F-001 to REQ-F-015, REQ-F-017, REQ-F-019 to REQ-F-022, REQ-F-024 to REQ-F-029, REQ-F-034, REQ-F-035, DR-01 to DR-08, DR-11, DR-12, DR-15 to DR-28, DR-30 to DR-38 |
 
 The bdd-coder child depends on the deckrd child.
 It needs the T-xx index, the multi-file task format, and the shared numbering script.
@@ -94,17 +95,17 @@ It needs the T-xx index, the multi-file task format, and the shared numbering sc
 
 ### Terms
 
-| Term                    | Meaning                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| Task file               | `tasks/tasks.md` of deckrd or `tasks/task-<xx>-<slug>.tasks.md`; a module can hold several (T-xx tasks) |
-| Basic task list         | `tasks/N-<xx>-<slug>.tasklist.md`, a child of one T-xx task, git tracked                                |
-| Detailed task list      | `temp/<slug>-<adjective>-<hash>.tasklist.md`, made by `tasklist-builder` for one run, temporary         |
-| Checklist               | Work file made from a detailed task list, under `temp/`                                                 |
-| Natural-language module | A module under `docs/.deckrd/naturallanguage/`                                                          |
-| Task-file index         | `tasks/tasks.index` (kind `task-file`)                                                                  |
-| T-xx index              | `tasks/tasks.t-id.index` (kind `task-id`)                                                               |
-| N-xx index              | `tasks/tasks.n-tasklist.index` (kind `n-id`)                                                            |
-| `xx`                    | A placeholder that does not show the width of a number (see REQ-C-005)                                  |
+| Term                    | Meaning                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| Task file               | `tasks/task-<xx>-<slug>.tasks.md`; a module can hold several (T-xx tasks)                       |
+| Basic task list         | `tasks/N-<xx>-<slug>.tasklist.md`, a child of one T-xx task, git tracked                        |
+| Detailed task list      | `temp/<slug>-<adjective>-<hash>.tasklist.md`, made by `tasklist-builder` for one run, temporary |
+| Checklist               | Work file made from a detailed task list, under `temp/`                                         |
+| Natural-language module | A module under `docs/.deckrd/naturallanguage/`                                                  |
+| Task-file index         | `tasks/tasks.index` (kind `task-file`)                                                          |
+| T-xx index              | `tasks/tasks.t-id.index` (kind `task-id`)                                                       |
+| N-xx index              | `tasks/tasks.n-tasklist.index` (kind `n-id`)                                                    |
+| `xx`                    | A placeholder that does not show the width of a number (see REQ-C-005)                          |
 
 ### System Context Diagram
 
@@ -161,6 +162,16 @@ It needs the T-xx index, the multi-file task format, and the shared numbering sc
 | DR-26 | Read the split specification with shared constraints and file-qualified rule IDs                               | ../decision-records.md#DR-26 |
 | DR-27 | Keep checklists in the module temp/                                                                            | ../decision-records.md#DR-27 |
 | DR-28 | Keep the existing N- and T- input forms within one module                                                      | ../decision-records.md#DR-28 |
+| DR-29 | Store every task in task-<xx> files and drop tasks.md                                                          | ../decision-records.md#DR-29 |
+| DR-30 | Accept only the existing range forms and renumber only reported files                                          | ../decision-records.md#DR-30 |
+| DR-31 | End normally when decomposition questions cannot be asked                                                      | ../decision-records.md#DR-31 |
+| DR-32 | Judge completion by case results and an unfinished run by session status                                       | ../decision-records.md#DR-32 |
+| DR-33 | Show the lock file path when exclusive access is not obtained                                                  | ../decision-records.md#DR-33 |
+| DR-34 | Decompose a request before assigning its IDs                                                                   | ../decision-records.md#DR-34 |
+| DR-35 | Name detailed task lists from the existing helpers and keep them                                               | ../decision-records.md#DR-35 |
+| DR-36 | Keep every progress entry when a module is registered                                                          | ../decision-records.md#DR-36 |
+| DR-37 | Repair partial records by hand                                                                                 | ../decision-records.md#DR-37 |
+| DR-38 | Derive the test scope as the deckrd module command does                                                        | ../decision-records.md#DR-38 |
 
 ## 4. Functional Requirements
 
@@ -289,7 +300,8 @@ The file is git tracked, as in normal deckrd.
 ```text
 GIVEN the module-builder agent has returned the module with tasks/ and temp/
   WHEN the bdd-coder skill continues the natural-language path
-THEN the system SHALL invoke id-manager (N-xx ID assignment) and tasklist-builder (basic task list creation) in order.
+THEN the system SHALL invoke tasklist-builder (decomposition), id-manager (ID assignment),
+  and tasklist-builder (writing) in this order.
 ```
 
 **Rationale**: Roles never spawn each other, so the bdd-coder skill calls each agent in turn.
@@ -388,7 +400,9 @@ GIVEN a T-xx task or an N-<xx> basic task list is specified for implementation
   WHEN tasklist-builder creates the detailed task list
 THEN the system SHALL create <slug>-<adjective>-<hash>.tasklist.md under <ns>/<module>/temp/
   of the module that holds the specified task or basic task list.
-  Every new run SHALL create a new list.
+  <slug> SHALL be a kebab-case summary of at most 4 words and 40 characters.
+  <adjective> SHALL come from adjective_random, and <hash> SHALL be 4 hexadecimal characters of SHA-256.
+  Every new run SHALL create a new list, and lists SHALL NOT be deleted automatically.
   The system SHALL NOT reuse or update an earlier detailed task list, even when the Scenario IDs are the same.
 ```
 
@@ -480,10 +494,9 @@ THEN the system SHALL continue the T-xx numbers after the last T-xx of the modul
 **Rationale**: T-xx must identify one task in a module.
 The index file is git tracked and holds one natural number, like `tasks.index`.
 Its name is `tasks/tasks.t-id.index`.
-`/deckrd tasks` still stops when `tasks.md` exists and `--force` is not given.
-With `--force` it adds new tasks and does not overwrite the file (REQ-F-023).
+`/deckrd tasks` still stops when the deckrd task file exists and `--force` is not given.
+With `--force` it adds new tasks to that file (REQ-F-023).
 Its T-xx numbers come from the index, after the highest T-xx of the module.
-Only a natural-language request creates a new task file.
 
 **Acceptance Criteria**:
 
@@ -633,10 +646,10 @@ When the module equals the active one, the system does not ask.
 - EARS Type: Event-driven
 
 ```text
-GIVEN tasks.md of a module already exists
+GIVEN the deckrd task file of a module already exists
   WHEN the user runs /deckrd tasks --force
-THEN the system SHALL add new tasks to tasks.md with new T-xx numbers from the T-xx index,
-  and SHALL mark the earlier tasks of tasks.md as superseded,
+THEN the system SHALL add new tasks to that file with new T-xx numbers from the T-xx index,
+  and SHALL mark the earlier tasks of that file as superseded,
   and SHALL NOT delete any task, task list, checklist, or task file.
 ```
 
@@ -700,11 +713,12 @@ GIVEN the check reported a duplicate file number, or ID resolution reported a du
   WHEN the user instructs the AI to renumber the files
 THEN the system SHALL leave the current number as a gap,
   and SHALL give the files new numbers from the index files.
-  For a task file, the system SHALL renumber its T-xx tasks from the T-xx index.
+  For a task file, the system SHALL give each of its T-xx tasks its own new number from the T-xx index.
   The system SHALL update the parent field of the basic task lists that refer to them.
   The system SHALL NOT reuse the old number.
   When the old T-xx is duplicated, the system SHALL ask the user which basic task lists follow the renumbered task.
-  The system SHALL NOT renumber tasks.md.
+  The system SHALL also repair a duplicate T-xx inside one task file in this way.
+  When the named file has no reported duplicate, the system SHALL change nothing.
 ```
 
 **Rationale**: The user chooses which files to renumber.
@@ -828,7 +842,7 @@ THEN the system SHALL record the scope in workspaces/module/module.md and show i
 ```text
 GIVEN bdd-coder receives an existing N- or T- input form, such as T01-02, a range, or a wildcard
   WHEN the system resolves it
-THEN the system SHALL accept the form,
+THEN the system SHALL accept T01-01..03, T01-*, N-007-01..03, and N-007-*,
   SHALL apply the module selection, duplicate, and superseded rules to each resolved ID,
   and SHALL NOT search <temp_dir>/tasklist/.
 ```
@@ -840,6 +854,28 @@ THEN the system SHALL accept the form,
 | AC ID  | Scenario                                 |
 | ------ | ---------------------------------------- |
 | AC-032 | An existing input form is still accepted |
+
+### REQ-F-036: The deckrd task file and the rename of tasks.md
+
+- EARS Type: Event-driven
+
+```text
+GIVEN a module of deckrd
+  WHEN /deckrd tasks writes its tasks
+THEN the system SHALL write task-<xx>-<slug>.tasks.md with source: deckrd in the frontmatter,
+  and SHALL keep at most one such file in a module.
+  When /deckrd update finds tasks.md, the system SHALL rename it to that form without changing any T-xx.
+  When another command finds tasks.md, the system SHALL stop and name /deckrd update.
+```
+
+**Rationale**: One file form lets one numbering and repair rule cover every task.
+
+**Acceptance Criteria**:
+
+| AC ID  | Scenario                                |
+| ------ | --------------------------------------- |
+| AC-033 | An existing tasks.md is renamed         |
+| AC-034 | A remaining tasks.md stops with a guide |
 
 ## 5. Non-Functional Requirements
 
@@ -1008,7 +1044,7 @@ Scenario: Missing index files and temp/ are created on demand
 # AC-013: T-xx numbers continue across task files
 # Requirement: REQ-F-016
 Scenario: T-xx numbers continue across task files
-  Given the module "alpha" has tasks.md with T-01 to T-05
+  Given the module "alpha" has task-01-alpha.tasks.md with T-01 to T-05
   When  a natural-language request adds a task file to "alpha"
   Then  the tasks of the new file start at T-06
   And   the T-xx index holds the next number
@@ -1017,7 +1053,7 @@ Scenario: T-xx numbers continue across task files
 # AC-014: A T-xx ID is found in any task file
 # Requirement: REQ-F-017
 Scenario: A T-xx ID is found in any task file
-  Given the module "alpha" has tasks.md and task-02-foo.tasks.md
+  Given the module "alpha" has task-01-alpha.tasks.md and task-02-foo.tasks.md
   And   T-06 is in task-02-foo.tasks.md
   When  the user runs /bdd-coder T-06
   Then  the task T-06 of task-02-foo.tasks.md is used
@@ -1067,11 +1103,11 @@ Scenario: The user is asked to switch and consents
 # AC-020: --force adds new tasks and deletes nothing
 # Requirement: REQ-F-023
 Scenario: --force adds new tasks and deletes nothing
-  Given the module "alpha" has tasks.md with T-01 to T-05
+  Given the module "alpha" has task-01-alpha.tasks.md with T-01 to T-05
   And   it has task-02-foo.tasks.md and N-001-bar.tasklist.md
   And   it has a detailed task list for T-03
   When  the user runs /deckrd tasks --force for "alpha"
-  Then  new tasks are added to tasks.md, numbered after the highest T-xx of the module
+  Then  new tasks are added to task-01-alpha.tasks.md, numbered after the highest T-xx of the module
   And   T-01 to T-05 are marked superseded and remain
   And   the detailed task list for T-03 remains
   And   task-02-foo.tasks.md and N-001-bar.tasklist.md are unchanged
@@ -1127,7 +1163,7 @@ Scenario: A duplicate file is renumbered on instruction
 # AC-026: add-gaps numbers a T-xx from the index
 # Requirement: REQ-F-027
 Scenario: add-gaps numbers a T-xx from the index
-  Given module "alpha" has tasks.md and task-02-foo.tasks.md, and the T-xx index holds 12
+  Given module "alpha" has task-01-alpha.tasks.md and task-02-foo.tasks.md, and the T-xx index holds 12
   And   checklist-builder reports a gap whose Target is in task-02-foo.tasks.md
   When  id-manager runs add-gaps
   Then  the new task is T-12
@@ -1185,6 +1221,21 @@ Scenario: An existing input form is still accepted
   When  the user runs /bdd-coder N-007-01..03
   Then  the three Scenarios of "alpha" are resolved
   And   nothing under <temp_dir>/tasklist/ is searched
+
+# AC-033: An existing tasks.md is renamed
+# Requirement: REQ-F-036
+Scenario: An existing tasks.md is renamed
+  Given the module "alpha" has tasks.md with T-01 to T-05
+  When  the user runs /deckrd update
+  Then  the file is renamed to task-<xx>-<slug>.tasks.md
+  And   it still holds T-01 to T-05
+
+# AC-034: A remaining tasks.md stops with a guide
+# Requirement: REQ-F-036
+Scenario: A remaining tasks.md stops with a guide
+  Given the module "alpha" has tasks.md
+  When  the user runs /bdd-coder T-01
+  Then  the system stops with an error that names /deckrd update
 ```
 
 ## 9. Open Questions
@@ -1227,6 +1278,7 @@ None.
 | REQ-F-033  | AC-028                 | Functional     |
 | REQ-F-034  | AC-031                 | Functional     |
 | REQ-F-035  | AC-032                 | Functional     |
+| REQ-F-036  | AC-033, AC-034         | Functional     |
 | REQ-NF-002 | N/A                    | Non-Functional |
 | REQ-NF-003 | N/A                    | Non-Functional |
 | REQ-C-001  | N/A                    | Constraint     |
@@ -1248,3 +1300,4 @@ None.
 | 2026-12-17 | 1.1.0   | Use task-<xx>-<slug>.tasks.md and tracked index files; track N-xx task lists; add REQ-F-012 to 014, DR-06 to DR-08; define task file and basic and detailed task lists; equal name adds to the active module; add REQ-F-015 to 017, DR-09; add work split; index file format and ID padding (REQ-C-005); numbering function in `scripts/libs/` with a wrapper script (REQ-F-018, DR-10); REQ-F-019 to 029, 033, DR-11; /deckrd tasks --force adds tasks, module-builder returns to the orchestrator; ask to switch module (REQ-F-022) |
 | 2026-12-17 | 2.0.0   | Detailed task lists are named `<slug>-<adjective>-<hash>` and are new on every run; drop reuse by ID (REQ-F-012, AC-008, DR-12); list the T-xx index in scope                                                                                                                                                                                                                                                                                                                                                                         |
 | 2026-12-17 | 3.0.0   | Apply DR-13 to DR-28: module.md in a new module, stale index error, wider renumbering, checklists in the module temp/; add REQ-F-034, 035 and AC-030 to 032                                                                                                                                                                                                                                                                                                                                                                           |
+| 2026-12-17 | 4.0.0   | Apply DR-29 to DR-38: drop tasks.md, fix the call order and the list naming; add REQ-F-036 and AC-033, 034                                                                                                                                                                                                                                                                                                                                                                                                                            |
