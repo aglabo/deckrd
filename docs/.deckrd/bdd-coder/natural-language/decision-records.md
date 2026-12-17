@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 5.9.0
+version: 5.10.0
 created: "2026-12-17"
 ---
 
@@ -2363,32 +2363,568 @@ The result the user asks for is the same, and no existing record is touched.
 
 ---
 
+## DR-60: Name the scripts and share the module functions in a library - 2026-12-17 23:04:58
+
+**Phase**: tasks
+**Status**: Accepted
+
+### Context
+
+Several scripts of the plans had no file name, so tasks could not name a test target.
+Both plugins need the module functions.
+
+### Decision
+
+1. Decision 1: `module-setup.lib.sh` is named `libs/module.lib.sh` and holds the shared module functions.
+2. Decision 2: `module_normalize` in that library replaces invalid characters. `validate_and_normalize` stays unchanged.
+3. Decision 3: deckrd uses `finalize-tasks.sh`, which also does the `--force` addition.
+4. Decision 4: deckrd uses `libs/tasks-md.lib.sh` and `rename_tasks_md` for `tasks.md`.
+5. Decision 5: deckrd uses `clear_superseded_record` and `make_slug`.
+6. Decision 6: bdd-coder writes records with `setup-module.sh` and `write-tasks.sh`.
+7. Decision 7: bdd-coder makes lists with `create-tasklist.sh` and `create-checklist.sh`.
+8. Decision 8: bdd-coder uses `mark-done.sh` and `check-resume.sh`.
+9. Decision 9: bdd-coder repairs records with `renumber-ids.sh` and `append-gap-task.sh`.
+10. Decision 10: deckrd creates the index files with `create_index_files` of the numbering library.
+
+### Alternatives Considered
+
+- A separate `module-normalize.sh` script. Rejected: a library function serves both plugins.
+- A separate script for the `--force` addition. Rejected: the all-or-nothing write would exist twice.
+
+### Rationale
+
+A name per script lets every test name its target, and one library keeps the module behavior equal.
+
+### Consequences
+
+- Positive:
+  - Tasks and plans name the same files.
+- Negative:
+  - Arguments, outputs, and exit statuses of several scripts are still open.
+
+### Related
+
+- specifications/specifications-module.md: R-001, R-002
+- decision-records.md: DR-10, DR-15, DR-46
+
+---
+
+## DR-61: Fix the contracts of module setup, request records, and slugs
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Tests cannot be written without statuses, outputs, and formats for setup and recording.
+One ignore rule also excludes a valid record whose slug holds `api-key`.
+
+### Decision
+
+1. Decision 1: `setup-module.sh` exits 0 on success, 1 on a name error, and 2 on other failures.
+   On success it prints `MODULE: naturallanguage/<name>` and `TEST_SCOPE: <SCOPE>`.
+2. Decision 2: The caller passes the name after `--`, as in `setup-module.sh --activate -- "<name>"`.
+3. Decision 3: `make_slug <text>` returns kebab-case. `make_slug <text> _` returns snake_case.
+   No file name of this feature uses snake_case.
+4. Decision 4: A request takes its `task-<xx>` number first.
+   It then takes every `T-xx` and then every `N-xx`.
+5. Decision 5: A basic task list has `title`, `module`, and `parent` in its frontmatter.
+   Each item is a check box line with its ID and title, followed by these fields:
+   - `Scope`: the module
+   - `Handoff`: the instruction, as a quoted block
+   - `Depends-on`: `N-xx-yy` IDs, or `-`
+6. Decision 6: `make_slug` exits 1 when no slug character remains. No file is written.
+   A first word over 40 characters is cut at 40.
+7. Decision 7: The ignore rules get no exception for record files.
+   When the ignore rules match a record file name, the call fails with status 1 and writes nothing.
+   The caller then gives another name, so the slug changes.
+   The frontmatter `summary` keeps the meaning that the name lost.
+8. Decision 8: `write-tasks.sh` checks all content before its first write.
+   - Every task, list, and item has an ID.
+   - No ID repeats in the content or in the module records.
+   - Every `parent` is a task of the content.
+   - No target file exists.
+
+   A failed check or empty content exits 1.
+   An unknown module or a failed write exits 2.
+9. Decision 9: With `--activate`, a missing `session.json` is created, as `/deckrd module` does.
+   A broken one gives status 2 and stays unchanged. The module directory is kept.
+
+### Scope
+
+- Applies to: natural-language module setup, request records, and every slug.
+- Not decided here: the wording of error messages (decided in the implementation).
+
+### Alternatives Considered
+
+- Use status 1 for every setup failure.
+  Rejected: the skill could not tell when to ask for another name.
+- Keep titles in `Depends-on`.
+  Rejected: a renamed title would break the reference.
+- Fall back to a fixed slug such as `task`.
+  Rejected: unrelated records would get the same name.
+- Re-include record files in `.gitignore`.
+  Rejected: the secret patterns would no longer protect the record directory.
+- Remove words such as `api-key` from every slug.
+  Rejected: the slug rule would depend on the ignore rules of one repository.
+- Stop without creating a missing `session.json`.
+  Rejected: the user consented to a switch that would then be lost.
+
+### Rationale
+
+Each value follows existing code or a decision record where one exists.
+The secret patterns stay in force for every file.
+
+### Consequences
+
+- Positive:
+  - Each case of module setup and recording has one expected result.
+- Negative:
+  - A record file name can differ from the words of the request.
+- Revisit Trigger:
+  - Renames for ignored names become frequent, or summaries often give an empty slug.
+
+### Related
+
+- specifications/specifications-module.md: R-001, R-002, R-009
+- specifications/specifications-recording.md: R-005, R-018, R-024
+- decision-records.md: DR-05, DR-18, DR-34, DR-57
+
+---
+
+## DR-62: Keep index creation and the module library minimal
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Index creation, seeding, the shared module library, and the `tasks.md` check have open cases.
+
+### Decision
+
+1. Decision 1: Index creation leaves an existing index file unchanged, with status 0 as the result.
+   This includes a broken or stale value. `module.sh` then also exits 0.
+2. Decision 2: `module.sh` creates the indexes before it updates `session.json`.
+   When that fails, it exits 1 and does not register the module.
+3. Decision 3: Seeding counts `T-xx` only in these lines.
+   - A heading `## T-XX:`
+   - A heading `#### T-XX-YY:`
+   - A Case line `- [ ] **T-XX-YY-ZZ**` or its checked form
+4. Decision 4: `module.lib.sh` takes every function of `module.sh` except four.
+   These stay: `init_vars`, `show_usage`, `resolve_prog`, and `main`.
+5. Decision 5: `module.lib.sh` loads after `bootstrap.lib.sh` alone.
+   It sources its other libraries itself and sets defaults for the variables it reads.
+6. Decision 6: `init.md` and `project.md` do not run `check-tasks-md.sh`.
+7. Decision 7: Without a module argument, `check-tasks-md.sh` checks the active module.
+   With no active module, it exits 0 and prints nothing.
+
+### Scope
+
+- Applies to: module creation in both plugins and the `tasks.md` check.
+- Not decided here: the internal layout of the library (decided in the implementation).
+
+### Alternatives Considered
+
+- Fail module creation on a broken index.
+  Rejected: the next numbering call already reports it with the path.
+- Correct a stale index at creation.
+  Rejected: NUM R-014 already corrects it at the next call.
+- Count every `T-xx` text.
+  Rejected: a reference in a summary or `Origin:` line would raise the number.
+- Move only the functions that `setup-module.sh` calls.
+  Rejected: related validation would be split between two files.
+- Fail the check when no module is active.
+  Rejected: `status` would stop in a new project.
+
+### Rationale
+
+One place reports index errors, and the refactoring changes no behavior.
+
+### Consequences
+
+- Positive:
+  - Module creation never changes an existing number.
+- Negative:
+  - A broken index is noticed only when a number is requested.
+  - After an index failure, the user reruns `module.sh` with `--force`.
+- Revisit Trigger:
+  - Users often meet broken indexes long after module creation.
+
+### Related
+
+- specifications/specifications-numbering.md: R-005, R-006, R-013, R-014
+- specifications/specifications-numbering.md: R-020
+- decision-records.md: DR-13, DR-51, DR-60
+
+---
+
+## DR-63: Fix the outcomes of task generation and rename
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Generation and rename leave open who checks, what a failure keeps, and what the session records.
+
+### Decision
+
+1. Decision 1: `finalize-tasks.sh` checks these points before numbering.
+   - Case IDs are unique.
+   - Each Case has Target, Scenario, and Expected.
+   - Each Scenario is under a category heading.
+   - Normal, Error, and Edge Cases all exist.
+   - A Test Target has at most 40 Scenarios.
+
+   The agent checks for a single input and for traceability to the specifications.
+2. Decision 2: A failed AI call is not retried automatically. The command ends with an error.
+   - Nothing is written under `tasks/` and no number is taken.
+   - The outputs that passed and the list of failed units stay in `<temp_dir>`.
+   - The report names each failed unit, its reason, and the retry command.
+   - `/deckrd tasks --retry` generates only the failed units, checks all outputs, and then writes.
+   - `--retry` fails when a specification or implementation plan changed after the failed run.
+   - A run without `--retry` discards the kept outputs.
+   - bdd-coder keeps a failed Scenario or checklist in its progress record. `--resume` restarts it.
+3. Decision 3: An ID is provisional only when a defining line of the same file holds it.
+   Every other ID stays unchanged. The prompt forbids citing existing tasks by ID.
+4. Decision 4: When a rename fails partway, earlier renames stay, with status 1 from the script.
+   It reports renamed and remaining modules. A rerun renames the rest.
+5. Decision 5: `update.sh` exits 1 on a rename conflict.
+6. Decision 6: A rename changes only the frontmatter `source:` value, and adds it when absent.
+   The body stays byte-identical.
+7. Decision 7: A recorded list names `tasks.md` when its `tasks_md` file name is `tasks.md`.
+8. Decision 8: `documents.tasks` is a list of file names.
+   A rename turns the string into a list with the new name.
+   `--force` appends new names and keeps earlier ones.
+   A failed write leaves the list unchanged.
+
+### Scope
+
+- Applies to: `/deckrd tasks`, `/deckrd rev --to tasks`, and `/deckrd update`.
+- Not decided here: the wording of the generation prompt (decided in the implementation).
+
+### Alternatives Considered
+
+- Let the agent run every check.
+  Rejected: structural checks could not be tested.
+- Retry a failed call once without asking.
+  Rejected: the cause would stay unseen, and the run time would be unclear.
+- Keep nothing and generate every file again.
+  Rejected: passing files would cost their generation time again.
+- Restore earlier renames after a failure.
+  Rejected: the restore is a second path that can also fail.
+- Drop earlier names from `documents.tasks` on `--force`.
+  Rejected: the superseded files still exist.
+
+### Rationale
+
+A failure keeps the state easy to see, and a rerun finishes the work.
+
+### Consequences
+
+- Positive:
+  - Script checks give the same result for the same output.
+- Negative:
+  - A cited existing ID is replaced when the file defines the same provisional ID.
+  - A partial rename leaves modules in two forms until the rerun.
+- Revisit Trigger:
+  - A wrong replacement of a cited ID is observed.
+
+### Related
+
+- specifications/specifications-numbering.md: R-018, R-019, R-021, R-022
+- specifications/specifications-numbering.md: R-025
+- decision-records.md: DR-42, DR-46, DR-48, DR-54
+- decision-records.md: DR-58
+
+---
+
+## DR-64: Fix the interfaces of resolution and detailed task list scripts
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+DR-60 names the scripts but leaves their arguments, outputs, and statuses open.
+
+### Decision
+
+1. Decision 1: Status 0 means success. Status 1 means the input or a record rule rejects the call.
+   Status 2 means a module or file cannot be read or written. Errors go to stderr.
+   A leftover `tasks.md` gives status 1. An unknown module gives status 2.
+   - `find-task.sh <ID> [<module>]` prints `TASK: <ID> | <ns>/<module> | <path>` per item.
+   - `create-tasklist.sh <ID> <ns>/<module> <summary>` prints `TASKLIST: <path>`.
+     It prints `STATUS: complete` when nothing is left.
+   - `create-checklist.sh <tasklist> <ID>` reads content from stdin and prints `CHECKLIST: <path>`.
+   - `mark-done.sh <record> <Scenario ID> [--run-done]` reads `<Case ID> <status>` lines.
+   - `check-resume.sh` prints `TASKLIST:` and `CHECKLIST:` lines, or `STATUS: nothing`.
+2. Decision 2: Static checks require the script names and `<ns>/<module>/temp/`.
+   A bare `tasks.md` is allowed only on a line with `/deckrd update` or `check-tasks-md`.
+3. Decision 3: `mark-done.sh` and `create-checklist.sh` exit 2 for a missing file.
+   They exit 1 for an ID that the file does not hold. Neither changes or creates a file.
+4. Decision 4: One invocation makes one detailed list that holds every resolved item in order.
+   A range or wildcard skips finished items. One named item is kept even when finished.
+5. Decision 5: A target with some checked Cases has the Task Summary status `in progress`.
+6. Decision 6: A resumed run checks every file in the `Task file` fields of its list.
+7. Decision 7: `create-tasklist.sh` replaces `bdd_coder` with the list path and `in-progress`.
+   The other fields start as `null`. `mark-done.sh --run-done` sets the status to `done`.
+   With no `session.json`, both warn and continue.
+   The orchestrator calls both scripts, so it stays the only writer of the record.
+8. Decision 8: Each item keeps the fields of the existing `tasklist.tpl.md`.
+   `Target` holds the parent `T-xx`.
+   `Record` holds the basic task list path, or `-`.
+   `Task file` holds the path of the file that holds the parent.
+
+### Scope
+
+- Applies to: the five bdd-coder scripts for resolution, lists, completion, and resume.
+- Not decided here: how tests fix random names (decided in the implementation).
+- The existing procedure still writes `item`, `checklist`, `queue`, and `index`.
+
+### Alternatives Considered
+
+- Give each error its own status, as `find-n-tasklist.sh` does.
+  Rejected: the message already names the error.
+- Make one detailed list per item of a range.
+  Rejected: the existing multi-task run queues the items of one list.
+- Let the orchestrator write the list path by hand.
+  Rejected: DR-46 requires a function or script for each record change.
+- Store only the parent ID in an item.
+  Rejected: a resumed run could not find the task file.
+
+### Rationale
+
+The forms follow the line outputs and the session entry that bdd-coder already uses.
+
+### Consequences
+
+- Positive:
+  - Tasks can assert exact statuses and output lines.
+- Negative:
+  - Two writers update the `bdd_coder` entry until the other fields move to scripts.
+- Revisit Trigger:
+  - A caller needs to tell rejected inputs apart without reading the message.
+
+### Related
+
+- specifications/specifications-recording.md: R-009, R-014, R-015, R-022
+- specifications/specifications-recording.md: R-026
+- decision-records.md: DR-20, DR-43, DR-46, DR-60
+
+---
+
+## DR-65: Fix the outcomes of duplicate check, renumbering, and gap addition
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The rules give no statuses, answer format, or precedence for several repair cases.
+
+### Decision
+
+1. Decision 1: `check-dup-ids.sh` exits 0 with no duplicate or no module.
+   It exits 1 for a duplicate or a leftover `tasks.md`. It exits 2 on a read failure.
+2. Decision 2: `renumber-ids.sh <ns>/<module> <file>...` reads answers from stdin.
+   `FOLLOW: T-01 N-001 N-002` names the lists that follow.
+   `FOLLOW: T-01 -` means that no list follows.
+   A needed but missing line prints `ASK: T-01 N-001 N-002`.
+3. Decision 3: A rejected request changes nothing, with status 1 as the result.
+   This covers an unreported or unknown file, and a missing answer.
+   It also covers a gap whose Target is not in exactly one task file.
+   A gap that was already added exits 0.
+4. Decision 4: `renumber-ids.sh` takes every number before it changes a file.
+   When one number fails, it exits 2 and changes no file. Taken numbers stay as gaps.
+5. Decision 5: A duplicate file number takes precedence over a repeated `T-xx`.
+   The file is renamed and every task takes its own number.
+   The user is asked which lists follow the later task. The other lists follow the first task.
+6. Decision 6: A renamed file also gets new IDs in summary rows and `Origin:` lines.
+   When the file name stays, only the later task and its summary row change.
+   The n-th summary row of an ID belongs to the n-th task with that ID.
+7. Decision 7: `renumber-ids.sh` replaces a renamed file name in `documents.tasks`.
+   It keeps the `bdd_coder` record.
+   It warns when an unfinished record uses a renamed file or a renumbered ID.
+8. Decision 8: A gap that matches an existing Case prints `STATUS: reused` and takes no number.
+   The match uses the origin ID, category, input, and expected result.
+9. Decision 9: The gap's Target is the first `Target:` value under its origin task.
+   With none, it is the heading name. A task file matches on the exact name.
+   Surrounding spaces and backticks are removed first. Case matters.
+10. Decision 10: Target matching ignores superseded tasks.
+11. Decision 11: One invalid, unmatched, or ambiguous gap line stops the whole call.
+    Lines with an `N-` origin are skipped and the other lines are added.
+12. Decision 12: A gap task keeps the block format and summary row of the id-manager role.
+    Each destination file gets one new task. Its number comes from the `task-id` index.
+
+### Scope
+
+- Applies to: the quality gate check, user-directed renumbering, and gap addition.
+- Not decided here: rollback after a failed file write (decided in the implementation).
+
+### Alternatives Considered
+
+- Pass the answer as repeated options.
+  Rejected: `args.lib.sh` keeps one value per option.
+- Restore earlier numbers when one index fails.
+  Rejected: a gap is safe, and an index rollback could cause reuse.
+- Apply RES R-030 first and keep the file name.
+  Rejected: the reported file number would stay duplicated.
+- Add the valid gap lines and report the rest.
+  Rejected: the current role rejects the whole call.
+
+### Rationale
+
+The choices keep the all-or-nothing checks of the current add-gaps role.
+
+### Consequences
+
+- Positive:
+  - A rejected request leaves every record and index as it was.
+- Negative:
+  - One bad gap line delays all the other gaps.
+  - A failed renumbering can leave number gaps.
+- Revisit Trigger:
+  - A list is found to follow the wrong task after a repair.
+
+### Related
+
+- specifications/specifications-resolution.md: R-014, R-016 to R-020, R-025, R-027
+- specifications/specifications-resolution.md: R-030
+- decision-records.md: DR-23, DR-24, DR-30, DR-39
+- decision-records.md: DR-54
+
+---
+
+## DR-66: State how cases without a full script test are verified
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Some cases check an agent role or an ignore rule.
+A plain `it()` case can pass there without testing anything.
+
+### Decision
+
+1. Decision 1: ID assignment gets no new script. T-15 is checked by running the role on a fixture.
+2. Decision 2: Ignore rule cases run `git check-ignore --no-index`.
+   Status 0 means ignored. Status 1 means not ignored.
+3. Decision 3: T-10-08-01 moves to a "Manual Checks" section.
+   It is not counted as an `it()` case.
+
+### Scope
+
+- Applies to: T-10-08-01, T-15, and every case that runs `git check-ignore`.
+- Not decided here: how often manual checks are run (decided at release).
+
+### Alternatives Considered
+
+- Add a script for ID assignment.
+  Rejected: `get-reserved-id.sh` already makes every index change.
+- Run `git check-ignore` without `--no-index`.
+  Rejected: a tracked file is never reported as ignored.
+- Keep T-10-08-01 in the `it()` list.
+  Rejected: ShellSpec cannot run the agent command.
+
+### Rationale
+
+Each case then states a check that can actually fail.
+
+### Consequences
+
+- Positive:
+  - A passing test means that the rule was tested.
+- Negative:
+  - Manual checks are not run by CI.
+- Revisit Trigger:
+  - A manual check fails after a release, or agent commands become testable.
+
+### Related
+
+- specifications/specifications-numbering.md: R-020
+- decision-records.md: DR-46
+
+---
+
+## DR-67: Pass content to the record writing scripts on standard input
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+`write-tasks.sh` and `append-gap-task.sh` had no input form, so tests could not build their input.
+
+### Decision
+
+1. Decision 1: Both scripts take the module as an argument and read the content from standard input.
+2. Decision 2: The input of `write-tasks.sh` holds one section per file.
+   A line `=== <file name>` starts each section.
+3. Decision 3: The input of `append-gap-task.sh` is the `GAPS:` lines in their existing form.
+
+### Scope
+
+- Applies to: the two scripts that write task records.
+- Not decided here: the wording of error messages (decided in the implementation).
+
+### Alternatives Considered
+
+- Pass the content as files.
+  Rejected: the caller would have to create and remove temporary files.
+- Call `write-tasks.sh` once per file.
+  Rejected: the check of all content before the first write would be lost.
+
+### Rationale
+
+The checklist and renumbering scripts already read standard input.
+
+### Consequences
+
+- Positive:
+  - A test can build the input of each script in one here-document.
+- Negative:
+  - A content line that starts with three equals signs cannot be told apart from a section line.
+- Revisit Trigger:
+  - Record content needs a line that starts with three equals signs.
+
+### Related
+
+- specifications/specifications-recording.md: R-029
+- specifications/specifications-resolution.md: R-019, R-020
+- decision-records.md: DR-60, DR-61, DR-65
+
+---
+
 ## Change History
 
-| Date       | Version | Description                                                                                                        |
-| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
-| 2026-12-17 | 1.0.0   | Initial release with DR-01..DR-11                                                                                  |
-| 2026-12-17 | 2.0.0   | Add DR-12: Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run (supersedes DR-07) |
-| 2026-12-17 | 3.0.0   | Add DR-13..DR-28 from the spec harden review (DR-17 supersedes DR-03 in part)                                      |
-| 2026-12-17 | 4.0.0   | Add DR-29..DR-38 (DR-29 supersedes DR-09 and DR-23 in part, DR-34 supersedes DR-05 in part)                        |
-| 2026-12-17 | 5.0.0   | Add DR-39..DR-41 (DR-39 supersedes DR-29 in part, DR-41 supersedes DR-19 in part)                                  |
-| 2026-12-17 | 5.1.0   | Add DR-42: Assign numbers only after the generated tasks pass every check                                          |
-| 2026-12-17 | 5.1.0   | Add DR-43: Judge a superseded progress record from the task list content                                           |
-| 2026-12-17 | 5.1.0   | Add DR-44: Identify task file kinds and task states from the file content                                          |
-| 2026-12-17 | 5.1.0   | Add DR-45: Bring the changes of both plugins into main at once                                                     |
-| 2026-12-17 | 5.1.0   | Add DR-46: Rewrite IDs with scripts that can be tested                                                             |
-| 2026-12-17 | 5.2.0   | Add the branch layout and CI triggers to DR-45                                                                     |
-| 2026-12-17 | 5.3.0   | Widen DR-46 from ID rewrites to every file change                                                                  |
-| 2026-12-17 | 5.4.0   | Add DR-47: Use one task file form in every command that writes tasks                                               |
-| 2026-12-17 | 5.4.0   | Add DR-48: Rename all modules at once with `update --update`                                                       |
-| 2026-12-17 | 5.4.0   | Add DR-49: Check the write-back target before a resumed run implements                                             |
-| 2026-12-17 | 5.4.0   | Add DR-50: Put the superseded marker directly under the task heading                                               |
-| 2026-12-17 | 5.4.0   | Add DR-51: Create index files without issuing a number                                                             |
-| 2026-12-17 | 5.5.0   | Add DR-52: Make no detailed task list in `/deckrd tasks`                                                           |
-| 2026-12-17 | 5.5.0   | Add DR-53: Build the deckrd task file slug from the module name                                                    |
-| 2026-12-17 | 5.5.0   | Add DR-54: Warn and keep an unfinished record on rename                                                            |
-| 2026-12-17 | 5.6.0   | Add DR-55: Stop `rev --to tasks --force` on an existing task file                                                  |
-| 2026-12-17 | 5.6.0   | Add DR-56: Bound the lock wait at 3 minutes                                                                        |
-| 2026-12-17 | 5.7.0   | Add DR-57: Use one form for every slug                                                                             |
-| 2026-12-17 | 5.8.0   | Add DR-58: Split the deckrd tasks into several task files                                                          |
-| 2026-12-17 | 5.9.0   | Add DR-59: Create the task files on `--force` when none exists                                                     |
+| Date       | Version | Description                                                                                                                    |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-17 | 1.0.0   | Initial release with DR-01..DR-11                                                                                              |
+| 2026-12-17 | 2.0.0   | Add DR-12: Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run (supersedes DR-07)             |
+| 2026-12-17 | 3.0.0   | Add DR-13..DR-28 from the spec harden review (DR-17 supersedes DR-03 in part)                                                  |
+| 2026-12-17 | 4.0.0   | Add DR-29..DR-38 (DR-29 supersedes DR-09 and DR-23 in part, DR-34 supersedes DR-05 in part)                                    |
+| 2026-12-17 | 5.0.0   | Add DR-39..DR-41 (DR-39 supersedes DR-29 in part, DR-41 supersedes DR-19 in part)                                              |
+| 2026-12-17 | 5.1.0   | Add DR-42: Assign numbers only after the generated tasks pass every check                                                      |
+| 2026-12-17 | 5.1.0   | Add DR-43: Judge a superseded progress record from the task list content                                                       |
+| 2026-12-17 | 5.1.0   | Add DR-44: Identify task file kinds and task states from the file content                                                      |
+| 2026-12-17 | 5.1.0   | Add DR-45: Bring the changes of both plugins into main at once                                                                 |
+| 2026-12-17 | 5.1.0   | Add DR-46: Rewrite IDs with scripts that can be tested                                                                         |
+| 2026-12-17 | 5.2.0   | Add the branch layout and CI triggers to DR-45                                                                                 |
+| 2026-12-17 | 5.3.0   | Widen DR-46 from ID rewrites to every file change                                                                              |
+| 2026-12-17 | 5.4.0   | Add DR-47: Use one task file form in every command that writes tasks                                                           |
+| 2026-12-17 | 5.4.0   | Add DR-48: Rename all modules at once with `update --update`                                                                   |
+| 2026-12-17 | 5.4.0   | Add DR-49: Check the write-back target before a resumed run implements                                                         |
+| 2026-12-17 | 5.4.0   | Add DR-50: Put the superseded marker directly under the task heading                                                           |
+| 2026-12-17 | 5.4.0   | Add DR-51: Create index files without issuing a number                                                                         |
+| 2026-12-17 | 5.5.0   | Add DR-52: Make no detailed task list in `/deckrd tasks`                                                                       |
+| 2026-12-17 | 5.5.0   | Add DR-53: Build the deckrd task file slug from the module name                                                                |
+| 2026-12-17 | 5.5.0   | Add DR-54: Warn and keep an unfinished record on rename                                                                        |
+| 2026-12-17 | 5.6.0   | Add DR-55: Stop `rev --to tasks --force` on an existing task file                                                              |
+| 2026-12-17 | 5.6.0   | Add DR-56: Bound the lock wait at 3 minutes                                                                                    |
+| 2026-12-17 | 5.7.0   | Add DR-57: Use one form for every slug                                                                                         |
+| 2026-12-17 | 5.8.0   | Add DR-58: Split the deckrd tasks into several task files                                                                      |
+| 2026-12-17 | 5.9.0   | Add DR-59: Create the task files on `--force` when none exists                                                                 |
+| 2026-12-17 | 5.10.0  | Add DR-60: Name the scripts and share the module functions in a library; add DR-61 to DR-67 for the open items (harden review) |
