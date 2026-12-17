@@ -114,8 +114,10 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `KSAVEI`  | `kv_save` (kv-store.lib.sh, integration)                                   |
 | `KSGT`    | `kv_get` (kv-store.lib.sh)                                                 |
 | `KSIN`    | `kv_init` (kv-store.lib.sh)                                                |
+| `KSJB`    | `_kv_json_to_buff` (kv-store.lib.sh)                                       |
 | `KSLD`    | `kv_load` (kv-store.lib.sh)                                                |
 | `KSNK`    | `_kv_normalize_key` (kv-store.lib.sh)                                      |
+| `KSRS`    | `kv_reset` (kv-store.lib.sh)                                               |
 | `KSST`    | `kv_set` (kv-store.lib.sh)                                                 |
 | `KSSV`    | `kv_save` (kv-store.lib.sh)                                                |
 | `LAF`     | `list_asset_files` (asset-diff.lib.sh)                                     |

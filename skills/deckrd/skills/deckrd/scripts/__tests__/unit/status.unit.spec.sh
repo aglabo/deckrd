@@ -149,6 +149,28 @@ _restore_docs_override() {
   unset DECKRD_DOCS
 }
 
+# _local_state - print the file list of DECKRD_LOCAL and the text of session.json
+#
+# @return 0 always
+# @stdout state snapshot, comparable before and after a run
+_local_state() {
+  find "$DECKRD_LOCAL" | sort
+  cat "${DECKRD_LOCAL}/session.json" 2>/dev/null || true
+}
+
+# _run_status_keeping_local - run status.sh and fail with 99 when it changed DECKRD_LOCAL
+#
+# stdout and stderr of status.sh pass through.
+#
+# @arg $@ string arguments for status.sh
+# @return exit status of status.sh, or 99 when the DECKRD_LOCAL snapshot differs after the run
+_run_status_keeping_local() {
+  local before rc=0
+  before="$(_local_state)"
+  bash "$SCRIPT" "$@" || rc=$?
+  [[ $before == "$(_local_state)" ]] || return 99
+  return "$rc"
+}
 # ============================================================================
 # Tests
 # ============================================================================
@@ -196,6 +218,122 @@ Describe "T-CLI-ST: status.sh"
         The status should equal 0
         The output should include "DECKRD Status"
         The output should include "my-ns/my-mod"
+      End
+
+      It "[Normal] T-CLI-ST-20: Should: show the completed steps and the current step of a registered module"
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "Current Step:  req"
+        The output should include "Completed:     module, req"
+        The output should include "  [✓] module"
+        The output should include "  [✓] req"
+        The output should include "  [ ] spec"
+      End
+
+      It "[Normal] T-CLI-ST-24: Should: print the report with no stderr when no arguments are given"
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "DECKRD Status"
+        The output should include "${_ACTIVE_MODULE}"
+      End
+
+      It "[Edge] T-CLI-ST-27-01: Should: accept a bare -- and print the report"
+        When run bash "$SCRIPT" --
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "DECKRD Status"
+      End
+
+      It "[Normal] T-CLI-ST-28: Should: ignore --help and print the report"
+        When run bash "$SCRIPT" --help
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "DECKRD Status"
+      End
+    End
+  End
+
+  # Column 1 is the test number, column 2 the arguments (split on spaces), column 3 the stderr message.
+  Describe "Given: session.json with active module and unsupported arguments"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Before "_write_valid_session"
+
+    Parameters
+      '01' '--bogus' 'Error: Unknown option: --bogus'
+      '02' '-x' 'Error: Unknown option: -x'
+      '03' '--bogus --help' 'Error: Unknown option: --bogus'
+    End
+
+    Describe "When: run status"
+      It "[Error] T-CLI-ST-25-${1}: Should: exit 1 with '$3' on stderr and print no report for '$2'"
+        When run bash "$SCRIPT" $2
+        The status should equal 1
+        The stderr should include "$3"
+        The output should be blank
+      End
+    End
+  End
+
+  Describe "Given: session.json with active module and a positional argument"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Before "_write_valid_session"
+
+    Describe "When: run status"
+      It "[Error] T-CLI-ST-26: Should: exit 1 with 'Error: Unexpected argument: my-ns/my-mod' on stderr and print no report"
+        When run bash "$SCRIPT" my-ns/my-mod
+        The status should equal 1
+        The stderr should include "Error: Unexpected argument: my-ns/my-mod"
+        The output should be blank
+      End
+
+      It "[Edge] T-CLI-ST-27-02: Should: exit 1 with 'Error: Unexpected argument: foo' on stderr and print no report after --"
+        When run bash "$SCRIPT" -- foo
+        The status should equal 1
+        The stderr should include "Error: Unexpected argument: foo"
+        The output should be blank
+      End
+
+      It "[Edge] T-CLI-ST-27-03: Should: exit 1 with 'Error: Unexpected argument:' on stderr and print no report for an empty argument"
+        When run bash "$SCRIPT" ""
+        The status should equal 1
+        The stderr should include "Error: Unexpected argument:"
+        The output should be blank
+      End
+    End
+  End
+  Describe "Given: session.json with active module and an unknown option"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Before "_write_valid_session"
+
+    Describe "When: run status"
+      It "[Error] T-CLI-ST-29-01: Should: reject the option and leave session.json and DECKRD_LOCAL unchanged"
+        When call _run_status_keeping_local --bogus
+        The status should equal 1
+        The stderr should include "Error: Unknown option: --bogus"
+        The output should be blank
+      End
+    End
+  End
+
+  Describe "Given: session.json does not exist and an unknown option is given"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Error] T-CLI-ST-29-02: Should: report the unknown option, not the missing session, and create nothing"
+        When call _run_status_keeping_local --bogus
+        The status should equal 1
+        The stderr should include "Error: Unknown option: --bogus"
+        The stderr should not include "No session file"
+        The output should be blank
       End
     End
   End
@@ -369,6 +507,49 @@ Describe "T-CLI-ST: status.sh"
         When run bash "$SCRIPT"
         The status should equal 1
         The stderr should include "No active module"
+      End
+    End
+  End
+
+  # Column 1 is the test number, column 2 the category, column 3 what the session lacks, column 4 the session.json,
+  # column 5 the current step shown, column 6 the line the progress list must contain.
+  # Missing module data is shown as nothing completed; it never stops the report
+  Describe "Given: session.json without progress data for the active module"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Parameters
+      '01' 'Error' 'the active module is missing from modules' '{"active":"my-ns/my-mod","modules":{}}' '' '  [ ] req'
+      '02' 'Error' 'there is no modules key' '{"active":"my-ns/my-mod"}' '' '  [ ] req'
+      '03' 'Edge' 'the module entry has no completed list' '{"active":"my-ns/my-mod","modules":{"my-ns/my-mod":{"current_step":"req"}}}' 'req' '  [•] req'
+      '04' 'Edge' 'the completed list is empty' '{"active":"my-ns/my-mod","modules":{"my-ns/my-mod":{"current_step":"req","completed":[]}}}' 'req' '  [•] req'
+    End
+
+    Describe "When: run status"
+      It "[$2] T-CLI-ST-19-${1}: Should: exit 0 with no jq error and report nothing completed when $3"
+        printf '%s' "$4" >"${DECKRD_LOCAL}/session.json"
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "Active Module: ${_ACTIVE_MODULE}"
+        The output should include "Current Step:  $5"
+        The output should include "Completed:     none"
+        The output should include "$6"
+        The output should not include "[✓]"
+      End
+    End
+  End
+  Describe "Given: session.json that is not valid JSON"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Error] T-CLI-ST-23: Should: exit non-zero with an error on stderr and print no status report"
+        printf '%s' '{"active": "broken' >"${DECKRD_LOCAL}/session.json"
+        When run bash "$SCRIPT"
+        The status should be failure
+        The stderr should not equal ""
+        The output should not include "DECKRD Status"
       End
     End
   End

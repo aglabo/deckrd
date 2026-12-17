@@ -41,10 +41,15 @@ jq_read() {
 # The target may also be a jq input file. On failure the target is unchanged and the
 # temp file is removed. A directory target (or symlink to one) is rejected first.
 #
+# @note Empty jq output is a failure, never a valid JSON document. It happens for a
+#       0-byte or whitespace-only input file, or a filter such as `empty`. `-n` with a
+#       filter that yields a value still succeeds over a 0-byte target.
 # @arg $1 Target file path (created if it does not exist)
 # @arg ... Arguments passed to jq_read
-# @stderr jq and mktemp messages only; the function itself writes nothing
-# @return 0 on success, 1 if target is an existing directory (or a symlink to one), or if mktemp, jq_read or mv fails
+# @stderr jq and mktemp messages, plus `Error: write_json_file: jq produced no output: <target>`
+#         when jq succeeds but prints nothing. A failing mv prints nothing itself.
+# @return 0 on success, 1 if target is an existing directory (or a symlink to one),
+#         or if mktemp, jq_read or mv fails, or if jq produced no output
 write_json_file() {
   local target="$1"
   shift
@@ -52,7 +57,12 @@ write_json_file() {
   local tmp
   tmp="$(mktemp "${target}.tmp.XXXXXX")" || return 1
   if ! {
-    jq_read "$@" > "$tmp" && mv -f "$tmp" "$target"
+    jq_read "$@" > "$tmp" \
+      && { [[ -s $tmp ]] || {
+        printf 'Error: write_json_file: jq produced no output: %s\n' "$target" >&2
+        false
+      }; } \
+      && mv -f "$tmp" "$target"
   }; then
     rm -f "$tmp"
     return 1

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # src: scripts/__tests__/unit/prepare-commit-msg.unit.spec.sh
-# @(#) : BDD unit tests for prepare-commit-msg.sh - _parse_args
+# @(#) : BDD unit tests for prepare-commit-msg.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -13,6 +13,7 @@
 # Target
 # ============================================================================
 
+Include "${SHELLSPEC_PROJECT_ROOT}/scripts/__tests__/spec_helper.sh"
 # Sourcing skips the main block (BASH_SOURCE guard)
 Include "${SHELLSPEC_PROJECT_ROOT}/scripts/prepare-commit-msg.sh"
 
@@ -79,6 +80,34 @@ Describe "T-PCM-HM: has_existing_message"
         It "[Error] T-PCM-HM-03: a missing file"
           When call has_existing_message "${_DIR}/none"
           The status should be failure
+        End
+      End
+    End
+
+    Describe "When: it has the scissors line of git commit -v"
+      # Git's exact scissors line; everything from it on is not part of the message
+      _CUT='# ------------------------ >8 ------------------------'
+      _BARE='------------------------ >8 ------------------------'
+      _DIFF='diff --git a/x b/x\n+added\n'
+      _DIFF_CRLF='diff --git a/x b/x\r\n+added\r\n'
+
+      Describe "Then: [T-01-01] - returns 1 when only comments are above the line, else 0"
+        Parameters
+          "01" "Normal" "diff lines below the line are ignored" "# c\n${_CUT}\n${_DIFF}" 1
+          "02" "Normal" "the message above the line is kept" "fix: a\n${_CUT}\n${_DIFF}" 0
+          "03" "Normal" "the message after blank lines is kept" "\n\nfix: a\n${_CUT}\n${_DIFF}" 0
+          "04" "Edge" "diff-like text without the line is a message" "${_DIFF}" 0
+          "05" "Edge" "the line alone" "${_CUT}\n" 1
+          "06" "Edge" "the line as the first line, then a diff" "${_CUT}\n${_DIFF}" 1
+          "07" "Edge" "the line as the last line without a newline" "# c\n${_CUT}" 1
+          "08" "Edge" "fewer dashes is not the line" "# c\n# ---- >8 ----\nfix: a\n" 0
+          "09" "Edge" "no '# ' prefix is not the line" "# c\n${_BARE}\n${_DIFF}" 0
+          "10" "Edge" "CRLF line endings" "# c\r\n${_CUT}\r\n${_DIFF_CRLF}" 1
+        End
+
+        It "[$2] T-PCM-HM-04-$1: $3"
+          When call _has_message "$4"
+          The status should eq "$5"
         End
       End
     End
@@ -220,6 +249,67 @@ Describe "T-PCM-GC: generate_commit_message"
         It "[Normal] T-PCM-GC-15: the command ends with the selected model"
           When call _received sonnet args
           The output should end with "--model${_NL}sonnet"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a working directory with the agent template"
+    BeforeEach '_setup_msg'
+    AfterEach '_teardown_msg'
+
+    claude() {
+      cat >"${_DIR}/prompt"
+      : >"${_DIR}/ai-called"
+      printf '%s\n' "=== commit header ===" "fix: a" "=== commit footer ==="
+    }
+
+    # Runs generate_commit_message with the mktemp dir as cwd (the template path is cwd-relative)
+    _generate_in_dir() {
+      (cd "$_DIR" && OUTPUT_FILE="${_DIR}/out" && generate_commit_message)
+    }
+
+    _write_template() {
+      mkdir -p "${_DIR}/.claude/agents"
+      printf '%s\n' "$1" >"${_DIR}/${AGENT_TEMPLATE_PATH}"
+    }
+
+    Describe "When: the template is readable"
+      Describe "Then: [T-05-08] - the AI is called with the template"
+        It "[Normal] T-PCM-GC-16: the message is printed and the prompt starts with the template"
+          _write_template "tpl"
+          When call _generate_in_dir
+          The status should be success
+          The output should eq "fix: a"
+          The path "${_DIR}/ai-called" should be exist
+          The contents of file "${_DIR}/prompt" should start with "tpl"
+        End
+      End
+    End
+
+    Describe "When: the template does not exist"
+      Describe "Then: [T-05-09] - returns 1 before the AI is called"
+        It "[Error] T-PCM-GC-17: a missing template file"
+          printf 'keep\n' >"${_DIR}/out"
+          When call _generate_in_dir
+          The status should be failure
+          The output should eq ""
+          The stderr should include "Error:"
+          The stderr should include "${AGENT_TEMPLATE_PATH}"
+          The path "${_DIR}/ai-called" should not be exist
+          The contents of file "${_DIR}/out" should eq "keep"
+        End
+      End
+    End
+
+    Describe "When: the template path is a directory"
+      Describe "Then: [T-05-10] - returns 1 before the AI is called"
+        It "[Edge] T-PCM-GC-18: a directory instead of the template file"
+          mkdir -p "${_DIR}/${AGENT_TEMPLATE_PATH}"
+          When call _generate_in_dir
+          The status should be failure
+          The stderr should include "Error:"
+          The path "${_DIR}/ai-called" should not be exist
         End
       End
     End
@@ -401,6 +491,26 @@ Describe "T-PCM-PA: _parse_args"
           The status should be success
           The variable OUTPUT_FILE should eq ".git/COMMIT_EDITMSG"
         End
+
+        It "[Edge] T-PCM-PA-07: no argument keeps the defaults"
+          When call _parse_args
+          The status should be success
+          The variable OUTPUT_FILE should eq ""
+          The variable AI_MODEL should eq "${DEFAULT_AI_MODEL}"
+        End
+
+        It "[Edge] T-PCM-PA-08: the --name=value form is accepted"
+          When call _parse_args --output=msg.txt --model=haiku
+          The status should be success
+          The variable OUTPUT_FILE should eq "msg.txt"
+          The variable AI_MODEL should eq "haiku"
+        End
+
+        It "[Edge] T-PCM-PA-09: arguments after the git hook ones are ignored"
+          When call _parse_args COMMIT_EDITMSG message abc123 extra
+          The status should be success
+          The variable OUTPUT_FILE should eq "COMMIT_EDITMSG"
+        End
       End
 
       Describe "Then: [T-01-02] - --output takes priority over the git hook argument"
@@ -416,6 +526,12 @@ Describe "T-PCM-PA: _parse_args"
           When call _parse_args -x
           The status should be failure
           The stderr should eq "Error: Unknown option: -x"
+        End
+
+        It "[Error] T-PCM-PA-10: --model without a value"
+          When call _parse_args --model
+          The status should be failure
+          The stderr should include "--model requires a value"
         End
       End
     End

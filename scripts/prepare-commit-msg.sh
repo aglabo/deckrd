@@ -185,10 +185,13 @@ _parse_args() {
 
 ##
 # @description Check if an existing commit message is present in file
-# Filters out comment lines (starting with #) and empty lines, then checks for content
+# Filters out comment lines (starting with #) and empty lines, then checks for content.
+# Reading stops at git's scissors line (`# ` + 24 dashes + ` >8 ` + 24 dashes) written by
+# `git commit -v`: it and everything below it (the diff) are not part of the message.
+# Only the exact line cuts; a trailing CR (CRLF files) is ignored when matching.
 # @arg $1 string Path to commit message file
-# @return 0 If file exists and non-comment, non-empty content found
-# @return 1 If file not found, or only comments/empty lines found
+# @return 0 If file exists and non-comment, non-empty content found above the scissors line
+# @return 1 If file not found, or only comments/empty lines found above the scissors line
 # @example
 #   if has_existing_message ".git/COMMIT_EDITMSG"; then
 #     echo "Message already exists"
@@ -201,8 +204,12 @@ has_existing_message() {
     return 1
   fi
 
-  # Check for non-comment, non-empty lines
-  grep -qvE '^\s*(#|$)' "$file"
+  awk -v cut="# ------------------------ >8 ------------------------" '
+    { sub(/\r$/, "") }
+    $0 == cut { exit }
+    $0 !~ /^[[:space:]]*(#|$)/ { found = 1 }
+    END { exit !found }
+  ' "$file"
 }
 
 ##
@@ -292,7 +299,8 @@ get_model_command() {
 # @description Generate commit message using configured AI model
 #
 # **Execution Contract:**
-# 1. Loads commit-message-generator.md template
+# 1. Loads the template at AGENT_TEMPLATE_PATH (relative to the cwd); a missing,
+#    unreadable or non-regular path stops generation before the AI is called
 # 2. Appends git context (logs + diff) as AI input
 # 3. Pipes combined input to AI command
 # 4. Extracts message from either markdown code blocks or header markers
@@ -317,8 +325,9 @@ get_model_command() {
 #
 # @arg $1 string Optional test message (for testing/debugging only)
 # @return 0 If generation and validation succeeds
-# @return 1 If model setup fails, markers missing, or message empty
+# @return 1 If model setup fails, the template is missing or unreadable, markers missing, or message empty
 # @stdout Generated Conventional Commits format message
+# @stderr Error message naming AGENT_TEMPLATE_PATH when the template cannot be read
 # @global AI_MODEL Used to determine AI command
 # @global AI_COMMAND Populated by get_model_command()
 # @example
@@ -338,13 +347,19 @@ generate_commit_message() {
 
   # Set up AI command for the configured model
   get_model_command "${AI_MODEL}" || return 1
+
+  if [[ ! -f $AGENT_TEMPLATE_PATH || ! -r $AGENT_TEMPLATE_PATH ]]; then
+    echo "Error: commit message template not found or unreadable: ${AGENT_TEMPLATE_PATH}" >&2
+    return 1
+  fi
+
   local diff_output
 
   diff_output=$({
-    cat .claude/agents/commit-message-generator.md
+    cat "$AGENT_TEMPLATE_PATH" || exit 1
     echo ""
     make_context_block
-  })
+  }) || return 1
 
   local full_output
 

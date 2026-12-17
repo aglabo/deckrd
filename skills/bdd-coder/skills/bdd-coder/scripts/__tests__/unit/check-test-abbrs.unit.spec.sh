@@ -27,6 +27,8 @@ _HEADING='## テスト対象の略語'
 _EN_HEADING='## Test target abbreviations'
 # Row for abbreviation AA
 _AA_ROW='| `AA` | x |'
+# UTF-8 byte order mark. Its bytes are written by printf so that the locale does not matter
+_BOM="$(printf '\357\273\277')"
 # Content of a declaration whose table has only AA
 _AA_TABLE="${_HEADING}"$'\n'"${_AA_ROW}"
 # Success output for 1 abbreviation and 1 declaration
@@ -35,6 +37,8 @@ _ONE_EACH='OK: 1 abbreviations, 1 declarations'
 _DUP='Error: duplicate abbreviation'
 # Error output when AA in P1 is duplicated within P1
 _DUP_P1="${_DUP} AA: ${_P1}"
+# Error output when AA in P1 and P2 is duplicated
+_DUP_P1_P2="${_DUP} AA: ${_P1}, ${_P2}"
 # Error lines for unclosed code fences in P1 and P2
 _UNCLOSED_P1="Error: ${_P1}: unclosed code fence"
 _UNCLOSED_P2="Error: ${_P2}: unclosed code fence"
@@ -108,10 +112,21 @@ _write_decls() {
   done
 }
 
+# Creates P1 with exactly the given bytes (an empty string makes an empty file). $1: the content, written without a newline
+_write_p1_raw() {
+  mkdir -p "${_FIXTURE}/${_P1%/*}"
+  printf '%s' "$1" >"${_FIXTURE}/${_P1}"
+}
+
 # Creates P1 with an AA table and appends a string to the end without a newline. $1: the string to append
 _write_aa_followed_by() {
   _write_texts "$_AA_TABLE"
   printf '%s' "$1" >>"${_FIXTURE}/${_P1}"
+}
+
+# Creates P1 with an AA table followed by a string, and runs the checker. $1: the string to append
+_run_check_after() {
+  _write_aa_followed_by "$1" && _run_check
 }
 
 # Runs the checker with the fixture root as cwd. $@: checker arguments
@@ -236,6 +251,9 @@ Describe 'T-ABR-ABCK: check_abbrs()'
         '09' 'a CRLF declaration with an English heading' 1 1 "${_EN_HEADING}"$'\r\n'"${_AA_ROW}"$'\r'
         '10' 'no English heading with trailing text' 1 2 "${_EN_HEADING} (old)"$'\n'"$_AA_ROW" "$_AA_TABLE"
         '11' 'no blank or a tab before an abbreviation' 2 1 "${_HEADING}"$'\n|`AA` | x |\n|\t`BB` | x |'
+        '12' 'an indented row' 1 1 "${_HEADING}"$'\n  | `AA` | x |'
+        '13' 'a name padded inside the backquotes' 1 1 "${_HEADING}"$'\n| ` AA ` | x |'
+        '14' 'a table of indented rows' 2 1 "${_HEADING}"$'\n  | `AA` | x |\n\t| `BB` | x |'
       End
 
       It "Then: [Normal] T-ABR-ABCK-01-$1: reads $2"
@@ -257,13 +275,122 @@ Describe 'T-ABR-ABCK: check_abbrs()'
         '06' 'a row after a level one heading' $'# 別の章\n| `AA` | x |'
         '07' 'backquotes outside the first column' '| x | `AA` |'
         '08' 'rows with empty backquotes' $'| `` | x |\n| `` | x |'
+        '09' 'an indented row in an indented fence' $'  ```\n  | `AA` | x |\n  ```'
+        '10' 'an indented row after a level one heading' $'# 別の章\n  | `AA` | x |'
+        '11' 'indented backquotes outside the first column' $'  | x | `AA` |'
+        '12' 'a row with only spaces in the backquotes' $'|   `   ` | x |'
+        '13' 'a row with only a tab in the backquotes' $'| `\t` | x |'
+        '14' 'two rows with only blanks in the backquotes' $'| `  ` | x |\n| `\t` | x |\n|   `  ` | x |'
       End
 
       It "Then: [Normal] T-ABR-ABCK-02-$1: ignores $2"
-        _write_aa_followed_by "$3"
+        When run _run_check_after "$3"
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+      End
+    End
+
+    Describe 'a row in a fence opened after a list marker'
+      # Branch number, description, line to append after the AA table. Reading the following AA row would cause a duplicate error
+      Parameters
+        '01' 'a dash marker' $'\n- ```bash\n| `AA` | x |\n```'
+      End
+
+      It "Then: [Normal] T-ABR-ABCK-16-$1: ignores a row in a fence opened after $2"
+        When run _run_check_after "$3"
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+      End
+    End
+
+    It 'Then: [Normal] T-ABR-ABCK-17: ignores a row in a fence that has no list marker'
+      _write_aa_followed_by $'\n```bash\n| `AA` | x |\n```'
+      When run _run_check
+      The status should be success
+      The output should equal "$_ONE_EACH"
+      The stderr should equal ''
+    End
+
+    Describe 'a block closed by a run of the same character that is at least as long'
+      # Branch number, description, line to append after the AA table. Reading the following AA row would cause a duplicate error
+      Parameters
+        '01' 'four backquotes closed by four' $'\n````\n| `AA` | x |\n````'
+        '02' 'four backquotes closed by five' $'\n````\n| `AA` | x |\n`````'
+        '03' 'three backquotes closed by four' $'\n```\n| `AA` | x |\n````'
+        '04' 'four tildes closed by four' $'\n~~~~\n| `AA` | x |\n~~~~'
+      End
+
+      It "Then: [Normal] T-ABR-ABCK-20-$1: ignores a row in a block of $2"
+        When run _run_check_after "$3"
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+      End
+    End
+
+    Describe 'a shorter fence inside a longer block'
+      # Branch number, description, line to append after the AA table. Reading the following AA row would cause a duplicate error
+      Parameters
+        '01' 'four backquotes holding a three-backquote example' $'\n````\n```bash\n| `AA` | x |\n```\n````'
+        '02' 'four tildes holding a three-tilde example' $'\n~~~~\n~~~sh\n| `AA` | x |\n~~~\n~~~~'
+      End
+
+      It "Then: [Normal] T-ABR-ABCK-21-$1: ignores a row in $2"
+        When run _run_check_after "$3"
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+      End
+    End
+
+    It 'Then: [Normal] T-ABR-ABCK-24: keeps a block open at a dash marker line, which is content'
+      _write_aa_followed_by $'\n```\n- ```bash\n| `AA` | x |\n```'
+      When run _run_check
+      The status should be success
+      The output should equal "$_ONE_EACH"
+      The stderr should equal ''
+    End
+
+    Describe 'a block kept open at a marker line other than a dash'
+      # Branch number, description, line to append after the AA table. Reading the following AA row would cause a duplicate error
+      Parameters
+        '01' 'an asterisk marker' $'\n```\n* ```bash\n| `AA` | x |\n```'
+        '02' 'a numbered marker' $'\n```\n1. ```bash\n| `AA` | x |\n```'
+      End
+
+      It "Then: [Normal] T-ABR-ABCK-25-$1: keeps a block open at $2"
+        When run _run_check_after "$3"
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+      End
+    End
+
+    It 'Then: [Normal] T-ABR-ABCK-26: closes a block opened at a list item with a plain run'
+      _write_aa_followed_by $'\n1. ```bash\n| `AA` | x |\n```\n| `BB` | x |'
+      When run _run_check
+      The status should be success
+      The output should equal 'OK: 2 abbreviations, 1 declarations'
+      The stderr should equal ''
+    End
+
+    Describe 'a BOM at the start of the first line'
+      # Branch number, description, content of P1. The shapes of 02 and 04 without a BOM are ABCK-01-06 and 01-09
+      Parameters
+        '01' 'a legacy heading' "${_BOM}${_HEADING}"$'\n'"$_AA_ROW"
+        '02' 'an English heading' "${_BOM}${_EN_HEADING}"$'\n'"$_AA_ROW"
+        '03' 'a heading on the third line' "${_BOM}# Title"$'\n\n'"${_EN_HEADING}"$'\n'"$_AA_ROW"
+        '04' 'CRLF line endings' "${_BOM}${_EN_HEADING}"$'\r\n'"${_AA_ROW}"$'\r'
+      End
+
+      It "Then: [Normal] T-ABR-ABCK-27-$1: reads a declaration that starts with a BOM, with $2"
+        _write_texts "${@:3}"
         When run _run_check
         The status should be success
         The output should equal "$_ONE_EACH"
+        The stderr should equal ''
       End
     End
 
@@ -277,8 +404,7 @@ Describe 'T-ABR-ABCK: check_abbrs()'
 
     It 'Then: [Normal] T-ABR-ABCK-13: counts an empty declaration without an abbreviation'
       _write_texts '' "$_AA_TABLE"
-      mkdir -p "${_FIXTURE}/${_P1%/*}"
-      : >"${_FIXTURE}/${_P1}"
+      _write_p1_raw ''
       When run _run_check
       The status should be success
       The output should equal 'OK: 1 abbreviations, 2 declarations'
@@ -288,8 +414,7 @@ Describe 'T-ABR-ABCK: check_abbrs()'
 
   Describe 'When: error cases'
     It 'Then: [Error] T-ABR-ABCK-14: fails when the only declaration is empty'
-      mkdir -p "${_FIXTURE}/${_P1%/*}"
-      : >"${_FIXTURE}/${_P1}"
+      _write_p1_raw ''
       When run _run_check
       The status should be failure
       The output should equal ''
@@ -312,11 +437,16 @@ Describe 'T-ABR-ABCK: check_abbrs()'
       End
     End
 
-    Describe 'a duplicate across the headings'
+    Describe 'a duplicate across the headings, or that differs in blanks'
       # Branch number, description, expected error output, content of P1, content of P2
       Parameters
-        '01' 'in two declarations' "${_DUP} AA: ${_P1}, ${_P2}" "${_EN_HEADING}"$'\n'"$_AA_ROW" "$_AA_TABLE"
+        '01' 'in two declarations' "$_DUP_P1_P2" "${_EN_HEADING}"$'\n'"$_AA_ROW" "$_AA_TABLE"
         '02' 'in one declaration' "$_DUP_P1" "${_AA_TABLE}"$'\n'"${_EN_HEADING}"$'\n'"$_AA_ROW"
+        '03' 'of a padded name and the same name without padding' "$_DUP_P1_P2" "${_HEADING}"$'\n| ` AA ` | x |' "$_AA_TABLE"
+        '04' 'of an indented row in one declaration' "$_DUP_P1" "${_HEADING}"$'\n| `AA` | x |\n  | `AA` | x |'
+        '05' 'of an indented row across declarations' "$_DUP_P1_P2" "$_AA_TABLE" "${_HEADING}"$'\n  | `AA` | x |'
+        '06' 'of a padded name in one declaration' "$_DUP_P1" "${_HEADING}"$'\n| `AA` | x |\n| ` AA ` | x |'
+        '07' 'of an indented and padded row across declarations' "$_DUP_P1_P2" "$_AA_TABLE" "${_HEADING}"$'\n  | ` AA ` | x |'
       End
 
       It "Then: [Error] T-ABR-ABCK-12-$1: reports a duplicate $2"
@@ -334,7 +464,7 @@ Describe 'T-ABR-ABCK: check_abbrs()'
       The status should be failure
       The output should equal ''
       The lines of stderr should equal 2
-      The stderr should include "${_DUP} AA: ${_P1}, ${_P2}"
+      The stderr should include "$_DUP_P1_P2"
       The stderr should include "${_DUP} BB: ${_P1}, ${_P2}"
     End
 
@@ -352,6 +482,73 @@ Describe 'T-ABR-ABCK: check_abbrs()'
         The output should equal ''
         The stderr should equal "$3"
       End
+    End
+
+    Describe 'a closed fence opened after a list marker'
+      # Branch number, description, string to append after the AA table. Reading the following AA row causes a duplicate error
+      Parameters
+        '01' 'a dash marker' $'\n- ```bash\ncode\n```\n| `AA` | x |'
+        '02' 'an asterisk marker' $'\n* ```bash\ncode\n```\n| `AA` | x |'
+        '03' 'a plus marker' $'\n+ ```bash\ncode\n```\n| `AA` | x |'
+        '04' 'a numbered marker' $'\n1. ```bash\ncode\n```\n| `AA` | x |'
+        '05' 'an indented marker' $'\n  - ```bash\ncode\n  ```\n| `AA` | x |'
+      End
+
+      It "Then: [Error] T-ABR-ABCK-15-$1: reads a row after $2"
+        When run _run_check_after "$3"
+        The status should be failure
+        The output should equal ''
+        The stderr should equal "$_DUP_P1"
+      End
+    End
+
+    It 'Then: [Error] T-ABR-ABCK-19: reports an unclosed fence opened after a list marker, and nothing else'
+      _write_aa_followed_by $'\n- ```bash\n| `AA` | x |'
+      When run _run_check
+      The status should be failure
+      The output should equal ''
+      The stderr should equal "$_UNCLOSED_P1"
+    End
+
+    Describe 'a block that no valid run closes'
+      # Branch number, description, expected error output, string to append after the AA table
+      Parameters
+        '01' 'reads a row after the real close of a four-backquote block' "$_DUP_P1" $'\n````\n```bash\ncode\n```\n````\n| `AA` | x |'
+        '02' 'reports an unclosed block of four backquotes that meets only three' "$_UNCLOSED_P1" $'\n````\n```\n| `AA` | x |'
+        '03' 'reports an unclosed block of four tildes that meets only three' "$_UNCLOSED_P1" $'\n~~~~\n~~~\n| `AA` | x |'
+        '04' 'reports an unclosed block of backquotes that meets tildes of the same length' "$_UNCLOSED_P1" $'\n```\n~~~\n| `AA` | x |'
+        '05' 'reports an unclosed block of four backquotes' "$_UNCLOSED_P1" $'\n````\n| `AA` | x |'
+      End
+
+      It "Then: [Error] T-ABR-ABCK-22-$1: $2"
+        When run _run_check_after "$4"
+        The status should be failure
+        The output should equal ''
+        The stderr should equal "$3"
+      End
+    End
+
+    Describe 'a declaration that starts with a BOM'
+      # Branch number, description, expected error output, content of P1, content of P2
+      Parameters
+        '01' 'reports a duplicate with a plain declaration' "$_DUP_P1_P2" "${_BOM}${_AA_TABLE}" "$_AA_TABLE"
+      End
+
+      It "Then: [Error] T-ABR-ABCK-28-$1: $2"
+        _write_texts "${@:4}"
+        When run _run_check
+        The status should be failure
+        The output should equal ''
+        The stderr should equal "$3"
+      End
+    End
+
+    It 'Then: [Error] T-ABR-ABCK-28-02: fails when the only declaration is a BOM without a newline'
+      _write_p1_raw "$_BOM"
+      When run _run_check
+      The status should be failure
+      The output should equal ''
+      The stderr should equal "$_NONE"
     End
 
     It 'Then: [Error] T-ABR-ABCK-06: fails without the docs directory'
@@ -398,11 +595,50 @@ Describe 'T-ABR-ABCK: check_abbrs()'
     End
 
     It "Then: [Edge] T-ABR-ABCK-10-$1: reads a row $2"
-      _write_aa_followed_by "$3"
-      When run _run_check
+      When run _run_check_after "$3"
       The status should be failure
       The output should equal ''
       The stderr should equal "$_DUP_P1"
+    End
+  End
+
+  Describe 'When: edge cases of a list line'
+    # Branch number, description, string to append after the AA table. Reading the following AA row causes a duplicate error
+    Parameters
+      '01' 'after a list line of inline code' $'\n- `code`\n| `AA` | x |'
+      '02' 'after a list line of triple backquote inline code' $'\n- ```x```\n| `AA` | x |'
+    End
+
+    It "Then: [Edge] T-ABR-ABCK-18-$1: reads a row $2"
+      When run _run_check_after "$3"
+      The status should be failure
+      The output should equal ''
+      The stderr should equal "$_DUP_P1"
+    End
+  End
+
+  Describe 'When: edge cases of a longer fence'
+    # Branch number, description, exit status, expected output, expected error output, string to append after the AA table
+    Parameters
+      '01' 'closes an indented block of four backquotes' 0 "$_ONE_EACH" '' $'\n  ````\n| `AA` | x |\n  ````'
+      '02' 'closes a list item block of four backquotes with an indented run' 0 "$_ONE_EACH" '' $'\n- ````bash\n| `AA` | x |\n  ````'
+      '03' 'reports an unclosed block of five backquotes that meets four' 1 '' "$_UNCLOSED_P1" $'\n`````\n````\n| `AA` | x |'
+    End
+
+    It "Then: [Edge] T-ABR-ABCK-23-$1: $2"
+      When run _run_check_after "$6"
+      The status should equal "$3"
+      The output should equal "$4"
+      The stderr should equal "$5"
+    End
+  End
+
+  Describe 'When: edge cases of a BOM'
+    It 'Then: [Edge] T-ABR-ABCK-29: keeps a BOM after the first line as content, so its row is not read'
+      When run _run_check_after $'\n'"${_BOM}| \`BB\` | x |"
+      The status should be success
+      The output should equal "$_ONE_EACH"
+      The stderr should equal ''
     End
   End
 End

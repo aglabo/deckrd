@@ -50,6 +50,7 @@ unset _SCRIPT_DIR
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
 . "${DECKRD_LIB_DIR}/session.lib.sh"
+. "${DECKRD_LIB_DIR}/ai-runner.lib.sh"
 
 ##
 # @description Project file path
@@ -118,8 +119,10 @@ ensure_deckrd_dir() {
 
 ##
 # @description Write project JSON file
-# @description On update, created_at is preserved, and project_type / prog / ai_model are taken
-#   from the existing file when they were not given on the command line
+# @description On update, created_at is preserved (a missing, null or empty one becomes the
+#   timestamp of this run), and project_type / prog / ai_model are taken from the existing
+#   file when they were not given on the command line. An older `language` key is dropped;
+#   it is used as prog only when supported, normalized (see session_stored_prog)
 # @var OPTIONS     project, project_type, prog, ai_model (project_type / prog / ai_model may be updated)
 #   The write goes through write_json_file (temporary file + mv), so a failure
 #   leaves the existing file as it was and no temporary file behind.
@@ -133,13 +136,16 @@ write_project() {
   local created_at existing_type existing_model existing_prog
   if [[ -f $PROJECT_FILE ]]; then
     # Update: preserve created_at, merge existing fields for omitted options
-    created_at=$(jq_read -r '.created_at // empty' "$PROJECT_FILE" 2> /dev/null || echo "$timestamp")
+    created_at=$(jq_read -r '.created_at // empty' "$PROJECT_FILE" 2> /dev/null || true)
     existing_type=$(jq_read -r '.project_type // empty' "$PROJECT_FILE" 2> /dev/null || true)
     existing_model=$(jq_read -r '.ai_model // empty' "$PROJECT_FILE" 2> /dev/null || true)
-    existing_prog=$(jq_read -r '.prog // empty' "$PROJECT_FILE" 2> /dev/null || true)
+    if [[ ${OPTIONS_SET[prog]:-false} != true ]]; then
+      existing_prog=$(session_stored_prog "$PROJECT_FILE")
+      [[ -n $existing_prog ]] && OPTIONS[prog]="$existing_prog"
+    fi
+    created_at="${created_at:-$timestamp}"
     [[ -z ${OPTIONS[project_type]} ]] && OPTIONS[project_type]="$existing_type"
     [[ ${OPTIONS_SET[ai_model]:-false} != true ]] && [[ -n $existing_model ]] && OPTIONS[ai_model]="$existing_model"
-    [[ ${OPTIONS_SET[prog]:-false} != true ]] && [[ -n $existing_prog ]] && OPTIONS[prog]="$existing_prog"
   else
     created_at="$timestamp"
   fi
@@ -167,14 +173,21 @@ write_project() {
 
 ##
 # @description Copy an explicit --prog to an existing session.json
-#   (bdd-coder reads `prog` from session.json first). Nothing happens without --prog,
-#   or when session.json does not exist.
+#   (bdd-coder reads `prog` from session.json first). session_set_prog also drops a legacy
+#   programming-language `lang` when `prog` is absent. Without --prog only a legacy
+#   `language` key is migrated, best-effort: a failure there is a warning, not an error.
+#   Nothing happens when session.json does not exist.
 # @var OPTIONS     prog
 # @var OPTIONS_SET `true` when --prog was given
-# @stderr An `Error:` line when the write fails
-# @return 0 on success or no-op, 1 if the write fails
+# @stderr An `Error:` line when the --prog write fails; a `Warning:` line when the
+#   migration fails
+# @return 0 on success, no-op or a failed migration, 1 if the --prog write fails
 sync_session_prog() {
-  [[ ${OPTIONS_SET[prog]:-false} == true ]] || return 0
+  if [[ ${OPTIONS_SET[prog]:-false} != true ]]; then
+    session_migrate_language_to_prog "${DECKRD_LOCAL_DATA}/session.json" \
+      || echo "Warning: session.json was not migrated from 'language' to 'prog'" >&2
+    return 0
+  fi
   session_set_prog "${DECKRD_LOCAL_DATA}/session.json" "${OPTIONS[prog]}"
 }
 
@@ -193,16 +206,19 @@ display_result() {
 
 ##
 # @description Entry point: validate_env -> option declarations (args_init, args_value) -> parse_args
-#   -> help -> normalize (`--prog bash` becomes `shell`) -> validate -> write the project file
-# @description Every exit of the script happens here; the other functions only return
+#   -> help -> normalize (`--prog bash` becomes `shell`) -> validate (parameters, language,
+#   AI model) -> write the project file
+# @description Every exit of the script happens here; the other functions only return.
+#   Validation finishes before the first write, so a rejected argument leaves
+#   .project.json and session.json untouched
 # @arg $@ string Command-line arguments (see show_usage)
 # @var OPTIONS     Parse result (libs/args.lib.sh): project, project_type, prog, ai_model, SHOW_HELP
 # @var OPTIONS_SET `true` for each option given on the command line (ai_model is used by write_project)
 # @stdout Usage (on --help or argument errors) and the configured settings
-# @stderr `Error:` lines on failure
+# @stderr `Error:` lines on failure (`Error: unknown AI model: <value>` comes from validate_ai_model)
 # @exitcode 0 Success, or usage shown by --help
 # @exitcode 1 Missing jq/jaq, parse error, invalid arguments, unsupported language,
-#   or a failure to write the project file
+#   unknown AI model, or a failure to write the project file
 main() {
   validate_env || exit 1
 
@@ -227,6 +243,7 @@ main() {
 
   validate_required_params || exit 1
   require_language "${OPTIONS[prog]}" || exit 1
+  validate_ai_model "${OPTIONS[ai_model]}" > /dev/null || exit 1
 
   # Called without || so that set -e still applies inside these functions
   ensure_deckrd_dir

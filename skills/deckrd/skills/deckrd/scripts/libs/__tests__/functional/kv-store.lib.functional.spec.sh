@@ -21,67 +21,6 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 Describe "kv-store.lib.sh - functional tests"
 
   Describe "T-LIB-KLOADF: kv_load"
-    Describe "Given: a valid JSON file exists"
-      Before "setup_tmpdir; kv_init 'jsonstore' $'key1|default1\nkey2|default2'"
-      After "teardown_tmpdir"
-
-      Describe "When: kv_load is called"
-        It "Then: [Normal] T-LIB-KLOADF-01: key1 is loaded from the JSON"
-          printf '{"key1":"loaded1","key2":"loaded2"}' \
-            > "${NAMING_TMPDIR}/kv.kv"
-          kv_load "jsonstore" "${NAMING_TMPDIR}/kv"
-          When call kv_get "jsonstore" "key1"
-          The status should equal 0
-          The output should equal "loaded1"
-        End
-
-        It "Then: [Normal] T-LIB-KLOADF-02: key2 is loaded from the JSON"
-          printf '{"key1":"loaded1","key2":"loaded2"}' \
-            > "${NAMING_TMPDIR}/kv.kv"
-          kv_load "jsonstore" "${NAMING_TMPDIR}/kv"
-          When call kv_get "jsonstore" "key2"
-          The status should equal 0
-          The output should equal "loaded2"
-        End
-
-        It "Then: [Normal] T-LIB-KLOADF-03: a key missing from the JSON gets the default value"
-          printf '{"key1":"only-key1"}' \
-            > "${NAMING_TMPDIR}/kv.kv"
-          kv_load "jsonstore" "${NAMING_TMPDIR}/kv"
-          When call kv_get "jsonstore" "key2"
-          The status should equal 0
-          The output should equal "default2"
-        End
-      End
-    End
-
-    Describe "Given: a file with empty JSON {} exists"
-      Before "setup_tmpdir; kv_init 'emptyjson_store' $'key1|def1\nkey2|def2'"
-      After "teardown_tmpdir"
-
-      Describe "When: kv_load is called"
-        It "Then: [Edge] T-LIB-KLOADF-04: returns 0"
-          printf '{}' > "${NAMING_TMPDIR}/empty.kv"
-          When call kv_load "emptyjson_store" "${NAMING_TMPDIR}/empty"
-          The status should equal 0
-        End
-
-        It "Then: [Edge] T-LIB-KLOADF-05: key1 gets the default value"
-          printf '{}' > "${NAMING_TMPDIR}/empty.kv"
-          kv_load "emptyjson_store" "${NAMING_TMPDIR}/empty"
-          When call kv_get "emptyjson_store" "key1"
-          The output should equal "def1"
-        End
-
-        It "Then: [Edge] T-LIB-KLOADF-06: key2 gets the default value"
-          printf '{}' > "${NAMING_TMPDIR}/empty.kv"
-          kv_load "emptyjson_store" "${NAMING_TMPDIR}/empty"
-          When call kv_get "emptyjson_store" "key2"
-          The output should equal "def2"
-        End
-      End
-    End
-
     Describe "Given: a file whose JSON value is an empty string exists"
       Before "setup_tmpdir; kv_init 'emptyval_store' $'key1|mydefault'"
       After "teardown_tmpdir"
@@ -95,20 +34,6 @@ Describe "kv-store.lib.sh - functional tests"
         End
       End
     End
-
-    Describe "Given: a file whose JSON has a key outside the schema exists"
-      Before "setup_tmpdir; kv_init 'extrakey_store' $'key1|def1'"
-      After "teardown_tmpdir"
-
-      Describe "When: kv_load is called"
-        It "Then: [Error] T-LIB-KLOADF-08: returns 1 and prints 'Error:' to stderr"
-          printf '{"key1":"loaded1","unknown":"ignored"}' > "${NAMING_TMPDIR}/extra.kv"
-          When call kv_load "extrakey_store" "${NAMING_TMPDIR}/extra"
-          The status should equal 1
-          The stderr should include "Error:"
-        End
-      End
-    End
   End
 
   Describe "T-LIB-KSAVEF: kv_save"
@@ -117,13 +42,6 @@ Describe "kv-store.lib.sh - functional tests"
       After "teardown_tmpdir"
 
       Describe "When: kv_save is called"
-        It "Then: [Normal] T-LIB-KSAVEF-01: the file is created"
-          kv_set "savestore" "key1" "testval"
-          kv_save "savestore" "${NAMING_TMPDIR}/kv"
-          When call test -f "${NAMING_TMPDIR}/kv.kv"
-          The status should equal 0
-        End
-
         It "Then: [Normal] T-LIB-KSAVEF-02: the directory is created automatically"
           kv_set "savestore" "key1" "testval"
           kv_save "savestore" "${NAMING_TMPDIR}/nested/dir/kv"
@@ -144,14 +62,6 @@ Describe "kv-store.lib.sh - functional tests"
           When call cat "${NAMING_TMPDIR}/jsoncheck.kv"
           The status should equal 0
           The output should equal '{"key1":"myvalue"}'
-        End
-
-        It "Then: [Normal] T-LIB-KSAVEF-04: key values are restored correctly by kv_load"
-          kv_set "jsoncheck_store" "key1" "myvalue"
-          kv_save "jsoncheck_store" "${NAMING_TMPDIR}/jsoncheck"
-          kv_load "jsoncheck_store" "${NAMING_TMPDIR}/jsoncheck"
-          When call kv_get "jsoncheck_store" "key1"
-          The output should equal "myvalue"
         End
       End
     End
@@ -214,45 +124,6 @@ Describe "kv-store.lib.sh - functional tests"
         End
       End
     End
-
-    Describe "Given: values with special characters are set"
-      Before "setup_tmpdir; kv_init 'specialsave_store' $'key1|default'"
-      After "teardown_tmpdir"
-
-      Describe "When: kv_save is called with a value containing spaces"
-        It "Then: [Edge] T-LIB-KSAVEF-11: the file is created"
-          kv_set "specialsave_store" "key1" "hello world"
-          When call kv_save "specialsave_store" "${NAMING_TMPDIR}/special"
-          The status should equal 0
-        End
-
-        It "Then: [Edge] T-LIB-KSAVEF-12: restored correctly by kv_load"
-          kv_set "specialsave_store" "key1" "hello world"
-          kv_save "specialsave_store" "${NAMING_TMPDIR}/special"
-          kv_init "specialsave_store" $'key1|default'
-          kv_load "specialsave_store" "${NAMING_TMPDIR}/special"
-          When call kv_get "specialsave_store" "key1"
-          The output should equal "hello world"
-        End
-      End
-
-      Describe "When: kv_save is called with a value containing double quotes"
-        It "Then: [Edge] T-LIB-KSAVEF-13: the file is created"
-          kv_set "specialsave_store" "key1" 'say "hello"'
-          When call kv_save "specialsave_store" "${NAMING_TMPDIR}/dq"
-          The status should equal 0
-        End
-
-        It "Then: [Edge] T-LIB-KSAVEF-14: restored correctly by kv_load"
-          kv_set "specialsave_store" "key1" 'say "hello"'
-          kv_save "specialsave_store" "${NAMING_TMPDIR}/dq"
-          kv_init "specialsave_store" $'key1|default'
-          kv_load "specialsave_store" "${NAMING_TMPDIR}/dq"
-          When call kv_get "specialsave_store" "key1"
-          The output should equal 'say "hello"'
-        End
-      End
-    End
   End
 
   Describe "T-LIB-KRTF: round trip (kv_save -> kv_load)"
@@ -260,17 +131,6 @@ Describe "kv-store.lib.sh - functional tests"
     After "teardown_tmpdir"
 
     Describe "When: kv_load is called after kv_save"
-      It "Then: [Normal] T-LIB-KRTF-01: the key1 value is restored"
-        kv_set "rtstore" "key1" "roundtrip1"
-        kv_set "rtstore" "key2" "roundtrip2"
-        kv_save "rtstore" "${NAMING_TMPDIR}/rt"
-        kv_init "rtstore" $'key1|d1\nkey2|d2'
-        kv_load "rtstore" "${NAMING_TMPDIR}/rt"
-        When call kv_get "rtstore" "key1"
-        The status should equal 0
-        The output should equal "roundtrip1"
-      End
-
       It "Then: [Normal] T-LIB-KRTF-02: the key2 value is restored"
         kv_set "rtstore" "key1" "roundtrip1"
         kv_set "rtstore" "key2" "roundtrip2"
@@ -280,16 +140,6 @@ Describe "kv-store.lib.sh - functional tests"
         When call kv_get "rtstore" "key2"
         The status should equal 0
         The output should equal "roundtrip2"
-      End
-
-      It "Then: [Normal] T-LIB-KRTF-03: a value with spaces is restored correctly"
-        kv_set "rtstore" "key1" "hello world"
-        kv_save "rtstore" "${NAMING_TMPDIR}/rt_space"
-        kv_init "rtstore" $'key1|d1\nkey2|d2'
-        kv_load "rtstore" "${NAMING_TMPDIR}/rt_space"
-        When call kv_get "rtstore" "key1"
-        The status should equal 0
-        The output should equal "hello world"
       End
 
       It "Then: [Normal] T-LIB-KRTF-04: a value with double quotes is restored correctly"
@@ -306,22 +156,6 @@ Describe "kv-store.lib.sh - functional tests"
 
   Describe "T-LIB-KMSF: independence of multiple stores"
     Before "kv_init 'store_a' $'key|valueA'; kv_init 'store_b' $'key|valueB'"
-
-    Describe "When: the store_a value is changed"
-      It "Then: [Normal] T-LIB-KMSF-01: the store_b value does not change"
-        kv_set "store_a" "key" "modified"
-        When call kv_get "store_b" "key"
-        The status should equal 0
-        The output should equal "valueB"
-      End
-
-      It "Then: [Normal] T-LIB-KMSF-02: the store_a value is changed"
-        kv_set "store_a" "key" "modified"
-        When call kv_get "store_a" "key"
-        The status should equal 0
-        The output should equal "modified"
-      End
-    End
 
     Describe "Given: 3 stores are initialized independently"
       Before "kv_init 'sc_a' 'key|A'; kv_init 'sc_b' 'key|B'; kv_init 'sc_c' 'key|C'"

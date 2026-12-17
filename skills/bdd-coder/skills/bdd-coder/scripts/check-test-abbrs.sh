@@ -20,20 +20,31 @@ _SCRIPT_DIR="$(CDPATH='' cd -- "$_SCRIPT_DIR" && pwd)"
 # shellcheck source=check-ids/libs/scan-root.lib.sh disable=SC1091
 . "${_SCRIPT_DIR}/check-ids/libs/scan-root.lib.sh"
 
+# The UTF-8 byte order mark, written by printf so that the locale does not matter
+_BOM="$(printf '\357\273\277')"
 # A heading line of any level
 _HEADING_LINE='^#+[[:blank:]]'
-# A line that starts with a fence mark, captured
+# Indentation, then an optional list marker (-, *, +, or digits plus . or ) ) and its blanks.
+# Holds two capture groups
+_LINE_HEAD='^[[:blank:]]*(([-*+]|[0-9]+[.)])[[:blank:]]+)?'
+# A line that starts with a fence mark, a run of three or more backquotes or tildes,
+# captured whole as the third group
 # shellcheck disable=SC2016
-_FENCE_LINE='^[[:blank:]]*(```|~~~)'
+_FENCE_LINE="${_LINE_HEAD}"'(`{3,}|~{3,})'
+# A line that closes a block: indentation, then a fence run, with no list marker
+# shellcheck disable=SC2016
+_CLOSE_LINE='^[[:blank:]]*(`{3,}|~{3,})'
 # A line of inline code, which opens no block: another backquote follows the
 # leading run of three or more
 # shellcheck disable=SC2016
-_INLINE_CODE_LINE='^[[:blank:]]*```+[^`]+`'
+_INLINE_CODE_LINE="${_LINE_HEAD}"'```+[^`]+`'
 # The heading of the abbreviation table: English, or the legacy Japanese one
 _ABBR_HEADING='^## (Test target abbreviations|テスト対象の略語)$'
-# A table row whose first column is an abbreviation in backquotes
+# A table row whose first column is an abbreviation in backquotes. Blanks before the
+# row and inside the backquotes are not part of the abbreviation; a name of blanks only
+# is not one
 # shellcheck disable=SC2016
-_ABBR_ROW='^\|[[:blank:]]*`([^`]+)`'
+_ABBR_ROW='^[[:blank:]]*\|[[:blank:]]*`[[:blank:]]*([^`]*[^`[:blank:]])[[:blank:]]*`'
 
 #
 # @description Print the command usage
@@ -45,26 +56,33 @@ usage() {
 }
 
 #
-# @description Follow fenced code blocks line by line. A block opens with three
-#   backquotes or tildes (indented or not) and closes with the same mark only. Such a
-#   backquote run followed by another backquote is inline code: it opens no block,
-#   but closes an open backquote block
+# @description Follow fenced code blocks line by line. A block opens with a run of
+#   three or more backquotes or tildes (indented or not, and after a list marker such as
+#   `-`, `*`, `+`, `1.` or `1)` when it is a list item). It closes with a run of the
+#   same character that is at least as long as the opener's, with no list marker. Text
+#   after the closing run is ignored on purpose (CommonMark allows only blanks): a known
+#   leniency. A shorter run, the other character, or a line with a list marker is
+#   content. Outside a block, a backquote run followed by another backquote is inline
+#   code and opens no block; inside one it is content or a closer by the same rules
 # @arg $1 string The next line
-# @set fence The mark of the open block, empty outside a block (caller's)
+# @set fence The run that opened the block (its character and length), empty outside a
+#   block (caller's)
 # @exitcode 0 The line is a fence or inside a block
 # @exitcode 1 The line is outside a block
 #
 in_fence() {
-  [[ -n $fence || ! $1 =~ $_INLINE_CODE_LINE ]] || return 1
-  if [[ $1 =~ $_FENCE_LINE ]]; then
-    if [[ -z $fence ]]; then
-      fence="${BASH_REMATCH[1]}"
-    elif [[ $fence == "${BASH_REMATCH[1]}" ]]; then
-      fence=''
+  if [[ -n $fence ]]; then
+    if [[ $1 =~ $_CLOSE_LINE ]]; then
+      local close="${BASH_REMATCH[1]}"
+      if [[ ${close:0:1} == "${fence:0:1}" ]] && ((${#close} >= ${#fence})); then
+        fence=''
+      fi
     fi
     return 0
   fi
-  [[ -n $fence ]]
+  [[ ! $1 =~ $_INLINE_CODE_LINE ]] || return 1
+  [[ $1 =~ $_FENCE_LINE ]] || return 1
+  fence="${BASH_REMATCH[3]}"
 }
 
 #
@@ -73,7 +91,8 @@ in_fence() {
 #   or tab; trailing blanks ignored). Fenced code blocks are skipped (see in_fence);
 #   an unclosed one is an error. Lines may end in CRLF
 # @arg $1 string The declaration
-# @arg $@ string The lines of the declaration, from the second argument on
+# @arg $@ string The lines of the declaration, from the second argument on, without
+#   a leading byte order mark (see read_decls)
 # @set holders    The declarations of each abbreviation, each of them once (caller's)
 # @set duplicated The abbreviations that appear twice (caller's)
 # @set failed     1 when the declaration ends inside a fenced code block (caller's)
@@ -133,7 +152,10 @@ deckrd_docs_dir() (
 
 #
 # @description Record the abbreviation tables of the listed declarations. A
-#   declaration that cannot be read does not stop the others
+#   declaration that cannot be read does not stop the others. A UTF-8 byte order mark
+#   (_BOM) at the start of the first line is removed before record_table sees the
+#   lines: it can only be there, so a mark on a later line stays content, and a
+#   declaration without lines is left alone
 # @arg $1 string The declarations, one per line
 # @set decls      The number of declarations (caller's)
 # @set holders    See record_table (caller's)
@@ -154,6 +176,7 @@ read_decls() {
       failed=1
       continue
     fi
+    ((${#lines[@]} == 0)) || lines[0]="${lines[0]#"$_BOM"}"
     record_table "$file" ${lines[@]+"${lines[@]}"}
   done <<< "$1"
 }
