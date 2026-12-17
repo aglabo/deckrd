@@ -442,7 +442,7 @@ Describe 'T-ABR-ABCK: check_abbrs()'
       Parameters
         '01' 'in two declarations' "$_DUP_P1_P2" "${_EN_HEADING}"$'\n'"$_AA_ROW" "$_AA_TABLE"
         '02' 'in one declaration' "$_DUP_P1" "${_AA_TABLE}"$'\n'"${_EN_HEADING}"$'\n'"$_AA_ROW"
-        '03' 'of a padded name and the same name unpadded' "$_DUP_P1_P2" "${_HEADING}"$'\n| ` AA ` | x |' "$_AA_TABLE"
+        '03' 'of a padded name and the same name without padding' "$_DUP_P1_P2" "${_HEADING}"$'\n| ` AA ` | x |' "$_AA_TABLE"
         '04' 'of an indented row in one declaration' "$_DUP_P1" "${_HEADING}"$'\n| `AA` | x |\n  | `AA` | x |'
         '05' 'of an indented row across declarations' "$_DUP_P1_P2" "$_AA_TABLE" "${_HEADING}"$'\n  | `AA` | x |'
         '06' 'of a padded name in one declaration' "$_DUP_P1" "${_HEADING}"$'\n| `AA` | x |\n| ` AA ` | x |'

@@ -463,7 +463,7 @@ Describe "kv-store.lib.sh (store)"
           }
 
           It "[State] T-LIB-KSGT-18: reading an unregistered store does not register it, so kv_reset still returns 1"
-            When call _read_then_reset "nounset_unreg_store"
+            When call _read_then_reset "nounset_unregistered_store"
             The status should equal 1
             The stderr should include "Error: kv_reset: schema not registered"
           End
@@ -1995,8 +1995,8 @@ Describe "kv-store.lib.sh (store)"
     End
 
     Describe "Given: a path that is a symlink to a regular file"
-      # _symlink_uncreatable - Succeed when this host cannot create a real symlink
-      _symlink_uncreatable() {
+      # _symlink_unsupported - Succeed when this host cannot create a real symlink
+      _symlink_unsupported() {
         local probe rc=1
         probe="$(mktemp -d)" || return 0
         { : > "${probe}/target" \
@@ -2033,7 +2033,7 @@ Describe "kv-store.lib.sh (store)"
         )
 
         Describe "Then: [N-065-01] - the save is written through to the link target"
-          Skip if "symbolic links are not supported on this host" _symlink_uncreatable
+          Skip if "symbolic links are not supported on this host" _symlink_unsupported
 
           It "[Normal] T-LIB-KSSV-32: an absolute link to a file in another directory is kept and its target updated"
             _link state "${NAMING_TMPDIR}/data/real.kv"
@@ -2079,7 +2079,7 @@ Describe "kv-store.lib.sh (store)"
         End
 
         Describe "Then: [N-065-03] - the temp file is placed against the relative link target and removed"
-          Skip if "symbolic links are not supported on this host" _symlink_uncreatable
+          Skip if "symbolic links are not supported on this host" _symlink_unsupported
 
           It "[Edge] T-LIB-KSSV-38: a relative link to another directory gets its temp file next to the target and leaves none behind"
             mv() {
@@ -2104,7 +2104,7 @@ Describe "kv-store.lib.sh (store)"
         }
 
         Describe "Then: [N-065-02] - the save is rejected and nothing is changed"
-          Skip if "symbolic links are not supported on this host" _symlink_uncreatable
+          Skip if "symbolic links are not supported on this host" _symlink_unsupported
 
           It "[Error] T-LIB-KSSV-36: a failure on a single-level link returns 1, prints 'Error: kv_save:' and leaves no temp file"
             readlink() { return 1; }
