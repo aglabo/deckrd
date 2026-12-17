@@ -25,7 +25,7 @@ source: specifications-index.md
 
 | Test Target                                                              | Scenarios | Cases | Status  |
 | ------------------------------------------------------------------------ | --------- | ----- | ------- |
-| T-07: Task file writing (#416, Phase 2, Commit 1)                        | 25        | 61    | pending |
+| T-07: Task file writing (#416, Phase 2, Commit 1)                        | 26        | 64    | pending |
 | T-08: `rev --to tasks` in the task file form (#416, Phase 2, Commit 2)   | 8         | 14    | pending |
 | T-09: No detailed task list in `/deckrd tasks` (#416, Phase 2, Commit 3) | 4         | 5     | pending |
 
@@ -396,6 +396,25 @@ source: specifications-index.md
   - Scenario: Given the unit name `my_new_feature_for_task_lists`, When `make_slug` runs
   - Expected: Then it is `my-new-feature-for`
 
+### [Normal] Normal Cases
+
+#### T-07-26: Call form and retry files
+
+- [ ] **T-07-26-01**: Read the outputs by unit
+  - Target: `finalize-tasks.sh`
+  - Scenario: Given two outputs on stdin, each after a `=== <unit name>` line, When `finalize-tasks.sh <ns>/<module>` runs
+  - Expected: Then one task file per unit is written
+
+- [ ] **T-07-26-02**: Keep a passed output for retry
+  - Target: `generate-doc.sh`
+  - Scenario: Given two units where the AI call of one fails, When the run ends
+  - Expected: Then `<temp_dir>/deckrd-work/<ns>/<module>/retry/` holds `<unit name>.md` of the passed unit
+
+- [ ] **T-07-26-03**: List the failed unit
+  - Target: `generate-doc.sh`
+  - Scenario: Given two units where the AI call of one fails, When `failed.txt` in the retry directory is read
+  - Expected: Then one line holds the failed unit name, a tab, and a reason
+
 ---
 
 ## T-08: `rev --to tasks` in the task file form (#416, Phase 2, Commit 2)
@@ -573,6 +592,7 @@ source: specifications-index.md
 | NUM R-021, REQ-F-037, DR-58                                 | T-07-08-01, T-07-08-02, T-07-18-01, T-07-18-02                             |
 | REQ-C-006, AC-038, DR-57                                    | T-07-25-01                                                                 |
 | Plan 416 Phase 2 Commits 1 and 2 (script calls)             | T-07-09-01, T-08-03-01                                                     |
+| DR-68                                                       | T-07-26-01, T-07-26-02, T-07-26-03                                         |
 
 ---
 
@@ -580,6 +600,6 @@ source: specifications-index.md
 
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
-| T-07        | 25     | 26    | 10   | [OK]   |
+| T-07        | 28     | 26    | 10   | [OK]   |
 | T-08        | 6      | 5     | 3    | [OK]   |
 | T-09        | 2      | 1     | 2    | [OK]   |
