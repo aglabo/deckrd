@@ -203,6 +203,12 @@ Describe "T-BV-PA: _parse_args"
           The stderr should start with "Usage:"
         End
 
+        It "[Edge] T-BV-PA-10: --dry-run without a version -> usage"
+          When call _parse_args --dry-run
+          The status should be failure
+          The stderr should start with "Usage:"
+        End
+
         It "[Error] T-BV-PA-05: extra argument -> Unexpected argument"
           When call _parse_args 0.7.0 0.8.0
           The status should be failure
@@ -213,6 +219,12 @@ Describe "T-BV-PA: _parse_args"
           When call _parse_args -x
           The status should be failure
           The stderr should start with "Error: Unknown option: -x"
+        End
+
+        It "[Error] T-BV-PA-11: --dry-run=1 -> does not take a value"
+          When call _parse_args --dry-run=1 0.7.0
+          The status should be failure
+          The stderr should start with "Error: --dry-run does not take a value"
         End
 
         It "[Edge] T-BV-PA-08: a version followed by another line -> not a valid semver"
