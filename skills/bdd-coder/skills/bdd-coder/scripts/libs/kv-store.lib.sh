@@ -130,9 +130,14 @@ kv_init() {
 
 # kv_get - Get value from store
 #
+# The buffer is declared as a global associative array, so reading an unregistered store
+# prints an empty string and returns 0 even under set -u.
+#
 # @arg $1 string Store name
 # @arg $2 string Key name
 # @stdout Value (empty string if key not found)
+# @stderr Error message on failure
+# @return 0 on success, 1 on an invalid key or a key outside the schema
 kv_get() {
   local store="$1"
   local key="$2"
@@ -140,6 +145,7 @@ kv_get() {
 
   _kv_check_key kv_get "$store" "$key" || return 1
 
+  declare -Ag "_KV_${store}"
   local -n _kv_buf="_KV_${store}"
   printf '%s' "${_kv_buf[$key]:-}"
 }
@@ -359,12 +365,13 @@ _kv_json_to_buff() {
 # kv_load - Load store from file
 #
 # The file replaces the store contents: a key missing from the file gets its schema default.
-# A missing file loads the defaults. On any error no value changes.
+# A missing file loads the defaults. A path that exists but is not a regular file (e.g. a directory)
+# is an error; a symlink to a regular file counts as a regular file. On any error no value changes.
 #
 # @arg $1 string Store name
 # @arg $2 string Path (directory + basename; .kv extension applied automatically)
 # @stderr Error message on failure
-# @return 0 on success (including file-not-found with default init), 1 on unresolvable path, schema error, invalid JSON, more than one JSON value, file without JSON content (0-byte, only a UTF-8 BOM and/or whitespace, or a truncated UTF-8 BOM), unknown key, top-level non-object value, array/object value, or a failure of jq while building the schema key list or reading the keys and values (no end record included)
+# @return 0 on success (including a missing file, which loads the defaults), 1 on unresolvable path, schema error, a path that exists but is not a regular file, invalid JSON, more than one JSON value, file without JSON content (0-byte, only a UTF-8 BOM and/or whitespace, or a truncated UTF-8 BOM), unknown key, top-level non-object value, array/object value, or a failure of jq while building the schema key list or reading the keys and values (no end record included)
 kv_load() {
   local store="$1"
   local path="$2"
@@ -377,6 +384,10 @@ kv_load() {
   fi
 
   if [[ ! -f $file ]]; then
+    if [[ -e $file || -L $file ]]; then
+      echo "Error: kv_load: not a regular file '${file}'" >&2
+      return 1
+    fi
     _kv_reset_defaults "$store"
     return 0
   fi
@@ -417,8 +428,12 @@ kv_load() {
 
 # _kv_buff_to_json - Serialize an associative array to compact JSON
 #
+# Values are passed with `jq --arg`. MSYS2_ARG_CONV_EXCL='*' is set for the jq call only, so Git Bash
+# (MSYS) does not turn a value starting with "/" into a Windows path. It is not exported to other calls.
+#
 # @arg $1 string Store name (nameref target "_KV_<store>")
 # @stdout Compact JSON object followed by a newline, with LF line endings
+# @return 0 on success, 1 if any jq call fails (the output is then incomplete)
 _kv_buff_to_json() {
   local store="$1"
   local -n _kv_buf="_KV_${store}"
@@ -426,17 +441,43 @@ _kv_buff_to_json() {
   local json='{}'
   local key
   for key in "${!_kv_buf[@]}"; do
-    json=$(printf '%s' "$json" | jq_read --arg k "$key" --arg v "${_kv_buf[$key]}" '. + {($k): $v}')
+    json=$(printf '%s' "$json" | MSYS2_ARG_CONV_EXCL='*' jq_read --arg k "$key" --arg v "${_kv_buf[$key]}" '. + {($k): $v}') || return 1
   done
   printf '%s' "$json" | jq_read -c .
 }
 
+# _kv_resolve_link - Follow a chain of symlinks to the path at its end
+#
+# Uses `readlink` without flags, which GNU and BSD/macOS share. A relative link target is resolved
+# against the directory of its link. The path must not be part of a link loop.
+#
+# @arg $1 string Path, a symlink or not
+# @stdout The first path of the chain that is not a symlink ($1 itself if it is not one)
+# @return 0 on success, 1 if readlink fails
+_kv_resolve_link() {
+  local path="$1"
+  local link
+  while [[ -L $path ]]; do
+    link="$(readlink "$path")" || return 1
+    [[ $link == /* ]] || link="$(dirname "$path")/${link}"
+    path="$link"
+  done
+  printf '%s' "$path"
+}
+
 # kv_save - Save store contents to file
+#
+# The JSON is built in a temp file next to the target (`<target>.tmp.XXXXXX`; the target is the link target
+# for a symlink, otherwise the file itself) and moved over it with `mv -f` only when every jq call succeeded. On any failure an existing file stays unchanged and the temp file is removed.
+# A path that exists but is not a regular file (e.g. a directory) is an error; a symlink to a regular file counts as a regular file.
+# A symlink to a regular file is written through: every link of the chain is kept and the file at its end is replaced.
+# A relative link target is resolved against the directory of its link.
+# The saved file gets the mode mktemp gives the temp file, not the mode of the file it replaces.
 #
 # @arg $1 string Store name
 # @arg $2 string Path (directory + basename; .kv extension applied automatically)
-# @stderr Error message on failure
-# @return 0 on success, 1 on unresolvable path or schema error
+# @stderr Error message on failure (jq and mktemp messages included)
+# @return 0 on success, 1 on unresolvable path, schema error, a path that exists but is not a regular file, or a failure of readlink, mktemp, any jq call (missing jq and argument list too long included) or mv
 kv_save() {
   local store="$1"
   local path="$2"
@@ -448,8 +489,24 @@ kv_save() {
     return 1
   fi
 
+  if [[ ! -f $file && (-e $file || -L $file) ]]; then
+    echo "Error: kv_save: not a regular file '${file}'" >&2
+    return 1
+  fi
+
   mkdir -p "$(dirname "$file")"
-  _kv_buff_to_json "$store" > "$file"
+  local dest tmp
+  if ! dest="$(_kv_resolve_link "$file")"; then
+    echo "Error: kv_save: cannot resolve symlink '${file}'" >&2
+    return 1
+  fi
+  tmp="$(mktemp "${dest}.tmp.XXXXXX")" || return 1
+  if ! {
+    _kv_buff_to_json "$store" > "$tmp" && mv -f "$tmp" "$dest"
+  }; then
+    rm -f "$tmp"
+    return 1
+  fi
 }
 
 # kv_all - Output all store entries as "key=value" lines

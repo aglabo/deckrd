@@ -44,9 +44,13 @@ UNMATCHED_SPEC_GLOBS=()
 # Argument resolve_spec_files() rejected (set when it returns 2)
 UNKNOWN_SPEC_ARG=''
 
-# Test mode: set SKIP_INTEGRATION_TESTS=1 by default (development mode)
-# Override with INTEGRATION_TEST=1 env var or --integration flag to run real-machine tests
+# Test mode: SKIP_INTEGRATION_TESTS=1 by default (development mode).
+# INTEGRATION_TEST=1 (exactly 1), the --integration flag and the `system` type
+# run the real-machine tests. INTEGRATION_TEST=1 wins over an exported
+# SKIP_INTEGRATION_TESTS: exec_in_wsl always sends one, so the WSL side cannot
+# tell it from the default.
 SKIP_INTEGRATION_TESTS="${SKIP_INTEGRATION_TESTS:-1}"
+[[ ${INTEGRATION_TEST:-} == 1 ]] && SKIP_INTEGRATION_TESTS=0
 
 # Search root for spec file discovery (override in tests to point at a temp dir)
 SPEC_SEARCH_ROOT="${SPEC_SEARCH_ROOT:-${PROJECT_ROOT}}"
@@ -119,7 +123,10 @@ expand_spec_glob() {
 # @description Get spec files for a given test type
 # @arg $1 string Test type (all, unit, functional, etc.)
 # @arg $@ Additional file patterns to filter by
-# @stdout List of spec file paths relative to project root
+# @stdout List of spec file paths relative to project root; empty when no file matches
+# @stderr Error: line from get_filelist when the listing fails
+# @exitcode 0 on success, including when no file matches
+# @exitcode non-zero when the listing fails (rg error or rg missing)
 #
 get_spec_files() {
   local test_type="$1"
@@ -177,6 +184,8 @@ _parse_args() {
 # @exitcode 0 on success (RESOLVED_SPEC_FILES may be empty)
 # @exitcode 1 no arguments given
 # @exitcode 2 an argument is neither a test type, a spec file nor a glob
+# @exitcode 3 the spec file listing failed (get_spec_files returned non-zero); the lib has
+#         already written its Error: line to stderr
 #
 resolve_spec_files() {
   RESOLVED_SPEC_FILES=()
@@ -195,7 +204,11 @@ resolve_spec_files() {
   local test_type="$1"
   shift
   [[ $test_type == "system" ]] && SKIP_INTEGRATION_TESTS=0
-  mapfile -t RESOLVED_SPEC_FILES < <(get_spec_files "$test_type" "$@")
+  # Captured into a variable: a process substitution would discard the listing status
+  local listing listing_status=0
+  listing=$(get_spec_files "$test_type" "$@") || listing_status=$?
+  [[ $listing_status -ne 0 ]] && return 3
+  mapfile -t RESOLVED_SPEC_FILES <<< "$listing"
   _drop_empty_mapfile RESOLVED_SPEC_FILES
   return 0
 }
@@ -265,9 +278,10 @@ run_shellspec() {
 #
 # @description Main entry point for running ShellSpec tests
 # @arg $@ Command line arguments (test type, paths and options)
-# @stderr Errors for invalid arguments; warnings when no spec file is found
-# @exitcode 1 on an invalid argument
-# @exitcode Exit code from ShellSpec otherwise (0 when no spec file is found)
+# @stderr Errors for invalid arguments or a failed spec file listing (after the lib's own
+#         Error: line); warnings when no spec file is found
+# @exitcode 1 on an invalid argument or when the spec file listing fails (ShellSpec is not run)
+# @exitcode Exit code from ShellSpec otherwise (0 when no spec file is found, without running it)
 #
 # @example
 #   main unit                         # Run unit tests (auto-resolved)
@@ -306,6 +320,10 @@ main() {
     0) ;;
     1)
       printf 'Error: No arguments given.\n' >&2
+      exit 1
+      ;;
+    3)
+      printf 'Error: spec file listing failed; no tests were run.\n' >&2
       exit 1
       ;;
     *)

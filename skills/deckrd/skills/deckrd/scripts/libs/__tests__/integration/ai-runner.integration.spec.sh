@@ -127,23 +127,21 @@ Describe "ai-runner.sh"
           The output should include "haiku"
         End
 
-        It "Then: [Normal] T-LIB-RAI-08: the opusplan alias passes --thinking"
+        It "Then: [Normal] T-LIB-RAI-08: the opusplan alias passes --model opusplan without --thinking"
           When call run_ai_piped "opusplan"
           The status should equal 0
           The output should include "MOCK_CLAUDE:"
-          The output should include "--model"
-          The output should include "opusplan"
-          The output should include "--thinking"
+          The output should include "--model opusplan"
+          The output should not include "--thinking"
         End
 
-        It "Then: [Normal] T-LIB-RAI-09: sonnet-1m passes --model sonnet and --context-window 1000000"
+        It "Then: [Normal] T-LIB-RAI-09: sonnet-1m passes --model sonnet[1m] without --context-window"
           When call run_ai_piped "sonnet-1m"
           The status should equal 0
           The output should include "MOCK_CLAUDE:"
-          The output should include "--model"
-          The output should include "sonnet"
-          The output should include "--context-window"
-          The output should include "1000000"
+          The output should include "--model sonnet[1m]"
+          The output should not include "--context-window"
+          The output should not include "1000000"
         End
 
         It "Then: [Normal] T-LIB-RAI-10: the full model name claude-sonnet-4-6 is passed as is"
@@ -183,6 +181,13 @@ Describe "ai-runner.sh"
           The output should include "exec"
           The output should include "--model gpt-4o"
           The output should not include "openai/"
+        End
+
+        It "Then: [Normal] T-LIB-RAI-28: gpt-4o without a prefix is passed to codex --model as is"
+          When call run_ai_piped "gpt-4o"
+          The status should equal 0
+          The output should include "MOCK_CODEX:"
+          The output should include "--model gpt-4o"
         End
 
         # codex exec refuses to start in a non-trusted cwd outside a git repository. run_ai does not cd,

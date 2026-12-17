@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # src: scripts/__tests__/unit/setup-dev-env.unit.spec.sh
-# @(#) : BDD unit tests for setup-dev-env.sh - _parse_args
+# @(#) : BDD unit tests for setup-dev-env.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -9,6 +9,7 @@
 
 # shellcheck disable=SC1090,SC1091
 
+Include "${SHELLSPEC_PROJECT_ROOT}/scripts/__tests__/spec_helper.sh"
 # Sourcing skips main (BASH_SOURCE guard)
 Include "${SHELLSPEC_PROJECT_ROOT}/scripts/setup-dev-env.sh"
 
@@ -152,6 +153,29 @@ Describe "T-SDE-SS: setup_shellspec"
   End
 End
 
+Describe "T-SDE-IT: is_agla_tool_installed"
+  BeforeEach '_setup_tools'
+  AfterEach '_teardown_tools'
+
+  Describe "Given: an incomplete tool directory"
+    Describe "When: is_agla_tool_installed is called"
+      Describe "Then: [T-06-02] - returns 1"
+        Parameters
+          "01" "node_modules/.bin is missing" "t/bin"
+          "02" "bin is missing" "t/node_modules/.bin"
+          "03" "the checkout is missing" "."
+        End
+
+        It "[Error] T-SDE-IT-01-$1: $2"
+          mkdir -p "${_TOOLS}/$3"
+          When call is_agla_tool_installed t "$_TOOLS"
+          The status should be failure
+        End
+      End
+    End
+  End
+End
+
 Describe "T-SDE-AT: setup_agla_tool"
   BeforeEach '_setup_tools'
   AfterEach '_teardown_tools'
@@ -192,6 +216,18 @@ Describe "T-SDE-AT: setup_agla_tool"
           The status should be failure
           The output should include "Installing"
           The stderr should include "t pnpm install failed"
+        End
+
+        It "[Normal] T-SDE-AT-05: a missing tool is cloned, installed and reported with the PATH hint"
+          # The clone destination is the last argument; pnpm gets it after --dir
+          git() { mkdir -p "${*: -1}/bin"; }
+          pnpm() { mkdir -p "$2/node_modules/.bin"; }
+          When call setup_agla_tool t "$_TOOLS"
+          The status should be success
+          The output should include "installed successfully"
+          The output should include "Add to PATH:"
+          The path "${_TOOLS}/t/bin" should be directory
+          The path "${_TOOLS}/t/node_modules/.bin" should be directory
         End
       End
     End
@@ -276,6 +312,13 @@ Describe "T-SDE-PA: _parse_args"
         It "[Normal] T-SDE-PA-01: a directory argument sets OPTIONS[SHELLSPEC_DIR]"
           shellspec_dir() { _parse_args "$@" && echo "${OPTIONS[SHELLSPEC_DIR]}"; }
           When call shellspec_dir tools/spec
+          The status should be success
+          The output should eq "tools/spec"
+        End
+
+        It "[Edge] T-SDE-PA-04: extra arguments are ignored"
+          shellspec_dir() { _parse_args "$@" && echo "${OPTIONS[SHELLSPEC_DIR]}"; }
+          When call shellspec_dir tools/spec extra
           The status should be success
           The output should eq "tools/spec"
         End

@@ -75,6 +75,29 @@ teardown_deckrd_tmpdir() {
     CLAUDE_RULES_DIR CLAUDE_RULES_INDEX_DIR
 }
 
+# session_query - Print the raw jq result of a filter applied to session.json
+#
+# module.unit.spec.sh defines its own session_query (jq -c) inside one Describe; that local one wins there.
+#
+# @arg $1 string jq filter
+session_query() { jq -r "$1" "${DECKRD_LOCAL_DATA}/session.json"; }
+
+# session_prog_and_lang - Print "<prog>,<lang>" of session.json
+#
+# An absent prog prints as empty and an absent lang as `none`, so ",python" means no prog and lang python.
+session_prog_and_lang() { session_query '[.prog, (.lang // "none")] | join(",")'; }
+
+# project_query - Print the raw jq result of a filter applied to .project.json
+# @arg $1 string jq filter
+project_query() { jq -r "$1" "${DECKRD_LOCAL_DATA}/.project.json"; }
+
+# write_session_fixture - Write a JSON fixture to session.json, creating the local data directory
+# @arg $1 string JSON text
+write_session_fixture() {
+  mkdir -p "$DECKRD_LOCAL_DATA"
+  printf '%s\n' "$1" > "${DECKRD_LOCAL_DATA}/session.json"
+}
+
 # Helper: report whether a command is absent from PATH
 #
 # Do NOT write `! command -v foo >/dev/null 2>&1` directly in a `Skip if` condition.

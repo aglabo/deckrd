@@ -85,6 +85,13 @@ path_matches_glob() {
 # plugin users, and the find fallback prunes only hidden directories and node_modules.
 # Paths come out relative to the root with forward slashes either way.
 #
+# The root is entered in a subshell with CDPATH emptied and `cd --`. With an exported
+# CDPATH, a relative root would be searched under the CDPATH entries first: cd prints
+# the directory it resolved to stdout, which would land in the listing, and a
+# same-named directory under an entry would be scanned instead. The root is therefore
+# always resolved against the current directory, a root starting with `-` is not read
+# as a cd option, and the caller's CDPATH and working directory are left as they were.
+#
 # @note The globs are never expanded against the current directory; the caller only
 #       has to quote them.
 # @arg $1 Root directory to scan
@@ -101,7 +108,7 @@ file_list_by_globs() {
   [[ $# -gt 0 ]] || return 0
   local listing
   listing="$(
-    cd "$root" || exit
+    CDPATH='' cd -- "$root" || exit
     _glob_list_files "$@"
   )" || return
   # avoid printing an empty line

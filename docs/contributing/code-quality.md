@@ -88,6 +88,31 @@ dprint fmt README.md
 
 ## Linting Standards
 
+### Target files
+
+`pnpm run lint:markdown` and `pnpm run lint:text` select their files in the same way.
+They list the files with ripgrep and pass the file names to the linter.
+
+| Argument         | Files linted                                        |
+| ---------------- | --------------------------------------------------- |
+| none             | All `*.md` files, except the gitignored ones        |
+| `.`, `docs`      | `*.md` under the directory, except gitignored files |
+| `'docs/**/*.md'` | Files matching the glob, except gitignored files    |
+| `temp/draft.md`  | The named file, even if it is gitignored            |
+| `'!<glob>'`      | Removes the matching files from the selection       |
+
+```bash
+pnpm run lint:text '**/*.md' '!CHANGELOG.md'
+pnpm run lint:markdown docs '!{CHANGELOG,README}*.md'
+```
+
+- Files excluded by `.textlintignore` or by `ignores` in the markdownlint config are not linted,
+  even when you name them.
+- An exclusion is relative to the project root: `'!CHANGELOG.md'` does not exclude `docs/CHANGELOG.md`.
+- Only paths under the project root are supported. A directory or glob outside it, such as `../docs`, is an error.
+- On Windows, pnpm runs scripts with cmd.exe, which interprets `(` and `|`. Write `'!{a,b}*.md'` instead of `'!(a|b)*.md'`.
+- If no file is left to lint, the command fails.
+
 ### markdownlint-cli2 (Markdown)
 
 **Configuration**: `.markdownlintrc.yaml`

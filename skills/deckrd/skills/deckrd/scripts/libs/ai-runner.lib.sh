@@ -178,6 +178,12 @@ resolve_ai_model() {
 # The argv must not depend on the caller's cwd: run_ai does not cd, so a CLI with
 # cwd restrictions gets the flags that lift them here.
 #
+# claude model aliases: only `--model <value>` carries the model. The CLI has no
+# --context-window, and --thinking takes a mode argument, so neither is passed.
+# - sonnet-1m -> --model 'sonnet[1m]' (1M-context variant)
+# - opusplan  -> --model opusplan (passed as is)
+# - default   -> no --model
+#
 # codex flags (never conditional):
 # - --skip-git-repo-check: codex exec refuses to start outside a trusted directory,
 #   and codex-cli 0.157 does so with exit 0 and empty stdout.
@@ -203,16 +209,13 @@ _build_ai_command() {
 
   case "$cli" in
     claude)
-      # Claude aliases are passed as-is; claude CLI resolves them natively.
+      # Claude aliases (opusplan etc.) are passed as-is; only sonnet-1m is rewritten.
       case "$model" in
         default)
           _ai_options=()
           ;;
         sonnet-1m)
-          _ai_options=("--model" "sonnet" "--context-window" "1000000")
-          ;;
-        opusplan)
-          _ai_options=("--model" "opusplan" "--thinking")
+          _ai_options=("--model" 'sonnet[1m]')
           ;;
         *)
           _ai_options=("--model" "$model")

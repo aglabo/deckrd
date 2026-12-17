@@ -77,6 +77,36 @@ _flls_add() {
   done
 }
 
+# _flls_decoy_fixture - enter cwd/ that holds tree/real.spec.sh; decoyparent/ holds a same-named tree/decoy.spec.sh
+_flls_decoy_fixture() {
+  _flls_add 'cwd/tree/real.spec.sh' 'decoyparent/tree/decoy.spec.sh'
+  cd "${_FLLS_ROOT}/cwd" || return 1
+}
+
+# _flls_with_cdpath <CDPATH> <file_list_by_globs args>... - call with CDPATH exported, in a subshell so the spec's shell keeps its own
+_flls_with_cdpath() {
+  (
+    export CDPATH="$1"
+    shift
+    file_list_by_globs "$@"
+  )
+}
+
+# _flls_caller_state <exported|plain> - set CDPATH to the decoy parent in this shell (exported or as a plain variable),
+#   call file_list_by_globs, and print the CDPATH value, its export flag and pwd as the caller sees them afterwards
+_flls_caller_state() {
+  unset CDPATH
+  if [[ $1 == exported ]]; then
+    export CDPATH="${_FLLS_ROOT}/decoyparent"
+  else
+    CDPATH="${_FLLS_ROOT}/decoyparent"
+  fi
+  file_list_by_globs tree '*.spec.sh' > /dev/null || return
+  local flag=no
+  [[ "$(declare -p CDPATH)" == 'declare -x'* ]] && flag=yes
+  echo "CDPATH=${CDPATH} exported=${flag} pwd=${PWD}"
+}
+
 # _flls_sorted <glob>... - output order is undefined, so sort before comparing
 _flls_sorted() {
   file_list_by_globs "$_FLLS_ROOT" "$@" | sort
@@ -535,6 +565,82 @@ Describe 'T-LIB-FLLS: file_list_by_globs()'
       When call file_list_by_globs "${_FLLS_ROOT}/" '*.spec.sh'
       The status should be success
       The output should equal 'alpha/a.spec.sh'
+    End
+  End
+
+  Describe 'When: a relative root with CDPATH exported'
+    # Column 1 is the test case ID branch, column 2 is the description, column 3 is the CDPATH, where @ROOT@ stands for the scan tmp root
+    Parameters
+      '01' 'a CDPATH entry that has a same-named directory' '@ROOT@/decoyparent'
+      '02' '"." first and the decoy parent second' '.:@ROOT@/decoyparent'
+    End
+
+    It "Then: [Normal] T-LIB-FLLS-19-${1}: lists the cwd-relative root with CDPATH set to ${2}"
+      _flls_decoy_fixture
+      When call _flls_with_cdpath "${3//@ROOT@/$_FLLS_ROOT}" tree '*.spec.sh'
+      The status should be success
+      The output should equal 'real.spec.sh'
+      The stderr should equal ''
+    End
+  End
+
+  Describe 'When: guards, behavior that must not change'
+    It 'Then: [Normal] T-LIB-FLLS-20-01: without CDPATH, lists the cwd-relative root'
+      _flls_decoy_fixture
+      unset CDPATH
+      When call file_list_by_globs tree '*.spec.sh'
+      The status should be success
+      The output should equal 'real.spec.sh'
+    End
+
+    It 'Then: [Normal] T-LIB-FLLS-20-02: an absolute root is not affected by CDPATH'
+      _flls_decoy_fixture
+      When call _flls_with_cdpath "${_FLLS_ROOT}/decoyparent" "${_FLLS_ROOT}/cwd/tree" '*.spec.sh'
+      The status should be success
+      The output should equal 'real.spec.sh'
+    End
+  End
+
+  Describe 'When: a root that cannot be entered, with CDPATH exported'
+    It 'Then: [Error] T-LIB-FLLS-21: a nonexistent relative root fails and prints the cd error to stderr'
+      _flls_decoy_fixture
+      When call _flls_with_cdpath "${_FLLS_ROOT}/decoyparent" absent '*.spec.sh'
+      The status should be failure
+      The output should equal ''
+      The stderr should include 'absent'
+    End
+  End
+
+  Describe 'When: edge cases (root and CDPATH values)'
+    It 'Then: [Edge] T-LIB-FLLS-22: a relative root beginning with "-" is entered, not read as an option'
+      _flls_add 'cwd/-dir/a.spec.sh'
+      cd "${_FLLS_ROOT}/cwd" || return 1
+      When call file_list_by_globs -dir '*.spec.sh'
+      The status should be success
+      The output should equal 'a.spec.sh'
+      The stderr should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FLLS-23: with an empty first entry in CDPATH, lists the cwd-relative root'
+      _flls_decoy_fixture
+      When call _flls_with_cdpath ":${_FLLS_ROOT}/decoyparent" tree '*.spec.sh'
+      The status should be success
+      The output should equal 'real.spec.sh'
+      The stderr should equal ''
+    End
+  End
+
+  Describe 'When: the caller shell state'
+    It 'Then: [State] T-LIB-FLLS-24-01: an exported CDPATH and the pwd are unchanged after the call'
+      _flls_decoy_fixture
+      When call _flls_caller_state exported
+      The output should equal "CDPATH=${_FLLS_ROOT}/decoyparent exported=yes pwd=${PWD}"
+    End
+
+    It 'Then: [State] T-LIB-FLLS-24-02: a non-exported CDPATH stays non-exported and the pwd is unchanged after the call'
+      _flls_decoy_fixture
+      When call _flls_caller_state plain
+      The output should equal "CDPATH=${_FLLS_ROOT}/decoyparent exported=no pwd=${PWD}"
     End
   End
 End

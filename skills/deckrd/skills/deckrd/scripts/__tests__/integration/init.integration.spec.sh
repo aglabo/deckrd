@@ -19,18 +19,6 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 SCRIPT="${DECKRD_SCRIPTS_DIR}/init.sh"
 
-# session_query - Print the raw jq result of a filter applied to session.json
-# @arg $1 string jq filter
-session_query() { jq -r "$1" "${DECKRD_LOCAL_DATA}/session.json"; }
-
-# project_query - Print the raw jq result of a filter applied to .project.json
-# @arg $1 string jq filter
-project_query() { jq -r "$1" "${DECKRD_LOCAL_DATA}/.project.json"; }
-
-# write_session_fixture - Write a JSON fixture to session.json before running init.sh
-# @arg $1 string JSON text
-write_session_fixture() { printf '%s\n' "$1" >"${DECKRD_LOCAL_DATA}/session.json"; }
-
 # _run_init_unset_docs - Run init.sh with neither DECKRD_DOCS nor DECKRD_DOCS_DIR set
 _run_init_unset_docs() { env -u DECKRD_DOCS -u DECKRD_DOCS_DIR bash "$SCRIPT" myapp webapp; }
 
@@ -641,6 +629,63 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
       The value "$(project_query 'has("language")')" should equal "false"
       The value "$(project_query '.created_at')" should equal "2026-01-01T00:00:00Z"
       The value "$(project_query '.project')" should equal "myapp"
+    End
+  End
+
+  Describe "Given: a legacy language key and --prog omitted"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    # Session carrying only the legacy `language` key, shared by the T-CLI-MAINI-97 / 98 cases
+    SESSION_LANGUAGE_GO='{"active":null,"language":"go"}'
+
+    # _prog_and_language - Print "<prog>,<has language>" of session.json
+    _prog_and_language() { session_query '[.prog, has("language")] | join(",")'; }
+
+    It "[Normal] T-CLI-MAINI-96: Should: carry .project.json language to prog without language, keeping created_at"
+      printf '%s\n' '{"project":"old","project_type":"lib","language":"go","created_at":"2026-01-01T00:00:00Z"}' \
+        >"${DECKRD_LOCAL_DATA}/.project.json"
+      When run bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Project written"
+      The value "$(project_query '.prog')" should equal "go"
+      The value "$(project_query 'has("language")')" should equal "false"
+      The value "$(project_query '.created_at')" should equal "2026-01-01T00:00:00Z"
+    End
+
+    It "[Normal] T-CLI-MAINI-97: Should: carry session.json language to prog without language"
+      write_session_fixture "$SESSION_LANGUAGE_GO"
+      When run bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_prog_and_language)" should equal "go,false"
+    End
+
+    It "[Normal] T-CLI-MAINI-98: Should: let --prog rust win over session language go and drop language"
+      write_session_fixture "$SESSION_LANGUAGE_GO"
+      When run bash "$SCRIPT" myapp webapp --prog rust
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_prog_and_language)" should equal "rust,false"
+    End
+
+    It "[State] T-CLI-MAINI-99: Should: keep active, lang and modules while language moves to prog"
+      write_session_fixture '{"active":"ns/mod","lang":"ja","modules":{"ns/mod":{}},"language":"go"}'
+      When run bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_prog_and_language)" should equal "go,false"
+      The value "$(session_query '.active')" should equal "ns/mod"
+      The value "$(session_query '.lang')" should equal "ja"
+      The value "$(session_query '.modules | has("ns/mod")')" should equal "true"
+    End
+
+    It "[Edge] T-CLI-MAINI-99-01: Should: ignore a non-string .project.json language and keep the default prog"
+      printf '%s\n' '{"project":"old","language":5}' >"${DECKRD_LOCAL_DATA}/.project.json"
+      When run bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Project written"
+      The value "$(project_query '.prog')" should equal "typescript"
     End
   End
 
