@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Natural-Language Task Recording"
-based-on: requirements.md v3.0.0
-dictionary: universal-dictionary.md v1.0.0
+based-on: requirements.md v4.0.0
+dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 2.0.0
+version: 3.0.0
 created: "2026-12-17"
 ---
 
@@ -79,6 +79,7 @@ Temporary records are never the source of an ID's meaning.
 - Both kinds of target module use the same record scheme.
 - ID numbers come from index files (UD-ART-005). `specifications-numbering.md` defines their behavior.
 - The bdd-coder skill coordinates every step. The steps do not invoke each other.
+- The order is decomposition, ID assignment, and then writing.
 
 ### 2.3 External Design Summary
 
@@ -156,7 +157,7 @@ Temporary records are never the source of an ID's meaning.
 | DR-01 | Record natural-language tasks as task files in a deckrd module                       | req           | One tracked task file (UD-ART-001) per request                             |
 | DR-02 | Add tasks to the active module when the inferred name equals it                      | req           | The active module (UD-CON-003) uses the same record scheme                 |
 | DR-03 | A natural-language module contains only tasks/ and temp/ (partially superseded)      | req           | The path records tasks only                                                |
-| DR-05 | Add a module-builder agent                                                           | req           | The skill invokes the steps in order                                       |
+| DR-05 | Add a module-builder agent (partially superseded)                                    | req           | The skill invokes the steps in order                                       |
 | DR-06 | Track basic task lists in tasks/                                                     | req           | Basic task lists (UD-ART-002) are tracked and name their parent            |
 | DR-07 | Write detailed task lists to the module temp/ (partially superseded)                 | req           | Location, git-ignored state, and Scope of detailed task lists (UD-ART-003) |
 | DR-12 | Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run | req           | Naming and no-reuse rule of detailed task lists                            |
@@ -164,6 +165,11 @@ Temporary records are never the source of an ID's meaning.
 | DR-20 | Resume only from the recorded detailed task list                                     | review-harden | Resume failure and retention                                               |
 | DR-21 | Report every recording outcome and keep partial records                              | review-harden | No task and failed writes                                                  |
 | DR-27 | Keep checklists in the module temp/                                                  | review-harden | Checklist location                                                         |
+| DR-31 | End normally when decomposition questions cannot be asked                            | review-harden | Questions that cannot be asked                                             |
+| DR-32 | Judge completion by case results and an unfinished run by session status             | review-harden | Completion and unfinished runs                                             |
+| DR-34 | Decompose a request before assigning its IDs                                         | review-harden | Order of the steps                                                         |
+| DR-35 | Name detailed task lists from the existing helpers and keep them                     | review-harden | Naming and retention of detailed task lists                                |
+| DR-37 | Repair partial records by hand                                                       | review-harden | Partial records                                                            |
 
 ### 2.7 DD to DR Promotion Criteria
 
@@ -208,17 +214,17 @@ id-manager takes numbers through get_reserved_id <ns>/<module> <kind>
 
 ### 3.2 Output Semantics
 
-| Item                      | Class     | Description                                                                                                                                                          |
-| ------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Task file                 | Contract  | `task-<xx>-<slug>.tasks.md` (UD-ART-001) in the tasks area of the target module. It is git tracked and holds the basic requirement tasks (UD-CON-004) of one request |
-| Basic task list           | Contract  | `N-<xx>-<slug>.tasklist.md` (UD-ART-002) in the same tasks area. It is git tracked, names its parent in the frontmatter field `parent`, and holds progress           |
-| Scenario                  | Contract  | Each item of a basic task list is a Scenario (UD-CON-005) with an `N-xx-yy` ID                                                                                       |
-| Detailed task list        | Contract  | `<slug>-<adjective>-<hash>.tasklist.md` (UD-ART-003) in the temporary area of the module. It is git-ignored and its name holds no task or list ID                    |
-| Item Scope                | Contract  | The Scope of each task list item is the module name, never `-`. The checklist (UD-ART-004) is written under the temporary area of that module                        |
-| Questions                 | Contract  | Decomposition may return questions instead of tasks                                                                                                                  |
-| Preservation of old lists | Guarantee | Task lists already under `<temp_dir>/tasklist/` are not migrated, moved, or modified                                                                                 |
-| No overwrite              | Guarantee | Creating a detailed task list never replaces an existing file                                                                                                        |
-| Gap tolerance             | Guarantee | A failure after ID assignment may leave a number gap. The skipped number is not assigned again                                                                       |
+| Item                      | Class     | Description                                                                                                                                                                |
+| ------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task file                 | Contract  | `task-<xx>-<slug>.tasks.md` (UD-ART-001) in the tasks area of the target module. It is git tracked and holds the basic requirement tasks (UD-CON-004) of one request       |
+| Basic task list           | Contract  | `N-<xx>-<slug>.tasklist.md` (UD-ART-002) in the same tasks area. It is git tracked, names its parent in the frontmatter field `parent`, and holds progress                 |
+| Scenario                  | Contract  | Each item of a basic task list is a Scenario (UD-CON-005) with an `N-xx-yy` ID                                                                                             |
+| Detailed task list        | Contract  | `<slug>-<adjective>-<hash>.tasklist.md` (UD-ART-003) in the temporary area of the module. It is git-ignored and its name holds no task or list ID. R-019 defines the parts |
+| Item Scope                | Contract  | The Scope of each task list item is the module name, never `-`. The checklist (UD-ART-004) is written under the temporary area of that module                              |
+| Questions                 | Contract  | Decomposition may return questions instead of tasks                                                                                                                        |
+| Preservation of old lists | Guarantee | Task lists already under `<temp_dir>/tasklist/` are not migrated, moved, or modified                                                                                       |
+| No overwrite              | Guarantee | Creating a detailed task list never replaces an existing file                                                                                                              |
+| Gap tolerance             | Guarantee | A failure after ID assignment may leave a number gap. The skipped number is not assigned again                                                                             |
 
 ---
 
@@ -228,16 +234,16 @@ Evaluation MUST follow the order within each table.
 
 ### 4.1 Recording a request
 
-| Rule ID | Step | Class    | Condition                                             | Outcome                                                                                                                                                                                               |
-| ------- | ---: | -------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R-001   |    1 | Contract | Decomposition returns questions                       | The questions go to the user, and decomposition runs again with the answers. No ID is assigned and nothing is written before that. When they cannot be asked, the path outputs the questions and ends |
-| R-002   |    2 | Contract | Decomposition yields no basic requirement task        | No ID is assigned and nothing is written. The user is told that nothing was recorded, and the path ends without an error                                                                              |
-| R-003   |    3 | Contract | Decomposition yields basic requirement tasks          | Every ID of the request is assigned before the task file or any basic task list is written                                                                                                            |
-| R-004   |    4 | Contract | IDs are assigned                                      | All basic requirement tasks (UD-CON-004) of the request are recorded in one new task file                                                                                                             |
-| R-005   |    5 | Contract | A basic requirement task is recorded in the task file | One or more basic task lists are created for it, and each names it in `parent`                                                                                                                        |
-| R-006   |    6 | Contract | An item is written to a task list                     | Its Scope is the module name                                                                                                                                                                          |
-| R-007   |    7 | Contract | The task file and the basic task lists are recorded   | The path stops. It writes no specification, makes no checklist (UD-ART-004), and runs no RGR cycle                                                                                                    |
-| R-018   |    8 | Contract | A record write fails                                  | The path stops and keeps the records already written. It reports the written files and the unwritten items, and does not report success                                                               |
+| Rule ID | Step | Class    | Condition                                             | Outcome                                                                                                                                                                                                                |
+| ------- | ---: | -------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-001   |    1 | Contract | Decomposition returns questions                       | The questions go to the user, and decomposition runs again with the answers. No ID is assigned and nothing is written before that. When they cannot be asked, the path outputs the questions and ends without an error |
+| R-002   |    2 | Contract | Decomposition yields no basic requirement task        | No ID is assigned and nothing is written. The user is told that nothing was recorded, and the path ends without an error                                                                                               |
+| R-003   |    3 | Contract | Decomposition yields basic requirement tasks          | Every ID of the request is assigned before the task file or any basic task list is written                                                                                                                             |
+| R-004   |    4 | Contract | IDs are assigned                                      | All basic requirement tasks (UD-CON-004) of the request are recorded in one new task file                                                                                                                              |
+| R-005   |    5 | Contract | A basic requirement task is recorded in the task file | One or more basic task lists are created for it, and each names it in `parent`                                                                                                                                         |
+| R-006   |    6 | Contract | An item is written to a task list                     | Its Scope is the module name                                                                                                                                                                                           |
+| R-007   |    7 | Contract | The task file and the basic task lists are recorded   | The path stops. It writes no specification, makes no checklist (UD-ART-004), and runs no RGR cycle                                                                                                                     |
+| R-018   |    8 | Contract | A record write fails                                  | The path stops and keeps the records already written. It reports the written files and the unwritten items, and does not report success. The user repairs them by hand                                                 |
 
 ### 4.2 Creating a detailed task list
 
@@ -248,11 +254,13 @@ Evaluation MUST follow the order within each table.
 | R-010   |    3 | Contract  | An earlier detailed task list exists for the same implementation target or Scenario (UD-CON-005) IDs | The earlier detailed task list is neither reused nor updated                                                                                                                                  |
 | R-011   |    4 | Contract  | The basic task list records some Scenarios as finished                                               | The new run takes their finished state from the basic task list, not from an earlier detailed task list. A run of a basic requirement task or a basic task list does not implement them again |
 | R-012   |    5 | Contract  | A new run makes a checklist (UD-ART-004)                                                             | The checklist is built anew from the new detailed task list, under the temporary area of the module. An earlier checklist is not reused                                                       |
-| R-013   |    6 | Contract  | A Scenario (UD-CON-005) completes its implementation run                                             | It is marked finished in its basic task list                                                                                                                                                  |
+| R-013   |    6 | Contract  | Every Case of a Scenario (UD-CON-005) reports `DONE` or `DONE_WITH_CONCERNS`                         | It is marked finished in its basic task list                                                                                                                                                  |
 | R-014   |    7 | Contract  | The implementation target is a basic requirement task (UD-CON-004)                                   | The run covers every basic task list that names it in `parent`. A task without a list keeps its progress in its task file                                                                     |
 | R-015   |    8 | Contract  | A new run names one Scenario                                                                         | The detailed task list covers that Scenario only, even when it is finished                                                                                                                    |
 | R-016   |    9 | Contract  | A `--resume` run cannot find the recorded detailed task list                                         | The run stops with an error that names the file. No replacement is made                                                                                                                       |
-| R-017   |   10 | Guarantee | A session that records a detailed task list is unfinished                                            | That list is not deleted automatically                                                                                                                                                        |
+| R-017   |   10 | Guarantee | The status of a session that records a detailed task list is not `done`                              | That list is not deleted automatically                                                                                                                                                        |
+| R-019   |   11 | Contract  | A detailed task list is named                                                                        | The slug is a kebab-case summary of at most 4 words and 40 characters. The adjective comes from `adjective_random`. The hash is 4 hexadecimal characters of SHA-256                           |
+| R-020   |   12 | Guarantee | Detailed task lists exist after their runs                                                           | They are not deleted automatically                                                                                                                                                            |
 
 ---
 
@@ -275,62 +283,53 @@ Evaluation MUST follow the order within each table.
 
 ## 6. Requirements Traceability
 
-| Requirement ID | Spec Rule               | Notes                                                                 |
-| -------------- | ----------------------- | --------------------------------------------------------------------- |
-| REQ-F-006      | R-004, R-018            | One task file per request                                             |
-| REQ-F-007      | R-001, R-002, R-003     | Order of steps after module setup                                     |
-| REQ-F-009      | R-005                   | Parent relation of basic task lists                                   |
-| REQ-F-010      | Section 3.2, Edge Cases | Preservation guarantee                                                |
-| REQ-F-011      | R-007                   | Stop boundary                                                         |
-| REQ-F-012      | R-008 to R-017          | R-011 and R-013 to R-015: DR-19. R-012: DR-27. R-016 and R-017: DR-20 |
-| REQ-F-029      | R-006, R-009, R-012     | Scope and checklist location                                          |
-| REQ-F-001      | —                       | Covered in: `specifications-module.md`                                |
-| REQ-F-002      | —                       | Covered in: `specifications-module.md`                                |
-| REQ-F-003      | —                       | Covered in: `specifications-module.md`                                |
-| REQ-F-004      | —                       | Covered in: `specifications-module.md`                                |
-| REQ-F-005      | —                       | Covered in: `specifications-numbering.md`                             |
-| REQ-F-008      | —                       | Covered in: `specifications-module.md`                                |
-| REQ-F-013      | —                       | Covered in: `specifications-resolution.md`                            |
-| REQ-F-014      | —                       | Covered in: `specifications-resolution.md`                            |
-| REQ-F-015      | —                       | Covered in: `specifications-numbering.md`                             |
-| REQ-F-016      | —                       | Covered in: `specifications-numbering.md`                             |
-| REQ-F-017      | —                       | Covered in: `specifications-resolution.md`                            |
-| REQ-F-018      | —                       | Covered in: `specifications-numbering.md`                             |
-| REQ-F-019      | —                       | Covered in: `specifications-module.md`                                |
-| REQ-F-020      | —                       | Covered in: `specifications-module.md`                                |
-| REQ-F-021      | —                       | Covered in: `specifications-module.md`                                |
-| REQ-F-022      | —                       | Covered in: `specifications-module.md`                                |
-| REQ-F-023      | —                       | Covered in: `specifications-numbering.md`                             |
-| REQ-F-024      | —                       | Covered in: `specifications-resolution.md`                            |
-| REQ-F-025      | —                       | Covered in: `specifications-resolution.md`                            |
-| REQ-F-026      | —                       | Covered in: `specifications-resolution.md`                            |
-| REQ-F-027      | —                       | Covered in: `specifications-resolution.md`                            |
-| REQ-F-028      | —                       | Covered in: `specifications-resolution.md`                            |
-| REQ-F-033      | —                       | Covered in: `specifications-numbering.md`                             |
-| REQ-F-034      | —                       | Covered in: `specifications-module.md`                                |
-| REQ-F-035      | —                       | Covered in: `specifications-resolution.md`                            |
+| Requirement ID | Spec Rule                    | Notes                                                                 |
+| -------------- | ---------------------------- | --------------------------------------------------------------------- |
+| REQ-F-006      | R-004, R-018                 | One task file per request                                             |
+| REQ-F-007      | R-001, R-002, R-003          | Order of steps after module setup                                     |
+| REQ-F-009      | R-005                        | Parent relation of basic task lists                                   |
+| REQ-F-010      | Section 3.2, Edge Cases      | Preservation guarantee                                                |
+| REQ-F-011      | R-007                        | Stop boundary                                                         |
+| REQ-F-012      | R-008 to R-017, R-019, R-020 | R-011 and R-013 to R-015: DR-19. R-012: DR-27. R-016 and R-017: DR-20 |
+| REQ-F-029      | R-006, R-009, R-012          | Scope and checklist location                                          |
+| REQ-F-001      | —                            | Covered in: `specifications-module.md`                                |
+| REQ-F-002      | —                            | Covered in: `specifications-module.md`                                |
+| REQ-F-003      | —                            | Covered in: `specifications-module.md`                                |
+| REQ-F-004      | —                            | Covered in: `specifications-module.md`                                |
+| REQ-F-005      | —                            | Covered in: `specifications-numbering.md`                             |
+| REQ-F-008      | —                            | Covered in: `specifications-module.md`                                |
+| REQ-F-013      | —                            | Covered in: `specifications-resolution.md`                            |
+| REQ-F-014      | —                            | Covered in: `specifications-resolution.md`                            |
+| REQ-F-015      | —                            | Covered in: `specifications-numbering.md`                             |
+| REQ-F-016      | —                            | Covered in: `specifications-numbering.md`                             |
+| REQ-F-017      | —                            | Covered in: `specifications-resolution.md`                            |
+| REQ-F-018      | —                            | Covered in: `specifications-numbering.md`                             |
+| REQ-F-019      | —                            | Covered in: `specifications-module.md`                                |
+| REQ-F-020      | —                            | Covered in: `specifications-module.md`                                |
+| REQ-F-021      | —                            | Covered in: `specifications-module.md`                                |
+| REQ-F-022      | —                            | Covered in: `specifications-module.md`                                |
+| REQ-F-023      | —                            | Covered in: `specifications-numbering.md`                             |
+| REQ-F-024      | —                            | Covered in: `specifications-resolution.md`                            |
+| REQ-F-025      | —                            | Covered in: `specifications-resolution.md`                            |
+| REQ-F-026      | —                            | Covered in: `specifications-resolution.md`                            |
+| REQ-F-027      | —                            | Covered in: `specifications-resolution.md`                            |
+| REQ-F-028      | —                            | Covered in: `specifications-resolution.md`                            |
+| REQ-F-033      | —                            | Covered in: `specifications-numbering.md`                             |
+| REQ-F-034      | —                            | Covered in: `specifications-module.md`                                |
+| REQ-F-035      | —                            | Covered in: `specifications-resolution.md`                            |
 
 ---
 
 ## 7. Open Questions
 
-> **Status**: OPEN
-
-The REQ-F behaviors in this file are defined. The items below remain to be decided or confirmed.
-
-| # | Question                                                                            | Source                  | Impact                                                    |
-| - | ----------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------- |
-| 1 | How are the adjective and the hash of a detailed task list name generated?          | DR-12, REQ-F-012        | Name collision behavior                                   |
-| 2 | When are earlier detailed task lists deleted?                                       | DR-12, REQ-F-012        | Lists accumulate in the temporary area                    |
-| 3 | How is `<slug>` derived for task files and task lists?                              | REQ-F-006, REQ-F-009    | File names are not predictable                            |
-| 4 | Dictionary candidate: Target (used in the definition of UD-ART-002 but not defined) | universal-dictionary.md | The one-list-per-Target relation cannot be specified here |
-| 5 | How does the user complete or remove a partial record?                              | DR-21                   | Handling after R-018 is undefined                         |
+None. The other split files hold the remaining rules of this area.
 
 ---
 
 ## 8. Change History
 
-| Date       | Version | Description                    |
-| ---------- | ------- | ------------------------------ |
-| 2026-12-17 | 1.0.0   | Initial specification          |
-| 2026-12-17 | 2.0.0   | Apply DR-19 to DR-21 and DR-27 |
+| Date       | Version | Description                     |
+| ---------- | ------- | ------------------------------- |
+| 2026-12-17 | 1.0.0   | Initial specification           |
+| 2026-12-17 | 2.0.0   | Apply DR-19 to DR-21 and DR-27  |
+| 2026-12-17 | 3.0.0   | Apply DR-31, 32, 34, 35, and 37 |

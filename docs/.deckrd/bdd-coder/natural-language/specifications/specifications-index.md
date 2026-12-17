@@ -1,9 +1,9 @@
 ---
 title: "Design Specification Index: bdd-coder natural-language tasks"
-based-on: requirements.md v3.0.0
-dictionary: universal-dictionary.md v1.0.0
+based-on: requirements.md v4.0.0
+dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 1.1.0
+version: 1.2.0
 created: "2026-12-17"
 ---
 
@@ -17,17 +17,17 @@ See [DR-26](../decision-records.md#DR-26).
 
 ## 2. Files
 
-| File                           | Area                                                        | Requirements                           | Issue      |
-| ------------------------------ | ----------------------------------------------------------- | -------------------------------------- | ---------- |
-| `specifications-numbering.md`  | Per-module ID numbering and task addition and task addition | REQ-F-005, 015, 016, 018, 023, 033     | #416, #417 |
-| `specifications-module.md`     | Module selection and setup                                  | REQ-F-001 to 004, 008, 019 to 022, 034 | #417       |
-| `specifications-recording.md`  | Natural-language task recording                             | REQ-F-006, 007, 009 to 012, 029        | #417       |
-| `specifications-resolution.md` | Task ID resolution and duplicate numbers                    | REQ-F-013, 014, 017, 024 to 028, 035   | #417       |
+| File                           | Area                                      | Requirements                            | Issue      |
+| ------------------------------ | ----------------------------------------- | --------------------------------------- | ---------- |
+| `specifications-numbering.md`  | Per-module ID numbering and task addition | REQ-F-005, 015, 016, 018, 023, 033, 036 | #416, #417 |
+| `specifications-module.md`     | Module selection and setup                | REQ-F-001 to 004, 008, 019 to 022, 034  | #417       |
+| `specifications-recording.md`  | Natural-language task recording           | REQ-F-006, 007, 009 to 012, 029         | #417       |
+| `specifications-resolution.md` | Task ID resolution and duplicate numbers  | REQ-F-013, 014, 017, 024 to 028, 035    | #417       |
 
 The Issue column follows section 1.3 of `requirements.md`.
 In the numbering file, REQ-F-005 belongs to #417.
 REQ-F-015 is shared: its module creation part belongs to #416, and the rest to #417.
-REQ-F-016, 018, 023, and 033 belong to #416.
+REQ-F-016 and 018, 023 and 033, and 036 belong to #416.
 
 ## 3. Change History
 
@@ -35,3 +35,4 @@ REQ-F-016, 018, 023, and 033 belong to #416.
 | ---------- | ------- | ------------------------------------------------------------------------------ |
 | 2026-12-17 | 1.0.0   | Initial specification                                                          |
 | 2026-12-17 | 1.1.0   | Correct the issue assignment of REQ-F-005 and REQ-F-015; add REQ-F-034 and 035 |
+| 2026-12-17 | 1.2.0   | Add REQ-F-036                                                                  |
