@@ -3,7 +3,7 @@ title: "Design Specification: Module Selection and Setup for Natural-Language Re
 based-on: requirements.md v7.0.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 2.2.4
+version: 2.3.0
 created: "2026-12-17"
 ---
 
@@ -160,6 +160,8 @@ The source REQUIREMENTS define no DD items. Their design decisions are linked De
 | DR-36 | Keep every progress entry when a module is registered                                    | review-harden | Progress records kept at registration                                            |
 | DR-38 | Derive the test scope as the deckrd module command does                                  | review-harden | Test scope derivation                                                            |
 | DR-46 | Change files with scripts that can be tested                                             | review-harden | Module setup by scripts                                                          |
+| DR-61 | Fix the contracts of module setup, request records, and slugs                            | review-harden | Setup statuses, output, and activation                                           |
+| DR-62 | Keep index creation and the module library minimal                                       | review-harden | Module library                                                                   |
 
 ### 2.7 DD to DR Promotion Criteria
 
@@ -212,15 +214,19 @@ The source REQUIREMENTS define no DD items. Their design decisions are linked De
 | Consent-only switching   | Guarantee | Selecting, creating, or reusing a module never changes the active module by itself                                                             |
 | Scripted changes         | Guarantee | Every change to a file or record is made by a function or script. The same input gives the same result                                         |
 
-<!-- impl-note: module setup is a shared library (scripts/libs/module-setup.lib.sh),
+<!-- impl-note: module setup is a shared library (scripts/libs/module.lib.sh),
 also used by the deckrd module command.
 The bdd-coder entry point is scripts/setup-module.sh <name> [--activate].
-It normalizes the name and creates tasks/ and temp/.
+It normalizes the name with module_normalize of that library and creates tasks/ and temp/.
 It registers and switches in session.json only with --activate. -->
 <!-- impl-note: a test_scope collision is resolved by appending a digit, for example BE -> BE2.
 The recorded run status is bdd_coder.status in session.json. -->
 <!-- impl-note: the test scope is derived as derive_test_scope of the deckrd module command does:
 the initials of the words (at most 4) for a name with - or _, else the first 3 characters, in uppercase. -->
+
+<!-- impl-note: the caller passes the name after `--`, so a leading hyphen is not read as an option.
+The library `module.lib.sh` takes every function of `module.sh` except init_vars, show_usage, resolve_prog, and main.
+It loads after `bootstrap.lib.sh` alone, sources its other libraries, and sets defaults for what it reads. -->
 
 ---
 
@@ -244,6 +250,9 @@ Evaluation MUST follow this order:
 | R-008   |   12 | Contract | The switch question is about to be asked, and the run status is absent or not "done"                                          | MUST show the warning before the user answers                                                                                                                  |
 | R-009   |   13 | Contract | The user consents                                                                                                             | MUST change only the session record: register the module when it has no entry, and make it active. An existing entry is kept                                   |
 | R-010   |   14 | Contract | The user declines, or the question cannot be asked                                                                            | MUST NOT switch. The recorded tasks stay in the target module                                                                                                  |
+| R-015   |   15 | Contract | Module setup by script ends                                                                                                   | Status 0 on success, 1 on a name error, 2 on any other failure. On success the output holds `MODULE: naturallanguage/<name>` and `TEST_SCOPE: <SCOPE>`         |
+| R-016   |   16 | Contract | Activation is requested and the session record is missing                                                                     | The record is created, as `/deckrd module` does                                                                                                                |
+| R-017   |   17 | Contract | Activation is requested and the session record is broken                                                                      | MUST fail with status 2. The record stays unchanged and the module directory is kept                                                                           |
 
 No reordering is permitted.
 
@@ -332,3 +341,4 @@ None.
 | 2026-12-17 | 2.2.2   | Cite requirements 6.1.0                                        |
 | 2026-12-17 | 2.2.3   | Cite requirements 6.2.0                                        |
 | 2026-12-17 | 2.2.4   | Cite requirements 7.0.0                                        |
+| 2026-12-17 | 2.3.0   | Name the module library (DR-60); apply DR-61 and DR-62         |

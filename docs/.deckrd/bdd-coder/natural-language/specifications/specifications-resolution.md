@@ -3,7 +3,7 @@ title: "Design Specification: Task ID Resolution and Duplicate Numbers"
 based-on: requirements.md v7.0.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 4.1.4
+version: 4.2.0
 created: "2026-12-17"
 ---
 
@@ -171,6 +171,8 @@ The user's instruction stands between Duplicate Check and Renumbering. Renumberi
 | DR-39 | Renumber only the later duplicates inside a task file                                                  | review-explore | Renumbering inside one file                                                                     |
 | DR-46 | Change files with scripts that can be tested                                                           | review-harden  | Renumbering and gap addition by scripts                                                         |
 | DR-50 | Put the superseded marker directly under the task heading                                              | review-harden  | Where the superseded marker is read                                                             |
+| DR-64 | Fix the interfaces of resolution and detailed task list scripts                                        | review-harden  | Script statuses and forms                                                                       |
+| DR-65 | Fix the outcomes of duplicate check, renumbering, and gap addition                                     | review-harden  | Duplicate check, renumbering, and gap addition                                                  |
 
 ### 2.7 DD to DR Promotion Criteria
 
@@ -234,6 +236,19 @@ It finds T and N IDs among the tracked task records of the module.
 
 <!-- impl-note: the duplicate check has the CLI entry check-dup-ids.sh and runs in the bdd-coder quality gate only. -->
 
+<!-- impl-note: renumbering is renumber-ids.sh, and gap addition is append-gap-task.sh. -->
+
+<!-- impl-note: scripts exit 0 on success, 1 when the input or a record rule rejects the call, and 2 when a module or file
+cannot be read or written. A leftover tasks.md gives 1 and an unknown module 2.
+find-task.sh <ID> [<module>] prints `TASK: <ID> | <ns>/<module> | <path>` per item.
+create-tasklist.sh <ID> <ns>/<module> <summary> prints `TASKLIST: <path>`, or `STATUS: complete`.
+create-checklist.sh <tasklist> <ID> reads content from stdin and prints `CHECKLIST: <path>`.
+mark-done.sh <record> <Scenario ID> [--run-done] reads `<Case ID> <status>` lines.
+check-resume.sh prints `TASKLIST:` and `CHECKLIST:` lines, or `STATUS: nothing`.
+renumber-ids.sh <ns>/<module> <file>... reads the FOLLOW lines from stdin. -->
+
+<!-- impl-note: append-gap-task.sh <ns>/<module> reads the GAPS: lines from stdin (DR-67). -->
+
 ---
 
 ## 4. Decision Rules
@@ -267,32 +282,43 @@ A detailed task list (UD-ART-003) is never searched.
 
 ### 4.2 Duplicate Check
 
-| Rule ID | Step | Class     | Condition                                                                                                                      | Outcome                                                       |
-| ------- | ---: | --------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| R-013   |    1 | Contract  | The quality gate runs                                                                                                          | Every module is examined, each one separately                 |
-| R-014   |    2 | Contract  | Two or more task files (UD-ART-001), or basic task lists (UD-ART-002), of one module carry the same number in their file names | The duplicate is reported and the check fails                 |
-| R-015   |    3 | Guarantee | A number is judged for duplication                                                                                             | Only file names are read, not the `T-xx` numbers inside files |
+| Rule ID | Step | Class     | Condition                                                                                                                      | Outcome                                                                                                      |
+| ------- | ---: | --------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| R-013   |    1 | Contract  | The quality gate runs                                                                                                          | Every module is examined, each one separately                                                                |
+| R-014   |    2 | Contract  | Two or more task files (UD-ART-001), or basic task lists (UD-ART-002), of one module carry the same number in their file names | The duplicate is reported and the check fails                                                                |
+| R-015   |    3 | Guarantee | A number is judged for duplication                                                                                             | Only file names are read, not the `T-xx` numbers inside files                                                |
+| R-032   |    4 | Contract  | The duplicate check ends                                                                                                       | Status 0 with no duplicate or no module, 1 for a duplicate or a leftover `tasks.md`, and 2 on a read failure |
 
 ### 4.3 Renumbering
 
-| Rule ID | Step | Class    | Condition                                                                                         | Outcome                                                                                                                                             |
-| ------- | ---: | -------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R-028   |    1 | Contract | The instruction names a file that has no reported duplicate                                       | No file changes and no number is taken                                                                                                              |
-| R-025   |    2 | Contract | The old `T-xx` is duplicated and basic task lists name it as their parent basic requirement task  | The user is asked which lists follow the renumbered basic requirement task. No file changes before the answer, or when the question cannot be asked |
-| R-016   |    3 | Contract | The user names a file with a duplicate file number, or with a `T-xx` that another file also holds | Only that file takes a new number from its index file (UD-ART-005). The old number stays a number gap                                               |
-| R-017   |    4 | Contract | A renumbered file is a task file (UD-ART-001)                                                     | Each of its `T-xx` tasks takes its own new number from the `T-xx` index file                                                                        |
-| R-018   |    5 | Contract | The old `T-xx` identified exactly one basic requirement task                                      | Every parent reference that names it is updated to the new number                                                                                   |
-| R-024   |    6 | Contract | A basic task list (UD-ART-002) is renumbered                                                      | The `N-xx` part of its Scenario IDs changes to the new list number                                                                                  |
-| R-030   |    7 | Contract | The named task file holds the same `T-xx` twice                                                   | Only the second and later tasks take new numbers, and the IDs under them follow. The file name does not change                                      |
-| R-031   |    8 | Contract | The user has answered which lists follow the renumbered task                                      | The parent of those lists changes to the new number. Other lists keep theirs                                                                        |
+| Rule ID | Step | Class    | Condition                                                                                         | Outcome                                                                                                                                                                                           |
+| ------- | ---: | -------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-028   |    1 | Contract | The instruction names a file that has no reported duplicate                                       | No file changes and no number is taken                                                                                                                                                            |
+| R-025   |    2 | Contract | The old `T-xx` is duplicated and basic task lists name it as their parent basic requirement task  | The user is asked which lists follow the renumbered basic requirement task. No file changes before the answer, or when the question cannot be asked                                               |
+| R-016   |    3 | Contract | The user names a file with a duplicate file number, or with a `T-xx` that another file also holds | Only that file takes a new number from its index file (UD-ART-005). The old number stays a number gap                                                                                             |
+| R-017   |    4 | Contract | A renumbered file is a task file (UD-ART-001)                                                     | Each of its `T-xx` tasks takes its own new number from the `T-xx` index file                                                                                                                      |
+| R-018   |    5 | Contract | The old `T-xx` identified exactly one basic requirement task                                      | Every parent reference that names it is updated to the new number                                                                                                                                 |
+| R-024   |    6 | Contract | A basic task list (UD-ART-002) is renumbered                                                      | The `N-xx` part of its Scenario IDs changes to the new list number                                                                                                                                |
+| R-030   |    7 | Contract | The named task file holds the same `T-xx` twice, and its file number is not duplicated            | Only the second and later tasks take new numbers, and the IDs under them follow. The file name does not change                                                                                    |
+| R-031   |    8 | Contract | The user has answered which lists follow the renumbered task                                      | The parent of those lists changes to the new number. Other lists keep theirs                                                                                                                      |
+| R-033   |    9 | Contract | Renumbering reads which lists follow a task                                                       | A line `FOLLOW: T-01 N-001 N-002` names them, and `FOLLOW: T-01 -` means none. A missing needed line gives `ASK: T-01 N-001 N-002`                                                                |
+| R-034   |   10 | Contract | A renumbering or gap request is rejected                                                          | MUST fail with status 1 and change nothing                                                                                                                                                        |
+| R-035   |   11 | Contract | Renumbering needs several numbers                                                                 | Every number is taken before a file changes. When one fails, status 2 and no file changes. Taken numbers stay as gaps                                                                             |
+| R-036   |   12 | Contract | The named file has a duplicate file number and holds the same `T-xx` twice                        | The file is renamed and every task takes its own number. The user is asked which lists follow the later task, and the others follow the first                                                     |
+| R-037   |   13 | Contract | A file is renumbered                                                                              | A renamed file gets the new IDs in its Task Summary rows and `Origin:` lines. When the name stays, only the later task and its row change. The n-th row of an ID belongs to the n-th task with it |
+| R-038   |   14 | Contract | Renumbering renames a file                                                                        | `documents.tasks` takes the new name. The `bdd_coder` record stays, with a warning when it is unfinished and uses a renamed file or renumbered ID                                                 |
 
 ### 4.4 Gap Addition
 
-| Rule ID | Step | Class    | Condition                                                          | Outcome                                                                             |
-| ------- | ---: | -------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| R-027   |    1 | Contract | The Target of the gap is not in exactly one task file (UD-ART-001) | The matching files, or none, are reported. No task is added and no number is taken  |
-| R-019   |    2 | Contract | A basic requirement task (UD-CON-004) is added for a gap           | It takes its number from the `T-xx` index file (UD-ART-005), which advances         |
-| R-020   |    3 | Contract | The number is assigned                                             | The task is appended to the task file (UD-ART-001) that holds the Target of the gap |
+| Rule ID | Step | Class    | Condition                                                                         | Outcome                                                                                                                                                                                                        |
+| ------- | ---: | -------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-027   |    1 | Contract | The Target of the gap is not in exactly one task file (UD-ART-001)                | The matching files, or none, are reported. No task is added and no number is taken                                                                                                                             |
+| R-019   |    2 | Contract | A basic requirement task (UD-CON-004) is added for a gap                          | It takes its number from the `T-xx` index file (UD-ART-005), which advances                                                                                                                                    |
+| R-020   |    3 | Contract | The number is assigned                                                            | The task is appended to the task file (UD-ART-001) that holds the Target of the gap                                                                                                                            |
+| R-039   |    4 | Contract | A gap matches an existing Case in origin ID, category, input, and expected result | It reports `STATUS: reused`, succeeds with status 0, and takes no number                                                                                                                                       |
+| R-040   |    5 | Contract | The Target of a gap is determined                                                 | It is the first `Target:` value under the origin task, else the heading name. A task file matches on the exact name, with surrounding spaces and backticks removed. Case matters. Superseded tasks are ignored |
+| R-041   |    6 | Contract | One gap line is invalid, unmatched, or ambiguous                                  | The whole call fails with status 1 and adds nothing. Lines with an `N-` origin are skipped and the others are added                                                                                            |
+| R-042   |    7 | Contract | Gap tasks are added                                                               | Each destination file gets one new task in the block format and summary row of the id-manager role                                                                                                             |
 
 ---
 
@@ -366,3 +392,4 @@ None.
 | 2026-12-17 | 4.1.2   | Cite requirements 6.1.0                                         |
 | 2026-12-17 | 4.1.3   | Cite requirements 6.2.0                                         |
 | 2026-12-17 | 4.1.4   | Cite requirements 7.0.0                                         |
+| 2026-12-17 | 4.2.0   | Name the scripts (DR-60); add R-032 to R-042 (DR-64, DR-65)     |

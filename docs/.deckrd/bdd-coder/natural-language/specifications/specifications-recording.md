@@ -3,7 +3,7 @@ title: "Design Specification: Natural-Language Task Recording"
 based-on: requirements.md v7.0.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 4.4.1
+version: 4.5.0
 created: "2026-12-17"
 ---
 
@@ -178,6 +178,9 @@ Temporary records are never the source of an ID's meaning.
 | DR-46 | Change files with scripts that can be tested                                         | review-harden  | Records are written by scripts                                             |
 | DR-49 | Check the write-back target before a resumed run implements                          | review-harden  | Task file check at resume                                                  |
 | DR-57 | Use one form for every slug                                                          | review-fix     | Form of every slug                                                         |
+| DR-61 | Fix the contracts of module setup, request records, and slugs                        | review-harden  | Record format, checks, and names                                           |
+| DR-64 | Fix the interfaces of resolution and detailed task list scripts                      | review-harden  | Detailed task list scripts and record                                      |
+| DR-63 | Fix the outcomes of task generation and rename                                       | review-harden  | No automatic retry                                                         |
 
 ### 2.7 DD to DR Promotion Criteria
 
@@ -235,6 +238,11 @@ id-manager takes numbers through get_reserved_id <ns>/<module> <kind>
 (kind: task-file | task-id | n-id; exit 0/1/2), exposed by the wrapper get-reserved-id.sh.
 -->
 
+<!-- impl-note: the scripts are write-tasks.sh, create-tasklist.sh, create-checklist.sh,
+mark-done.sh, and check-resume.sh. -->
+
+<!-- impl-note: write-tasks.sh <ns>/<module> reads stdin with one `=== <file name>` section per file (DR-67). -->
+
 ---
 
 ## 4. Decision Rules
@@ -243,18 +251,22 @@ Evaluation MUST follow the order within each table.
 
 ### 4.1 Recording a request
 
-| Rule ID | Step | Class    | Condition                                             | Outcome                                                                                                                                                                                                                |
-| ------- | ---: | -------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R-001   |    1 | Contract | Decomposition returns questions                       | The questions go to the user, and decomposition runs again with the answers. No ID is assigned and nothing is written before that. When they cannot be asked, the path outputs the questions and ends without an error |
-| R-002   |    2 | Contract | Decomposition yields no basic requirement task        | No ID is assigned and nothing is written. The user is told that nothing was recorded, and the path ends without an error                                                                                               |
-| R-003   |    3 | Contract | Decomposition yields basic requirement tasks          | Every ID of the request is assigned before the task file or any basic task list is written                                                                                                                             |
-| R-021   |    4 | Contract | Issuing a number fails during ID assignment           | The path stops before writing any record and reports the failure. Numbers already taken stay as gaps                                                                                                                   |
-| R-004   |    5 | Contract | IDs are assigned                                      | All basic requirement tasks (UD-CON-004) of the request are recorded in one new task file                                                                                                                              |
-| R-024   |    6 | Contract | The task file of a request is written                 | Its frontmatter has `source: natural-language`. Its slug summarizes the request in the form of REQ-C-006                                                                                                               |
-| R-005   |    7 | Contract | A basic requirement task is recorded in the task file | One or more basic task lists are created for it, and each names it in `parent`                                                                                                                                         |
-| R-006   |    8 | Contract | An item is written to a task list                     | Its Scope is the module name                                                                                                                                                                                           |
-| R-007   |    9 | Contract | The task file and the basic task lists are recorded   | The path stops. It writes no specification, makes no checklist (UD-ART-004), and runs no RGR cycle                                                                                                                     |
-| R-018   |   10 | Contract | A record write fails                                  | The path stops and keeps the records already written. It reports the written files and the unwritten items, and does not report success. The user repairs them by hand                                                 |
+| Rule ID | Step | Class    | Condition                                                                                                                                          | Outcome                                                                                                                                                                                                                |
+| ------- | ---: | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-001   |    1 | Contract | Decomposition returns questions                                                                                                                    | The questions go to the user, and decomposition runs again with the answers. No ID is assigned and nothing is written before that. When they cannot be asked, the path outputs the questions and ends without an error |
+| R-002   |    2 | Contract | Decomposition yields no basic requirement task                                                                                                     | No ID is assigned and nothing is written. The user is told that nothing was recorded, and the path ends without an error                                                                                               |
+| R-003   |    3 | Contract | Decomposition yields basic requirement tasks                                                                                                       | Every ID of the request is assigned before the task file or any basic task list is written                                                                                                                             |
+| R-021   |    4 | Contract | Issuing a number fails during ID assignment                                                                                                        | The path stops before writing any record and reports the failure. Numbers already taken stay as gaps                                                                                                                   |
+| R-004   |    5 | Contract | IDs are assigned                                                                                                                                   | All basic requirement tasks (UD-CON-004) of the request are recorded in one new task file                                                                                                                              |
+| R-024   |    6 | Contract | The task file of a request is written                                                                                                              | Its frontmatter has `source: natural-language`. Its slug summarizes the request in the form of REQ-C-006                                                                                                               |
+| R-005   |    7 | Contract | A basic requirement task is recorded in the task file                                                                                              | One or more basic task lists are created for it, and each names it in `parent`                                                                                                                                         |
+| R-006   |    8 | Contract | An item is written to a task list                                                                                                                  | Its Scope is the module name                                                                                                                                                                                           |
+| R-007   |    9 | Contract | The task file and the basic task lists are recorded                                                                                                | The path stops. It writes no specification, makes no checklist (UD-ART-004), and runs no RGR cycle                                                                                                                     |
+| R-018   |   10 | Contract | A record write fails                                                                                                                               | The path stops and keeps the records already written. It reports the written files and the unwritten items, and does not report success. The user repairs them by hand                                                 |
+| R-027   |   11 | Contract | IDs of a request are assigned (R-003)                                                                                                              | The `task-<xx>` number is taken first, then every `T-xx`, then every `N-xx`                                                                                                                                            |
+| R-028   |   12 | Contract | A basic task list is written                                                                                                                       | Its frontmatter has `title`, `module`, and `parent`. Each item is a check box line with ID and title, followed by `Scope`, `Handoff` as a quoted block, and `Depends-on` with `N-xx-yy` IDs or `-`                     |
+| R-029   |   13 | Contract | The content of a request fails a check before the first write: a missing or repeated ID, an unknown parent, an existing target file, or no content | MUST fail with status 1 and write nothing. An unknown module or a failed write gives status 2                                                                                                                          |
+| R-030   |   14 | Contract | A record file name is ignored by the ignore rules, or no slug character remains                                                                    | MUST fail with status 1 and write nothing. The caller gives another name, and the frontmatter `summary` keeps the lost meaning. A first word over 40 characters is cut at 40                                           |
 
 ### 4.2 Creating a detailed task list
 
@@ -276,6 +288,13 @@ Evaluation MUST follow the order within each table.
 | R-017   |   14 | Guarantee | The status of a session that records a detailed task list is not `done`                                     | That list is not deleted automatically                                                                                                                                                        |
 | R-019   |   15 | Contract  | A detailed task list is named                                                                               | The slug is a summary in the form of REQ-C-006. The adjective comes from `adjective_random`, and the hash is 4 hexadecimal characters of SHA-256, both from `naming.lib.sh`                   |
 | R-020   |   16 | Guarantee | Detailed task lists exist after their runs                                                                  | They are not deleted automatically                                                                                                                                                            |
+| R-031   |   17 | Contract  | One invocation resolves several items                                                                       | One detailed task list holds them all in order. A range or wildcard skips finished items, and one named item is kept even when finished                                                       |
+| R-032   |   18 | Contract  | Some Cases of a target are finished                                                                         | Its Task Summary status is `in progress`                                                                                                                                                      |
+| R-033   |   19 | Contract  | A run resumes                                                                                               | Every file in the `Task file` fields of the detailed task list is checked                                                                                                                     |
+| R-034   |   20 | Contract  | A detailed task list is created, or the run is done                                                         | Creation replaces `bdd_coder` with the list path and status `in-progress`, other fields null. Completion of the run sets `done`. With no session record, both warn and continue               |
+| R-035   |   21 | Contract  | An item is written to a detailed task list                                                                  | It keeps the existing item fields. `Target` holds the parent `T-xx`, `Record` the basic task list path or `-`, and `Task file` the file that holds the parent                                 |
+| R-036   |   22 | Contract  | Completion or checklist creation names a missing file or an ID the file does not hold                       | MUST fail with status 2 for a missing file and 1 for an unknown ID. No file is changed or created                                                                                             |
+| R-037   |   23 | Contract  | A Scenario or checklist fails in bdd-coder                                                                  | It stays in the progress record. It is not retried automatically, and `--resume` restarts it                                                                                                  |
 
 ---
 
@@ -351,16 +370,17 @@ None.
 
 ## 8. Change History
 
-| Date       | Version | Description                                                    |
-| ---------- | ------- | -------------------------------------------------------------- |
-| 2026-12-17 | 1.0.0   | Initial specification                                          |
-| 2026-12-17 | 2.0.0   | Apply DR-19 to DR-21 and DR-27                                 |
-| 2026-12-17 | 3.0.0   | Apply DR-31, 32, 34, 35, and 37                                |
-| 2026-12-17 | 4.0.0   | Apply DR-40 and DR-41; add the numbering failure rule          |
-| 2026-12-17 | 4.1.0   | Apply DR-43 and DR-44                                          |
-| 2026-12-17 | 4.2.0   | Apply DR-49                                                    |
-| 2026-12-17 | 4.3.0   | Follow requirements 6.0.0 and the decision records up to DR-54 |
-| 2026-12-17 | 4.3.1   | Apply the fix review findings                                  |
-| 2026-12-17 | 4.3.2   | Cite requirements 6.1.0                                        |
-| 2026-12-17 | 4.4.0   | Apply DR-57                                                    |
-| 2026-12-17 | 4.4.1   | Cite requirements 7.0.0                                        |
+| Date       | Version | Description                                                        |
+| ---------- | ------- | ------------------------------------------------------------------ |
+| 2026-12-17 | 1.0.0   | Initial specification                                              |
+| 2026-12-17 | 2.0.0   | Apply DR-19 to DR-21 and DR-27                                     |
+| 2026-12-17 | 3.0.0   | Apply DR-31, 32, 34, 35, and 37                                    |
+| 2026-12-17 | 4.0.0   | Apply DR-40 and DR-41; add the numbering failure rule              |
+| 2026-12-17 | 4.1.0   | Apply DR-43 and DR-44                                              |
+| 2026-12-17 | 4.2.0   | Apply DR-49                                                        |
+| 2026-12-17 | 4.3.0   | Follow requirements 6.0.0 and the decision records up to DR-54     |
+| 2026-12-17 | 4.3.1   | Apply the fix review findings                                      |
+| 2026-12-17 | 4.3.2   | Cite requirements 6.1.0                                            |
+| 2026-12-17 | 4.4.0   | Apply DR-57                                                        |
+| 2026-12-17 | 4.4.1   | Cite requirements 7.0.0                                            |
+| 2026-12-17 | 4.5.0   | Name the scripts (DR-60); add R-027 to R-037 (DR-61, DR-63, DR-64) |
