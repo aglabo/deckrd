@@ -1,8 +1,8 @@
 ---
 title: "Implementation Plan: bdd-coder natural-language tasks (deckrd plugin, Issue #416)"
-based-on: specifications-index.md v1.3.3
+based-on: specifications-index.md v1.3.4
 status: Draft
-version: 1.8.0
+version: 2.1.0
 created: "2026-12-17"
 ---
 
@@ -39,11 +39,11 @@ The agent writes the content and asks the user, but does not edit the files dire
 
 - Prior Art / Reference PR: none (no PoC or reference PR)
 - Specifications:
-  - `specifications/specifications-index.md` v1.3.3
-  - `specifications/specifications-numbering.md` v3.6.0 (the rules implemented by this plan)
-  - `specifications/specifications-module.md` v2.2.3
-  - `specifications/specifications-recording.md` v4.4.0
-  - `specifications/specifications-resolution.md` v4.1.3
+  - `specifications/specifications-index.md` v1.3.4
+  - `specifications/specifications-numbering.md` v4.1.0 (the rules implemented by this plan)
+  - `specifications/specifications-module.md` v2.2.4
+  - `specifications/specifications-recording.md` v4.4.1
+  - `specifications/specifications-resolution.md` v4.1.4
 
 ### 1.3 Risks
 
@@ -137,12 +137,17 @@ See DR-45.
 #### Commit 1: feat(deckrd/tasks): write task-<xx>-<slug>.tasks.md
 
 - Write `task-<xx>-<slug>.tasks.md` with `source: deckrd` in the frontmatter.
-- Keep at most one such file per module (`specifications-numbering.md` R-018).
+- Split the tasks into files by module or function unit (DR-58, `specifications-numbering.md` R-018).
+  Aim at 100 cases per file at most, and never split a test target.
+- Generate each file with its own AI call, and allow the calls to run in parallel.
+  When one call fails, generate only that file again.
 - Let the agent generate the tasks with provisional numbers.
 - Make `generate-doc.sh` write the output to a temporary file first.
 - Run every check of the Verification Gate on that temporary file.
   See DR-42 and `specifications-numbering.md` R-021.
-- When a check fails, leave the deckrd task file unchanged and take no number.
+- When a check fails, write no task file and take no number.
+- Treat provisional numbers as local to each generated file.
+- Check ID uniqueness across all files after numbering.
   The user can then run the same command again.
 - After every check passes, have a script take the numbers, replace them and write the file:
   - the file number from the `task-file` index
@@ -153,20 +158,21 @@ See DR-45.
   - `T-xx-yy-zz` items and the Task Summary
 - Test that a new number equal to another provisional number is not replaced twice.
 - When any number cannot be taken, write no task file.
-- Write the task file with one `mktemp` and `mv`.
-- Build `<slug>` from the module name (DR-53).
+- Write each task file with one `mktemp` and `mv`.
+  When a write fails, remove the files of this run.
+- Build `<slug>` from the name of the module or function unit of the file (DR-53, DR-58).
   Use kebab-case, at most 4 words and 40 characters (DR-57).
   Cut a longer name after the last whole word that fits, and test it.
-- Stop when the deckrd task file exists and `--force` is not given (`specifications-numbering.md` R-009).
+- Stop when a deckrd task file exists and `--force` is not given (`specifications-numbering.md` R-009).
   Change no file and take no number.
 - Add the tests for the script changes.
-- Record the new file name in `documents.tasks` of `session.json`.
+- Record the new file names in `documents.tasks` of `session.json`, as a list.
 
 #### Commit 2: feat(deckrd/rev): write tasks in the task file form
 
 - Make `rev --to tasks` use the same finalizing script as `/deckrd tasks` (DR-47).
 - Replace `--output "tasks/tasks.md"` in `references/commands/rev.md`.
-- Make `guard_rev_existing` in `generate-doc.sh` find the deckrd task file by its `source` value.
+- Make `guard_rev_existing` in `generate-doc.sh` find the deckrd task files by their `source` value.
   Its pattern `tasks/tasks*.md` does not match `task-<xx>-<slug>.tasks.md`.
 - When that file exists, stop, change nothing and take no number.
   Do the same with `--force` (DR-55, `specifications-numbering.md` R-026).
@@ -211,13 +217,16 @@ See DR-45.
 - Add the entry script `skills/deckrd/skills/deckrd/scripts/check-tasks-md.sh`.
   - It takes the target module and calls the shared function without further logic.
   - It exits with 0 when the module has no `tasks.md`.
-  - Otherwise it exits with 1 and names `/deckrd update --update`.
+  - It exits with 1 when `tasks.md` exists, and names `/deckrd update --update`.
+  - It exits with 2 when the module does not exist, and names the module.
   - It changes no file and takes no number.
 - Run this script as the first step of each command, and stop when it fails.
   Add the step to these files under `skills/deckrd/skills/`:
   - `deckrd/references/commands/`: `module.md`, `req.md`, `dr.md`, `spec.md` and `impl.md`
   - `deckrd/references/commands/`: `tasks.md`, `rev.md`, `review.md` and `status.md`
   - `deckrd-review/SKILL.md`
+- In `module.md` and `rev.md`, run it only when the module exists.
+  Both commands can create a new module.
 - Stop every command other than `/deckrd update` on a leftover `tasks.md`.
 - Name `/deckrd update --update` in the error (`specifications-numbering.md` R-020).
 - Add tests for the stop behavior:
@@ -245,16 +254,21 @@ See DR-45.
 #### Commit 1: feat(deckrd/tasks): append tasks with --force
 
 - Append and mark the tasks in a script, not by agent edits (DR-46).
-- Append the new tasks to the existing deckrd task file.
+- Write the new tasks to new deckrd task files (DR-58).
+- When no deckrd task file exists, create the files as without `--force` (DR-59).
+  See `specifications-numbering.md` R-027.
+- Keep the earlier files, and change only their superseded markers.
 - Check the new tasks before writing, as in Phase 2 Commit 1 (DR-42).
-- Take only T-xx numbers, because the file keeps its number.
-- Mark its earlier tasks with `status: superseded` (`specifications-numbering.md` R-011).
+- Take a file number for each new file and a T-xx number for each new task.
+- Mark the earlier tasks of every deckrd task file with `status: superseded`.
+  See `specifications-numbering.md` R-011.
 - Put the marker on the line directly under each task heading (DR-50).
 - Delete no task, task list, checklist, or task file (`specifications-numbering.md` R-012).
 - Remove the existing deletion in `generate-doc.sh` in this commit:
   `reset_progress_if_forced`, `reset_tasks_progress`, `remove_progress_files` and `clear_bdd_session`.
 - Replace `generate-doc-reset-progress.functional.spec.sh` with tests that nothing is deleted.
-- Leave the deckrd task file unchanged when the addition fails before all new tasks are recorded.
+- When the addition fails before all tasks are recorded, leave every file unchanged.
+  Keep no new file.
   Numbers already taken stay as gaps (`specifications-numbering.md` R-016).
 - Add the tests for the script changes.
 
@@ -296,3 +310,6 @@ See DR-45.
 | 2026-12-17 | 1.7.2   | Cite the updated specifications and apply DR-55, DR-56 |
 | 2026-12-17 | 1.7.3   | Cite the updated specifications                        |
 | 2026-12-17 | 1.8.0   | Apply DR-57                                            |
+| 2026-12-17 | 1.9.0   | Fail the tasks.md check on an unknown module           |
+| 2026-12-17 | 2.0.0   | Apply DR-58                                            |
+| 2026-12-17 | 2.1.0   | Create the files on --force when none exists (DR-59)   |

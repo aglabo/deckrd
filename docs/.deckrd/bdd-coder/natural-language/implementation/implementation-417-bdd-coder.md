@@ -1,8 +1,8 @@
 ---
 title: "Implementation Plan: bdd-coder natural-language tasks (bdd-coder plugin, Issue #417)"
-based-on: specifications-index.md v1.3.3
+based-on: specifications-index.md v1.3.4
 status: Draft
-version: 1.7.0
+version: 1.7.2
 created: "2026-12-17"
 ---
 
@@ -45,11 +45,11 @@ The agent writes the content and asks the user, but does not edit the files dire
 
 - Prior Art / Reference PR: none (no PoC or reference PR)
 - Specifications:
-  - index: `specifications/specifications-index.md` v1.3.3
-  - numbering: `specifications/specifications-numbering.md` v3.6.0
-  - module: `specifications/specifications-module.md` v2.2.3
-  - recording: `specifications/specifications-recording.md` v4.4.0
-  - resolution: `specifications/specifications-resolution.md` v4.1.3
+  - index: `specifications/specifications-index.md` v1.3.4
+  - numbering: `specifications/specifications-numbering.md` v4.1.0
+  - module: `specifications/specifications-module.md` v2.2.4
+  - recording: `specifications/specifications-recording.md` v4.4.1
+  - resolution: `specifications/specifications-resolution.md` v4.1.4
 
 Rule IDs are local to each specification file, so this plan names the file with each rule ID.
 
@@ -270,3 +270,5 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 | 2026-12-17 | 1.6.3   | Cite the updated specifications                   |
 | 2026-12-17 | 1.6.4   | Cite the updated specifications                   |
 | 2026-12-17 | 1.7.0   | Apply DR-57                                       |
+| 2026-12-17 | 1.7.1   | Cite the updated specifications                   |
+| 2026-12-17 | 1.7.2   | Cite the updated specifications                   |
