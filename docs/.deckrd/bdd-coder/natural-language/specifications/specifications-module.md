@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Module Selection and Setup for Natural-Language Requests"
-based-on: requirements.md v3.0.0
-dictionary: universal-dictionary.md v1.0.0
+based-on: requirements.md v4.0.0
+dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 2.0.0
+version: 2.1.0
 created: "2026-12-17"
 ---
 
@@ -151,11 +151,13 @@ The source REQUIREMENTS define no DD items. Their design decisions are linked De
 | DR-02 | Add tasks to the active module when the inferred name equals it                          | req           | Fixes the target selection, including the case with no active module (Proposed)  |
 | DR-03 | A natural-language module contains only tasks/ and temp/ (partially superseded by DR-17) | req           | Limits what module setup creates                                                 |
 | DR-04 | Git-tracked index files for numbering                                                    | req           | Leaves the test scope of each module to the specification (Proposed)             |
-| DR-05 | Add a module-builder agent                                                               | req           | Separates name inference and creation from the dialogue with the user (Proposed) |
+| DR-05 | Add a module-builder agent (partially superseded)                                        | req           | Separates name inference and creation from the dialogue with the user (Proposed) |
 | DR-15 | Validate every module name before creating anything                                      | review-harden | User-given names, and a name that cannot be asked for                            |
 | DR-16 | Compare the inferred name with the active module name without its namespace              | review-harden | Target selection                                                                 |
 | DR-17 | Resolve a test scope collision of a new module by a numeric suffix                       | review-harden | Scope value and where it is recorded                                             |
 | DR-18 | Warn before the switch answer and register only the session entry                        | review-harden | Warning order and registration                                                   |
+| DR-36 | Keep every progress entry when a module is registered                                    | review-harden | Progress entries kept at registration                                            |
+| DR-38 | Derive the test scope as the deckrd module command does                                  | review-harden | Test scope derivation                                                            |
 
 ### 2.7 DD to DR Promotion Criteria
 
@@ -204,7 +206,7 @@ The source REQUIREMENTS define no DD items. Their design decisions are linked De
 | Name error               | Contract  | When a name stays invalid, the system reports an error, asks the user for a name, and creates no module                                        |
 | Test scope adjustment    | Contract  | The test scope of a new module is recorded in its module declaration and shown (R-013, R-014)                                                  |
 | Existing content kept    | Guarantee | Reusing a module changes none of its existing task files (UD-ART-001) or basic task lists (UD-ART-002)                                         |
-| Session record integrity | Guarantee | Registering keeps the entries of other modules, the recorded bdd-coder run state, and an existing entry of the module itself                   |
+| Session record integrity | Guarantee | Registering keeps the entries of other modules, every bdd-coder progress entry, and an existing entry of the module itself                     |
 | Consent-only switching   | Guarantee | Selecting, creating, or reusing a module never changes the active module by itself                                                             |
 
 <!-- impl-note: module setup is a shared library (scripts/libs/module-setup.lib.sh),
@@ -214,6 +216,8 @@ It normalizes the name and creates tasks/ and temp/.
 It registers and switches in session.json only with --activate. -->
 <!-- impl-note: a test_scope collision is resolved by appending a digit, for example BE -> BE2.
 The recorded run status is bdd_coder.status in session.json. -->
+<!-- impl-note: the test scope is derived as derive_test_scope of the deckrd module command does:
+the initials of the words (at most 4) for a name with - or _, else the first 3 characters, in uppercase. -->
 
 ---
 
@@ -305,11 +309,7 @@ Those files follow `specifications-numbering.md`.
 
 ## 7. Open Questions
 
-> **Status**: OPEN
-
-| # | Question                            | Source               | Impact                                                                 |
-| - | ----------------------------------- | -------------------- | ---------------------------------------------------------------------- |
-| 1 | Dictionary candidate: Target module | REQ-F-001, REQ-F-002 | The term is used across the split files without a canonical definition |
+None.
 
 ---
 
@@ -319,3 +319,4 @@ Those files follow `specifications-numbering.md`.
 | ---------- | ------- | ------------------------------------------------------- |
 | 2026-12-17 | 1.0.0   | Initial specification                                   |
 | 2026-12-17 | 2.0.0   | State the phase of DR-01 to DR-05; apply DR-15 to DR-18 |
+| 2026-12-17 | 2.1.0   | Apply DR-36 and DR-38                                   |
