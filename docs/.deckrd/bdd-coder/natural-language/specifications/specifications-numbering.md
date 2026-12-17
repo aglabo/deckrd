@@ -3,7 +3,7 @@ title: "Design Specification: Per-Module ID Numbering and Task Addition"
 based-on: requirements.md v7.0.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 4.2.0
+version: 4.3.0
 created: "2026-12-17"
 ---
 
@@ -328,7 +328,8 @@ Evaluation MUST follow this order:
 | R-039   |   26 | Contract  | Task file names are recorded in `documents.tasks`                                                                                  | It is a list. A rename turns a string into a list with the new name. `--force` appends and keeps earlier names. A failed write leaves it unchanged                                                                                                                                                                                                                                      |
 | R-040   |   27 | Contract  | A recorded task list is judged for `tasks.md` (R-025)                                                                              | It names `tasks.md` when the file name in its `tasks_md` is `tasks.md`                                                                                                                                                                                                                                                                                                                  |
 | R-041   |   28 | Contract  | A slug is made, and no slug character remains                                                                                      | MUST fail with status 1. No file is written. A first word over 40 characters is cut at 40                                                                                                                                                                                                                                                                                               |
-| R-042   |   29 | Contract  | The ignore rules match the name of a task file                                                                                     | MUST fail with status 1 and write nothing. The caller gives another name, and the frontmatter `summary` keeps the lost meaning. The ignore rules get no exception                                                                                                                                                                                                                       |
+| R-042   |   29 | Contract  | The ignore rules match the name of a new task file, except in R-043                                                                | MUST fail with status 1 and write nothing. The caller gives another name, and the frontmatter `summary` keeps the lost meaning. The ignore rules get no exception                                                                                                                                                                                                                       |
+| R-043   |   30 | Contract  | `/deckrd update --update` renames `tasks.md`, and the ignore rules match the new file name                                         | MUST use the slug `tasks` and keep the module name in the frontmatter `summary`                                                                                                                                                                                                                                                                                                         |
 
 No reordering is permitted.
 
@@ -419,3 +420,4 @@ None.
 | 2026-12-17 | 4.0.0   | Apply DR-58                                                    |
 | 2026-12-17 | 4.1.0   | Add R-027 (DR-59)                                              |
 | 2026-12-17 | 4.2.0   | Name the scripts (DR-60); add R-028 to R-042 (DR-61 to DR-63)  |
+| 2026-12-18 | 4.3.0   | Add R-043 for the rename of an ignored name (DR-69)            |
