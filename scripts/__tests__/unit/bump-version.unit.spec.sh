@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # src: scripts/__tests__/unit/bump-version.unit.spec.sh
-# @(#) : BDD unit tests for bump-version.sh - _parse_args
+# @(#) : BDD unit tests for bump-version.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -10,6 +10,8 @@
 # shellcheck disable=SC1090,SC1091
 
 # Sourcing skips main (BASH_SOURCE guard)
+Include "${SHELLSPEC_PROJECT_ROOT}/scripts/__tests__/spec_helper.sh"
+
 Include "${SHELLSPEC_PROJECT_ROOT}/scripts/bump-version.sh"
 
 Describe "T-BV-SR: source guard"
@@ -28,13 +30,13 @@ Describe "T-BV-SR: source guard"
 End
 
 # Creates the directories that hold the version files of plugin <name>
-_mkdirs() {
+_make_dirs() {
   mkdir -p "$1/.claude-plugin" "$1/skills/$2/.claude-plugin" "$1/skills/$2/skills/$2"
 }
 
 _setup_tree() {
   _TREE="$(mktemp -d)"
-  _mkdirs "$_TREE" a
+  _make_dirs "$_TREE" a
   printf '{\n  "version": "0.1.0",\n  "dep": { "version": "9.9.9" }\n}\n' >"${_TREE}/package.json"
   printf '{ "metadata": { "version": "0.2.0" } }\n' >"${_TREE}/.claude-plugin/marketplace.json"
   printf '{ "name": "a" }\n' >"${_TREE}/skills/a/.claude-plugin/plugin.json"
@@ -135,6 +137,12 @@ Describe "T-BV-MN: main"
           The output should include "–"
           The output should not include "→"
         End
+
+        It "[Edge] T-BV-MN-11: a prerelease package.json is reported as skipped"
+          When run _report_of package.json 2.0.0
+          The output should include "–"
+          The output should not include "→"
+        End
       End
 
       Describe "Then: [T-03-03] - stops on an invalid version"
@@ -189,6 +197,12 @@ Describe "T-BV-PA: _parse_args"
           The stderr should start with "Usage:"
         End
 
+        It "[Edge] T-BV-PA-09: --help -> usage"
+          When call _parse_args --help
+          The status should be failure
+          The stderr should start with "Usage:"
+        End
+
         It "[Error] T-BV-PA-05: extra argument -> Unexpected argument"
           When call _parse_args 0.7.0 0.8.0
           The status should be failure
@@ -226,7 +240,7 @@ _rt_hash_files() {
 
 _rt_make_repo() {
   local dir="$1" name="$2"
-  _mkdirs "$dir" "$name"
+  _make_dirs "$dir" "$name"
   printf '{\n  "version": "0.1.0"\n}\n' >"${dir}/package.json"
   printf '{ "metadata": { "version": "0.1.0" } }\n' >"${dir}/.claude-plugin/marketplace.json"
   printf '{\n  "version": "0.1.0"\n}\n' >"${dir}/skills/${name}/.claude-plugin/plugin.json"

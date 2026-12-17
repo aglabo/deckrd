@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # src: scripts/__tests__/unit/prepare-commit-msg.unit.spec.sh
-# @(#) : BDD unit tests for prepare-commit-msg.sh - _parse_args
+# @(#) : BDD unit tests for prepare-commit-msg.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -13,6 +13,7 @@
 # Target
 # ============================================================================
 
+Include "${SHELLSPEC_PROJECT_ROOT}/scripts/__tests__/spec_helper.sh"
 # Sourcing skips the main block (BASH_SOURCE guard)
 Include "${SHELLSPEC_PROJECT_ROOT}/scripts/prepare-commit-msg.sh"
 
@@ -490,6 +491,26 @@ Describe "T-PCM-PA: _parse_args"
           The status should be success
           The variable OUTPUT_FILE should eq ".git/COMMIT_EDITMSG"
         End
+
+        It "[Edge] T-PCM-PA-07: no argument keeps the defaults"
+          When call _parse_args
+          The status should be success
+          The variable OUTPUT_FILE should eq ""
+          The variable AI_MODEL should eq "${DEFAULT_AI_MODEL}"
+        End
+
+        It "[Edge] T-PCM-PA-08: the --name=value form is accepted"
+          When call _parse_args --output=msg.txt --model=haiku
+          The status should be success
+          The variable OUTPUT_FILE should eq "msg.txt"
+          The variable AI_MODEL should eq "haiku"
+        End
+
+        It "[Edge] T-PCM-PA-09: arguments after the git hook ones are ignored"
+          When call _parse_args COMMIT_EDITMSG message abc123 extra
+          The status should be success
+          The variable OUTPUT_FILE should eq "COMMIT_EDITMSG"
+        End
       End
 
       Describe "Then: [T-01-02] - --output takes priority over the git hook argument"
@@ -505,6 +526,12 @@ Describe "T-PCM-PA: _parse_args"
           When call _parse_args -x
           The status should be failure
           The stderr should eq "Error: Unknown option: -x"
+        End
+
+        It "[Error] T-PCM-PA-10: --model without a value"
+          When call _parse_args --model
+          The status should be failure
+          The stderr should include "--model requires a value"
         End
       End
     End
