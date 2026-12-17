@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 5.7.0
+version: 5.9.0
 created: "2026-12-17"
 ---
 
@@ -2285,6 +2285,84 @@ One form gives one rule to implement and to test.
 
 ---
 
+## DR-58: Split the deckrd tasks into several task files - 2026-12-17 22:18:51
+
+**Phase**: tasks
+**Status**: Accepted
+
+### Context
+
+One generation of all tasks of this module ran over the AI time limit.
+DR-44 allowed one deckrd task file in a module.
+
+### Decision
+
+1. Decision 1: A module holds one or more deckrd task files, split by module or function unit.
+2. Decision 2: A file holds about 100 cases at most, and a test target is never split across files.
+3. Decision 3: Each file is generated on its own. Numbers are taken after every file passes its checks.
+4. Decision 4: The slug of a file is built from the name of its module or function unit.
+5. Decision 5: `--force` writes new task files and marks the earlier deckrd tasks superseded.
+
+### Alternatives Considered
+
+- Generate in parts and merge into one file. Rejected: the file grows too large to read.
+- Append to an existing file on `--force`. Rejected: the target file would have to be chosen.
+
+### Rationale
+
+Several task files per module are already the base form for requests.
+
+### Consequences
+
+- Positive:
+  - A generation stays within the time limit, and a failed file can be generated again alone.
+- Negative:
+  - The finalizing script has to number and write several files.
+
+### Related
+
+- requirements/requirements.md: REQ-F-023, REQ-F-036
+- specifications/specifications-numbering.md: R-011, R-018, R-021
+- decision-records.md: DR-44, DR-47, DR-53
+
+---
+
+## DR-59: Create the task files on `--force` when none exists - 2026-12-17 22:23:26
+
+**Phase**: tasks
+**Status**: Accepted
+
+### Context
+
+`--force` adds tasks to a module that has a deckrd task file.
+The behavior without such a file was not decided.
+
+### Decision
+
+1. Decision 1: `/deckrd tasks --force` without a deckrd task file creates the files as without `--force`.
+
+### Alternatives Considered
+
+- Stop with an error. Rejected: nothing is lost by creating the files.
+
+### Rationale
+
+The result the user asks for is the same, and no existing record is touched.
+
+### Consequences
+
+- Positive:
+  - The command succeeds in both states.
+- Negative:
+  - The user is not told that there was nothing to supersede.
+
+### Related
+
+- specifications/specifications-numbering.md: R-027
+- decision-records.md: DR-58
+
+---
+
 ## Change History
 
 | Date       | Version | Description                                                                                                        |
@@ -2312,3 +2390,5 @@ One form gives one rule to implement and to test.
 | 2026-12-17 | 5.6.0   | Add DR-55: Stop `rev --to tasks --force` on an existing task file                                                  |
 | 2026-12-17 | 5.6.0   | Add DR-56: Bound the lock wait at 3 minutes                                                                        |
 | 2026-12-17 | 5.7.0   | Add DR-57: Use one form for every slug                                                                             |
+| 2026-12-17 | 5.8.0   | Add DR-58: Split the deckrd tasks into several task files                                                          |
+| 2026-12-17 | 5.9.0   | Add DR-59: Create the task files on `--force` when none exists                                                     |
