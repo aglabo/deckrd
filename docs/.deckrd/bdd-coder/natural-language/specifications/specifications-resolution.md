@@ -1,0 +1,334 @@
+---
+title: "Design Specification: Task ID Resolution and Duplicate Numbers"
+based-on: requirements.md v2.0.0
+dictionary: universal-dictionary.md v1.0.0
+status: Draft
+version: 1.0.0
+created: "2026-12-17"
+---
+
+> Part of split specification. See `specifications-index.md` for full scope.
+
+## 1. Overview
+
+### 1.1 Purpose
+
+This specification defines how bdd-coder finds the work that a task ID names.
+Each module holds its own numbering.
+It also defines how duplicate numbers are detected and repaired.
+Last, it defines how a task added for a gap is numbered.
+
+### 1.2 Scope
+
+This specification defines **behavioral rules** and **classification semantics**.
+Its subject is task ID resolution and duplicate numbers.
+
+It covers:
+
+- Selection of the module to search
+- Resolution of `T-xx`, `N-xx`, and `N-xx-yy` IDs
+- Detection of duplicate file numbers, and renumbering on user instruction
+- Numbering of a task added for a gap
+
+Implementation details are explicitly out of scope.
+
+Every item in Sections 3–5 carries one `Class`:
+
+| Class       | Meaning                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| `Contract`  | External interface observable from outside the module. Changing it is a breaking change    |
+| `Guarantee` | Property the implementation always upholds without appearing in the interface shape        |
+| `Extension` | Future extension. Not implemented now; records only what the current design must not block |
+
+### 1.3 Terminology
+
+Terms follow `universal-dictionary.md`. Their definitions live only there.
+This specification cites them by UD-ID and does not redefine them.
+
+| UD-ID      | Term                    |
+| ---------- | ----------------------- |
+| UD-CON-002 | Natural-language module |
+| UD-CON-003 | Active module           |
+| UD-CON-004 | Basic requirement task  |
+| UD-CON-005 | Scenario                |
+| UD-ART-001 | Task file               |
+| UD-ART-002 | Basic task list         |
+| UD-ART-003 | Detailed task list      |
+| UD-ART-005 | Index file              |
+| UD-ST-001  | Superseded              |
+
+---
+
+## 2. Design Principles
+
+### 2.1 Classification Philosophy
+
+- An ID is meaningful only within one module. The module is settled before the ID is searched.
+- An ambiguous ID is never resolved by choosing. It is reported to the user.
+- A number that has been used keeps its history. Repair assigns new numbers and leaves gaps.
+
+### 2.2 Design Assumptions
+
+- Numbers are assigned per module, so the same ID can exist in two modules.
+- Branches that number in parallel can produce the same number without a merge conflict.
+- The behavior of an index file (UD-ART-005) is defined in the numbering specification.
+- The record of the active module (UD-CON-003) is available to the resolution.
+
+### 2.3 External Design Summary
+
+> **Source**: External design dialogue (Phase E) and confirmed design direction (Phase D).
+
+#### Feature Decomposition
+
+| Unit             | Responsibility                                                         | REQ Coverage                    |
+| ---------------- | ---------------------------------------------------------------------- | ------------------------------- |
+| Module Selection | Settle the one module to search                                        | REQ-F-013, REQ-F-014, REQ-F-028 |
+| ID Resolution    | Find the single item that an ID names                                  | REQ-F-013, REQ-F-017, REQ-F-025 |
+| Duplicate Check  | Report duplicate file numbers at the quality gate                      | REQ-F-024                       |
+| Renumbering      | Give duplicate files new numbers on user instruction                   | REQ-F-026                       |
+| Gap Addition     | Number and place a basic requirement task (UD-CON-004) added for a gap | REQ-F-027                       |
+
+#### Unit Interaction Map
+
+```text
++------------------+     +------------------+
+| Module Selection | --> |  ID Resolution   |
++------------------+     +------------------+
+
++------------------+     +------------------+
+| Duplicate Check  | --> |   Renumbering    |
++------------------+     +------------------+
+                                  |
+                                  v
+                         +------------------+
+                         |   Index files    |
+                         +------------------+
+                                  ^
+                                  |
+                         +------------------+
+                         |   Gap Addition   |
+                         +------------------+
+```
+
+The user's instruction stands between Duplicate Check and Renumbering. Renumbering does not start by itself.
+
+#### Data Flow Diagram
+
+```text
+[ID + optional module] --> [Select Module] --> [Search by ID Kind] --> [Single Item]
+                                 |                      |
+                                 v                      v
+                           [Module Error]     [No Match / Duplicate /
+                                               Superseded Error]
+```
+
+### 2.4 Non-Goals
+
+> **Derivation**: All items come from REQUIREMENTS "Out of Scope".
+
+- Spec writing ← REQ: Out of Scope #1
+- Implementation (RGR) ← REQ: Out of Scope #2
+- Existing lists under the earlier temporary task list location ← REQ: Out of Scope #3
+
+### 2.5 Behavioral Design Decisions
+
+| ID    | Decision                                                                                   | Rationale                                    | Affected Rules | Status           |
+| ----- | ------------------------------------------------------------------------------------------ | -------------------------------------------- | -------------- | ---------------- |
+| DD-01 | An ID is searched in the active module (UD-CON-003), or in the module given as an argument | The same ID can exist in two modules         | R-001 to R-006 | Promoted → DR-08 |
+| DD-02 | Duplicate numbers are detected by a check and stop ID resolution                           | A parallel branch produces no merge conflict | R-010, R-012   | Promoted → DR-11 |
+| DD-03 | `T-xx` IDs are numbered across all task files (UD-ART-001) of a module                     | The user gives only the ID, not the file     | R-007, R-019   | Promoted → DR-09 |
+
+**Status Values:**
+
+- `Active` — Currently in effect within this specification
+- `Promoted → DR-xx` — Elevated to formal Decision Record (see Section 2.6)
+
+### 2.6 Related Decision Records
+
+> **Reference**: Formal DRs affecting this specification.
+> `decision-records.md` is authoritative.
+
+| DR-ID | Title                                                                             | Phase | Impact on This Spec                                                                             |
+| ----- | --------------------------------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------- |
+| DR-04 | Git-tracked index files for numbering                                             | req   | Numbers are per module; renumbering and gap addition take numbers from index files (UD-ART-005) |
+| DR-06 | Track basic task lists in tasks/                                                  | req   | An `N-xx` ID names a basic task list (UD-ART-002) with a parent                                 |
+| DR-08 | Resolve IDs in the active module or the module argument                           | req   | Defines module selection                                                                        |
+| DR-09 | Support several task files per module with continuing T-xx numbers                | req   | `T-xx` search spans all task files; governs gap addition and superseded tasks                   |
+| DR-11 | Detect duplicate numbers by a check and at ID resolution                          | req   | Defines the duplicate check, the resolution error, and renumbering                              |
+| DR-12 | Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one every run | req   | A detailed task list (UD-ART-003) is never a target of ID resolution                            |
+
+### 2.7 DD to DR Promotion Criteria
+
+> **Purpose**: When to promote a DD to a formal DR.
+> Promotion is a **human judgment**; these criteria do not automate it.
+
+**Consider promoting a DD when:**
+
+1. Cross-specification Impact — The decision affects multiple specifications or modules
+2. Architectural Significance — The decision constrains future design choices
+3. Non-trivial Alternatives — Multiple viable options existed
+4. Stakeholder Visibility Required — The decision should be reviewable by external parties
+
+**Keep as DD when:**
+
+- Decision is local to this specification only
+- No significant alternatives existed
+- Rationale is self-evident from context
+
+> **Action**: To promote, run `/deckrd dr --add` with the DD context,
+> then update DD Status to `Promoted → DR-xx`.
+
+---
+
+## 3. Behavioral Specification
+
+### 3.1 Input Domain
+
+| Item                 | Class    | Description                                                                                            |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| Invocation form      | Contract | `/bdd-coder [<module>] <ID>`. The module argument is optional                                          |
+| `T-xx` ID            | Contract | Names a basic requirement task (UD-CON-004)                                                            |
+| `N-xx` ID            | Contract | Names a basic task list (UD-ART-002)                                                                   |
+| `N-xx-yy` ID         | Contract | Names a Scenario (UD-CON-005) inside a basic task list                                                 |
+| Module argument      | Contract | `<namespace>/<module>` or a bare `<module>`, the same forms that `/deckrd module` accepts              |
+| Renumber instruction | Contract | The user's instruction naming which duplicate files to renumber                                        |
+| Gap                  | Contract | A missing item reported during checklist building, with a Target located in one task file (UD-ART-001) |
+
+<!-- impl-note: find-task.sh <ID> [<module>] replaces find-n-tasklist.sh.
+It finds T and N IDs among the tracked task records of the module.
+-->
+
+### 3.2 Output Semantics
+
+| Item                   | Class     | Description                                                                                             |
+| ---------------------- | --------- | ------------------------------------------------------------------------------------------------------- |
+| Resolved item          | Contract  | Exactly one basic requirement task (UD-CON-004), basic task list (UD-ART-002), or Scenario (UD-CON-005) |
+| Unknown module error   | Contract  | States that the module does not exist                                                                   |
+| Ambiguous module error | Contract  | Lists every candidate module                                                                            |
+| No match error         | Contract  | States that the ID is not found in the searched module                                                  |
+| Duplicate ID error     | Contract  | Lists every match of the ID                                                                             |
+| Superseded error       | Contract  | States that the task is superseded (UD-ST-001). The task is not run                                     |
+| Duplicate check report | Contract  | Reports each duplicate file number with all files that carry it, and fails the quality gate             |
+| Renumbering result     | Contract  | Renamed files with new numbers, renumbered tasks, and updated parent references                         |
+| Gap task               | Contract  | A new `T-xx` task appended to the task file (UD-ART-001) that holds the Target of the gap               |
+| No side effect         | Guarantee | Resolution and the duplicate check create and change nothing                                            |
+| No number reuse        | Guarantee | A number released by renumbering is never assigned again                                                |
+
+<!-- impl-note: the duplicate check has the CLI entry check-dup-ids.sh and runs in the bdd-coder quality gate only. -->
+
+---
+
+## 4. Decision Rules
+
+Each group below is evaluated in the order shown. No reordering is permitted.
+
+### 4.1 Module Selection and ID Resolution
+
+A rule whose condition does not hold is skipped. An error ends the evaluation.
+
+| Rule ID | Step | Class    | Condition                                                                                                                              | Outcome                                                                                                   |
+| ------- | ---: | -------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| R-001   |    1 | Contract | The module argument has the form `<namespace>/<module>`                                                                                | Only that module is selected                                                                              |
+| R-002   |    2 | Contract | The module argument is a bare name                                                                                                     | The default namespace and the namespace of natural-language modules (UD-CON-002) are both searched for it |
+| R-003   |    3 | Contract | No module argument is given                                                                                                            | Only the active module (UD-CON-003) is selected                                                           |
+| R-004   |    4 | Contract | The module argument matches no existing module                                                                                         | Unknown module error. No module is created                                                                |
+| R-005   |    5 | Contract | A bare name exists in both searched namespaces                                                                                         | Ambiguous module error listing both. No ID is searched                                                    |
+| R-006   |    6 | Contract | One module is selected                                                                                                                 | No other module is searched for the ID                                                                    |
+| R-007   |    7 | Contract | The ID is `T-xx`                                                                                                                       | All task files (UD-ART-001) of the selected module are searched                                           |
+| R-008   |    8 | Contract | The ID is `N-xx` or `N-xx-yy`                                                                                                          | Only the basic task lists (UD-ART-002) of the selected module are searched                                |
+| R-009   |    9 | Contract | There is no match                                                                                                                      | No match error                                                                                            |
+| R-010   |   10 | Contract | There are two or more matches                                                                                                          | Duplicate ID error listing every match. None is picked and nothing is implemented                         |
+| R-011   |   11 | Contract | The single match is a superseded (UD-ST-001) basic requirement task (UD-CON-004), or belongs to one as its basic task list or Scenario | Superseded error                                                                                          |
+| R-012   |   12 | Contract | There is a single match and R-011 does not apply                                                                                       | The match is the resolved item                                                                            |
+
+A detailed task list (UD-ART-003) is never searched.
+
+### 4.2 Duplicate Check
+
+| Rule ID | Step | Class     | Condition                                                                                                                      | Outcome                                                       |
+| ------- | ---: | --------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| R-013   |    1 | Contract  | The quality gate runs                                                                                                          | Every module is examined, each one separately                 |
+| R-014   |    2 | Contract  | Two or more task files (UD-ART-001), or basic task lists (UD-ART-002), of one module carry the same number in their file names | The duplicate is reported and the check fails                 |
+| R-015   |    3 | Guarantee | A number is judged for duplication                                                                                             | Only file names are read, not the `T-xx` numbers inside files |
+
+### 4.3 Renumbering
+
+| Rule ID | Step | Class    | Condition                                                       | Outcome                                                                                              |
+| ------- | ---: | -------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| R-016   |    1 | Contract | The user instructs renumbering of files reported by the check   | Each instructed file takes a new number from its index file (UD-ART-005). The old number stays a gap |
+| R-017   |    2 | Contract | A renumbered file is a task file (UD-ART-001)                   | Its `T-xx` tasks take new numbers from the `T-xx` index file                                         |
+| R-018   |    3 | Contract | Basic task lists (UD-ART-002) refer to a renumbered `T-xx` task | Their parent reference is updated to the new number                                                  |
+
+### 4.4 Gap Addition
+
+| Rule ID | Step | Class    | Condition                                                | Outcome                                                                             |
+| ------- | ---: | -------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| R-019   |    1 | Contract | A basic requirement task (UD-CON-004) is added for a gap | It takes its number from the `T-xx` index file (UD-ART-005), which advances         |
+| R-020   |    2 | Contract | The number is assigned                                   | The task is appended to the task file (UD-ART-001) that holds the Target of the gap |
+
+---
+
+## 5. Edge Cases
+
+| Input                                                                                    | Class     | Classification                                               | REQ                  | Rationale                                            |
+| ---------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------ | -------------------- | ---------------------------------------------------- |
+| The same `N-xx` exists in the active module (UD-CON-003) and another module; no argument | Contract  | The item of the active module is resolved                    | REQ-F-013            | Numbers are per module                               |
+| The ID exists only in a module that is not active; no argument                           | Contract  | No match error                                               | REQ-F-013            | Other modules are not searched                       |
+| The argument names an unknown module                                                     | Contract  | Unknown module error; nothing is created                     | REQ-F-014            | Resolution never creates a module                    |
+| A bare name exists only as a natural-language module (UD-CON-002)                        | Contract  | That module is selected                                      | REQ-F-028            | A default-namespace-only lookup would never reach it |
+| A bare name exists in both searched namespaces                                           | Contract  | Ambiguous module error                                       | REQ-F-028            | `<namespace>/<module>` names one exactly             |
+| A `T-xx` ID recorded in the second or a later task file (UD-ART-001)                     | Contract  | Resolved from that file                                      | REQ-F-017            | The user does not give the file name                 |
+| Two files share a basic task list (UD-ART-002) number                                    | Contract  | Duplicate ID error listing both                              | REQ-F-025            | The check may have been missed                       |
+| The same `T-xx` in two task files whose file numbers differ                              | Contract  | Passes the duplicate check; duplicate ID error at resolution | REQ-F-024, REQ-F-025 | The check reads only file names                      |
+| Two matching tasks, one of them superseded (UD-ST-001)                                   | Contract  | Duplicate ID error                                           | REQ-F-025            | No match is picked among several                     |
+| An `N-xx` or `N-xx-yy` ID whose parent task is superseded (UD-ST-001)                    | Contract  | Superseded error; nothing is implemented                     | REQ-F-025            | Superseded work is not implemented                   |
+| A task file and a basic task list with the same numeric value                            | Contract  | Not a duplicate                                              | REQ-F-024            | The two kinds are numbered separately                |
+| The same file number in two different modules                                            | Contract  | Not a duplicate                                              | REQ-F-024            | Numbering is per module                              |
+| A module with no tracked task records, during the check                                  | Contract  | Skipped                                                      | REQ-F-024            | There is nothing to compare                          |
+| A renumbered basic task list contains Scenarios (UD-CON-005)                             | Contract  | Their `N-xx-yy` IDs follow the new list number               | REQ-F-026            | A Scenario ID stands under the ID of its list        |
+| Tests or commits that cite a renumbered ID                                               | Guarantee | Not rewritten by renumbering                                 | REQ-F-026            | The user chooses which files to renumber             |
+| A number wider than the standard width                                                   | Guarantee | All digits are kept in the ID                                | REQ-F-027            | Truncation would change the identity                 |
+
+---
+
+## 6. Requirements Traceability
+
+| Requirement ID                     | Spec Rule           | Notes                                     |
+| ---------------------------------- | ------------------- | ----------------------------------------- |
+| REQ-F-013                          | R-003, R-006        | Default module                            |
+| REQ-F-014                          | R-001, R-004, R-006 | Module argument                           |
+| REQ-F-017                          | R-007               | Search across task files                  |
+| REQ-F-024                          | R-013 to R-015      | Duplicate check                           |
+| REQ-F-025                          | R-010               | Duplicate ID at resolution                |
+| REQ-F-026                          | R-016 to R-018      | Renumbering                               |
+| REQ-F-027                          | R-019, R-020        | Gap addition                              |
+| REQ-F-028                          | R-002, R-005        | Bare module name                          |
+| REQ-F-005, 015, 016, 018, 023, 033 | —                   | Covered in: `specifications-numbering.md` |
+| REQ-F-001 to 004, 008, 019 to 022  | —                   | Covered in: `specifications-module.md`    |
+| REQ-F-006, 007, 009 to 012, 029    | —                   | Covered in: `specifications-recording.md` |
+
+Some rules also derive from the confirmed design and the external interface decisions.
+They are R-008, R-009, R-011, and R-012.
+
+---
+
+## 7. Open Questions
+
+> **Status**: COMPLETE
+
+| # | Question                                                                                                                                        | Source               | Impact                                               |
+| - | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------- |
+| 1 | What happens when no module argument is given and there is no active module (UD-CON-003)?                                                       | REQ-F-013            | R-003 selects nothing, and the error is undefined    |
+| 2 | When the same `T-xx` exists in two task files (UD-ART-001), how is it decided which basic task lists (UD-ART-002) refer to the renumbered task? | REQ-F-026            | A parent reference could be moved to the wrong task  |
+| 3 | How is a duplicate `T-xx` repaired when the file numbers do not collide?                                                                        | REQ-F-025, REQ-F-026 | The ID stays unresolvable until a repair is defined  |
+| 4 | Where is a gap task added when its Target is found in no task file (UD-ART-001), or in more than one?                                           | REQ-F-027            | R-020 cannot select a file                           |
+| 5 | Dictionary candidate: Target                                                                                                                    | REQ-F-027            | R-020 depends on a term with no canonical definition |
+| 6 | Dictionary candidate: gap                                                                                                                       | REQ-F-027            | R-019 depends on a term with no canonical definition |
+
+---
+
+## 8. Change History
+
+| Date       | Version | Description           |
+| ---------- | ------- | --------------------- |
+| 2026-12-17 | 1.0.0   | Initial specification |
