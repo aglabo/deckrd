@@ -1,5 +1,5 @@
 ---
-title: "Implementation Tasks"
+title: "Implementation Tasks: #417 Phase 2, recording"
 module: "bdd-coder/natural-language"
 status: Active
 created: "2026-12-17 00:00:00"
@@ -13,652 +13,496 @@ source: specifications-index.md
 > Implementation tasks derived from specifications.
 > Each task is one unit test case (`it()` block).
 >
-> Issue #416 (deckrd): T-29 to T-31, and the additional cases T-33 to T-39.
-> Implement T-29 before the pull request of the `feat-416` branch.
-> Cases that read a document are static checks.
-> They do not prove that the agent follows the text.
+> Issue #417, Phase 2: recording. Plan: `implementation-417-bdd-coder.md`.
+> Implement in task ID order. See `tasks-index.md` for the order of the files.
+> Cases that read a document are static checks. They do not prove that the agent follows the text.
+> Rule prefixes: NUM = numbering, MOD = module, REC = recording, RES = resolution.
+> Script and function names follow DR-60.
+
+---
 
 ## Task Summary
 
-| Test Target                                                | Scenarios | Cases | Status  |
-| ---------------------------------------------------------- | --------- | ----- | ------- |
-| T-29: CI workflow triggers (Issue #416, Phase 0 commit 1)  | 3         | 7     | pending |
-| T-30: Task file references (Issue #416, Phase 2 commit 6)  | 3         | 18    | pending |
-| T-31: `--force` description (Issue #416, Phase 3 commit 3) | 4         | 16    | pending |
-| T-33: Additional cases for T-01 (#416 Phase 1 Commit 1)    | 10        | 20    | pending |
-| T-34: Additional cases for T-05 (#416 Phase 1 Commit 5)    | 1         | 1     | pending |
-| T-35: Additional cases for T-06 (#416 Phase 2 Commit 1)    | 7         | 9     | pending |
-| T-36: Additional cases for T-07 (#416 Phase 2 Commit 2)    | 3         | 4     | pending |
-| T-37: Additional cases for T-08 (#416 Phase 2 Commit 3)    | 1         | 1     | pending |
-| T-38: Additional cases for T-11 (#416 Phase 3 Commit 1)    | 3         | 4     | pending |
-| T-39: Additional cases for T-12 (#416 Phase 3 Commit 2)    | 3         | 3     | pending |
+| Test Target                                                                 | Scenarios | Cases | Status  |
+| --------------------------------------------------------------------------- | --------- | ----- | ------- |
+| T-20: `write-tasks.sh` (#417, Phase 2, Commit 2)                            | 19        | 39    | pending |
+| T-21: recording outcomes and stop after recording (#417, Phase 2, Commit 3) | 11        | 20    | pending |
 
 ---
 
-## T-29: CI workflow triggers (Issue #416, Phase 0 commit 1)
+## T-20: `write-tasks.sh` (#417, Phase 2, Commit 2)
+
+> Commit: `feat(bdd-coder/tasklist-builder): write the task file and basic task lists to tasks/`
+>
+> `write-tasks.sh <ns>/<module>` reads its content from stdin, one `=== <file name>` section per file (DR-67).
+>
+> The writing script is `write-tasks.sh`, and the shared slug function is `make_slug` (DR-60).
+>
+> Script and function names follow DR-60.
+>
+> `write-tasks.sh <ns>/<module>` reads one `=== <file name>` section per file from stdin (DR-67).
 
 ### [Normal] Normal Cases
 
-#### T-29-01: Pull requests to the integration branch are checked
-
-- [ ] **T-29-01-01**: The ShellSpec workflow covers the integration branch
-  - Target: `.github/workflows/ci-test-shellspec.yml`
-  - Scenario: Given the workflow file, When `pull_request.branches` is read
-  - Expected: Then it lists `feat-415/**`
-
-- [ ] **T-29-01-02**: The docs QA workflow covers the integration branch
-  - Target: `.github/workflows/ci-docs-qa.yml`
-  - Scenario: Given the workflow file, When `pull_request.branches` is read
-  - Expected: Then it lists `feat-415/**`
-
-- [ ] **T-29-01-03**: The workflows QA workflow covers the integration branch
-  - Target: `.github/workflows/ci-workflows-qa.yml`
-  - Scenario: Given the workflow file, When `pull_request.branches` is read
-  - Expected: Then it lists `feat-415/**`
-
-- [ ] **T-29-01-04**: The secret scan workflow covers the integration branch
-  - Target: `.github/workflows/ci-scan-secrets.yml`
-  - Scenario: Given the workflow file, When `pull_request.branches` is read
-  - Expected: Then it lists `feat-415/**`
-
-### [Error] Error Cases
-
-#### T-29-02: Other triggers are not widened
-
-- [ ] **T-29-02-01**: The integration branch is added to pull request triggers only
-  - Target: the four CI workflow files
-  - Scenario: Given all four workflow files, When the lines outside `pull_request.branches` are searched
-  - Expected: Then none of them contains `feat-415`
-
-### [Edge] Edge Cases
-
-#### T-29-03: Existing branches and check accuracy
-
-- [ ] **T-29-03-01**: Existing pull request branches are kept
-  - Target: the four CI workflow files
-  - Scenario: Given all four workflow files, When each `pull_request.branches` list is read
-  - Expected: Then every list still contains `main`, `master`, and `releases`
-
-- [ ] **T-29-03-02**: An entry under `push` does not satisfy the check
-  - Target: the workflow branch check helper
-  - Scenario: Given a fixture that lists `feat-415/**` only under `push.branches`, When the check runs
-  - Expected: Then it reports the pull request entry as missing
-
----
-
-## T-30: Task file references (Issue #416, Phase 2 commit 6)
-
-Paths are under `skills/deckrd/` unless stated otherwise.
-
-### [Normal] Normal Cases
-
-#### T-30-01: Documents name the new task file form
-
-- [ ] **T-30-01-01**: The plugin README names the new form
-  - Target: `README.md`
-  - Scenario: Given the plugin README, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-- [ ] **T-30-01-02**: The review skill names the new form
-  - Target: `skills/deckrd-review/SKILL.md`
-  - Scenario: Given the review skill, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-- [ ] **T-30-01-03**: The deckrd skill names the new form
-  - Target: `skills/deckrd/SKILL.md`
-  - Scenario: Given the deckrd skill, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-- [ ] **T-30-01-04**: The tasks command names the new form
-  - Target: `skills/deckrd/references/commands/tasks.md`
-  - Scenario: Given the command document, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-- [ ] **T-30-01-05**: The rev command names the new form
-  - Target: `skills/deckrd/references/commands/rev.md`
-  - Scenario: Given the command document, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-- [ ] **T-30-01-06**: The review command names the new form
-  - Target: `skills/deckrd/references/commands/review.md`
-  - Scenario: Given the command document, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-- [ ] **T-30-01-07**: The module command names the new form
-  - Target: `skills/deckrd/references/commands/module.md`
-  - Scenario: Given the command document, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-- [ ] **T-30-01-08**: The workflow reference names the new form
-  - Target: `skills/deckrd/references/workflow.md`
-  - Scenario: Given the workflow reference, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-- [ ] **T-30-01-09**: The session reference names the new form
-  - Target: `skills/deckrd/references/session.md`
-  - Scenario: Given the session reference, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-- [ ] **T-30-01-10**: The rev prompt names the new form
-  - Target: `skills/deckrd/assets/prompts/rev.prompt.md`
-  - Scenario: Given the prompt, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-- [ ] **T-30-01-11**: The checklist template names the new form
-  - Target: `skills/deckrd/assets/templates/implementation-checklist.template.md`
-  - Scenario: Given the template, When it is searched for the task file form
-  - Expected: Then it contains `task-<xx>-<slug>.tasks.md`
-
-### [Error] Error Cases
-
-#### T-30-02: No reference treats the old file as current
-
-- [ ] **T-30-02-01**: No legacy task file name remains in the plugin
-  - Target: all files of `skills/deckrd/`
-  - Scenario: Given the plugin files without tests, the rename, and the stop check, When they are searched for `tasks.md` as a task file name
-  - Expected: Then there is no match
-
-- [ ] **T-30-02-02**: The old search pattern is removed from the rev command
-  - Target: `skills/deckrd/references/commands/rev.md`
-  - Scenario: Given the command document, When it is searched for `tasks/tasks*.md`
-  - Expected: Then there is no match
-
-### [Edge] Edge Cases
-
-#### T-30-03: The search separates legacy names from valid ones
-
-- [ ] **T-30-03-01**: A link to the tasks command document is not reported
-  - Target: the legacy reference check helper
-  - Scenario: Given a fixture line with `references/commands/tasks.md`, When the check runs
-  - Expected: Then it reports no match
-
-- [ ] **T-30-03-02**: The new task file form is not reported
-  - Target: the legacy reference check helper
-  - Scenario: Given a fixture line with `task-01-sample.tasks.md`, When the check runs
-  - Expected: Then it reports no match
-
-- [ ] **T-30-03-03**: A bare legacy name is reported
-  - Target: the legacy reference check helper
-  - Scenario: Given a fixture line with `tasks/tasks.md`, When the check runs
-  - Expected: Then it reports that line
-
-- [ ] **T-30-03-04**: The rename description keeps the old name
-  - Target: `skills/deckrd/references/commands/update.md`
-  - Scenario: Given the update command document, When it is searched for `tasks.md`
-  - Expected: Then the rename description still names it
-
-- [ ] **T-30-03-05**: The stop check keeps the old name
-  - Target: `skills/deckrd/scripts/check-tasks-md.sh`
-  - Scenario: Given the entry script, When it is searched for `tasks.md`
-  - Expected: Then it still names it
-
----
-
-## T-31: `--force` description (Issue #416, Phase 3 commit 3)
-
-Paths are under `skills/deckrd/skills/deckrd/`.
-
-### [Normal] Normal Cases
-
-#### T-31-01: The command document describes forced task addition
-
-- [ ] **T-31-01-01**: New task files are described
-  - Target: `references/commands/tasks.md`
-  - Scenario: Given the command document, When its `--force` section is read
-  - Expected: Then it says that new tasks are written to new task files
-
-- [ ] **T-31-01-02**: The superseded marker is described
-  - Target: `references/commands/tasks.md`
-  - Scenario: Given the command document, When its `--force` section is searched for the marker
-  - Expected: Then it says that earlier deckrd tasks get `status: superseded`
-
-- [ ] **T-31-01-03**: Preservation is described
-  - Target: `references/commands/tasks.md`
-  - Scenario: Given the command document, When its `--force` section is searched for deletion
-  - Expected: Then it says that no task, task list, checklist, or task file is deleted
-
-- [ ] **T-31-01-04**: The case without a task file is described
-  - Target: `references/commands/tasks.md`
-  - Scenario: Given the command document, When its `--force` section covers a module without a deckrd task file
-  - Expected: Then it says that the files are created as without `--force`
-
-- [ ] **T-31-01-05**: Request task files are described as unchanged
-  - Target: `references/commands/tasks.md`
-  - Scenario: Given the command document, When its `--force` section covers request task files
-  - Expected: Then it says that they are not changed
-
-- [ ] **T-31-01-06**: The progress record rule is described
-  - Target: `references/commands/tasks.md`
-  - Scenario: Given the command document, When its `--force` section covers the bdd-coder progress record
-  - Expected: Then it says that the record is cleared when its parent task is superseded
-
-#### T-31-02: The script describes forced task addition
-
-- [ ] **T-31-02-01**: The usage text says that `--force` adds tasks
-  - Target: `scripts/subcommands/generate-doc.sh` (`show_usage`)
-  - Scenario: Given the script, When it runs with `--help`
-  - Expected: Then the `--force` entry says that it adds tasks
-
-- [ ] **T-31-02-02**: The header says that `--force` adds tasks
-  - Target: `scripts/subcommands/generate-doc.sh` (header comment)
-  - Scenario: Given the script file, When its header comment is read
-  - Expected: Then it says that `--force` adds new tasks and keeps earlier ones
-
-### [Error] Error Cases
-
-#### T-31-03: No text promises an overwrite or a restart
-
-- [ ] **T-31-03-01**: The command document has no overwrite claim
-  - Target: `references/commands/tasks.md`
-  - Scenario: Given the command document, When it is searched for text that `--force` overwrites or regenerates tasks
-  - Expected: Then there is no match
-
-- [ ] **T-31-03-02**: The command document has no restart claim
-  - Target: `references/commands/tasks.md`
-  - Scenario: Given the command document, When it is searched for text that bdd-coder starts over
-  - Expected: Then there is no match
-
-- [ ] **T-31-03-03**: The usage text has no overwrite claim
-  - Target: `scripts/subcommands/generate-doc.sh` (`show_usage`)
-  - Scenario: Given the script, When it runs with `--help`
-  - Expected: Then the output does not say that `--force` overwrites a tasks file
-
-- [ ] **T-31-03-04**: The header has no overwrite claim
-  - Target: `scripts/subcommands/generate-doc.sh` (header comment)
-  - Scenario: Given the script file, When its header is searched for a tasks overwrite with `--force`
-  - Expected: Then there is no match
-
-- [ ] **T-31-03-05**: The header has no unconditional progress reset claim
-  - Target: `scripts/subcommands/generate-doc.sh` (header comment)
-  - Scenario: Given the script file, When its header is searched for a progress reset after `--force`
-  - Expected: Then no line says that all bdd-coder progress is cleared
-
-### [Edge] Edge Cases
-
-#### T-31-04: Unrelated behavior and text are kept
-
-- [ ] **T-31-04-01**: Help with `--force` changes no file
-  - Target: `scripts/subcommands/generate-doc.sh` (`main`)
-  - Scenario: Given a sandbox module with a task file, When the script runs with `--force --help`
-  - Expected: Then it exits 0 and every sandbox file is unchanged
-
-- [ ] **T-31-04-02**: The `rev` limit stays in the header
-  - Target: `scripts/subcommands/generate-doc.sh` (header comment)
-  - Scenario: Given the script file, When its header text about `rev` is read
-  - Expected: Then it still says that `--force` does not override the existing-document stop
-
-- [ ] **T-31-04-03**: The agent is still told not to add `--force`
-  - Target: `references/commands/tasks.md`
-  - Scenario: Given the command document, When it is searched for the rule about adding `--force`
-  - Expected: Then it says to add `--force` only when the user gave it
-
----
-
-## T-33: Additional cases for T-01 (Issue #416, Phase 1 Commit 1)
-
-### [Normal] Normal Cases
-
-#### T-33-01: Seed a missing index from several files
-
-- [ ] **T-33-01-01**: Seed `task-file` from the highest of several files
-  - Target: `get_reserved_id`
-  - Scenario: Given no `task-file` index and the files `task-02-a.tasks.md` and `task-05-b.tasks.md`, When a number is requested for `task-file`
-  - Expected: Then stdout is `06`
-- [ ] **T-33-01-02**: Seed `n-id` from the highest of several lists
-  - Target: `get_reserved_id`
-  - Scenario: Given no `n-id` index and the lists `N-004-a.tasklist.md` and `N-012-b.tasklist.md`, When a number is requested for `n-id`
-  - Expected: Then stdout is `013`
-
-#### T-33-02: Hold exclusive access until the update ends
-
-- [ ] **T-33-02-01**: Keep the lock while the index is replaced
-  - Target: `get_reserved_id`
-  - Scenario: Given an `mv` wrapper that records the lock file state, When a number is requested from a valid index
-  - Expected: Then the lock file exists at the time of the index replacement
-
-#### T-33-03: Run the bdd-coder copy
-
-- [ ] **T-33-03-01**: Behave the same from the bdd-coder copy
-  - Target: bdd-coder copy of `get_reserved_id`
-  - Scenario: Given an `n-id` index holding `7`, When the bdd-coder copy is sourced and a number is requested
-  - Expected: Then stdout is `007` and the status is 0
-
-### [Error] Error Cases
-
-#### T-33-04: Reject further invalid arguments
-
-- [ ] **T-33-04-01**: Reject a module name without a namespace
-  - Target: `get_reserved_id`
-  - Scenario: Given a bare module name, When a number is requested
-  - Expected: Then the status is 1 with an error message
-- [ ] **T-33-04-02**: Create no directory on an unknown kind
-  - Target: `get_reserved_id`
-  - Scenario: Given an existing module without `tasks/` and `temp/`, When a number is requested for the kind `x-id`
-  - Expected: Then neither directory is created
-
-#### T-33-05: Reject further broken index content
-
-- [ ] **T-33-05-01**: Reject a leading space
-  - Target: `get_reserved_id`
-  - Scenario: Given an index holding a space followed by `7`, When a number is requested
-  - Expected: Then the status is 2 and the file is unchanged
-- [ ] **T-33-05-02**: Reject a trailing space
-  - Target: `get_reserved_id`
-  - Scenario: Given an index holding `7` followed by a space, When a number is requested
-  - Expected: Then the status is 2 and the file is unchanged
-- [ ] **T-33-05-03**: Reject a plus sign
-  - Target: `get_reserved_id`
-  - Scenario: Given an index holding `+7`, When a number is requested
-  - Expected: Then the status is 2 and the file is unchanged
-- [ ] **T-33-05-04**: Reject a negative number
-  - Target: `get_reserved_id`
-  - Scenario: Given an index holding `-7`, When a number is requested
-  - Expected: Then the status is 2 and the file is unchanged
-- [ ] **T-33-05-05**: Reject a second line with a number
-  - Target: `get_reserved_id`
-  - Scenario: Given an index holding `7`, one LF, and `8`, When a number is requested
-  - Expected: Then the status is 2 and the file is unchanged
-
-#### T-33-06: Stop on a stale `task-file` index
-
-- [ ] **T-33-06-01**: Fail without issuing a number
-  - Target: `get_reserved_id`
-  - Scenario: Given a `task-file` index holding `3` and a file `task-07-a.tasks.md`, When a number is requested
-  - Expected: Then the status is 2 and stdout holds no number
-- [ ] **T-33-06-02**: Correct the stale index
-  - Target: `get_reserved_id`
-  - Scenario: Given a `task-file` index holding `3` and a file `task-07-a.tasks.md`, When a number is requested
-  - Expected: Then the index holds `8`
-
-#### T-33-07: Fail to write a new index
-
-- [ ] **T-33-07-01**: Issue no number when the seeded index cannot be written
-  - Target: `get_reserved_id`
-  - Scenario: Given no index file and an `mv` that fails, When a number is requested
-  - Expected: Then the status is 2 and no number is output
-- [ ] **T-33-07-02**: Fail index creation when the index cannot be written
-  - Target: `create_index_files`
-  - Scenario: Given no index file and an `mv` that fails, When index creation is requested
-  - Expected: Then the status is 2 and stderr names the path
-
-#### T-33-08: Release exclusive access after a failed call
-
-- [ ] **T-33-08-01**: Release the lock after a stale index
-  - Target: `get_reserved_id`
-  - Scenario: Given a stale index, When the call fails
-  - Expected: Then no lock file remains in `temp/`
-- [ ] **T-33-08-02**: Release the lock after broken content
-  - Target: `get_reserved_id`
-  - Scenario: Given an index holding `abc`, When the call fails
-  - Expected: Then no lock file remains in `temp/`
-- [ ] **T-33-08-03**: Release the lock after a write failure
-  - Target: `get_reserved_id`
-  - Scenario: Given an index replacement that fails at `mv`, When the call fails
-  - Expected: Then no lock file remains in `temp/`
-
-#### T-33-09: Wait with the default limit
-
-- [ ] **T-33-09-01**: Request no more than 180 seconds of waiting
-  - Target: `get_reserved_id`
-  - Scenario: Given a leftover lock file, no wait override, and a `sleep` stub that adds up its arguments, When a number is requested
-  - Expected: Then the status is 2 and the total is greater than 0 and at most 180 seconds
-
-### [Edge] Edge Cases
-
-#### T-33-10: Seed from a number with a leading zero
-
-- [ ] **T-33-10-01**: Read a `task-file` number `08` as decimal
-  - Target: `get_reserved_id`
-  - Scenario: Given no `task-file` index and a file `task-08-a.tasks.md`, When a number is requested
-  - Expected: Then stdout is `09`
-
----
-
-## T-34: Additional cases for T-05 (Issue #416, Phase 1 Commit 5)
-
-### [Error] Error Cases
-
-#### T-34-01: Create a missing index against a leftover lock
-
-- [ ] **T-34-01-01**: Write no index without exclusive access
-  - Target: `module.sh`
-  - Scenario: Given a module without index files, a leftover lock file, and a shortened wait limit, When `module.sh --force` runs
-  - Expected: Then no index file is created
-
----
-
-## T-35: Additional cases for T-06 (Issue #416, Phase 2 Commit 1)
-
-### [Normal] Normal Cases
-
-#### T-35-01: Record several files
-
-- [ ] **T-35-01-01**: Record every new file name
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given two checked outputs, When they are finalized
-  - Expected: Then `documents.tasks` lists both new file names
-
-#### T-35-02: Replace provisional numbers outside the task list
-
-- [ ] **T-35-02-01**: Replace numbers in the Coverage Check
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given a T-xx index of 6 and a Coverage Check row naming a defined `T-01-01-01`, When the output is finalized
-  - Expected: Then the row names `T-06-01-01`
-- [ ] **T-35-02-02**: Replace both ends of an ID range
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given a T-xx index of 6 and the text `T-01-01-01 to T-01-01-03` for defined Cases, When the output is finalized
-  - Expected: Then the text is `T-06-01-01 to T-06-01-03`
-
-#### T-35-03: The command calls `finalize-tasks.sh`
-
-- [ ] **T-35-03-01**: Call `finalize-tasks.sh` after the generation
-  - Target: `references/commands/tasks.md`
-  - Scenario: Given the updated command file, When its steps are read
-  - Expected: Then a step after the generation calls `finalize-tasks.sh`
-
-### [Error] Error Cases
-
-#### T-35-04: One of two outputs fails a check
-
-- [ ] **T-35-04-01**: Write neither file
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given two outputs where only the second fails a check, When they are finalized
-  - Expected: Then `tasks/` holds no new task file
-- [ ] **T-35-04-02**: Take no number for the passing file
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given two outputs where only the second fails a check, When they are finalized
-  - Expected: Then `tasks.index` and `tasks.t-id.index` keep their values
-
-### [Edge] Edge Cases
-
-#### T-35-05: Only a request task file exists
-
-- [ ] **T-35-05-01**: Do not stop without `--force`
-  - Target: `generate-doc.sh`
-  - Scenario: Given only a task file with `source: natural-language`, When `/deckrd tasks` runs without `--force`
-  - Expected: Then it does not stop and writes a temporary output
-
-#### T-35-06: A deckrd task file with a later file number
-
-- [ ] **T-35-06-01**: Find the file by its `source` value
-  - Target: `generate-doc.sh`
-  - Scenario: Given only `task-07-bar.tasks.md` with `source: deckrd`, When `/deckrd tasks` runs without `--force`
-  - Expected: Then it fails and every file is unchanged
-
-#### T-35-07: A name with underscores
-
-- [ ] **T-35-07-01**: Build a kebab-case slug
+#### T-20-01: Write the task file of a request
+
+- [ ] **T-20-01-01**: Put all tasks in one new file
+  - Target: `write-tasks.sh`
+  - Scenario: Given content with two basic requirement tasks, When the records are written
+  - Expected: Then one new `task-<xx>-<slug>.tasks.md` holds both tasks
+
+- [ ] **T-20-01-02**: Mark the request source
+  - Target: `write-tasks.sh`
+  - Scenario: Given request content, When the records are written
+  - Expected: Then the task file frontmatter has `source: natural-language`
+
+- [ ] **T-20-01-03**: Keep earlier task files
+  - Target: `write-tasks.sh`
+  - Scenario: Given a module with an earlier task file, When a new request is written
+  - Expected: Then the earlier file is unchanged
+
+- [ ] **T-20-01-04**: Use the same scheme for the active module
+  - Target: `write-tasks.sh`
+  - Scenario: Given the active module as target, When the records are written
+  - Expected: Then the files are in that module's `tasks/`
+
+#### T-20-02: Write the basic task lists
+
+- [ ] **T-20-02-01**: Write one file per list
+  - Target: `write-tasks.sh`
+  - Scenario: Given a task with two lists, When the records are written
+  - Expected: Then two `N-<xx>-<slug>.tasklist.md` files exist in `tasks/`
+
+- [ ] **T-20-02-02**: Name the parent task
+  - Target: `write-tasks.sh`
+  - Scenario: Given a list under `T-01`, When the records are written
+  - Expected: Then its frontmatter has `parent: T-01`
+
+- [ ] **T-20-02-03**: Give Scenario IDs
+  - Target: `write-tasks.sh`
+  - Scenario: Given list `N-007` with two items, When the records are written
+  - Expected: Then the items are `N-007-01` and `N-007-02`
+
+- [ ] **T-20-02-04**: Set the Scope
+  - Target: `write-tasks.sh`
+  - Scenario: Given the module `logger`, When a list is written
+  - Expected: Then the Scope of every item is `logger`
+
+- [ ] **T-20-02-05**: Write the list frontmatter
+  - Target: `write-tasks.sh`
+  - Scenario: Given list content, When the list is written
+  - Expected: Then its frontmatter has `title`, `module`, and `parent`
+
+- [ ] **T-20-02-06**: Write the item fields
+  - Target: `write-tasks.sh`
+  - Scenario: Given a list item, When the list is written
+  - Expected: Then `Scope`, `Handoff`, and `Depends-on` follow its check box line
+
+#### T-20-03: Side effects
+
+- [ ] **T-20-03-01**: Keep old temporary lists
+  - Target: `write-tasks.sh`
+  - Scenario: Given lists under `<temp_dir>/tasklist/`, When the records are written
+  - Expected: Then those lists are unchanged
+
+- [ ] **T-20-03-02**: Take no number
+  - Target: `write-tasks.sh`
+  - Scenario: Given content with assigned IDs, When the records are written
+  - Expected: Then all index files are unchanged
+
+- [ ] **T-20-03-03**: Keep records trackable
+  - Target: `write-tasks.sh`
+  - Scenario: Given the repository ignore rules, When the written files are checked with `git check-ignore --no-index`
+  - Expected: Then the status is 1 for every written file
+
+- [ ] **T-20-03-04**: Produce a reproducible result
+  - Target: `write-tasks.sh`
+  - Scenario: Given identical content and identical empty modules, When the script runs on each
+  - Expected: Then the written files are byte-identical
+
+#### T-20-04: Build slugs
+
+- [ ] **T-20-04-01**: Make a kebab-case slug
   - Target: `make_slug`
-  - Scenario: Given the unit name `my_new_feature_for_task_lists`, When `make_slug` runs
-  - Expected: Then it is `my-new-feature-for`
+  - Scenario: Given the summary `Add Login Form`, When the slug is made
+  - Expected: Then it is `add-login-form`
 
----
+- [ ] **T-20-04-02**: Keep at most 4 words
+  - Target: `make_slug`
+  - Scenario: Given the summary `add a new login form page`, When the slug is made
+  - Expected: Then it is `add-a-new-login`
 
-## T-36: Additional cases for T-07 (Issue #416, Phase 2 Commit 2)
+- [ ] **T-20-04-03**: Use snake_case where required
+  - Target: `make_slug`
+  - Scenario: Given the text `add login form`, When `make_slug <text> _` runs
+  - Expected: Then it is `add_login_form`
 
-### [Normal] Normal Cases
+- [ ] **T-20-04-04**: Apply the slug form to list names
+  - Target: `write-tasks.sh`
+  - Scenario: Given a list summary of six words, When the list is written
+  - Expected: Then its file name slug has 4 words
 
-#### T-36-01: Reverse engineer two units
+#### T-20-05: Summary in the frontmatter
 
-- [ ] **T-36-01-01**: Write one file per unit
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given reverse engineered outputs for two units, When they are finalized
-  - Expected: Then two deckrd task files are written
-- [ ] **T-36-01-02**: Record the file names
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given reverse engineered outputs for two units, When finalizing completes
-  - Expected: Then `documents.tasks` lists both new file names
+- [ ] **T-20-05-01**: Keep the meaning of the request
+  - Target: `write-tasks.sh`
+  - Scenario: Given request content with a summary, When the task file is written
+  - Expected: Then its frontmatter `summary` holds that summary
 
-#### T-36-02: The command calls `finalize-tasks.sh`
+#### T-20-06: The role calls the script
 
-- [ ] **T-36-02-01**: Use the same `finalize-tasks.sh` as `/deckrd tasks`
-  - Target: `references/commands/rev.md`
-  - Scenario: Given the updated command file, When its `rev --to tasks` steps are read
-  - Expected: Then they call `finalize-tasks.sh` that `tasks.md` calls
+- [ ] **T-20-06-01**: Name the writing script (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it names `write-tasks.sh`
 
-### [Edge] Edge Cases
+#### T-20-07: Item field forms
 
-#### T-36-03: More cases than one file holds
+- [ ] **T-20-07-01**: Quote the hand-off and list dependencies
+  - Target: `write-tasks.sh`
+  - Scenario: Given a list item that depends on `N-007-01`, When the list is written
+  - Expected: Then `Handoff` is a quoted block and `Depends-on` is `N-007-01`
 
-- [ ] **T-36-03-01**: Keep each file within 100 cases
-  - Target: `skills/deckrd/assets/prompts/rev.prompt.md`
-  - Scenario: Given targets that total more than 100 cases, When the reverse engineering prompt is read
-  - Expected: Then it limits each file to at most 100 cases
+#### T-20-08: Content on standard input
 
----
+- [ ] **T-20-08-01**: Take the module as an argument
+  - Target: `write-tasks.sh`
+  - Scenario: Given content on stdin, When `write-tasks.sh ns/beta` runs
+  - Expected: Then the records are written in `ns/beta`
 
-## T-37: Additional cases for T-08 (Issue #416, Phase 2 Commit 3)
+- [ ] **T-20-08-02**: Write one file per section
+  - Target: `write-tasks.sh`
+  - Scenario: Given stdin with two `=== <file name>` sections, When the script runs
+  - Expected: Then two files with those names exist
 
-### [Edge] Edge Cases
+#### T-20-09: One shared slug function
 
-#### T-37-01: An old list exists under the temporary directory
-
-- [ ] **T-37-01-01**: Leave the old list unchanged
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given a list under `<temp_dir>/tasklist/<ns>/<module>/`, When an output is finalized
-  - Expected: Then the list is unchanged
-
----
-
-## T-38: Additional cases for T-11 (Issue #416, Phase 3 Commit 1)
-
-### [Normal] Normal Cases
-
-#### T-38-01: Add two units with `--force`
-
-- [ ] **T-38-01-01**: Write one new file per unit
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given one deckrd task file and new tasks in two units, When `--force` runs
-  - Expected: Then two new deckrd task files are written
-- [ ] **T-38-01-02**: Leave the new tasks unmarked
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given one deckrd task file and new tasks in two units, When `--force` runs
-  - Expected: Then no task in the new files has `status: superseded`
+- [ ] **T-20-09-01**: Define the slug function once (static check)
+  - Target: `make_slug`
+  - Scenario: Given the bdd-coder scripts without tests, When they are searched for definitions of the slug function
+  - Expected: Then there is exactly one definition
 
 ### [Error] Error Cases
 
-#### T-38-02: Marking fails after the first earlier file
+#### T-20-10: Unknown target module
 
-- [ ] **T-38-02-01**: Restore the file already marked
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given two earlier deckrd task files and a write that fails on the second, When `--force` runs
-  - Expected: Then the first file is identical to its earlier content
+- [ ] **T-20-10-01**: Write nothing for an unknown module
+  - Target: `write-tasks.sh`
+  - Scenario: Given a module that does not exist, When the script runs
+  - Expected: Then it exits with status 2 and creates no file
+
+#### T-20-11: Missing content
+
+- [ ] **T-20-11-01**: Reject a call without content
+  - Target: `write-tasks.sh`
+  - Scenario: Given an existing module, When the script runs with empty content
+  - Expected: Then it exits with status 1 and writes no record
+
+#### T-20-12: Content fails the input check
+
+- [ ] **T-20-12-01**: Reject an item without an ID
+  - Target: `write-tasks.sh`
+  - Scenario: Given content with an item that has no ID, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
+
+- [ ] **T-20-12-02**: Reject a repeated ID
+  - Target: `write-tasks.sh`
+  - Scenario: Given content that holds `N-007-01` twice, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
+
+- [ ] **T-20-12-03**: Reject an ID of the module records
+  - Target: `write-tasks.sh`
+  - Scenario: Given content whose `T-01` already exists in the module, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
+
+- [ ] **T-20-12-04**: Reject a parent outside the content
+  - Target: `write-tasks.sh`
+  - Scenario: Given a list whose `parent` is not a task of the content, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
+
+- [ ] **T-20-12-05**: Keep an existing target file
+  - Target: `write-tasks.sh`
+  - Scenario: Given a file that already exists at a target name, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
+
+#### T-20-13: No slug character remains
+
+- [ ] **T-20-13-01**: Reject an empty slug
+  - Target: `write-tasks.sh`
+  - Scenario: Given the summary `!!!`, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
 
 ### [Edge] Edge Cases
 
-#### T-38-03: An old list exists under the temporary directory
+#### T-20-14: Long slug source
 
-- [ ] **T-38-03-01**: Keep the old list on `--force`
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given a list under `<temp_dir>/tasklist/<ns>/<module>/`, When an output is finalized with `--force`
-  - Expected: Then the list exists with unchanged content
+- [ ] **T-20-14-01**: Cut after a whole word
+  - Target: `make_slug`
+  - Scenario: Given four words whose slug exceeds 40 characters, When the slug is made
+  - Expected: Then it ends at the last whole word within 40 characters
+
+#### T-20-15: Slug at the limit
+
+- [ ] **T-20-15-01**: Keep a 40-character slug
+  - Target: `make_slug`
+  - Scenario: Given four words that form exactly 40 characters, When the slug is made
+  - Expected: Then all four words are kept
+
+#### T-20-16: Wide number
+
+- [ ] **T-20-16-01**: Keep all digits
+  - Target: `write-tasks.sh`
+  - Scenario: Given the assigned list number `1000`, When the list is written
+  - Expected: Then the file name starts with `N-1000-`
+
+#### T-20-17: Missing target directory
+
+- [ ] **T-20-17-01**: Prepare the areas before writing
+  - Target: `write-tasks.sh`
+  - Scenario: Given a module without `tasks/`, When the records are written
+  - Expected: Then `tasks/` is created and holds the records
+
+#### T-20-18: First word over 40 characters
+
+- [ ] **T-20-18-01**: Cut the word at 40
+  - Target: `make_slug`
+  - Scenario: Given a summary that is one word of 50 characters, When the slug is made
+  - Expected: Then it is the first 40 characters
+
+#### T-20-19: Slug that matches a secret-file ignore pattern
+
+- [ ] **T-20-19-01**: Write nothing for an ignored name
+  - Target: `write-tasks.sh`
+  - Scenario: Given the repository ignore rules and the summary `add api key check`, When `write-tasks.sh` runs
+  - Expected: Then it exits with status 1 and writes no file
+
+- [ ] **T-20-19-02**: Leave the ignore rules unchanged
+  - Target: `write-tasks.sh`
+  - Scenario: Given the same ignored name, When the script ends
+  - Expected: Then `.gitignore` is unchanged
 
 ---
 
-## T-39: Additional cases for T-12 (Issue #416, Phase 3 Commit 2)
+## T-21: recording outcomes and stop after recording (#417, Phase 2, Commit 3)
+
+> Commit: `feat(bdd-coder/skill): report recording outcomes and stop after recording`
+>
+> The R-018 cases run `write-tasks.sh` (DR-60) with real files. To force a write failure portably, replace the move step with a stub that fails on a chosen file. The other cases are static checks.
 
 ### [Normal] Normal Cases
 
-#### T-39-01: The command runs the record step
+#### T-21-01: Given decomposition returns questions, When the flow is read
 
-- [ ] **T-39-01-01**: Clear a superseded record through the command
-  - Target: `finalize-tasks.sh`
-  - Scenario: Given a record whose list items have a parent in the deckrd task file, When `finalize-tasks.sh --force` completes
-  - Expected: Then the `bdd_coder` progress record is cleared
+- [ ] **T-21-01-01**: Pass the questions to the user
+  - Target: natural-language flow
+  - Scenario: Given the questions branch, When it is read
+  - Expected: Then the questions go to the user and decomposition runs again with the answers
+
+- [ ] **T-21-01-02**: Assign nothing before the answers
+  - Target: natural-language flow
+  - Scenario: Given the questions branch, When its side effects are read
+  - Expected: Then no ID is assigned and nothing is written before the answers
+
+#### T-21-02: Given the records are written, When the flow ends
+
+- [ ] **T-21-02-01**: Write no specification
+  - Target: natural-language flow
+  - Scenario: Given the step after recording, When it is read
+  - Expected: Then it says to write no specification
+
+- [ ] **T-21-02-02**: Make no checklist
+  - Target: natural-language flow
+  - Scenario: Given the step after recording, When it is read
+  - Expected: Then it does not spawn `checklist-builder`
+
+- [ ] **T-21-02-03**: Run no RGR cycle
+  - Target: natural-language flow
+  - Scenario: Given the step after recording, When it is read
+  - Expected: Then Phases 2 to 5 are skipped
+
+#### T-21-03: Given every write succeeds, When `write-tasks.sh` runs
+
+- [ ] **T-21-03-01**: Report success with the written files
+  - Target: `write-tasks.sh`
+  - Scenario: Given content with one task and two lists, When the script runs and every write succeeds
+  - Expected: Then it exits with status 0 and the output names all three files
 
 ### [Error] Error Cases
 
-#### T-39-02: The record holds no task list
+#### T-21-04: Given a list write fails after earlier writes, When `write-tasks.sh` runs
 
-- [ ] **T-39-02-01**: Keep the record and warn
-  - Target: `clear_superseded_record`
-  - Scenario: Given a record with `tasklist` set to `null`, When `--force` completes
-  - Expected: Then the record is kept and a warning is shown
+- [ ] **T-21-04-01**: Do not report success
+  - Target: `write-tasks.sh`
+  - Scenario: Given content with two lists and a move stub that fails on the second list, When the script runs
+  - Expected: Then it exits with status 2
+
+- [ ] **T-21-04-02**: Keep the written records
+  - Target: `write-tasks.sh`
+  - Scenario: Given the same failure on the second list, When the script ends
+  - Expected: Then the task file and the first list remain with their full content
+
+- [ ] **T-21-04-03**: List the written files
+  - Target: `write-tasks.sh`
+  - Scenario: Given the same failure on the second list, When the output is read
+  - Expected: Then it names the task file and the first list as written
+
+- [ ] **T-21-04-04**: List the unwritten items
+  - Target: `write-tasks.sh`
+  - Scenario: Given the same failure on the second list, When the output is read
+  - Expected: Then it names the second list as not written
+
+#### T-21-05: Given the task file write fails, When `write-tasks.sh` runs
+
+- [ ] **T-21-05-01**: Stop before the lists
+  - Target: `write-tasks.sh`
+  - Scenario: Given content with two lists and a move stub that fails on the task file, When the script runs
+  - Expected: Then no basic task list is written, with exit status 2
+
+- [ ] **T-21-05-02**: Report every item as unwritten
+  - Target: `write-tasks.sh`
+  - Scenario: Given the same failure on the task file, When the output is read
+  - Expected: Then it names the task file and both lists as not written
+
+#### T-21-06: Given the script reports a write failure, When the flow is read
+
+- [ ] **T-21-06-01**: Relay the report and stop
+  - Target: natural-language flow
+  - Scenario: Given the write-failure branch, When it is read
+  - Expected: Then it reports the written files and unwritten items, stops, and does not report success
+
+- [ ] **T-21-06-02**: Leave the repair to the user
+  - Target: natural-language flow
+  - Scenario: Given the write-failure branch, When its recovery instruction is read
+  - Expected: Then it keeps the records and tells the user to repair them by hand
 
 ### [Edge] Edge Cases
 
-#### T-39-03: Another module has the same `T-xx`
+#### T-21-07: Given decomposition yields no task, When the flow is read
 
-- [ ] **T-39-03-01**: Keep a record that points to another module
-  - Target: `clear_superseded_record`
-  - Scenario: Given a record for `T-01` of another module, When `--force` supersedes `T-01` of the target module
-  - Expected: Then the record is unchanged
+- [ ] **T-21-07-01**: End normally with a report
+  - Target: natural-language flow
+  - Scenario: Given the no-task branch, When it is read
+  - Expected: Then it says that nothing was recorded and ends without an error
+
+- [ ] **T-21-07-02**: Call no ID assignment
+  - Target: natural-language flow
+  - Scenario: Given the no-task branch, When its next step is read
+  - Expected: Then `id-manager` is not spawned and nothing is written
+
+#### T-21-08: Given questions that cannot be asked, When the flow is read
+
+- [ ] **T-21-08-01**: Output the questions and end normally
+  - Target: natural-language flow
+  - Scenario: Given the cannot-ask branch of the questions step, When it is read
+  - Expected: Then it outputs the questions, records nothing, and ends without an error
+
+#### T-21-09: Given the last list write fails, When `write-tasks.sh` runs
+
+- [ ] **T-21-09-01**: Keep all earlier records
+  - Target: `write-tasks.sh`
+  - Scenario: Given content with three lists and a move stub that fails on the third, When the script runs
+  - Expected: Then the task file and the first two lists remain
+
+#### T-21-10: Given a partial record, When the index files are compared
+
+- [ ] **T-21-10-01**: Leave the assigned numbers as gaps
+  - Target: `write-tasks.sh`
+  - Scenario: Given advanced indexes and a move stub that fails on a list, When the script fails
+  - Expected: Then every index file is unchanged by the failure handling
+
+#### T-21-11: Given an earlier record in the module, When a new write fails
+
+- [ ] **T-21-11-01**: Leave earlier records untouched
+  - Target: `write-tasks.sh`
+  - Scenario: Given a module with records of an earlier request and a failing move stub, When the script runs
+  - Expected: Then the earlier files are unchanged
+
+---
+
+## Manual Checks
+
+These checks are run by hand and are not `it()` cases (DR-66).
+
+- M-03: Take all three kinds of number.
+  Given a decomposed request with one task and one list, When IDs are assigned. Then it returns one `task-<xx>`, one `T-xx` and one `N-xx` number.
+- M-04: Write no record during assignment.
+  Given a decomposed request, When IDs are assigned. Then no task file or basic task list exists yet.
+- M-05: Give each task its own number.
+  Given a request with two basic requirement tasks, When IDs are assigned. Then the two `T-xx` numbers are consecutive.
+- M-06: Give each list its own number.
+  Given a task with two basic task lists, When IDs are assigned. Then the two `N-xx` numbers are consecutive.
+- M-07: Follow the module's `T-xx`.
+  Given an active module whose tasks end at `T-06`, When one task is assigned. Then it gets `T-07`.
+- M-08: Write no record.
+  Given a broken `n-id` index, When IDs are assigned. Then no task file or basic task list is written.
+- M-09: Report the failure.
+  Given a broken `n-id` index, When IDs are assigned. Then the output reports the numbering failure with the index path.
+- M-10: Stop with the update command.
+  Given a module holding `tasks.md`, When IDs are assigned. Then it stops with an error naming `/deckrd update --update`.
+- M-11: Take no number.
+  Given a module holding `tasks.md`, When IDs are assigned. Then all index files are unchanged.
+- M-12: Stop before the `N-xx` numbers.
+  Given a broken `task-id` index, When IDs are assigned. Then the `task-file` index is advanced and the `n-id` index is unchanged.
+- M-13: Start numbering on demand.
+  Given a new natural-language module, When IDs are assigned. Then the IDs start at `task-01`, `T-02` and `N-001`.
+- M-14: Keep taken numbers as gaps.
+  Given a broken `n-id` index, When assignment fails after a `T-xx` was taken. Then the `task-id` index stays advanced.
+- M-15: Do not reissue a skipped number.
+  Given a failed run that took `T-02`, When the next run assigns a task after the index repair. Then the task gets `T-03`.
+- M-16: Keep no separate reservation.
+  Given an empty local data directory, When IDs are assigned. Then no `id-reservations/` entry is created.
+- M-17: Number from the target module.
+  Given a target `n-id` index holding `4` and an active module `n-id` index holding `9`, When one list is assigned. Then it gets `N-004`.
+- M-18: Leave the active module's numbers.
+  Given a target module that is not the active module, When IDs are assigned. Then the index files of the active module are unchanged.
 
 ---
 
 ## Coverage Check
 
-| Source                                                            | Task ID(s)                                       |
-| ----------------------------------------------------------------- | ------------------------------------------------ |
-| Plan 416 Phase 0 commit 1, DR-45 (CI triggers)                    | T-29-01-01 to T-29-03-02                         |
-| Plan 416 Phase 2 commit 6, DR-29 and DR-47 (task file references) | T-30-01-01 to T-30-03-05                         |
-| Plan 416 Phase 3 commit 3 (`--force` description)                 | T-31-01-01 to T-31-04-03                         |
-| Numbering R-011, DR-50, DR-58                                     | T-31-01-01, T-31-01-02, T-31-01-05               |
-| Numbering R-012                                                   | T-31-01-03                                       |
-| Numbering R-027, DR-59                                            | T-31-01-04                                       |
-| Numbering R-017, DR-43                                            | T-31-01-06, T-31-03-05                           |
-| NUM R-001, 3.1 module form                                        | T-33-04-01, T-33-04-02                           |
-| NUM R-003                                                         | T-33-02-01, T-33-08-01 to T-33-08-03, T-34-01-01 |
-| NUM R-004, DR-56                                                  | T-33-09-01, T-34-01-01                           |
-| NUM R-005                                                         | T-33-01-01, T-33-01-02, T-33-10-01               |
-| NUM R-006                                                         | T-33-05-01 to T-33-05-05                         |
-| NUM R-009, DR-44, DR-47                                           | T-35-05-01, T-35-06-01                           |
-| NUM R-011, DR-58                                                  | T-38-01-01, T-38-01-02                           |
-| NUM R-012, REQ-F-010                                              | T-37-01-01, T-38-03-01                           |
-| NUM R-014                                                         | T-33-06-01, T-33-06-02                           |
-| NUM R-015                                                         | T-33-07-01, T-33-07-02                           |
-| NUM R-016                                                         | T-38-02-01                                       |
-| NUM R-017, DR-43                                                  | T-39-01-01, T-39-02-01, T-39-03-01               |
-| NUM R-018, REQ-F-036                                              | T-35-01-01, T-36-01-01, T-36-01-02, T-36-03-01   |
-| NUM R-021, REQ-F-037, DR-58                                       | T-35-02-01, T-35-02-02, T-35-04-01, T-35-04-02   |
-| NUM 3.2 same behavior per plugin                                  | T-33-03-01                                       |
-| REQ-C-006, AC-038, DR-57                                          | T-35-07-01                                       |
-| Plan 416 Phase 2 Commits 1 and 2 (script calls)                   | T-35-03-01, T-36-02-01                           |
+| Source                                           | Task IDs                                                                                           |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| DR-46                                            | T-20-03-04                                                                                         |
+| NUM R-010                                        | M-07                                                                                               |
+| NUM R-020                                        | M-10, M-11                                                                                         |
+| DR-44                                            | T-20-01-02                                                                                         |
+| DR-57                                            | T-20-04-01 to T-20-04-04, T-20-14-01                                                               |
+| REC R-003                                        | M-03, M-04                                                                                         |
+| REC R-004, R-024 (task file)                     | T-20-01-01, T-20-01-02                                                                             |
+| REC R-005, R-006 (lists and Scope)               | T-20-02-01 to T-20-02-04                                                                           |
+| REC R-021                                        | M-08, M-09, M-14                                                                                   |
+| REC Edge: several tasks in one request           | T-20-01-01                                                                                         |
+| REC Edge: module already holds task files        | T-20-01-03                                                                                         |
+| REC Edge: target is the active module            | T-20-01-04                                                                                         |
+| REC Edge: old temporary lists                    | T-20-03-01                                                                                         |
+| REC Edge: recording fails after assignment       | M-14, M-15                                                                                         |
+| DR-02                                            | T-20-01-04                                                                                         |
+| DR-06                                            | T-20-02-01, T-20-02-02                                                                             |
+| DR-34                                            | M-04                                                                                               |
+| REC R-027                                        | M-12                                                                                               |
+| REC R-028                                        | T-20-02-05, T-20-02-06                                                                             |
+| REC R-029                                        | T-20-12-01 to T-20-12-05                                                                           |
+| REC R-030                                        | T-20-13-01, T-20-18-01                                                                             |
+| DR-61 to DR-67                                   | T-20-02-05, T-20-02-06, T-20-05-01 to T-20-08-02, T-20-12-01 to T-20-13-01, T-20-18-01, T-20-19-02 |
+| REC R-001 questions                              | T-21-01-01, T-21-01-02, T-21-08-01                                                                 |
+| REC R-002 no task                                | T-21-07-01, T-21-07-02                                                                             |
+| REC R-007 stop after recording                   | T-21-02-01 to T-21-02-03                                                                           |
+| REC R-018 write failure                          | T-21-04-01 to T-21-06-02, T-21-09-01                                                               |
+| REC 3.2 gap tolerance                            | T-21-10-01                                                                                         |
+| REC Edge: a write fails after some records       | T-21-04-02 to T-21-04-04                                                                           |
+| REC Edge: recording fails after IDs are assigned | T-21-10-01                                                                                         |
+| DR-21 report and keep partial records            | T-21-04-02 to T-21-04-04, T-21-07-01                                                               |
+| DR-31 questions that cannot be asked             | T-21-08-01                                                                                         |
+| DR-37 repair by hand                             | T-21-06-02                                                                                         |
+| NUM 2.1, module independence                     | M-17, M-18                                                                                         |
+| Plan 417 P2C2 shared slug function, DR-57        | T-20-09-01                                                                                         |
+| REQ-C-004 git tracking                           | T-20-19-01                                                                                         |
 
 ---
 
 ## Category Balance
 
-| Test Target | Normal | Error | Edge | Result          |
-| ----------- | ------ | ----- | ---- | --------------- |
-| T-29        | 4      | 1     | 2    | [OK]            |
-| T-30        | 11     | 2     | 5    | [OK]            |
-| T-31        | 8      | 5     | 3    | [OK]            |
-| T-33        | 4      | 15    | 1    | [OK]            |
-| T-34        | 0      | 1     | 0    | additional only |
-| T-35        | 4      | 2     | 3    | [OK]            |
-| T-36        | 3      | 0     | 1    | additional only |
-| T-37        | 0      | 0     | 1    | additional only |
-| T-38        | 2      | 1     | 1    | [OK]            |
-| T-39        | 1      | 1     | 1    | [OK]            |
-
----
-
-<!--
-Task ID Format: T-<TestTarget>-<Scenario>-<Case>
-- TestTarget: 2-digit (01, 02, ...)
-- Scenario: 2-digit (01, 02, ...)
-- Case: 2-digit (01, 02, ...)
-
-Example: T-01-02-03 = TestTarget 01, Scenario 02, Case 03
--->
+| Test Target | Normal | Error | Edge | Result |
+| ----------- | ------ | ----- | ---- | ------ |
+| T-20        | 24     | 8     | 7    | [OK]   |
+| T-21        | 6      | 8     | 6    | [OK]   |
