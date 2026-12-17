@@ -1071,6 +1071,28 @@ Describe "args.lib.sh"
         The status should equal 1
         The variable ARGS_ERROR should equal "Unexpected argument: --force"
       End
+
+      It "Then: [Normal] T-LIB-PARG-31: \"--\" is not a positional and every later argument is assigned as a positional"
+        When call _parg_set_two_positionals -- proj name
+        The status should equal 0
+        The line 2 of output should equal "project=proj"
+        The line 3 of output should equal "type=name"
+      End
+
+      It "Then: [Normal] T-LIB-PARG-32: without args_passthrough, -x and --help after \"--\" are positionals and not options"
+        When call _parg_set_two_positionals -- -x --help
+        The status should equal 0
+        The line 2 of output should equal "project=-x"
+        The line 3 of output should equal "type=--help"
+        The result of function _parg_show_help should equal "false"
+      End
+
+      It "Then: [Error] T-LIB-PARG-33: without args_passthrough and args_rest, more arguments after \"--\" than positional keys are rejected"
+        When call _parg_set_two_positionals -- proj name extra
+        The status should equal 1
+        The variable ARGS_ERROR should equal "Unexpected argument: extra"
+        The output should be present
+      End
     End
   End
 
