@@ -25,7 +25,7 @@ source: specifications-index.md
 
 | Test Target                                                           | Scenarios | Cases | Status  |
 | --------------------------------------------------------------------- | --------- | ----- | ------- |
-| T-10: `tasks.md` rename by `/deckrd update` (#416, Phase 2, Commit 4) | 11        | 32    | pending |
+| T-10: `tasks.md` rename by `/deckrd update` (#416, Phase 2, Commit 4) | 12        | 33    | pending |
 | T-11: `check-tasks-md.sh` (#416, Phase 2, Commit 5)                   | 7         | 27    | pending |
 | T-12: Task file references (#416, Phase 2, Commit 6)                  | 3         | 18    | pending |
 
@@ -173,10 +173,10 @@ source: specifications-index.md
 
 #### T-10-07: The new file name is ignored
 
-- [ ] **T-10-07-01**: Keep `tasks.md` for an ignored name
+- [ ] **T-10-07-01**: Use the slug `tasks` for an ignored name
   - Target: `rename_tasks_md`
-  - Scenario: Given `tasks.md` in the module `ns/api-key`, When `update --update` runs
-  - Expected: Then the status is 1 and `tasks.md` is unchanged
+  - Scenario: Given a sandbox whose `.gitignore` holds `**/*api-key*` and `tasks.md` in `ns/api-key`, When `update --update` runs
+  - Expected: Then `tasks.md` is renamed to a `task-<xx>-tasks.tasks.md` file
 
 ### [Edge] Edge Cases
 
@@ -215,13 +215,22 @@ source: specifications-index.md
 
 - [ ] **T-10-11-03**: No warning for a list that names another file
   - Target: `update.sh`
-  - Scenario: Given an unfinished record whose list does not name `tasks.md`, When `update --update` runs
+  - Scenario: Given an unfinished record whose list has `tasks_md` naming `task-01-foo.tasks.md`, When `update --update` runs
   - Expected: Then no warning is shown
 
 - [ ] **T-10-11-04**: Reads the `tasks_md` value of the list
   - Target: `rename_tasks_md`
-  - Scenario: Given an unfinished record whose list has `tasks_md` ending in `tasks.md`, When `update --update` runs
+  - Scenario: Given an unfinished record whose list has a `tasks_md` file name of `tasks.md`, When `update --update` runs
   - Expected: Then it warns
+
+### [Edge] Edge Cases
+
+#### T-10-12: Meaning of an ignored name
+
+- [ ] **T-10-12-01**: Keep the module name in the summary
+  - Target: `rename_tasks_md`
+  - Scenario: Given a sandbox whose `.gitignore` holds `**/*api-key*` and `tasks.md` in `ns/api-key`, When `update --update` runs
+  - Expected: Then the frontmatter `summary` of the renamed file holds `api-key`
 
 ---
 
@@ -527,8 +536,10 @@ These checks are run by hand and are not `it()` cases (DR-66).
 | DR-57                                                             | T-10-10-01                                                   |
 | DR-62 `tasks.md` check                                            | T-11-01-02, T-11-01-03, T-11-02-12, T-11-02-13, T-11-04-04   |
 | DR-63 rename and session list                                     | T-10-01-07, T-10-01-08, T-10-04-04, T-10-06-02 to T-10-06-04 |
-| NUM R-037 and R-042 (prompt, ignored rename)                      | T-10-07-01                                                   |
 | Plan 416 Phase 2 commit 6, DR-29 and DR-47 (task file references) | T-12-01-01 to T-12-03-05                                     |
+| DR-69                                                             | T-10-12-01, T-10-07-01                                       |
+| NUM R-043                                                         | T-10-07-01                                                   |
+| NUM R-040                                                         | T-10-11-04                                                   |
 
 ---
 
@@ -536,6 +547,6 @@ These checks are run by hand and are not `it()` cases (DR-66).
 
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
-| T-10        | 15     | 10    | 7    | [OK]   |
+| T-10        | 15     | 10    | 8    | [OK]   |
 | T-11        | 17     | 7     | 3    | [OK]   |
 | T-12        | 11     | 2     | 5    | [OK]   |

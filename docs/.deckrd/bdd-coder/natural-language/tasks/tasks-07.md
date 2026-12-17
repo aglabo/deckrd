@@ -25,7 +25,7 @@ source: specifications-index.md
 
 | Test Target                                                                 | Scenarios | Cases | Status  |
 | --------------------------------------------------------------------------- | --------- | ----- | ------- |
-| T-20: `write-tasks.sh` (#417, Phase 2, Commit 2)                            | 19        | 39    | pending |
+| T-20: `write-tasks.sh` (#417, Phase 2, Commit 2)                            | 20        | 40    | pending |
 | T-21: recording outcomes and stop after recording (#417, Phase 2, Commit 3) | 11        | 20    | pending |
 
 ---
@@ -34,13 +34,8 @@ source: specifications-index.md
 
 > Commit: `feat(bdd-coder/tasklist-builder): write the task file and basic task lists to tasks/`
 >
-> `write-tasks.sh <ns>/<module>` reads its content from stdin, one `=== <file name>` section per file (DR-67).
->
-> The writing script is `write-tasks.sh`, and the shared slug function is `make_slug` (DR-60).
->
-> Script and function names follow DR-60.
->
 > `write-tasks.sh <ns>/<module>` reads one `=== <file name>` section per file from stdin (DR-67).
+> It writes each section unchanged. The caller builds each slug with `make_slug` (DR-69).
 
 ### [Normal] Normal Cases
 
@@ -48,13 +43,13 @@ source: specifications-index.md
 
 - [ ] **T-20-01-01**: Put all tasks in one new file
   - Target: `write-tasks.sh`
-  - Scenario: Given content with two basic requirement tasks, When the records are written
+  - Scenario: Given content with one task file section that holds two tasks, When the records are written
   - Expected: Then one new `task-<xx>-<slug>.tasks.md` holds both tasks
 
-- [ ] **T-20-01-02**: Mark the request source
-  - Target: `write-tasks.sh`
-  - Scenario: Given request content, When the records are written
-  - Expected: Then the task file frontmatter has `source: natural-language`
+- [ ] **T-20-01-02**: Mark the request source (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it states this part of the content (fixed string: `source: natural-language`)
 
 - [ ] **T-20-01-03**: Keep earlier task files
   - Target: `write-tasks.sh`
@@ -70,33 +65,33 @@ source: specifications-index.md
 
 - [ ] **T-20-02-01**: Write one file per list
   - Target: `write-tasks.sh`
-  - Scenario: Given a task with two lists, When the records are written
+  - Scenario: Given content with two basic task list sections, When the records are written
   - Expected: Then two `N-<xx>-<slug>.tasklist.md` files exist in `tasks/`
 
-- [ ] **T-20-02-02**: Name the parent task
-  - Target: `write-tasks.sh`
-  - Scenario: Given a list under `T-01`, When the records are written
-  - Expected: Then its frontmatter has `parent: T-01`
+- [ ] **T-20-02-02**: Name the parent task (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it states this part of the content (fixed string: `parent: T-`)
 
-- [ ] **T-20-02-03**: Give Scenario IDs
-  - Target: `write-tasks.sh`
-  - Scenario: Given list `N-007` with two items, When the records are written
-  - Expected: Then the items are `N-007-01` and `N-007-02`
+- [ ] **T-20-02-03**: Give Scenario IDs (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it states this part of the content (fixed string: `N-<xx>-<yy>`)
 
-- [ ] **T-20-02-04**: Set the Scope
-  - Target: `write-tasks.sh`
-  - Scenario: Given the module `logger`, When a list is written
-  - Expected: Then the Scope of every item is `logger`
+- [ ] **T-20-02-04**: Set the Scope (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it states this part of the content (fixed string: `Scope: <module>`)
 
-- [ ] **T-20-02-05**: Write the list frontmatter
-  - Target: `write-tasks.sh`
-  - Scenario: Given list content, When the list is written
-  - Expected: Then its frontmatter has `title`, `module`, and `parent`
+- [ ] **T-20-02-05**: Write the list frontmatter (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it states this part of the content (fixed string: `title, module, and parent`)
 
-- [ ] **T-20-02-06**: Write the item fields
-  - Target: `write-tasks.sh`
-  - Scenario: Given a list item, When the list is written
-  - Expected: Then `Scope`, `Handoff`, and `Depends-on` follow its check box line
+- [ ] **T-20-02-06**: Write the item fields (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it states this part of the content (fixed string: `Scope, Handoff, and Depends-on`)
 
 #### T-20-03: Side effects
 
@@ -137,17 +132,17 @@ source: specifications-index.md
   - Scenario: Given the text `add login form`, When `make_slug <text> _` runs
   - Expected: Then it is `add_login_form`
 
-- [ ] **T-20-04-04**: Apply the slug form to list names
-  - Target: `write-tasks.sh`
-  - Scenario: Given a list summary of six words, When the list is written
-  - Expected: Then its file name slug has 4 words
+- [ ] **T-20-04-04**: Build list names with the slug function (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it builds each file name with the slug function (fixed string: `make_slug`)
 
 #### T-20-05: Summary in the frontmatter
 
-- [ ] **T-20-05-01**: Keep the meaning of the request
-  - Target: `write-tasks.sh`
-  - Scenario: Given request content with a summary, When the task file is written
-  - Expected: Then its frontmatter `summary` holds that summary
+- [ ] **T-20-05-01**: Keep the meaning of the request (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it states this part of the content (fixed string: `summary:`)
 
 #### T-20-06: The role calls the script
 
@@ -158,10 +153,10 @@ source: specifications-index.md
 
 #### T-20-07: Item field forms
 
-- [ ] **T-20-07-01**: Quote the hand-off and list dependencies
-  - Target: `write-tasks.sh`
-  - Scenario: Given a list item that depends on `N-007-01`, When the list is written
-  - Expected: Then `Handoff` is a quoted block and `Depends-on` is `N-007-01`
+- [ ] **T-20-07-01**: Quote the hand-off and list dependencies (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it states this part of the content (fixed string: `Depends-on: N-`)
 
 #### T-20-08: Content on standard input
 
@@ -228,9 +223,9 @@ source: specifications-index.md
 #### T-20-13: No slug character remains
 
 - [ ] **T-20-13-01**: Reject an empty slug
-  - Target: `write-tasks.sh`
-  - Scenario: Given the summary `!!!`, When the script runs
-  - Expected: Then it exits with status 1 and writes no file
+  - Target: `make_slug`
+  - Scenario: Given the summary `!!!`, When `make_slug` runs
+  - Expected: Then it exits with status 1 and prints no slug
 
 ### [Edge] Edge Cases
 
@@ -252,8 +247,8 @@ source: specifications-index.md
 
 - [ ] **T-20-16-01**: Keep all digits
   - Target: `write-tasks.sh`
-  - Scenario: Given the assigned list number `1000`, When the list is written
-  - Expected: Then the file name starts with `N-1000-`
+  - Scenario: Given a section `=== N-1000-a.tasklist.md`, When the records are written
+  - Expected: Then a file of that name exists
 
 #### T-20-17: Missing target directory
 
@@ -273,13 +268,22 @@ source: specifications-index.md
 
 - [ ] **T-20-19-01**: Write nothing for an ignored name
   - Target: `write-tasks.sh`
-  - Scenario: Given the repository ignore rules and the summary `add api key check`, When `write-tasks.sh` runs
+  - Scenario: Given the repository ignore rules and a section `=== task-01-add-api-key-check.tasks.md`, When `write-tasks.sh` runs
   - Expected: Then it exits with status 1 and writes no file
 
 - [ ] **T-20-19-02**: Leave the ignore rules unchanged
   - Target: `write-tasks.sh`
   - Scenario: Given the same ignored name, When the script ends
   - Expected: Then `.gitignore` is unchanged
+
+### [Error] Error Cases
+
+#### T-20-20: Leftover `tasks.md`
+
+- [ ] **T-20-20-01**: Stop before writing
+  - Target: `write-tasks.sh`
+  - Scenario: Given a module with `tasks.md`, When the script runs
+  - Expected: Then it exits with status 1, names `/deckrd update --update`, and writes no file
 
 ---
 
@@ -296,19 +300,19 @@ source: specifications-index.md
 - [ ] **T-21-01-01**: Pass the questions to the user
   - Target: natural-language flow
   - Scenario: Given the questions branch, When it is read
-  - Expected: Then the questions go to the user and decomposition runs again with the answers
+  - Expected: Then the questions go to the user and decomposition runs again with the answers (fixed string: `run decomposition again with the answers`)
 
 - [ ] **T-21-01-02**: Assign nothing before the answers
   - Target: natural-language flow
   - Scenario: Given the questions branch, When its side effects are read
-  - Expected: Then no ID is assigned and nothing is written before the answers
+  - Expected: Then no ID is assigned and nothing is written before the answers (fixed string: `before the answers`)
 
 #### T-21-02: Given the records are written, When the flow ends
 
 - [ ] **T-21-02-01**: Write no specification
   - Target: natural-language flow
   - Scenario: Given the step after recording, When it is read
-  - Expected: Then it says to write no specification
+  - Expected: Then it says to write no specification (fixed string: `write no specification`)
 
 - [ ] **T-21-02-02**: Make no checklist
   - Target: natural-language flow
@@ -318,7 +322,7 @@ source: specifications-index.md
 - [ ] **T-21-02-03**: Run no RGR cycle
   - Target: natural-language flow
   - Scenario: Given the step after recording, When it is read
-  - Expected: Then Phases 2 to 5 are skipped
+  - Expected: Then Phases 2 to 5 are skipped (fixed string: `skip Phases 2 to 5`)
 
 #### T-21-03: Given every write succeeds, When `write-tasks.sh` runs
 
@@ -368,12 +372,12 @@ source: specifications-index.md
 - [ ] **T-21-06-01**: Relay the report and stop
   - Target: natural-language flow
   - Scenario: Given the write-failure branch, When it is read
-  - Expected: Then it reports the written files and unwritten items, stops, and does not report success
+  - Expected: Then it reports the written files and unwritten items, stops, and does not report success (fixed string: `do not report success`)
 
 - [ ] **T-21-06-02**: Leave the repair to the user
   - Target: natural-language flow
   - Scenario: Given the write-failure branch, When its recovery instruction is read
-  - Expected: Then it keeps the records and tells the user to repair them by hand
+  - Expected: Then it keeps the records and tells the user to repair them by hand (fixed string: `repair them by hand`)
 
 ### [Edge] Edge Cases
 
@@ -382,7 +386,7 @@ source: specifications-index.md
 - [ ] **T-21-07-01**: End normally with a report
   - Target: natural-language flow
   - Scenario: Given the no-task branch, When it is read
-  - Expected: Then it says that nothing was recorded and ends without an error
+  - Expected: Then it says that nothing was recorded and ends without an error (fixed string: `nothing was recorded`)
 
 - [ ] **T-21-07-02**: Call no ID assignment
   - Target: natural-language flow
@@ -394,7 +398,7 @@ source: specifications-index.md
 - [ ] **T-21-08-01**: Output the questions and end normally
   - Target: natural-language flow
   - Scenario: Given the cannot-ask branch of the questions step, When it is read
-  - Expected: Then it outputs the questions, records nothing, and ends without an error
+  - Expected: Then it outputs the questions, records nothing, and ends without an error (fixed string: `output the questions`)
 
 #### T-21-09: Given the last list write fails, When `write-tasks.sh` runs
 
@@ -464,7 +468,7 @@ These checks are run by hand and are not `it()` cases (DR-66).
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | DR-46                                            | T-20-03-04                                                                                         |
 | NUM R-010                                        | M-07                                                                                               |
-| NUM R-020                                        | M-10, M-11                                                                                         |
+| NUM R-020                                        | M-10, M-11, T-20-20-01                                                                             |
 | DR-44                                            | T-20-01-02                                                                                         |
 | DR-57                                            | T-20-04-01 to T-20-04-04, T-20-14-01                                                               |
 | REC R-003                                        | M-03, M-04                                                                                         |
@@ -482,7 +486,7 @@ These checks are run by hand and are not `it()` cases (DR-66).
 | REC R-027                                        | M-12                                                                                               |
 | REC R-028                                        | T-20-02-05, T-20-02-06                                                                             |
 | REC R-029                                        | T-20-12-01 to T-20-12-05                                                                           |
-| REC R-030                                        | T-20-13-01, T-20-18-01                                                                             |
+| REC R-030                                        | T-20-13-01, T-20-18-01, T-20-19-01, T-20-19-02                                                     |
 | DR-61 to DR-67                                   | T-20-02-05, T-20-02-06, T-20-05-01 to T-20-08-02, T-20-12-01 to T-20-13-01, T-20-18-01, T-20-19-02 |
 | REC R-001 questions                              | T-21-01-01, T-21-01-02, T-21-08-01                                                                 |
 | REC R-002 no task                                | T-21-07-01, T-21-07-02                                                                             |
@@ -504,5 +508,5 @@ These checks are run by hand and are not `it()` cases (DR-66).
 
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
-| T-20        | 24     | 8     | 7    | [OK]   |
+| T-20        | 24     | 9     | 7    | [OK]   |
 | T-21        | 6      | 8     | 6    | [OK]   |

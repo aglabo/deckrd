@@ -27,7 +27,7 @@ source: specifications-index.md
 | -------------------------------------------------------------------- | --------- | ----- | ------- |
 | T-27: `check-dup-ids.sh` (#417, Phase 4, Commit 1)                   | 20        | 24    | pending |
 | T-28: duplicate check in `quality-gate.md` (#417, Phase 4, Commit 2) | 5         | 7     | pending |
-| T-29: user-directed `renumber-ids.sh` (#417, Phase 4, Commit 3)      | 32        | 49    | pending |
+| T-29: user-directed `renumber-ids.sh` (#417, Phase 4, Commit 3)      | 33        | 50    | pending |
 
 ---
 
@@ -107,7 +107,7 @@ source: specifications-index.md
 
 - [ ] **T-27-08-01**: Fail with status 2
   - Target: `check-dup-ids.sh`
-  - Scenario: Given a module `tasks` path that cannot be read, When the check runs
+  - Scenario: Given a listing step stubbed to fail, When the check runs
   - Expected: Then it exits with status 2
 
 #### T-27-09: Duplicate in a third namespace
@@ -230,7 +230,7 @@ source: specifications-index.md
 - [ ] **T-28-02-01**: List the duplicate check as a gate
   - Target: `quality-gate.md`
   - Scenario: Given the gate table, When its rows are read
-  - Expected: Then a row requires no duplicate file number
+  - Expected: Then a row requires no duplicate file number (fixed string: `No duplicate file number`)
 
 ### [Error] Error Cases
 
@@ -239,12 +239,12 @@ source: specifications-index.md
 - [ ] **T-28-03-01**: Fail the gate
   - Target: `quality-gate.md`
   - Scenario: Given the duplicate check section, When the result of a non-zero exit is read
-  - Expected: Then the gate fails and Phase 5 does not start
+  - Expected: Then the gate fails and Phase 5 does not start (fixed string: `Phase 5 does not start`)
 
 - [ ] **T-28-03-02**: Renumber only on user instruction
   - Target: `quality-gate.md`
   - Scenario: Given the duplicate check section, When the repair instruction is read
-  - Expected: Then it reports the files and renumbers only when the user instructs it
+  - Expected: Then it reports the files and renumbers only when the user instructs it (fixed string: `only when the user instructs`)
 
 ### [Edge] Edge Cases
 
@@ -253,14 +253,14 @@ source: specifications-index.md
 - [ ] **T-28-04-01**: Do not limit the check to the session scope
   - Target: `quality-gate.md`
   - Scenario: Given the duplicate check section, When its scope is read
-  - Expected: Then a duplicate in any module fails the gate, unlike the test ID and abbreviation checks
+  - Expected: Then a duplicate in any module fails the gate, unlike the test ID and abbreviation checks (fixed string: `any module`)
 
 #### T-28-05: Given a resumed run that skipped Phase 3, When the gate rule is read
 
 - [ ] **T-28-05-01**: Still run the check
   - Target: `quality-gate.md`
   - Scenario: Given the session scope section for a resumed run, When the gates that still must pass are read
-  - Expected: Then the duplicate check is among them
+  - Expected: Then the duplicate check is among them (fixed string: `duplicate check`)
 
 ---
 
@@ -404,7 +404,7 @@ source: specifications-index.md
 - [ ] **T-29-13-01**: Ask which lists follow before any change (static check)
   - Target: `bdd-coder` skill
   - Scenario: Given the skill files, When the handling of a duplicated parent `T-xx` is read
-  - Expected: Then the user is asked which lists follow before any file changes
+  - Expected: Then the user is asked which lists follow before any file changes (fixed string: `which lists follow`)
 
 - [ ] **T-29-13-02**: Renumber by script (static check)
   - Target: `bdd-coder` skill
@@ -484,7 +484,7 @@ source: specifications-index.md
 - [ ] **T-29-22-01**: Change nothing (static check)
   - Target: `bdd-coder` skill
   - Scenario: Given the skill files, When the branch for a parent question that cannot be asked is read
-  - Expected: Then no file changes
+  - Expected: Then no file changes (fixed string: `change no file`)
 
 ### [Edge] Edge Cases
 
@@ -583,6 +583,15 @@ source: specifications-index.md
   - Scenario: Given one file with `T-01` twice where the second holds `T-01-01-01`, When the second takes `T-05`
   - Expected: Then that case is `T-05-01-01`
 
+### [Error] Error Cases
+
+#### T-29-33: Unknown module
+
+- [ ] **T-29-33-01**: Stop for an unknown module
+  - Target: `renumber-ids.sh`
+  - Scenario: Given a module that does not exist, When the script runs
+  - Expected: Then it exits with status 2 and changes no file
+
 ---
 
 ## Coverage Check
@@ -642,6 +651,7 @@ source: specifications-index.md
 | RES R-025, DR-46                                         | T-29-13-01, T-29-13-02, T-29-22-01                                                     |
 | RES R-030, DR-39                                         | T-29-32-01                                                                             |
 | DR-68                                                    | T-27-20-01                                                                             |
+| DR-64                                                    | T-29-33-01                                                                             |
 
 ---
 
@@ -651,4 +661,4 @@ source: specifications-index.md
 | ----------- | ------ | ----- | ---- | ------ |
 | T-27        | 3      | 11    | 10   | [OK]   |
 | T-28        | 3      | 2     | 2    | [OK]   |
-| T-29        | 23     | 11    | 15   | [OK]   |
+| T-29        | 23     | 12    | 15   | [OK]   |

@@ -13,16 +13,16 @@ source: specifications-index.md
 
 | File          | Issue | Phase         | Feature                                 | Targets      | Cases | Manual |
 | ------------- | ----- | ------------- | --------------------------------------- | ------------ | ----- | ------ |
-| `tasks-01.md` | #416  | Phase 0 and 1 | CI and per-module numbering             | T-01 to T-02 | 88    | 0      |
+| `tasks-01.md` | #416  | Phase 0 and 1 | CI and per-module numbering             | T-01 to T-02 | 92    | 0      |
 | `tasks-02.md` | #416  | Phase 1       | wrapper, ignore rules, and module setup | T-03 to T-06 | 49    | 1      |
-| `tasks-03.md` | #416  | Phase 2       | task file writing                       | T-07 to T-09 | 80    | 0      |
-| `tasks-04.md` | #416  | Phase 2       | tasks.md migration                      | T-10 to T-12 | 77    | 1      |
-| `tasks-05.md` | #416  | Phase 3       | forced task addition                    | T-13 to T-15 | 53    | 0      |
+| `tasks-03.md` | #416  | Phase 2       | task file writing                       | T-07 to T-09 | 86    | 0      |
+| `tasks-04.md` | #416  | Phase 2       | tasks.md migration                      | T-10 to T-12 | 78    | 1      |
+| `tasks-05.md` | #416  | Phase 3       | forced task addition                    | T-13 to T-15 | 56    | 0      |
 | `tasks-06.md` | #417  | Phase 1       | shared wrapper and module selection     | T-16 to T-19 | 114   | 0      |
-| `tasks-07.md` | #417  | Phase 2       | recording                               | T-20 to T-21 | 59    | 16     |
+| `tasks-07.md` | #417  | Phase 2       | recording                               | T-20 to T-21 | 60    | 16     |
 | `tasks-08.md` | #417  | Phase 3       | ID resolution and multiple task files   | T-22 to T-24 | 66    | 0      |
-| `tasks-09.md` | #417  | Phase 3       | detailed task lists and completion      | T-25 to T-26 | 82    | 0      |
-| `tasks-10.md` | #417  | Phase 4       | duplicate check and renumbering         | T-27 to T-29 | 79    | 0      |
+| `tasks-09.md` | #417  | Phase 3       | detailed task lists and completion      | T-25 to T-26 | 83    | 0      |
+| `tasks-10.md` | #417  | Phase 4       | duplicate check and renumbering         | T-27 to T-29 | 81    | 0      |
 | `tasks-11.md` | #417  | Phase 4       | gap tasks and documents                 | T-30 to T-31 | 64    | 0      |
 
 ## Former Target IDs

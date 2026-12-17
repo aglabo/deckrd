@@ -398,7 +398,7 @@ source: specifications-index.md
 - [ ] **T-23-03-01**: Stops on a failed resolution
   - Target: `bdd-coder` skill
   - Scenario: Given the skill files, When the handling of a failed `find-task.sh` is inspected
-  - Expected: Then they report the error and implement nothing
+  - Expected: Then they report the error and implement nothing (fixed string: `implement nothing`)
 
 ### [Edge] Edge Cases
 

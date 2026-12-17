@@ -581,7 +581,7 @@ source: specifications-index.md
 - [ ] **T-02-29-01**: Keep the upper limit
   - Target: `get_reserved_id`
   - Scenario: Given a leftover lock file, `DECKRD_LOCK_WAIT=600`, and a `sleep` stub that adds up its arguments, When a number is requested
-  - Expected: Then the total is at most 180 seconds
+  - Expected: Then the status is 2 and the total is greater than 0 and at most 180 seconds
 
 ---
 

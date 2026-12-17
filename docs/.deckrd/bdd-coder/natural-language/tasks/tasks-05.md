@@ -25,7 +25,7 @@ source: specifications-index.md
 
 | Test Target                                                | Scenarios | Cases | Status  |
 | ---------------------------------------------------------- | --------- | ----- | ------- |
-| T-13: Forced task addition (#416, Phase 3, Commit 1)       | 10        | 24    | pending |
+| T-13: Forced task addition (#416, Phase 3, Commit 1)       | 11        | 27    | pending |
 | T-14: Superseded progress record (#416, Phase 3, Commit 2) | 8         | 13    | pending |
 | T-15: `--force` description (#416, Phase 3, Commit 3)      | 4         | 16    | pending |
 
@@ -181,6 +181,25 @@ source: specifications-index.md
   - Scenario: Given a list under `<temp_dir>/tasklist/<ns>/<module>/`, When an output is finalized with `--force`
   - Expected: Then the list exists with unchanged content
 
+### [Edge] Edge Cases
+
+#### T-13-11: Generation with `--force` deletes nothing
+
+- [ ] **T-13-11-01**: Keeps the detailed task lists
+  - Target: `generate-doc.sh`
+  - Scenario: Given a `T-` detailed task list, When `generate-doc.sh` runs with `--force` and a stubbed AI command
+  - Expected: Then the list is unchanged
+
+- [ ] **T-13-11-02**: Keeps the checklists
+  - Target: `generate-doc.sh`
+  - Scenario: Given a `T-` checklist, When `generate-doc.sh` runs with `--force` and a stubbed AI command
+  - Expected: Then the checklist is unchanged
+
+- [ ] **T-13-11-03**: Keeps the progress record
+  - Target: `generate-doc.sh`
+  - Scenario: Given a `bdd_coder` record in `session.json`, When `generate-doc.sh` runs with `--force` and a stubbed AI command
+  - Expected: Then the record is unchanged
+
 ---
 
 ## T-14: Superseded progress record (#416, Phase 3, Commit 2)
@@ -193,7 +212,7 @@ source: specifications-index.md
 
 - [ ] **T-14-01-01**: Clears the record
   - Target: `clear_superseded_record`
-  - Scenario: Given a record whose list items have a parent task that is now superseded, When `--force` completes
+  - Scenario: Given a recorded list whose `tasks_md` and item `Task ID` name a task that is now superseded, When `--force` completes
   - Expected: Then the `bdd_coder` progress record is cleared
 
 - [ ] **T-14-01-02**: Keeps the task list
@@ -215,7 +234,7 @@ source: specifications-index.md
 
 - [ ] **T-14-02-01**: Keeps the record
   - Target: `clear_superseded_record`
-  - Scenario: Given a record whose parent task is in a request task file, When `--force` completes
+  - Scenario: Given a recorded list whose `tasks_md` names a request task file, When `--force` completes
   - Expected: Then the record is unchanged
 
 #### T-14-03: The command runs the record step
@@ -271,7 +290,7 @@ source: specifications-index.md
 
 - [ ] **T-14-08-01**: Keep a record that points to another module
   - Target: `clear_superseded_record`
-  - Scenario: Given a record for `T-01` of another module, When `--force` supersedes `T-01` of the target module
+  - Scenario: Given a recorded list whose `tasks_md` is in another module and `Task ID` is `T-01`, When `--force` supersedes `T-01` of the target module
   - Expected: Then the record is unchanged
 
 ---
@@ -405,6 +424,7 @@ source: specifications-index.md
 | NUM R-017, DR-43                                            | T-14-03-01, T-14-05-01, T-14-08-01, T-15-01-06, T-15-03-05                 |
 | NUM R-011, DR-58                                            | T-13-03-01, T-13-03-02                                                     |
 | NUM R-012, REQ-F-010                                        | T-13-10-01                                                                 |
+| Plan P3C1: nothing is deleted                               | T-13-11-01, T-13-11-02, T-13-11-03                                         |
 
 ---
 
@@ -412,6 +432,6 @@ source: specifications-index.md
 
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
-| T-13        | 11     | 7     | 6    | [OK]   |
+| T-13        | 11     | 7     | 9    | [OK]   |
 | T-14        | 6      | 3     | 4    | [OK]   |
 | T-15        | 8      | 5     | 3    | [OK]   |

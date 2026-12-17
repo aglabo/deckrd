@@ -560,7 +560,7 @@ source: specifications-index.md
 - [ ] **T-18-02-01**: Infer the name from the request
   - Target: `module-builder` role
   - Scenario: Given `roles/module-builder.md`, When the procedure is read
-  - Expected: Then it says to infer the module name from the request
+  - Expected: Then it says to infer the module name from the request (fixed string: `infer the module name`)
 
 - [ ] **T-18-02-02**: Set up the module by script
   - Target: `module-builder` role
@@ -570,7 +570,7 @@ source: specifications-index.md
 - [ ] **T-18-02-03**: Return the module
   - Target: `module-builder` role
   - Scenario: Given `roles/module-builder.md`, When the output section is read
-  - Expected: Then a successful result returns the module name
+  - Expected: Then a successful result returns the module name (fixed string: `return the module name`)
 
 - [ ] **T-18-02-04**: Pass the name after `--` (static check)
   - Target: `module-builder` role
@@ -584,14 +584,14 @@ source: specifications-index.md
 - [ ] **T-18-03-01**: Return an error to the skill
   - Target: `module-builder` role
   - Scenario: Given `roles/module-builder.md`, When the invalid-name handling is read
-  - Expected: Then it returns an error status so that the skill can ask the user
+  - Expected: Then it returns an error status so that the skill can ask the user (fixed string: `return an error status`)
 
 #### T-18-04: Given a failing setup script, When the role is read
 
 - [ ] **T-18-04-01**: Do not create the module by hand
   - Target: `module-builder` role
   - Scenario: Given `roles/module-builder.md`, When the failure handling for `setup-module.sh` is read
-  - Expected: Then it reports the failure and forbids creating or editing module files directly
+  - Expected: Then it reports the failure and forbids creating or editing module files directly (fixed string: `do not create or edit module files`)
 
 ### [Edge] Edge Cases
 
@@ -600,7 +600,7 @@ source: specifications-index.md
 - [ ] **T-18-05-01**: Hold no user dialogue
   - Target: `module-builder` role
   - Scenario: Given `roles/module-builder.md`, When its constraints are read
-  - Expected: Then it forbids asking the user
+  - Expected: Then it forbids asking the user (fixed string: `do not ask the user`)
 
 #### T-18-06: Given the role boundary on delegation, When the agent tools are read
 
@@ -612,7 +612,7 @@ source: specifications-index.md
 - [ ] **T-18-06-02**: State that no other role is called
   - Target: `module-builder` role
   - Scenario: Given `roles/module-builder.md`, When its constraints are read
-  - Expected: Then it forbids calling other roles
+  - Expected: Then it forbids calling other roles (fixed string: `do not call other roles`)
 
 #### T-18-07: Given consent-only switching, When the setup command in the role is read
 
@@ -626,7 +626,7 @@ source: specifications-index.md
 - [ ] **T-18-08-01**: Write no spec documents
   - Target: `module-builder` role
   - Scenario: Given `roles/module-builder.md`, When its constraints are read
-  - Expected: Then it forbids creating requirements, specifications, or implementation documents
+  - Expected: Then it forbids creating requirements, specifications, or implementation documents (fixed string: `do not create requirements`)
 
 ---
 
@@ -695,7 +695,7 @@ source: specifications-index.md
 - [ ] **T-19-06-01**: Report the target and ask to switch
   - Target: natural-language flow
   - Scenario: Given the step after recording, When it is read
-  - Expected: Then it reports the target module name and asks whether to switch (fixed string: `switch`)
+  - Expected: Then it reports the target module name and asks whether to switch (fixed string: `report the target module`)
 
 #### T-19-07: Given the user consents, When the switch step is read
 
@@ -718,7 +718,7 @@ source: specifications-index.md
 - [ ] **T-19-09-01**: Ask until the name is valid
   - Target: natural-language flow
   - Scenario: Given the invalid-name branch, When it is read
-  - Expected: Then it asks the user for a name and checks each answer again while it is invalid (fixed string: `name`)
+  - Expected: Then it asks the user for a name and checks each answer again while it is invalid (fixed string: `ask for another module name`)
 
 #### T-19-10: Given no name can be obtained, When the flow is read
 
@@ -753,7 +753,7 @@ source: specifications-index.md
 - [ ] **T-19-13-01**: Keep the active module and the records
   - Target: natural-language flow
   - Scenario: Given the decline branch, When it is read
-  - Expected: Then it does not switch, and the records stay in the target module (fixed string: `do not switch`)
+  - Expected: Then it does not switch, and the records stay in the target module (fixed string: `keep the records in the target module`)
 
 #### T-19-14: Given the question cannot be asked, When the switch step is read
 
@@ -774,7 +774,7 @@ source: specifications-index.md
 - [ ] **T-19-16-01**: Ask to switch without an active module (static check)
   - Target: natural-language flow
   - Scenario: Given the no-active-module branch, When the step after recording is read
-  - Expected: Then it reports the target module name and asks whether to switch (fixed string: `switch`)
+  - Expected: Then it reports the target module name and asks whether to switch (fixed string: `asks whether to switch`)
 
 ---
 
