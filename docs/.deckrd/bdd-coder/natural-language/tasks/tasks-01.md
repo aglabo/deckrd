@@ -3,7 +3,7 @@ title: "Implementation Tasks"
 module: "bdd-coder/natural-language"
 status: Active
 created: "2026-12-17 00:00:00"
-source: specifications.md
+source: specifications-index.md
 ---
 
 <!-- textlint-disable ja-technical-writing/sentence-length -->
@@ -12,7 +12,7 @@ source: specifications.md
 
 > Implementation tasks derived from specifications.
 > Each task is one unit test case (`it()` block).
-> Part 1 of 5: `implementation-416-deckrd.md` (Issue #416), Phase 1, Commits 1 to 5.
+> Part 1 of 7: `implementation-416-deckrd.md` (Issue #416), Phase 1, Commits 1 to 5.
 
 ---
 
@@ -20,17 +20,17 @@ source: specifications.md
 
 | Test Target                                                 | Scenarios | Cases | Status  |
 | ----------------------------------------------------------- | --------- | ----- | ------- |
-| T-01: `get_reserved_id` (#416 Phase 1 Commit 1)             | 17        | 51    | pending |
+| T-01: `get_reserved_id` (#416 Phase 1 Commit 1)             | 17        | 61    | pending |
 | T-02: `get-reserved-id.sh` (#416 Phase 1 Commit 2)          | 6         | 9     | pending |
 | T-03: root `.gitignore` (#416 Phase 1 Commit 3)             | 4         | 7     | pending |
-| T-04: `module-setup.lib.sh` (#416 Phase 1 Commit 4)         | 10        | 16    | pending |
-| T-05: `/deckrd module`, `module.sh` (#416 Phase 1 Commit 5) | 8         | 16    | pending |
+| T-04: `module.lib.sh` (#416 Phase 1 Commit 4)               | 11        | 15    | pending |
+| T-05: `/deckrd module`, `module.sh` (#416 Phase 1 Commit 5) | 8         | 17    | pending |
 
 ---
 
 ## T-01: `get_reserved_id` (Issue #416, Phase 1 Commit 1)
 
-> Library `reserved-id.lib.sh`. The plan does not name the function that creates an index without issuing a number (DR-51). These tasks call it "the index-creation function".
+> Library `reserved-id.lib.sh`. `create_index_files` creates an index without issuing a number (DR-51, DR-60).
 
 ### [Normal] Normal Cases
 
@@ -100,6 +100,16 @@ source: specifications.md
   - Scenario: Given no `task-id` index and tasks up to `T-05`, When a number is requested for `task-id`
   - Expected: Then the index holds `7`
 
+- [ ] **T-01-02-08**: Ignore a `T-xx` in an `Origin:` line
+  - Target: `get_reserved_id`
+  - Scenario: Given no `task-id` index, tasks up to `T-05`, and an `Origin: T-40` line, When a number is requested for `task-id`
+  - Expected: Then stdout is `06`
+
+- [ ] **T-01-02-09**: Count a checked Case line
+  - Target: `get_reserved_id`
+  - Scenario: Given no `task-id` index and only the checked Case `T-12-01-01`, When a number is requested for `task-id`
+  - Expected: Then stdout is `13`
+
 #### T-01-03: Prepare missing module directories
 
 - [ ] **T-01-03-01**: Create a missing `tasks/` directory
@@ -129,21 +139,31 @@ source: specifications.md
 #### T-01-05: Create an index without issuing a number
 
 - [ ] **T-01-05-01**: Create a missing index with the initial value
-  - Target: index-creation function of `reserved-id.lib.sh`
+  - Target: `create_index_files`
   - Scenario: Given no `n-id` index and no basic task list, When the index is created
   - Expected: Then the index holds `1`
 - [ ] **T-01-05-02**: Seed the new index from existing numbers
-  - Target: index-creation function of `reserved-id.lib.sh`
+  - Target: `create_index_files`
   - Scenario: Given no `task-id` index and tasks up to `T-05`, When the index is created
   - Expected: Then the index holds `6`
 - [ ] **T-01-05-03**: Output no number
-  - Target: index-creation function of `reserved-id.lib.sh`
+  - Target: `create_index_files`
   - Scenario: Given no index file, When the index is created
   - Expected: Then stdout is empty and the status is 0
 - [ ] **T-01-05-04**: Never reset an existing value
-  - Target: index-creation function of `reserved-id.lib.sh`
+  - Target: `create_index_files`
   - Scenario: Given an index holding `5`, When index creation is requested
   - Expected: Then the index still holds `5`
+
+- [ ] **T-01-05-05**: Leave a broken value with status 0
+  - Target: `create_index_files`
+  - Scenario: Given an index holding `008`, When index creation is requested
+  - Expected: Then the status is 0 and the file is unchanged
+
+- [ ] **T-01-05-06**: Leave a stale value unchanged
+  - Target: `create_index_files`
+  - Scenario: Given an `n-id` index holding `3` and a list `N-007`, When index creation is requested
+  - Expected: Then the index still holds `3`
 
 #### T-01-06: Share the library with bdd-coder
 
@@ -200,7 +220,7 @@ source: specifications.md
   - Scenario: Given a leftover lock file and a shortened wait limit, When the call fails
   - Expected: Then the lock file still exists
 - [ ] **T-01-08-06**: Apply exclusive access to index creation
-  - Target: index-creation function of `reserved-id.lib.sh`
+  - Target: `create_index_files`
   - Scenario: Given a leftover lock file and a shortened wait limit, When index creation is requested
   - Expected: Then the status is 2 and no index file is created
 
@@ -368,7 +388,7 @@ source: specifications.md
 - [ ] **T-02-05-01**: Give each call a different number
   - Target: `get-reserved-id.sh`
   - Scenario: Given an `n-id` index holding `7`, When two wrapper processes run concurrently
-  - Expected: Then their outputs are `007` and `008`
+  - Expected: Then one call outputs `007` and the other outputs `008`
 - [ ] **T-02-05-02**: Count both calls in the index
   - Target: `get-reserved-id.sh`
   - Scenario: Given an `n-id` index holding `7`, When two wrapper processes run concurrently
@@ -391,16 +411,16 @@ source: specifications.md
 
 - [ ] **T-03-01-01**: Track the task-file index
   - Target: `.gitignore`
-  - Scenario: Given the path of a module's `tasks/tasks.index`, When `git check-ignore` runs
-  - Expected: Then the path is not ignored
+  - Scenario: Given the path of a module's `tasks/tasks.index`, When `git check-ignore --no-index` runs
+  - Expected: Then the path is not ignored, with status 1
 - [ ] **T-03-01-02**: Track the task-id index
   - Target: `.gitignore`
-  - Scenario: Given the path of a module's `tasks/tasks.t-id.index`, When `git check-ignore` runs
-  - Expected: Then the path is not ignored
+  - Scenario: Given the path of a module's `tasks/tasks.t-id.index`, When `git check-ignore --no-index` runs
+  - Expected: Then the path is not ignored, with status 1
 - [ ] **T-03-01-03**: Track the n-id index
   - Target: `.gitignore`
-  - Scenario: Given the path of a module's `tasks/tasks.n-tasklist.index`, When `git check-ignore` runs
-  - Expected: Then the path is not ignored
+  - Scenario: Given the path of a module's `tasks/tasks.n-tasklist.index`, When `git check-ignore --no-index` runs
+  - Expected: Then the path is not ignored, with status 1
 
 ### [Error] Error Cases
 
@@ -408,19 +428,19 @@ source: specifications.md
 
 - [ ] **T-03-02-01**: Do not widen the exception beyond docs
   - Target: `.gitignore`
-  - Scenario: Given the path `temp/sample.index`, When `git check-ignore` runs
-  - Expected: Then the path is still ignored
+  - Scenario: Given the path `sample.index` at the repository root, When `git check-ignore --no-index` runs
+  - Expected: Then the path is still ignored, with status 0
 
 #### T-03-03: Check files in a module temporary area
 
 - [ ] **T-03-03-01**: Keep the lock file ignored
   - Target: `.gitignore`
-  - Scenario: Given a lock file path in a module's `temp/`, When `git check-ignore` runs
-  - Expected: Then the path is ignored
+  - Scenario: Given a lock file path in a module's `temp/`, When `git check-ignore --no-index` runs
+  - Expected: Then the path is ignored, with status 0
 - [ ] **T-03-03-02**: Keep an index file in `temp/` ignored
   - Target: `.gitignore`
-  - Scenario: Given an `.index` path in a module's `temp/`, When `git check-ignore` runs
-  - Expected: Then the path is ignored
+  - Scenario: Given an `.index` path in a module's `temp/`, When `git check-ignore --no-index` runs
+  - Expected: Then the path is ignored, with status 0
 
 ### [Edge] Edge Cases
 
@@ -428,27 +448,29 @@ source: specifications.md
 
 - [ ] **T-03-04-01**: Track an index under `naturallanguage`
   - Target: `.gitignore`
-  - Scenario: Given `docs/.deckrd/naturallanguage/sample/tasks/tasks.index`, When `git check-ignore` runs
-  - Expected: Then the path is not ignored
+  - Scenario: Given `docs/.deckrd/naturallanguage/sample/tasks/tasks.index`, When `git check-ignore --no-index` runs
+  - Expected: Then the path is not ignored, with status 1
 
 ---
 
-## T-04: `module-setup.lib.sh` (Issue #416, Phase 1 Commit 4)
+## T-04: `module.lib.sh` (Issue #416, Phase 1 Commit 4)
 
-> The plan does not state which functions move from `module.sh`. The names below are the current `module.sh` functions. If a function stays in `module.sh`, keep its case there. Behavior must not change in this commit.
+> Every function of `module.sh` moves to the library, except four (DR-62).
+> `init_vars`, `show_usage`, `resolve_prog`, and `main` stay in `module.sh`.
+> Behavior must not change in this commit.
 
 ### [Normal] Normal Cases
 
 #### T-04-01: Load the extracted library
 
 - [ ] **T-04-01-01**: Source without side effects
-  - Target: `module-setup.lib.sh`
+  - Target: `module.lib.sh`
   - Scenario: Given an empty sandbox, When the library is sourced
   - Expected: Then no file or directory is created
 - [ ] **T-04-01-02**: Keep both library copies identical
-  - Target: `module-setup.lib.sh`
+  - Target: `module.lib.sh`
   - Scenario: Given the deckrd and bdd-coder `scripts/libs` directories, When the shared-copies spec compares them
-  - Expected: Then `module-setup.lib.sh` is identical in both
+  - Expected: Then `module.lib.sh` is identical in both
 
 #### T-04-02: Create a module through the library
 
@@ -482,6 +504,13 @@ source: specifications.md
   - Target: `derive_test_scope`
   - Scenario: Given the name `module`, When the scope is derived
   - Expected: Then stdout is `MOD`
+
+#### T-04-11: Load with the bootstrap library alone
+
+- [ ] **T-04-11-01**: Create a module with only the bootstrap library loaded
+  - Target: `module.lib.sh`
+  - Scenario: Given a shell that sourced only `bootstrap.lib.sh`, When the library is sourced and creates a module
+  - Expected: Then the module directories exist
 
 ### [Error] Error Cases
 
@@ -528,10 +557,6 @@ source: specifications.md
   - Target: `create_module_meta`
   - Scenario: Given an existing `module.md` and no explicit scope, When the declaration step runs again
   - Expected: Then `module.md` is unchanged
-- [ ] **T-04-10-02**: Keep the `module.sh` behavior
-  - Target: `module.sh`
-  - Scenario: Given the existing module specs, When they run after the extraction
-  - Expected: Then all pass without changed expectations
 
 ---
 
@@ -591,14 +616,19 @@ source: specifications.md
 - [ ] **T-05-04-01**: Report the failure
   - Target: `module.sh`
   - Scenario: Given a directory at the `tasks/tasks.index` path, When `module.sh --force` runs
-  - Expected: Then the exit status is non-zero and stderr names the path
+  - Expected: Then the exit status is 1 and stderr names the path
+
+- [ ] **T-05-04-02**: Register nothing after an index failure
+  - Target: `module.sh`
+  - Scenario: Given an unregistered module and a directory at the `tasks/tasks.index` path, When `module.sh --force` runs
+  - Expected: Then the exit status is 1 and `session.json` has no entry for the module
 
 #### T-05-05: Create against a leftover lock
 
 - [ ] **T-05-05-01**: Stop instead of writing without the lock
   - Target: `module.sh`
   - Scenario: Given a leftover lock file and a shortened wait limit, When `module.sh --force` runs
-  - Expected: Then the exit status is non-zero
+  - Expected: Then the exit status is 1
 
 #### T-05-06: Reject a module before creation
 
@@ -627,54 +657,75 @@ source: specifications.md
   - Scenario: Given an `n-id` index holding `3` and a list `N-007`, When `module.sh --force` runs
   - Expected: Then the index holds `3`
 
+- [ ] **T-05-08-03**: Succeed with a broken index
+  - Target: `module.sh`
+  - Scenario: Given `tasks.index` holding `008`, When `module.sh --force` runs
+  - Expected: Then the exit status is 0
+
+---
+
+## Manual Checks
+
+These checks are run by hand and are not `it()` cases (DR-66).
+
+- T-04-10-02 keeps the `module.sh` behavior.
+  Run the existing module specs after the extraction.
+  All pass without changed expectations.
+
 ---
 
 ## Coverage Check
 
-| Source                                                  | Task IDs                                           |
-| ------------------------------------------------------- | -------------------------------------------------- |
-| NUM R-001                                               | T-01-07-01 to T-01-07-05, T-02-02-01               |
-| NUM R-002                                               | T-01-03-01, T-01-03-02                             |
-| NUM R-003                                               | T-01-04-01 to T-01-04-03, T-02-05-01               |
-| NUM R-004                                               | T-01-08-01 to T-01-08-06, T-01-17-01, T-02-04-01   |
-| NUM R-005                                               | T-01-02-01 to T-01-02-07, T-05-03-01               |
-| NUM R-006                                               | T-01-09-01 to T-01-09-06, T-01-12-01 to T-01-12-03 |
-| NUM R-007                                               | T-01-01-02, T-01-11-04                             |
-| NUM R-008                                               | T-01-01-01, T-01-01-03, T-01-01-04, T-01-13-01     |
-| NUM R-013                                               | T-05-01-01 to T-05-01-05, T-05-02-01 to T-05-02-03 |
-| NUM R-014                                               | T-01-10-01 to T-01-10-03, T-01-14-01, T-01-16-01   |
-| NUM R-015                                               | T-01-11-01 to T-01-11-04, T-05-04-01               |
-| NUM 3.1 existing numbers                                | T-01-02-01 to T-01-02-05                           |
-| NUM 3.2 command entry point                             | T-02-01-01, T-02-02-01, T-02-02-02, T-02-03-01     |
-| NUM 3.2 tracking (REQ-C-004)                            | T-03-01-01 to T-03-01-03, T-03-04-01               |
-| NUM 3.2 uniqueness, module independence                 | T-01-01-05 to T-01-01-07                           |
-| NUM 3.2 atomic update                                   | T-01-11-03, T-01-11-04                             |
-| NUM 3.2 single numbering source                         | T-01-01-08                                         |
-| NUM 3.2 same behavior per plugin                        | T-01-06-01, T-04-01-02                             |
-| NUM 3.2 scripted changes                                | T-02-01-01, T-05-01-02                             |
-| Edge Case: unknown kind                                 | T-01-07-03                                         |
-| Edge Case: empty or non-numeric index                   | T-01-09-01, T-01-09-02                             |
-| Edge Case: N-xx index holds 7                           | T-01-01-01, T-01-01-02                             |
-| Edge Case: T-xx index holds 100                         | T-01-13-01                                         |
-| Edge Case: T-xx index missing, tasks up to T-05         | T-01-02-02                                         |
-| Edge Case: missing index, no existing number            | T-01-02-06                                         |
-| Edge Case: two concurrent calls                         | T-02-05-01, T-02-05-02                             |
-| Edge Case: leftover exclusive access                    | T-01-08-01, T-02-04-01                             |
-| Edge Case: task writing fails after a number was taken  | T-01-01-05                                         |
-| Edge Case: stale N-xx index                             | T-01-10-01 to T-01-10-03                           |
-| Edge Case: index holds `008`                            | T-01-09-03, T-01-09-06                             |
-| Edge Cases: `--force` on tasks, `tasks.md`, task checks | Other parts (later plan commits)                   |
-| DD-01 (promoted to DR-04)                               | T-01-01-02, T-05-01-02 to T-05-01-04               |
-| DD-03 (promoted to DR-10)                               | T-01-01-08, T-02-01-01                             |
-| DR-04                                                   | T-01-01-02, T-03-01-01, T-05-01-02                 |
-| DR-10                                                   | T-02-01-01, T-02-02-01, T-02-03-01                 |
-| DR-11 (gaps are not reused)                             | T-01-15-01                                         |
-| DR-13                                                   | T-01-08-05, T-01-09-06, T-01-10-02, T-01-11-03     |
-| DR-33                                                   | T-01-08-03                                         |
-| DR-46                                                   | T-02-01-01, T-05-01-01                             |
-| DR-51                                                   | T-01-05-01 to T-01-05-04, T-05-01-05               |
-| DR-56                                                   | T-01-17-01                                         |
-| Plan P1C4: behavior unchanged                           | T-04-01-01 to T-04-10-02                           |
+| Source                                                  | Task IDs                                                   |
+| ------------------------------------------------------- | ---------------------------------------------------------- |
+| NUM R-001                                               | T-01-07-01 to T-01-07-05, T-02-02-01                       |
+| NUM R-002                                               | T-01-03-01, T-01-03-02                                     |
+| NUM R-003                                               | T-01-04-01 to T-01-04-03, T-02-05-01                       |
+| NUM R-004                                               | T-01-08-01 to T-01-08-06, T-01-17-01, T-02-04-01           |
+| NUM R-005                                               | T-01-02-01 to T-01-02-07, T-05-03-01                       |
+| NUM R-006                                               | T-01-09-01 to T-01-09-06, T-01-12-01 to T-01-12-03         |
+| NUM R-007                                               | T-01-01-02, T-01-11-04                                     |
+| NUM R-008                                               | T-01-01-01, T-01-01-03, T-01-01-04, T-01-13-01             |
+| NUM R-013                                               | T-05-01-01 to T-05-01-05, T-05-02-01 to T-05-02-03         |
+| NUM R-014                                               | T-01-10-01 to T-01-10-03, T-01-14-01, T-01-16-01           |
+| NUM R-015                                               | T-01-11-01 to T-01-11-04, T-05-04-01                       |
+| NUM R-028                                               | T-01-05-05, T-01-05-06                                     |
+| NUM R-029                                               | T-05-04-01, T-05-04-02, T-05-05-01                         |
+| NUM R-030                                               | T-01-02-08, T-01-02-09                                     |
+| NUM 3.1 existing numbers                                | T-01-02-01 to T-01-02-05                                   |
+| NUM 3.2 command entry point                             | T-02-01-01, T-02-02-01, T-02-02-02, T-02-03-01             |
+| NUM 3.2 tracking (REQ-C-004)                            | T-03-01-01 to T-03-01-03, T-03-04-01                       |
+| NUM 3.2 uniqueness, module independence                 | T-01-01-05 to T-01-01-07                                   |
+| NUM 3.2 atomic update                                   | T-01-11-03, T-01-11-04                                     |
+| NUM 3.2 single numbering source                         | T-01-01-08                                                 |
+| NUM 3.2 same behavior per plugin                        | T-01-06-01, T-04-01-02                                     |
+| NUM 3.2 scripted changes                                | T-02-01-01, T-05-01-02                                     |
+| Edge Case: unknown kind                                 | T-01-07-03                                                 |
+| Edge Case: empty or non-numeric index                   | T-01-09-01, T-01-09-02                                     |
+| Edge Case: N-xx index holds 7                           | T-01-01-01, T-01-01-02                                     |
+| Edge Case: T-xx index holds 100                         | T-01-13-01                                                 |
+| Edge Case: T-xx index missing, tasks up to T-05         | T-01-02-02                                                 |
+| Edge Case: missing index, no existing number            | T-01-02-06                                                 |
+| Edge Case: two concurrent calls                         | T-02-05-01, T-02-05-02                                     |
+| Edge Case: leftover exclusive access                    | T-01-08-01, T-02-04-01                                     |
+| Edge Case: task writing fails after a number was taken  | T-01-01-05                                                 |
+| Edge Case: stale N-xx index                             | T-01-10-01 to T-01-10-03                                   |
+| Edge Case: index holds `008`                            | T-01-09-03, T-01-09-06                                     |
+| Edge Cases: `--force` on tasks, `tasks.md`, task checks | Other parts (later plan commits)                           |
+| DD-01 (promoted to DR-04)                               | T-01-01-02, T-05-01-02 to T-05-01-04                       |
+| DD-03 (promoted to DR-10)                               | T-01-01-08, T-02-01-01                                     |
+| DR-04                                                   | T-01-01-02, T-03-01-01, T-05-01-02                         |
+| DR-10                                                   | T-02-01-01, T-02-02-01, T-02-03-01                         |
+| DR-11 (gaps are not reused)                             | T-01-15-01                                                 |
+| DR-13                                                   | T-01-08-05, T-01-09-06, T-01-10-02, T-01-11-03             |
+| DR-33                                                   | T-01-08-03                                                 |
+| DR-46                                                   | T-02-01-01, T-05-01-01                                     |
+| DR-51                                                   | T-01-05-01 to T-01-05-04, T-05-01-05                       |
+| DR-56                                                   | T-01-17-01                                                 |
+| Plan P1C4: behavior unchanged                           | T-04-01-01 to T-04-10-01                                   |
+| DR-62 index creation, seeding, library                  | T-01-02-08, T-01-02-09, T-01-05-05, T-01-05-06, T-04-11-01 |
+| DR-62 module creation                                   | T-05-04-02, T-05-08-03                                     |
+| DR-66 ignore checks                                     | T-03-01-01 to T-03-04-01                                   |
 
 ---
 
@@ -682,11 +733,11 @@ source: specifications.md
 
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
-| T-01        | 25     | 18    | 8    | [OK]   |
+| T-01        | 29     | 24    | 8    | [OK]   |
 | T-02        | 2      | 4     | 3    | [OK]   |
 | T-03        | 3      | 3     | 1    | [OK]   |
-| T-04        | 8      | 4     | 3    | 15 + 1 |
-| T-05        | 9      | 3     | 3    | [OK]   |
+| T-04        | 9      | 4     | 2    | [OK]   |
+| T-05        | 9      | 4     | 4    | [OK]   |
 
 <!--
 Task ID Format: T-<TestTarget>-<Scenario>-<Case>

@@ -3,7 +3,7 @@ title: "Implementation Tasks"
 module: "bdd-coder/natural-language"
 status: Active
 created: "2026-12-17 00:00:00"
-source: specifications.md
+source: specifications-index.md
 ---
 
 <!-- textlint-disable ja-technical-writing/sentence-length -->
@@ -13,19 +13,18 @@ source: specifications.md
 > Implementation tasks derived from specifications.
 > Each task is one unit test case (`it()` block).
 >
-> Part 3 of 5: Issue #417, T-13 to T-16.
+> Issue #417, T-13 to T-16.
 > `<B>` is `skills/bdd-coder/skills/bdd-coder`.
 
 ---
 
 ## Task Summary
 
-| Test Target                 | Scenarios | Cases | Status  |
-| --------------------------- | --------- | ----- | ------- |
-| T-13: `get-reserved-id.sh`  | 13        | 30    | pending |
-| T-14: `setup-module.sh`     | 13        | 35    | pending |
-| T-15: `id-manager` (assign) | 7         | 13    | pending |
-| T-16: `write-records.sh`    | 10        | 22    | pending |
+| Test Target                | Scenarios | Cases | Status  |
+| -------------------------- | --------- | ----- | ------- |
+| T-13: `get-reserved-id.sh` | 13        | 34    | pending |
+| T-14: `setup-module.sh`    | 18        | 41    | pending |
+| T-16: `write-tasks.sh`     | 17        | 36    | pending |
 
 ---
 
@@ -81,7 +80,7 @@ Issue #417, Phase 1, Commit 1: `feat(bdd-coder/scripts): replace reserve-n-id.sh
 
 - [ ] **T-13-02-03**: Remove references to the old script
   - Target: `get-reserved-id.sh`
-  - Scenario: Given all files of the bdd-coder plugin, When they are searched for `reserve-n-id`
+  - Scenario: Given all files of the bdd-coder plugin outside `__tests__/`, When they are searched for `reserve-n-id`
   - Expected: Then no file matches
 
 - [ ] **T-13-02-04**: Point id-manager at the wrapper
@@ -258,12 +257,17 @@ Issue #417, Phase 1, Commit 2: `feat(bdd-coder/scripts): add setup-module.sh`
 - [ ] **T-14-01-03**: Show the test scope
   - Target: `setup-module.sh`
   - Scenario: Given no module `feature-x`, When the script runs with `feature-x`
-  - Expected: Then the output contains `FX`
+  - Expected: Then the output has the line `TEST_SCOPE: FX`
 
 - [ ] **T-14-01-04**: Ignore a same name in another namespace
   - Target: `setup-module.sh`
   - Scenario: Given an inactive module `app/logger`, When the script runs with `logger`
   - Expected: Then a natural-language module `logger` is created
+
+- [ ] **T-14-01-05**: Show the module
+  - Target: `setup-module.sh`
+  - Scenario: Given no module `feature-x`, When the script runs with `feature-x`
+  - Expected: Then the output has the line `MODULE: naturallanguage/feature-x`
 
 #### T-14-02: Reuse an existing module
 
@@ -316,23 +320,23 @@ Issue #417, Phase 1, Commit 2: `feat(bdd-coder/scripts): add setup-module.sh`
 #### T-14-06: Normalize the name
 
 - [ ] **T-14-06-01**: Lowercase and replace spaces
-  - Target: `setup-module.sh`
-  - Scenario: Given the name `My Feature`, When the script runs
+  - Target: `module_normalize`
+  - Scenario: Given the name `My Feature`, When `module_normalize` runs
   - Expected: Then the module name is `my-feature`
 
 - [ ] **T-14-06-02**: Replace other characters
-  - Target: `setup-module.sh`
-  - Scenario: Given the name `api.v2`, When the script runs
+  - Target: `module_normalize`
+  - Scenario: Given the name `api.v2`, When `module_normalize` runs
   - Expected: Then the module name is `api-v`
 
 - [ ] **T-14-06-03**: Merge repeated hyphens
-  - Target: `setup-module.sh`
-  - Scenario: Given the name `log--viewer`, When the script runs
+  - Target: `module_normalize`
+  - Scenario: Given the name `log--viewer`, When `module_normalize` runs
   - Expected: Then the module name is `log-viewer`
 
 - [ ] **T-14-06-04**: Trim end hyphens
-  - Target: `setup-module.sh`
-  - Scenario: Given the name `-logger-`, When the script runs
+  - Target: `module_normalize`
+  - Scenario: Given the name `-logger-`, When `module_normalize` runs
   - Expected: Then the module name is `logger`
 
 #### T-14-07: Derive the test scope
@@ -352,6 +356,20 @@ Issue #417, Phase 1, Commit 2: `feat(bdd-coder/scripts): add setup-module.sh`
   - Scenario: Given the name `one-two-three-four-five`, When the module is created
   - Expected: Then the scope is `OTTF`
 
+#### T-14-15: `--activate` without a session record
+
+- [ ] **T-14-15-01**: Create the session record
+  - Target: `setup-module.sh`
+  - Scenario: Given no `session.json`, When the script runs with `--activate`
+  - Expected: Then `session.json` exists and the module is active
+
+#### T-14-18: Output for a reused module
+
+- [ ] **T-14-18-01**: Print the reused module
+  - Target: `setup-module.sh`
+  - Scenario: Given an existing natural-language module `feature-x`, When the script runs with `feature-x`
+  - Expected: Then it prints `MODULE: naturallanguage/feature-x` and a `TEST_SCOPE:` line
+
 ### [Error] Error Cases
 
 #### T-14-08: Name stays invalid
@@ -359,22 +377,22 @@ Issue #417, Phase 1, Commit 2: `feat(bdd-coder/scripts): add setup-module.sh`
 - [ ] **T-14-08-01**: Reject digits only
   - Target: `setup-module.sh`
   - Scenario: Given the name `123`, When the script runs
-  - Expected: Then it exits non-zero with a name error
+  - Expected: Then it exits with status 1 and a name error
 
 - [ ] **T-14-08-02**: Reject symbols only
   - Target: `setup-module.sh`
   - Scenario: Given the name `!!!`, When the script runs
-  - Expected: Then it exits non-zero with a name error
+  - Expected: Then it exits with status 1 and a name error
 
 - [ ] **T-14-08-03**: Reject a leading underscore
   - Target: `setup-module.sh`
   - Scenario: Given the name `_cache`, When the script runs
-  - Expected: Then it exits non-zero with a name error
+  - Expected: Then it exits with status 1 and a name error
 
 - [ ] **T-14-08-04**: Reject a one-character scope
   - Target: `setup-module.sh`
   - Scenario: Given the name `x`, When the script runs
-  - Expected: Then it exits non-zero with a name error
+  - Expected: Then it exits with status 1 and a name error
 
 - [ ] **T-14-08-05**: Create no module for an invalid name
   - Target: `setup-module.sh`
@@ -391,7 +409,31 @@ Issue #417, Phase 1, Commit 2: `feat(bdd-coder/scripts): add setup-module.sh`
 - [ ] **T-14-09-01**: Reject a call without a name
   - Target: `setup-module.sh`
   - Scenario: Given a docs directory, When the script runs without arguments
-  - Expected: Then it exits non-zero and creates nothing
+  - Expected: Then it exits 1 and creates nothing
+
+#### T-14-16: `--activate` with a broken session record
+
+- [ ] **T-14-16-01**: Fail with status 2
+  - Target: `setup-module.sh`
+  - Scenario: Given a `session.json` that is not JSON, When the script runs with `--activate`
+  - Expected: Then it exits with status 2
+
+- [ ] **T-14-16-02**: Keep the broken record
+  - Target: `setup-module.sh`
+  - Scenario: Given a `session.json` that is not JSON, When the script runs with `--activate`
+  - Expected: Then the file is unchanged
+
+- [ ] **T-14-16-03**: Keep the module directory
+  - Target: `setup-module.sh`
+  - Scenario: Given a `session.json` that is not JSON, When the script runs with `--activate`
+  - Expected: Then the module directory exists
+
+#### T-14-17: Module cannot be written
+
+- [ ] **T-14-17-01**: Fail with status 2
+  - Target: `setup-module.sh`
+  - Scenario: Given a regular file at the module path, When the script runs
+  - Expected: Then it exits with status 2
 
 ### [Edge] Edge Cases
 
@@ -438,174 +480,99 @@ Issue #417, Phase 1, Commit 2: `feat(bdd-coder/scripts): add setup-module.sh`
   - Scenario: Given the name `ui`, When the module is created
   - Expected: Then the scope is `UI`
 
----
+#### T-14-14: Name with a leading hyphen
 
-## T-15: `id-manager` (assign)
-
-Issue #417, Phase 2, Commit 1: `feat(bdd-coder/id-manager): assign all IDs before writing`
-
-> The plan names no script for this commit, and agent calls of scripts have no automated test.
-> Verify these cases by running the role on a fixture module.
-
-### [Normal] Normal Cases
-
-#### T-15-01: Assign every ID before writing
-
-- [ ] **T-15-01-01**: Take all three kinds of number
-  - Target: `id-manager`
-  - Scenario: Given a decomposed request with one task and one list, When IDs are assigned
-  - Expected: Then it returns one `task-<xx>`, one `T-xx` and one `N-xx` number
-
-- [ ] **T-15-01-02**: Write no record during assignment
-  - Target: `id-manager`
-  - Scenario: Given a decomposed request, When IDs are assigned
-  - Expected: Then no task file or basic task list exists yet
-
-- [ ] **T-15-01-03**: Give each task its own number
-  - Target: `id-manager`
-  - Scenario: Given a request with two basic requirement tasks, When IDs are assigned
-  - Expected: Then the two `T-xx` numbers are consecutive
-
-- [ ] **T-15-01-04**: Give each list its own number
-  - Target: `id-manager`
-  - Scenario: Given a task with two basic task lists, When IDs are assigned
-  - Expected: Then the two `N-xx` numbers are consecutive
-
-#### T-15-02: Continue existing numbers
-
-- [ ] **T-15-02-01**: Follow the module's `T-xx`
-  - Target: `id-manager`
-  - Scenario: Given an active module whose tasks end at `T-05`, When one task is assigned
-  - Expected: Then it gets `T-06`
-
-### [Error] Error Cases
-
-#### T-15-03: A number cannot be issued
-
-- [ ] **T-15-03-01**: Write no record
-  - Target: `id-manager`
-  - Scenario: Given a broken `n-id` index, When IDs are assigned
-  - Expected: Then no task file or basic task list is written
-
-- [ ] **T-15-03-02**: Report the failure
-  - Target: `id-manager`
-  - Scenario: Given a broken `n-id` index, When IDs are assigned
-  - Expected: Then the output reports the numbering failure with the index path
-
-#### T-15-04: Leftover `tasks.md`
-
-- [ ] **T-15-04-01**: Stop with the update command
-  - Target: `id-manager`
-  - Scenario: Given a module holding `tasks.md`, When IDs are assigned
-  - Expected: Then it stops with an error naming `/deckrd update --update`
-
-- [ ] **T-15-04-02**: Take no number
-  - Target: `id-manager`
-  - Scenario: Given a module holding `tasks.md`, When IDs are assigned
-  - Expected: Then all index files are unchanged
-
-### [Edge] Edge Cases
-
-#### T-15-05: New module without index files
-
-- [ ] **T-15-05-01**: Start numbering on demand
-  - Target: `id-manager`
-  - Scenario: Given a new natural-language module, When IDs are assigned
-  - Expected: Then the IDs start at `task-01`, `T-01` and `N-001`
-
-#### T-15-06: Failure after some numbers were taken
-
-- [ ] **T-15-06-01**: Keep taken numbers as gaps
-  - Target: `id-manager`
-  - Scenario: Given a broken `n-id` index, When assignment fails after a `T-xx` was taken
-  - Expected: Then the `task-id` index stays advanced
-
-- [ ] **T-15-06-02**: Do not reissue a skipped number
-  - Target: `id-manager`
-  - Scenario: Given a failed run that took `T-01`, When the next run assigns a task after the index repair
-  - Expected: Then the task gets `T-02`
-
-#### T-15-07: Single numbering source
-
-- [ ] **T-15-07-01**: Keep no separate reservation
-  - Target: `id-manager`
-  - Scenario: Given an empty local data directory, When IDs are assigned
-  - Expected: Then no `id-reservations/` entry is created
+- [ ] **T-14-14-01**: Accept a name after `--`
+  - Target: `setup-module.sh`
+  - Scenario: Given the arguments `-- -logger`, When the script runs
+  - Expected: Then the module `logger` is created
 
 ---
 
-## T-16: `write-records.sh`
+## T-16: `write-tasks.sh`
 
 Issue #417, Phase 2, Commit 2: `feat(bdd-coder/tasklist-builder): write the task file and basic task lists to tasks/`
 
-> The plan does not name the writing script or the shared slug function.
-> `write-records.sh` and `make_slug` are names chosen by this task list.
+> `write-tasks.sh <ns>/<module>` reads its content from stdin, one `=== <file name>` section per file (DR-67).
+>
+> The writing script is `write-tasks.sh`, and the shared slug function is `make_slug` (DR-60).
+> Script and function names follow DR-60.
 
 ### [Normal] Normal Cases
 
 #### T-16-01: Write the task file of a request
 
 - [ ] **T-16-01-01**: Put all tasks in one new file
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given content with two basic requirement tasks, When the records are written
   - Expected: Then one new `task-<xx>-<slug>.tasks.md` holds both tasks
 
 - [ ] **T-16-01-02**: Mark the request source
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given request content, When the records are written
   - Expected: Then the task file frontmatter has `source: natural-language`
 
 - [ ] **T-16-01-03**: Keep earlier task files
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given a module with an earlier task file, When a new request is written
   - Expected: Then the earlier file is unchanged
 
 - [ ] **T-16-01-04**: Use the same scheme for the active module
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given the active module as target, When the records are written
   - Expected: Then the files are in that module's `tasks/`
 
 #### T-16-02: Write the basic task lists
 
 - [ ] **T-16-02-01**: Write one file per list
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given a task with two lists, When the records are written
   - Expected: Then two `N-<xx>-<slug>.tasklist.md` files exist in `tasks/`
 
 - [ ] **T-16-02-02**: Name the parent task
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given a list under `T-01`, When the records are written
   - Expected: Then its frontmatter has `parent: T-01`
 
 - [ ] **T-16-02-03**: Give Scenario IDs
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given list `N-007` with two items, When the records are written
   - Expected: Then the items are `N-007-01` and `N-007-02`
 
 - [ ] **T-16-02-04**: Set the Scope
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given the module `logger`, When a list is written
   - Expected: Then the Scope of every item is `logger`
+
+- [ ] **T-16-02-05**: Write the list frontmatter
+  - Target: `write-tasks.sh`
+  - Scenario: Given list content, When the list is written
+  - Expected: Then its frontmatter has `title`, `module`, and `parent`
+
+- [ ] **T-16-02-06**: Write the item fields
+  - Target: `write-tasks.sh`
+  - Scenario: Given a list item, When the list is written
+  - Expected: Then `Scope`, `Handoff`, and `Depends-on` follow its check box line
 
 #### T-16-03: Side effects
 
 - [ ] **T-16-03-01**: Keep old temporary lists
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given lists under `<temp_dir>/tasklist/`, When the records are written
   - Expected: Then those lists are unchanged
 
 - [ ] **T-16-03-02**: Take no number
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given content with assigned IDs, When the records are written
   - Expected: Then all index files are unchanged
 
 - [ ] **T-16-03-03**: Keep records trackable
-  - Target: `write-records.sh`
-  - Scenario: Given the repository ignore rules, When the written files are checked with `git check-ignore`
-  - Expected: Then no written file is ignored
+  - Target: `write-tasks.sh`
+  - Scenario: Given the repository ignore rules, When the written files are checked with `git check-ignore --no-index`
+  - Expected: Then the status is 1 for every written file
 
 - [ ] **T-16-03-04**: Produce a reproducible result
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given identical content and identical empty modules, When the script runs on each
   - Expected: Then the written files are byte-identical
 
@@ -623,29 +590,96 @@ Issue #417, Phase 2, Commit 2: `feat(bdd-coder/tasklist-builder): write the task
 
 - [ ] **T-16-04-03**: Use snake_case where required
   - Target: `make_slug`
-  - Scenario: Given a use that does not permit kebab-case, When a slug is made from `add login form`
+  - Scenario: Given the text `add login form`, When `make_slug <text> _` runs
   - Expected: Then it is `add_login_form`
 
 - [ ] **T-16-04-04**: Apply the slug form to list names
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given a list summary of six words, When the list is written
   - Expected: Then its file name slug has 4 words
+
+#### T-16-14: Summary in the frontmatter
+
+- [ ] **T-16-14-01**: Keep the meaning of the request
+  - Target: `write-tasks.sh`
+  - Scenario: Given request content with a summary, When the task file is written
+  - Expected: Then its frontmatter `summary` holds that summary
+
+#### T-16-15: The role calls the script
+
+- [ ] **T-16-15-01**: Name the writing script (static check)
+  - Target: `tasklist-builder` role
+  - Scenario: Given the write step, When it is read
+  - Expected: Then it names `write-tasks.sh`
+
+#### T-16-16: Item field forms
+
+- [ ] **T-16-16-01**: Quote the hand-off and list dependencies
+  - Target: `write-tasks.sh`
+  - Scenario: Given a list item that depends on `N-007-01`, When the list is written
+  - Expected: Then `Handoff` is a quoted block and `Depends-on` is `N-007-01`
+
+#### T-16-17: Content on standard input
+
+- [ ] **T-16-17-01**: Take the module as an argument
+  - Target: `write-tasks.sh`
+  - Scenario: Given content on stdin, When `write-tasks.sh ns/beta` runs
+  - Expected: Then the records are written in `ns/beta`
+
+- [ ] **T-16-17-02**: Write one file per section
+  - Target: `write-tasks.sh`
+  - Scenario: Given stdin with two `=== <file name>` sections, When the script runs
+  - Expected: Then two files with those names exist
 
 ### [Error] Error Cases
 
 #### T-16-05: Unknown target module
 
 - [ ] **T-16-05-01**: Write nothing for an unknown module
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given a module that does not exist, When the script runs
-  - Expected: Then it exits non-zero and creates no file
+  - Expected: Then it exits with status 2 and creates no file
 
 #### T-16-06: Missing content
 
 - [ ] **T-16-06-01**: Reject a call without content
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given an existing module, When the script runs with empty content
-  - Expected: Then it exits non-zero and writes no record
+  - Expected: Then it exits with status 1 and writes no record
+
+#### T-16-11: Content fails the input check
+
+- [ ] **T-16-11-01**: Reject an item without an ID
+  - Target: `write-tasks.sh`
+  - Scenario: Given content with an item that has no ID, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
+
+- [ ] **T-16-11-02**: Reject a repeated ID
+  - Target: `write-tasks.sh`
+  - Scenario: Given content that holds `N-007-01` twice, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
+
+- [ ] **T-16-11-03**: Reject an ID of the module records
+  - Target: `write-tasks.sh`
+  - Scenario: Given content whose `T-01` already exists in the module, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
+
+- [ ] **T-16-11-04**: Reject a parent outside the content
+  - Target: `write-tasks.sh`
+  - Scenario: Given a list whose `parent` is not a task of the content, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
+
+- [ ] **T-16-11-05**: Keep an existing target file
+  - Target: `write-tasks.sh`
+  - Scenario: Given a file that already exists at a target name, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
+
+#### T-16-12: No slug character remains
+
+- [ ] **T-16-12-01**: Reject an empty slug
+  - Target: `write-tasks.sh`
+  - Scenario: Given the summary `!!!`, When the script runs
+  - Expected: Then it exits with status 1 and writes no file
 
 ### [Edge] Edge Cases
 
@@ -666,81 +700,135 @@ Issue #417, Phase 2, Commit 2: `feat(bdd-coder/tasklist-builder): write the task
 #### T-16-09: Wide number
 
 - [ ] **T-16-09-01**: Keep all digits
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given the assigned list number `1000`, When the list is written
   - Expected: Then the file name starts with `N-1000-`
 
 #### T-16-10: Missing target directory
 
 - [ ] **T-16-10-01**: Prepare the areas before writing
-  - Target: `write-records.sh`
+  - Target: `write-tasks.sh`
   - Scenario: Given a module without `tasks/`, When the records are written
   - Expected: Then `tasks/` is created and holds the records
+
+#### T-16-13: First word over 40 characters
+
+- [ ] **T-16-13-01**: Cut the word at 40
+  - Target: `make_slug`
+  - Scenario: Given a summary that is one word of 50 characters, When the slug is made
+  - Expected: Then it is the first 40 characters
+
+---
+
+## Manual Checks
+
+These checks are run by hand and are not `it()` cases (DR-66).
+
+T-15 checks ID assignment by the `id-manager` role.
+Run the role on a fixture module.
+
+- T-15-01-01: Take all three kinds of number.
+  Given a decomposed request with one task and one list, When IDs are assigned. Then it returns one `task-<xx>`, one `T-xx` and one `N-xx` number.
+- T-15-01-02: Write no record during assignment.
+  Given a decomposed request, When IDs are assigned. Then no task file or basic task list exists yet.
+- T-15-01-03: Give each task its own number.
+  Given a request with two basic requirement tasks, When IDs are assigned. Then the two `T-xx` numbers are consecutive.
+- T-15-01-04: Give each list its own number.
+  Given a task with two basic task lists, When IDs are assigned. Then the two `N-xx` numbers are consecutive.
+- T-15-02-01: Follow the module's `T-xx`.
+  Given an active module whose tasks end at `T-05`, When one task is assigned. Then it gets `T-06`.
+- T-15-03-01: Write no record.
+  Given a broken `n-id` index, When IDs are assigned. Then no task file or basic task list is written.
+- T-15-03-02: Report the failure.
+  Given a broken `n-id` index, When IDs are assigned. Then the output reports the numbering failure with the index path.
+- T-15-04-01: Stop with the update command.
+  Given a module holding `tasks.md`, When IDs are assigned. Then it stops with an error naming `/deckrd update --update`.
+- T-15-04-02: Take no number.
+  Given a module holding `tasks.md`, When IDs are assigned. Then all index files are unchanged.
+- T-15-08-01: Stop before the `N-xx` numbers.
+  Given a broken `task-id` index, When IDs are assigned. Then the `task-file` index is advanced and the `n-id` index is unchanged.
+- T-15-05-01: Start numbering on demand.
+  Given a new natural-language module, When IDs are assigned. Then the IDs start at `task-01`, `T-01` and `N-001`.
+- T-15-06-01: Keep taken numbers as gaps.
+  Given a broken `n-id` index, When assignment fails after a `T-xx` was taken. Then the `task-id` index stays advanced.
+- T-15-06-02: Do not reissue a skipped number.
+  Given a failed run that took `T-01`, When the next run assigns a task after the index repair. Then the task gets `T-02`.
+- T-15-07-01: Keep no separate reservation.
+  Given an empty local data directory, When IDs are assigned. Then no `id-reservations/` entry is created.
 
 ---
 
 ## Coverage Check
 
-| Source                                      | Task IDs                             |
-| ------------------------------------------- | ------------------------------------ |
-| NUM R-001 (invalid arguments)               | T-13-03-01 to T-13-03-05             |
-| NUM R-002 (missing directories)             | T-13-11-01, T-13-12-01               |
-| NUM R-003, R-007 (exclusive update)         | T-13-01-02, T-13-13-01               |
-| NUM R-004 (lock wait)                       | T-13-05-01 to T-13-05-03             |
-| NUM R-005 (missing index)                   | T-13-09-01, T-13-10-01, T-13-10-02   |
-| NUM R-006 (broken index)                    | T-13-04-01 to T-13-04-05, T-13-08-01 |
-| NUM R-008 (padded output)                   | T-13-01-01, T-13-01-03, T-13-01-04   |
-| NUM R-010 (`T-xx` continuation)             | T-15-02-01                           |
-| NUM R-014 (stale index)                     | T-13-07-01, T-13-07-02               |
-| NUM R-015 (store failure)                   | T-13-06-01                           |
-| NUM R-020 (leftover `tasks.md`)             | T-15-04-01, T-15-04-02               |
-| NUM Edge: unknown kind                      | T-13-03-01                           |
-| NUM Edge: empty or non-numeric index        | T-13-04-01, T-13-04-02               |
-| NUM Edge: `N-xx` index holds 7              | T-13-01-01, T-13-01-02               |
-| NUM Edge: `T-xx` index holds 100            | T-13-08-02                           |
-| NUM Edge: missing index                     | T-13-09-01, T-13-10-01               |
-| NUM Edge: concurrent calls                  | T-13-13-01                           |
-| NUM Edge: leftover lock                     | T-13-05-01                           |
-| NUM Edge: stale index                       | T-13-07-01, T-13-07-02               |
-| NUM Edge: index holds `008`                 | T-13-04-03                           |
-| MOD R-001 (normalization)                   | T-14-06-01 to T-14-06-04             |
-| MOD R-002 (invalid name)                    | T-14-08-01 to T-14-08-06             |
-| MOD R-005 (reuse)                           | T-14-02-01, T-14-02-02               |
-| MOD R-006 (new module)                      | T-14-01-01                           |
-| MOD R-009 (registration)                    | T-14-04-01 to T-14-05-01             |
-| MOD R-013 (scope collision)                 | T-14-10-01 to T-14-10-04             |
-| MOD R-014 (record and show scope)           | T-14-01-02, T-14-01-03, T-14-11-01   |
-| MOD Edge: "My Feature"                      | T-14-06-01                           |
-| MOD Edge: no valid letter                   | T-14-08-01                           |
-| MOD Edge: leading underscore                | T-14-08-03                           |
-| MOD Edge: same name in another namespace    | T-14-01-04                           |
-| MOD Edge: module already exists             | T-14-02-01                           |
-| MOD Edge: earlier run recorded no tasks     | T-14-12-01                           |
-| MOD Edge: reused module has a session entry | T-14-05-01                           |
-| REC R-003 (assign before write)             | T-15-01-01, T-15-01-02               |
-| REC R-004, R-024 (task file)                | T-16-01-01, T-16-01-02               |
-| REC R-005, R-006 (lists and Scope)          | T-16-02-01 to T-16-02-04             |
-| REC R-021 (numbering failure)               | T-15-03-01, T-15-03-02, T-15-06-01   |
-| REC Edge: several tasks in one request      | T-16-01-01                           |
-| REC Edge: module already holds task files   | T-16-01-03                           |
-| REC Edge: target is the active module       | T-16-01-04                           |
-| REC Edge: old temporary lists               | T-16-03-01                           |
-| REC Edge: recording fails after assignment  | T-15-06-01, T-15-06-02               |
-| REC DD-01 to DD-06                          | None Active (all promoted)           |
-| NUM DD-01 to DD-03                          | None Active (all promoted)           |
-| DR-02                                       | T-16-01-04                           |
-| DR-04, DR-10                                | T-13-01-01 to T-13-01-06             |
-| DR-06                                       | T-16-02-01, T-16-02-02               |
-| DR-13                                       | T-13-05-03, T-13-06-01, T-13-07-02   |
-| DR-15                                       | T-14-08-05                           |
-| DR-17                                       | T-14-01-01, T-14-10-01               |
-| DR-18, DR-36                                | T-14-04-02 to T-14-04-04             |
-| DR-33, DR-56                                | T-13-05-01, T-13-05-02               |
-| DR-34                                       | T-15-01-02                           |
-| DR-38                                       | T-14-07-01 to T-14-07-03             |
-| DR-44                                       | T-16-01-02                           |
-| DR-46                                       | T-16-03-04                           |
-| DR-57                                       | T-16-04-01 to T-16-04-04, T-16-07-01 |
+| Source                                      | Task IDs                                                                                                                                                               |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NUM R-001 (invalid arguments)               | T-13-03-01 to T-13-03-05                                                                                                                                               |
+| NUM R-002 (missing directories)             | T-13-11-01, T-13-12-01                                                                                                                                                 |
+| NUM R-003, R-007 (exclusive update)         | T-13-01-02, T-13-13-01                                                                                                                                                 |
+| NUM R-004 (lock wait)                       | T-13-05-01 to T-13-05-03                                                                                                                                               |
+| NUM R-005 (missing index)                   | T-13-09-01, T-13-10-01, T-13-10-02                                                                                                                                     |
+| NUM R-006 (broken index)                    | T-13-04-01 to T-13-04-05, T-13-08-01                                                                                                                                   |
+| NUM R-008 (padded output)                   | T-13-01-01, T-13-01-03, T-13-01-04                                                                                                                                     |
+| NUM R-010 (`T-xx` continuation)             | T-15-02-01                                                                                                                                                             |
+| NUM R-014 (stale index)                     | T-13-07-01, T-13-07-02                                                                                                                                                 |
+| NUM R-015 (store failure)                   | T-13-06-01                                                                                                                                                             |
+| NUM R-020 (leftover `tasks.md`)             | T-15-04-01, T-15-04-02                                                                                                                                                 |
+| NUM Edge: unknown kind                      | T-13-03-01                                                                                                                                                             |
+| NUM Edge: empty or non-numeric index        | T-13-04-01, T-13-04-02                                                                                                                                                 |
+| NUM Edge: `N-xx` index holds 7              | T-13-01-01, T-13-01-02                                                                                                                                                 |
+| NUM Edge: `T-xx` index holds 100            | T-13-08-02                                                                                                                                                             |
+| NUM Edge: missing index                     | T-13-09-01, T-13-10-01                                                                                                                                                 |
+| NUM Edge: concurrent calls                  | T-13-13-01                                                                                                                                                             |
+| NUM Edge: leftover lock                     | T-13-05-01                                                                                                                                                             |
+| NUM Edge: stale index                       | T-13-07-01, T-13-07-02                                                                                                                                                 |
+| NUM Edge: index holds `008`                 | T-13-04-03                                                                                                                                                             |
+| MOD R-001 (normalization)                   | T-14-06-01 to T-14-06-04                                                                                                                                               |
+| MOD R-002 (invalid name)                    | T-14-08-01 to T-14-08-06                                                                                                                                               |
+| MOD R-005 (reuse)                           | T-14-02-01, T-14-02-02                                                                                                                                                 |
+| MOD R-006 (new module)                      | T-14-01-01                                                                                                                                                             |
+| MOD R-009 (registration)                    | T-14-04-01 to T-14-05-01                                                                                                                                               |
+| MOD R-013 (scope collision)                 | T-14-10-01 to T-14-10-04                                                                                                                                               |
+| MOD R-014 (record and show scope)           | T-14-01-02, T-14-01-03, T-14-11-01                                                                                                                                     |
+| MOD Edge: "My Feature"                      | T-14-06-01                                                                                                                                                             |
+| MOD Edge: no valid letter                   | T-14-08-01                                                                                                                                                             |
+| MOD Edge: leading underscore                | T-14-08-03                                                                                                                                                             |
+| MOD Edge: same name in another namespace    | T-14-01-04                                                                                                                                                             |
+| MOD Edge: module already exists             | T-14-02-01                                                                                                                                                             |
+| MOD Edge: earlier run recorded no tasks     | T-14-12-01                                                                                                                                                             |
+| MOD Edge: reused module has a session entry | T-14-05-01                                                                                                                                                             |
+| REC R-003 (assign before write)             | T-15-01-01, T-15-01-02                                                                                                                                                 |
+| REC R-004, R-024 (task file)                | T-16-01-01, T-16-01-02                                                                                                                                                 |
+| REC R-005, R-006 (lists and Scope)          | T-16-02-01 to T-16-02-04                                                                                                                                               |
+| REC R-021 (numbering failure)               | T-15-03-01, T-15-03-02, T-15-06-01                                                                                                                                     |
+| REC Edge: several tasks in one request      | T-16-01-01                                                                                                                                                             |
+| REC Edge: module already holds task files   | T-16-01-03                                                                                                                                                             |
+| REC Edge: target is the active module       | T-16-01-04                                                                                                                                                             |
+| REC Edge: old temporary lists               | T-16-03-01                                                                                                                                                             |
+| REC Edge: recording fails after assignment  | T-15-06-01, T-15-06-02                                                                                                                                                 |
+| REC DD-01 to DD-06                          | None Active (all promoted)                                                                                                                                             |
+| NUM DD-01 to DD-03                          | None Active (all promoted)                                                                                                                                             |
+| DR-02                                       | T-16-01-04                                                                                                                                                             |
+| DR-04, DR-10                                | T-13-01-01 to T-13-01-06                                                                                                                                               |
+| DR-06                                       | T-16-02-01, T-16-02-02                                                                                                                                                 |
+| DR-13                                       | T-13-05-03, T-13-06-01, T-13-07-02                                                                                                                                     |
+| DR-15                                       | T-14-08-05                                                                                                                                                             |
+| DR-17                                       | T-14-01-01, T-14-10-01                                                                                                                                                 |
+| DR-18, DR-36                                | T-14-04-02 to T-14-04-04                                                                                                                                               |
+| DR-33, DR-56                                | T-13-05-01, T-13-05-02                                                                                                                                                 |
+| DR-34                                       | T-15-01-02                                                                                                                                                             |
+| DR-38                                       | T-14-07-01 to T-14-07-03                                                                                                                                               |
+| DR-44                                       | T-16-01-02                                                                                                                                                             |
+| DR-46                                       | T-16-03-04                                                                                                                                                             |
+| DR-57                                       | T-16-04-01 to T-16-04-04, T-16-07-01                                                                                                                                   |
+| MOD R-015                                   | T-14-01-03, T-14-01-05                                                                                                                                                 |
+| MOD R-016                                   | T-14-15-01                                                                                                                                                             |
+| MOD R-017                                   | T-14-16-01                                                                                                                                                             |
+| REC R-027                                   | T-15-08-01 (manual)                                                                                                                                                    |
+| REC R-028                                   | T-16-02-05, T-16-02-06                                                                                                                                                 |
+| REC R-029                                   | T-16-11-01 to T-16-11-05                                                                                                                                               |
+| REC R-030                                   | T-16-12-01, T-16-13-01                                                                                                                                                 |
+| DR-61 to DR-67 (T-14)                       | T-14-01-05, T-14-15-01, T-14-18-01, T-14-16-01, T-14-16-02, T-14-16-03, T-14-17-01, T-14-14-01                                                                         |
+| DR-61 to DR-67 (T-16)                       | T-16-02-05, T-16-02-06, T-16-14-01, T-16-15-01, T-16-16-01, T-16-17-01, T-16-17-02, T-16-11-01, T-16-11-02, T-16-11-03, T-16-11-04, T-16-11-05, T-16-12-01, T-16-13-01 |
 
 Rules that belong to other plan commits are left to the other parts of this task list.
 Examples are MOD R-003, R-004, R-007, R-008, R-010 to R-012 and REC R-001, R-002, R-007, R-018.
@@ -750,7 +838,6 @@ No `Extension` rows apply.
 
 | Test Target | Normal | Error | Edge | Result |
 | ----------- | ------ | ----- | ---- | ------ |
-| T-13        | 10     | 16    | 9    | [OK]   |
-| T-14        | 19     | 7     | 8    | [OK]   |
-| T-15        | 5      | 4     | 4    | [OK]   |
-| T-16        | 16     | 2     | 4    | [OK]   |
+| T-13        | 10     | 16    | 8    | [OK]   |
+| T-14        | 22     | 11    | 8    | [OK]   |
+| T-16        | 23     | 8     | 5    | [OK]   |
