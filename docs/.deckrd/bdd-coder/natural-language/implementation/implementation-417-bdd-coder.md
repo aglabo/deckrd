@@ -2,7 +2,7 @@
 title: "Implementation Plan: bdd-coder natural-language tasks (bdd-coder plugin, Issue #417)"
 based-on: specifications-index.md v1.3.4
 status: Draft
-version: 1.7.2
+version: 1.8.0
 created: "2026-12-17"
 ---
 
@@ -46,10 +46,10 @@ The agent writes the content and asks the user, but does not edit the files dire
 - Prior Art / Reference PR: none (no PoC or reference PR)
 - Specifications:
   - index: `specifications/specifications-index.md` v1.3.4
-  - numbering: `specifications/specifications-numbering.md` v4.1.0
-  - module: `specifications/specifications-module.md` v2.2.4
-  - recording: `specifications/specifications-recording.md` v4.4.1
-  - resolution: `specifications/specifications-resolution.md` v4.1.4
+  - numbering: `specifications/specifications-numbering.md` v4.2.0
+  - module: `specifications/specifications-module.md` v2.3.0
+  - recording: `specifications/specifications-recording.md` v4.5.0
+  - resolution: `specifications/specifications-resolution.md` v4.2.0
 
 Rule IDs are local to each specification file, so this plan names the file with each rule ID.
 
@@ -95,6 +95,12 @@ See DR-45.
 - Register and activate the module in the session record only with `--activate` (module: R-009).
 - Keep existing entries and progress.
 - Cover the script behavior with ShellSpec.
+- Add `module_normalize` to `libs/module.lib.sh` in both plugins (DR-60).
+  Keep `validate_and_normalize` unchanged.
+- Exit with 0 on success, 1 on a name error and 2 on other failures (DR-61).
+- Print `MODULE: naturallanguage/<name>` and `TEST_SCOPE: <SCOPE>` (DR-61).
+- With `--activate`, create a missing session record.
+  A broken one gives status 2 and stays unchanged (DR-61).
 
 #### Commit 3: feat(bdd-coder/agents): add the `module-builder` agent and role
 
@@ -102,6 +108,7 @@ See DR-45.
 - Normalize it, create or reuse the module, and return (module: R-005, R-006).
 - Return an error when no valid name results, so that the skill can ask the user (module: R-002).
 - Keep the agent free of user dialogue and of calls to other roles (module: Section 2.2).
+- Pass the name after `--` (DR-61).
 
 #### Commit 4: feat(bdd-coder/skill): add module selection and the switch question to the natural-language flow
 
@@ -124,6 +131,8 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 - Take `T-xx` numbers from the `T-xx` index, after the existing numbers (numbering: R-010).
 - Stop before writing and report the failure when a number cannot be issued (recording: R-021).
 - Stop with an error that names `/deckrd update --update` when `tasks.md` exists (numbering: R-020).
+- Take the `task-<xx>` number first, then every `T-xx` and every `N-xx` (DR-61).
+- Add no script for ID assignment. Check the role by running it on a fixture (DR-66).
 
 #### Commit 2: feat(bdd-coder/tasklist-builder): write the task file and basic task lists to `tasks/`
 
@@ -137,6 +146,14 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 - Name the parent task in the `parent` field of each list.
 - Give each item an `N-xx-yy` ID and set its Scope to the module name (recording: Section 3.2, R-006).
 - Leave existing lists under `<temp_dir>/tasklist/` unchanged (recording: Section 3.2).
+- Name the script `write-tasks.sh` (DR-60).
+- Give `write-tasks.sh` the module as an argument and `=== <file name>` sections on stdin (DR-67).
+- Write each list item as a check box line followed by `Scope`, `Handoff` and `Depends-on` (DR-61).
+- Check all content before the first write. Bad content exits 1.
+  An unknown module or a failed write exits 2 (DR-61).
+- Write nothing and exit 1 when the ignore rules match a record file name (DR-61).
+  The caller gives another name. The frontmatter `summary` keeps the meaning.
+- Change no ignore rule.
 
 #### Commit 3: feat(bdd-coder/skill): report recording outcomes and stop after recording
 
@@ -163,11 +180,14 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
   - renumbering, gap addition and `--resume`
 - Read the superseded marker on the line directly under the task heading (DR-50).
 - Cover the resolution rules with ShellSpec.
+- Print `TASK: <ID> | <ns>/<module> | <path>` per item (DR-64).
+- Exit with 1 for a rejected input and 2 for an unknown or unreadable module (DR-64).
 
 #### Commit 2: refactor(bdd-coder/skill): switch to `find-task.sh`
 
 - Resolve IDs through `find-task.sh` for the form `/bdd-coder [<module>] <ID>` (resolution: Section 3.1).
 - Remove `find-n-tasklist.sh` and the references to it.
+- Check statically that the skill names each script and `<ns>/<module>/temp/` (DR-64).
 
 #### Commit 3: feat(bdd-coder/skill): support multiple task files
 
@@ -181,6 +201,9 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 - Keep the progress of a `source: deckrd` task without a list in its task file (recording: R-014).
 - Update the check boxes and the Task Summary of the task file with a script (DR-46).
 - Cover that write-back with ShellSpec.
+- Name the write-back script `mark-done.sh` (DR-60).
+- Exit with 2 for a missing file and 1 for an unknown ID, and change nothing (DR-64).
+- Set the Task Summary status of a partly completed target to `in progress` (DR-64).
 
 #### Commit 4: feat(bdd-coder/tasklist-builder): create a new detailed task list per run in the module `temp/`
 
@@ -195,6 +218,10 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 - When all are finished and no single Scenario is named, report it (recording: R-022).
 - In that case, end without an error and make no list.
 - Stop on a request task without a basic task list (recording: R-023).
+- Name the script `create-tasklist.sh` (DR-60).
+- Make one list per invocation, and print `TASKLIST: <path>` or `STATUS: complete` (DR-64).
+- Give each item `Target`, `Record` and `Task file` (DR-64).
+- Replace `bdd_coder` with the list path and `in-progress`. Warn without a session record (DR-64).
 
 #### Commit 5: feat(bdd-coder/skill): record completion, move checklists, and support `--resume`
 
@@ -213,6 +240,12 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
   - `<B>/references/roles/checklist-builder.md`
   - `<B>/references/phases/tasklist-checklist.md`
 - Test that two modules with the same base name do not share a checklist.
+- Name the scripts `mark-done.sh`, `create-checklist.sh` and `check-resume.sh` (DR-60).
+- Print `CHECKLIST:` from `create-checklist.sh`, which writes the content unchanged (DR-64).
+- Set `bdd_coder.status` to `done` with `mark-done.sh --run-done` (DR-64).
+- Check every file in the `Task file` fields on `--resume` (DR-64).
+- Keep a failed Scenario or checklist in the progress record, and do not retry it.
+  `--resume` restarts it (DR-63).
 
 ### Phase 4: Duplicates and gaps
 
@@ -223,6 +256,7 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 - Judge duplicates by file names only, and change nothing (resolution: R-015, Section 3.2).
 - Report every file that carries a duplicate number and fail the check (resolution: R-014).
 - Cover the check with ShellSpec.
+- Exit with 0 without a duplicate, 1 with one, and 2 on a read failure (DR-65).
 
 #### Commit 2: feat(bdd-coder/skill): add the duplicate check to `quality-gate.md`
 
@@ -236,6 +270,11 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 - Ask which lists follow a duplicated `T-xx` before changing any file (resolution: R-025, R-031).
 - Update parent references and Scenario IDs to the new numbers (resolution: R-018, R-024).
 - Renumber only the later duplicates when one task file holds the same `T-xx` twice (resolution: R-030).
+- Name the script `renumber-ids.sh` (DR-60).
+- Read `FOLLOW:` lines from stdin, and print `ASK:` for a missing one (DR-65).
+- Take every number before changing a file (DR-65).
+- Let a duplicate file number take precedence over a repeated `T-xx` (DR-65).
+- Update summary rows, `Origin:` lines and `documents.tasks`. Keep `bdd_coder` and warn (DR-65).
 
 #### Commit 4: feat(bdd-coder/id-manager): number gap tasks from the index
 
@@ -244,6 +283,11 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 - Otherwise add no task and take no number.
 - Take the new `T-xx` from the `T-xx` index (resolution: R-019).
 - Append the task to the task file that holds the Target (resolution: R-020).
+- Name the script `append-gap-task.sh` (DR-60).
+- Give `append-gap-task.sh` the module as an argument and `GAPS:` lines on stdin (DR-67).
+- Match the Target by exact name, and ignore superseded tasks (DR-65).
+- Add nothing when one gap line fails. Skip lines with an `N-` origin (DR-65).
+- Report `STATUS: reused` for a gap that was already added (DR-65).
 
 #### Commit 5: docs(bdd-coder): update the README and workflow
 
@@ -272,3 +316,4 @@ Detailed task list creation is in Phase 3, because it depends on ID resolution.
 | 2026-12-17 | 1.7.0   | Apply DR-57                                       |
 | 2026-12-17 | 1.7.1   | Cite the updated specifications                   |
 | 2026-12-17 | 1.7.2   | Cite the updated specifications                   |
+| 2026-12-17 | 1.8.0   | Name the scripts and apply DR-61 to DR-66         |

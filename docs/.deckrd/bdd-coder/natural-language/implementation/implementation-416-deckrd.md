@@ -2,7 +2,7 @@
 title: "Implementation Plan: bdd-coder natural-language tasks (deckrd plugin, Issue #416)"
 based-on: specifications-index.md v1.3.4
 status: Draft
-version: 2.1.0
+version: 2.2.0
 created: "2026-12-17"
 ---
 
@@ -40,10 +40,10 @@ The agent writes the content and asks the user, but does not edit the files dire
 - Prior Art / Reference PR: none (no PoC or reference PR)
 - Specifications:
   - `specifications/specifications-index.md` v1.3.4
-  - `specifications/specifications-numbering.md` v4.1.0 (the rules implemented by this plan)
-  - `specifications/specifications-module.md` v2.2.4
-  - `specifications/specifications-recording.md` v4.4.1
-  - `specifications/specifications-resolution.md` v4.1.4
+  - `specifications/specifications-numbering.md` v4.2.0 (the rules implemented by this plan)
+  - `specifications/specifications-module.md` v2.3.0
+  - `specifications/specifications-recording.md` v4.5.0
+  - `specifications/specifications-resolution.md` v4.2.0
 
 ### 1.3 Risks
 
@@ -98,6 +98,8 @@ See DR-45.
 - Provide a function that creates a missing index without issuing a number (DR-51).
 - Include the identical bdd-coder copy of the library.
 - Add the library tests.
+- Make index creation leave an existing file unchanged, with status 0 (DR-62).
+- Seed `task-id` only from task headings and Case lines (DR-62).
 
 #### Commit 2: feat(deckrd/scripts): add get-reserved-id.sh wrapper
 
@@ -113,13 +115,16 @@ See DR-45.
   The `*` pattern on line 12 currently ignores these files.
 - Satisfy the tracking item of `specifications-numbering.md` Section 3.2 (REQ-C-004).
 
-#### Commit 4: refactor(deckrd/libs): extract module-setup.lib.sh
+#### Commit 4: refactor(deckrd/libs): extract module.lib.sh
 
-- Extract `skills/deckrd/skills/deckrd/scripts/libs/module-setup.lib.sh`.
+- Extract `skills/deckrd/skills/deckrd/scripts/libs/module.lib.sh`.
   The source is `skills/deckrd/skills/deckrd/scripts/module.sh`.
 - Keep the behavior unchanged.
 - Include the identical bdd-coder copy of the library.
 - Cover the extracted library with tests.
+- Move every function of `module.sh` except `init_vars`, `show_usage`,
+  `resolve_prog` and `main` (DR-62).
+- Make the library load after `bootstrap.lib.sh` alone (DR-62).
 
 #### Commit 5: feat(deckrd/module): create index files and temp directory
 
@@ -127,10 +132,12 @@ See DR-45.
   - `tasks/tasks.index`
   - `tasks/tasks.t-id.index`
   - `tasks/tasks.n-tasklist.index`
-- Create the index files with the library function that issues no number (DR-51).
+- Create the index files with `create_index_files`, which issues no number (DR-51, DR-60).
 - Set a new index value as in `specifications-numbering.md` R-005.
 - Never reset an existing value (`specifications-numbering.md` R-013).
 - Add tests for module creation.
+- Create the indexes before `session.json` is updated (DR-62).
+  On a failure, exit 1 and do not register the module.
 
 ### Phase 2: Task file form and migration
 
@@ -140,19 +147,19 @@ See DR-45.
 - Split the tasks into files by module or function unit (DR-58, `specifications-numbering.md` R-018).
   Aim at 100 cases per file at most, and never split a test target.
 - Generate each file with its own AI call, and allow the calls to run in parallel.
-  When one call fails, generate only that file again.
+  Do not retry a failed call automatically; end with an error (DR-63).
 - Let the agent generate the tasks with provisional numbers.
 - Make `generate-doc.sh` write the output to a temporary file first.
 - Run every check of the Verification Gate on that temporary file.
   See DR-42 and `specifications-numbering.md` R-021.
 - When a check fails, write no task file and take no number.
 - Treat provisional numbers as local to each generated file.
-- Check ID uniqueness across all files after numbering.
+- Check the IDs before numbering, so a failed check takes no number (DR-63).
   The user can then run the same command again.
 - After every check passes, have a script take the numbers, replace them and write the file:
   - the file number from the `task-file` index
   - each T-xx number from the T-xx index (`specifications-numbering.md` R-010)
-- Call this finalizing script separately from the generation.
+- Call `scripts/finalize-tasks.sh` separately from the generation (DR-60).
 - Replace every provisional number at once:
   - task headings and `T-xx-yy` items
   - `T-xx-yy-zz` items and the Task Summary
@@ -167,10 +174,24 @@ See DR-45.
   Change no file and take no number.
 - Add the tests for the script changes.
 - Record the new file names in `documents.tasks` of `session.json`, as a list.
+- Add `make_slug` to `libs/naming.lib.sh`, with the identical bdd-coder copy (DR-60).
+- Let `make_slug <text> _` return snake_case (DR-61).
+  Cut a first word over 40 characters, and exit 1 when no slug character remains.
+- When the ignore rules match a file name, exit 1 and write nothing (DR-61).
+  Change no ignore rule, and keep the lost meaning in the frontmatter `summary`.
+- In the script, check unique Case IDs, the three fields, and the category headings (DR-63).
+  Also check that all categories exist and that a target has at most 40 Scenarios.
+- Let the agent check for a single input and for traceability (DR-63).
+- Treat an ID as provisional only when a defining line of the same file holds it (DR-63).
+- On a failed call, keep the passed outputs and the failed units in `<temp_dir>` (DR-63).
+  Report each failed unit, its reason, and the retry command.
+- Add `--retry`, which generates only the failed units, checks all outputs, and writes (DR-63).
+  Fail when a specification or plan changed. A run without it discards the kept outputs.
+- Leave `documents.tasks` unchanged when a write fails (DR-63).
 
 #### Commit 2: feat(deckrd/rev): write tasks in the task file form
 
-- Make `rev --to tasks` use the same finalizing script as `/deckrd tasks` (DR-47).
+- Make `rev --to tasks` use `finalize-tasks.sh`, as `/deckrd tasks` does (DR-47).
 - Replace `--output "tasks/tasks.md"` in `references/commands/rev.md`.
 - Make `guard_rev_existing` in `generate-doc.sh` find the deckrd task files by their `source` value.
   Its pattern `tasks/tasks*.md` does not match `task-<xx>-<slug>.tasks.md`.
@@ -210,6 +231,12 @@ See DR-45.
   See DR-54 and `specifications-numbering.md` R-025.
 - Treat a progress record as unfinished when `bdd_coder.status` is not `done`.
 - Add tests for the session update and the warning.
+- Do the rename in `rename_tasks_md` of `update.sh` (DR-60).
+- On a partial failure, keep earlier renames, exit 1, and report both groups (DR-63).
+  A rerun renames the rest.
+- Exit 1 on a rename conflict (DR-63).
+- Change only the frontmatter `source:` value, and add it when absent (DR-63).
+- Read the `tasks_md` file name of a recorded list to find `tasks.md` (DR-63).
 
 #### Commit 5: feat(deckrd/scripts): stop on leftover tasks.md
 
@@ -234,6 +261,10 @@ See DR-45.
   - a test that every file listed above calls `check-tasks-md.sh`
 - The tests cannot prove that the agent runs the step.
   Check one command without a script, such as `review`, by hand on a module with `tasks.md`.
+- Name the library of the shared function `libs/tasks-md.lib.sh` (DR-60).
+- Without a module argument, check the active module (DR-62).
+  With no active module, exit 0 and print nothing.
+- Do not add the step to `init.md` or `project.md` (DR-62).
 
 #### Commit 6: docs(deckrd): update task file references
 
@@ -271,6 +302,8 @@ See DR-45.
   Keep no new file.
   Numbers already taken stay as gaps (`specifications-numbering.md` R-016).
 - Add the tests for the script changes.
+- Do the addition with `finalize-tasks.sh --force` (DR-60).
+- Append the new names to `documents.tasks` and keep the earlier ones (DR-63).
 
 #### Commit 2: feat(deckrd/tasks): clear superseded bdd-coder progress record
 
@@ -281,6 +314,8 @@ See DR-45.
 - When that cannot be judged, keep the record and warn the user (DR-43).
 - Keep task lists, checklists, and a record that points elsewhere.
 - Add tests for the cleared, kept and cannot-be-judged cases.
+- Put the function `clear_superseded_record` in `libs/session.lib.sh` (DR-60).
+  Include the identical bdd-coder copy.
 
 #### Commit 3: docs(deckrd): describe --force
 
@@ -313,3 +348,4 @@ See DR-45.
 | 2026-12-17 | 1.9.0   | Fail the tasks.md check on an unknown module           |
 | 2026-12-17 | 2.0.0   | Apply DR-58                                            |
 | 2026-12-17 | 2.1.0   | Create the files on --force when none exists (DR-59)   |
+| 2026-12-17 | 2.2.0   | Name the scripts (DR-60) and apply DR-61 to DR-66      |
