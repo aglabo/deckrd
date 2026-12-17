@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 5.10.1
+version: 5.11.0
 created: "2026-12-17"
 ---
 
@@ -2898,6 +2898,62 @@ The checklist and renumbering scripts already read standard input.
 
 ---
 
+## DR-68: Fix the remaining call forms, lock names, and retry storage
+
+**Phase**: tasks
+**Status**: Accepted
+
+### Context
+
+Some call forms, the lock names, and the retry storage were still open, so tests could not set them.
+
+### Decision
+
+1. Decision 1: `finalize-tasks.sh` takes the module as an argument, and `--force` adds tasks.
+   It reads the outputs from standard input, with one `=== <unit name>` line before each.
+2. Decision 2: `create_index_files` takes the module directory as its only argument.
+3. Decision 3: `check-resume.sh` takes no argument and reads the progress record.
+4. Decision 4: `check-dup-ids.sh` takes no argument and examines every module.
+5. Decision 5: A lock file is the index file name followed by `.lock`, in the module `temp/`.
+   `DECKRD_LOCK_WAIT` shortens the wait, in seconds. It cannot raise the limit above 180.
+6. Decision 6: A failed run keeps its files in `<temp_dir>/deckrd-work/<namespace>/<module>/retry/`.
+   - Each passed output is stored as `<unit name>.md`.
+   - `failed.txt` holds one failed unit per line: the name, a tab, and the reason.
+
+### Scope
+
+- Applies to: the deckrd and bdd-coder scripts and libraries named in the decisions.
+- Not decided here: the wording of reasons and error messages (decided in the implementation).
+
+### Alternatives Considered
+
+- Pass generated outputs to `finalize-tasks.sh` as files.
+  Rejected: the other record writing scripts read standard input (DR-67).
+- Let `check-resume.sh` take a list path.
+  Rejected: the progress record already holds it.
+- Keep the retry files under `tasks/`.
+  Rejected: a failed run writes nothing under `tasks/` (DR-63).
+
+### Rationale
+
+Each form follows an existing script or record, so no new kind of input is added.
+
+### Consequences
+
+- Positive:
+  - Every test can state its call and its file paths.
+- Negative:
+  - An output line that starts with three equals signs cannot be told apart from a unit line.
+- Revisit Trigger:
+  - A caller needs to check only one module for duplicates.
+
+### Related
+
+- specifications/specifications-numbering.md: R-003, R-004, R-034
+- decision-records.md: DR-56, DR-63, DR-64, DR-67
+
+---
+
 ## Change History
 
 | Date       | Version | Description                                                                                                                    |
@@ -2929,3 +2985,4 @@ The checklist and renumbering scripts already read standard input.
 | 2026-12-17 | 5.9.0   | Add DR-59: Create the task files on `--force` when none exists                                                                 |
 | 2026-12-17 | 5.10.0  | Add DR-60: Name the scripts and share the module functions in a library; add DR-61 to DR-67 for the open items (harden review) |
 | 2026-12-17 | 5.10.1  | Name the manual checks of DR-66 without task IDs                                                                               |
+| 2026-12-17 | 5.11.0  | Add DR-68: Fix the remaining call forms, lock names, and retry storage                                                         |
