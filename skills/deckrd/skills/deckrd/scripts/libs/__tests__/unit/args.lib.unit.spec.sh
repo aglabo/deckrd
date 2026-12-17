@@ -1091,7 +1091,8 @@ Describe "args.lib.sh"
         When call _parg_set_two_positionals -- proj name extra
         The status should equal 1
         The variable ARGS_ERROR should equal "Unexpected argument: extra"
-        The output should be present
+        The line 2 of output should equal "project=proj"
+        The line 3 of output should equal "type=name"
       End
     End
   End
