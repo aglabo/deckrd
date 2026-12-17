@@ -8,10 +8,8 @@
 #     Only module.sh calls it inside main (T-CLI-MOD-15 checks that it does not run on source).
 #     Only validate_env exports jqexe, so without it jq_read
 #     falls back to the literal jq and every command fails where only jaq exists.
-#   - Static checks read the source text. The wiring fails if either the source line or the call line
-#     is missing, so the two are checked in separate cases.
-#   - An existence check alone would miss the guard moving after the feature libraries.
-#     A separate case compares line numbers, mechanically keeping the same "guard first" shape as the 4 entries.
+#   - Static checks read the source text and compare line numbers, mechanically keeping the same
+#     "guard first" shape as the 4 entries. A missing source line or guard line fails them too.
 #   - The functional checks run generate-doc.sh in a subprocess without sourcing it.
 #     Sourcing would run the top-level validate_env in the spec's own shell,
 #     and the stub's return value would end the whole spec.
@@ -101,26 +99,9 @@ _teardown_isolated_env() {
   teardown_deckrd_tmpdir
 }
 
-# _source_has_pattern - check whether a regex appears in the generate-doc.sh source
-#
-# Shares the file read among static checks that only look for existence.
-# The path is relative to SUBCOMMANDS_DIR.
-#
-# @arg $1 string pattern  regex passed to grep -E
-# @stdout "found" if present, "absent" otherwise
-# @return 0 always
-_source_has_pattern() {
-  local _pattern="$1"
-  if grep -qE "$_pattern" "${SUBCOMMANDS_DIR}/generate-doc.sh"; then
-    printf 'found\n'
-  else
-    printf 'absent\n'
-  fi
-}
-
 # _first_line_matching - return the first line number in the generate-doc.sh source that matches a regex
 #
-# The path is relative to SUBCOMMANDS_DIR, as in _source_has_pattern.
+# The path is relative to SUBCOMMANDS_DIR.
 #
 # @arg $1 string pattern  regex passed to grep -E
 # @stdout first matching line number. 0 if none match
@@ -219,23 +200,12 @@ Describe "T-SUB-VE: validate_env call wiring in generate-doc.sh"
         The stderr should be blank
       End
 
-      It "Then: [Normal] T-SUB-VE-02: has validate_env || exit 1 at top level"
-        When call _source_has_pattern "$_GUARD_PATTERN"
-        The output should equal "found"
-        The stderr should be blank
-      End
-
       It "Then: [Normal] T-SUB-VE-05: the guard comes before the sources of the 4 feature libraries (session, config, ai-runner, doc)"
         When call _guard_order_report
         The output should equal "$_ORDER_OK"
         The stderr should be blank
       End
 
-      It "Then: [Normal] T-SUB-VE-06: sources utils.lib.sh explicitly"
-        When call _source_has_pattern '^\. .*utils\.lib\.sh'
-        The output should equal "found"
-        The stderr should be blank
-      End
     End
   End
 

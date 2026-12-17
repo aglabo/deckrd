@@ -49,6 +49,39 @@ Describe "T-SUB-GPF: generate-doc.sh get_prompt_file"
     End
   End
 
+  Describe "Given: an empty argument or one with whitespace before @"
+    Describe "When: get_prompt_file is called"
+      Parameters
+        "01" ""
+        "02" " @req"
+      End
+
+      It "Then: [Edge] T-SUB-GPF-04-$1: '$2' -> exit 1, not an @ argument"
+        When call get_prompt_file "$2"
+        The output should be blank
+        The stderr should include 'Error: argument must start with @'
+        The status should equal 1
+      End
+    End
+  End
+
+  Describe "Given: an @ argument whose doc-type is empty or has surrounding whitespace"
+    Describe "When: get_prompt_file is called"
+      Parameters
+        "01" "@"      "doc-type is required"
+        "02" "@ req"  "doc-type must match"
+        "03" "@req "  "doc-type must match"
+      End
+
+      It "Then: [Edge] T-SUB-GPF-05-$1: '$2' -> exit 1, $3"
+        When call get_prompt_file "$2"
+        The output should be blank
+        The stderr should include "$3"
+        The status should equal 1
+      End
+    End
+  End
+
   Describe "Given: an argument that starts with @ but has an unsupported doc-type"
     Describe "When: get_prompt_file is called"
       It "Then: [Error] T-SUB-GPF-03: @bogus -> exit 1, stderr has an error and stdout is empty"

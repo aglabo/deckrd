@@ -278,6 +278,70 @@ Describe "T-SUB-POF: force flag of generate-doc.sh parse_options"
   End
 End
 
+# Boundary values of positionals and option values.
+Describe "T-SUB-POB: boundary values of generate-doc.sh parse_options"
+
+  Describe "When: edge case (empty or bare @ doc type)"
+    Parameters
+      "01" ""  "0"
+      "02" "@" "1"
+    End
+
+    It "Then: [Edge] T-SUB-POB-01-$1: '$2' -> doc_type is empty and prompt_mode is $3"
+      When run _parse_and_dump "$2"
+      The status should equal 0
+      The line 1 of output should equal 'doc_type='
+      The line 2 of output should equal "prompt_mode=$3"
+    End
+  End
+
+  Describe "When: edge case (context with surrounding whitespace, or empty)"
+    Parameters
+      "01" "  padded  "
+      "02" ""
+    End
+
+    It "Then: [Edge] T-SUB-POB-02-$1: context '$2' is kept unchanged"
+      When run _parse_and_dump_rest @req "$2"
+      The status should equal 0
+      The line 1 of output should equal "rest=[$2]"
+      The line 2 of output should equal "context_input=$2"
+    End
+  End
+
+  Describe "When: error case (empty option value)"
+    Parameters
+      "01" "--ai-model" "--ai-model" ""
+      "02" "--lang"     "--lang"     ""
+      "03" "--output"   "--output="
+    End
+
+    It "Then: [Error] T-SUB-POB-03-$1: empty value of $2 -> exit 1 with usage"
+      if [[ $# -eq 4 ]]; then
+        When run _parse_and_dump @req "$3" "$4"
+      else
+        When run _parse_and_dump @req "$3"
+      fi
+      The status should equal 1
+      The stderr should include "Error: $2 requires a value"
+      The output should include 'Usage: generate-doc.sh'
+    End
+  End
+
+  Describe "When: error case (AI model with surrounding whitespace)"
+    Parameters
+      "01" " opus"
+      "02" "opus "
+    End
+
+    It "Then: [Error] T-SUB-POB-04-$1: --ai-model '$2' -> exit 1, unknown AI model"
+      When run _parse_and_dump @req --ai-model "$2"
+      The status should equal 1
+      The stderr should include "Error: unknown AI model: $2"
+    End
+  End
+End
+
 # show_usage is the first help text a user reads.
 # Examples are real working calls with @, and Document Types lists the canonical long names.
 Describe "T-SUB-SU: generate-doc.sh show_usage"

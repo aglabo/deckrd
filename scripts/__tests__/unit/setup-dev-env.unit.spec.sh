@@ -316,6 +316,13 @@ Describe "T-SDE-PA: _parse_args"
           The output should eq "tools/spec"
         End
 
+        It "[Edge] T-SDE-PA-05: no argument leaves OPTIONS[SHELLSPEC_DIR] empty"
+          shellspec_dir() { _parse_args "$@" && echo "[${OPTIONS[SHELLSPEC_DIR]}]"; }
+          When call shellspec_dir
+          The status should be success
+          The output should eq "[]"
+        End
+
         It "[Edge] T-SDE-PA-04: extra arguments are ignored"
           shellspec_dir() { _parse_args "$@" && echo "${OPTIONS[SHELLSPEC_DIR]}"; }
           When call shellspec_dir tools/spec extra

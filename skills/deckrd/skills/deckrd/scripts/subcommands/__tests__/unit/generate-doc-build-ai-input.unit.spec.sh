@@ -30,8 +30,9 @@ Describe "T-SUB-BAI: generate-doc.sh build_ai_input"
 
   ##
   # @description Run build_ai_input with the tmpdir files, lang `en` and a context
+  # @arg $1 string Context (default: ctx; an empty value is kept)
   run_build_ai_input() {
-    build_ai_input "${DECKRD_TMPDIR}/prompt.md" "${DECKRD_TMPDIR}/template.md" en "ctx"
+    build_ai_input "${DECKRD_TMPDIR}/prompt.md" "${DECKRD_TMPDIR}/template.md" en "${1-ctx}"
   }
 
   Before "setup_build_ai_input"
@@ -68,6 +69,8 @@ Describe "T-SUB-BAI: generate-doc.sh build_ai_input"
       Parameters
         "the .active key is missing"  '{"lang":"en"}'
         ".active is an empty string"  '{"active":""}'
+        ".active is null"             '{"active":null}'
+        "the session file is empty"   ''
       End
 
       It "Then: [Edge] T-SUB-BAI-03: no MODULE line when $1"
@@ -76,6 +79,33 @@ Describe "T-SUB-BAI: generate-doc.sh build_ai_input"
         The status should equal 0
         The output should include "LANG: en"
         The output should not include "MODULE:"
+      End
+    End
+  End
+
+  Describe "Given: an empty context"
+    Describe "When: build_ai_input is called"
+      It "Then: [Edge] T-SUB-BAI-04: no USER INPUT block"
+        When call run_build_ai_input ""
+        The status should equal 0
+        The output should include "LANG: en"
+        The output should not include "===== USER INPUT ====="
+        The output should not include "===== END INPUT ====="
+      End
+    End
+  End
+
+  Describe "Given: a context with surrounding whitespace, or of whitespace only"
+    Describe "When: build_ai_input is called"
+      Parameters
+        "01" "  padded  "
+        "02" "   "
+      End
+
+      It "Then: [Edge] T-SUB-BAI-05-$1: the USER INPUT block holds '$2' unchanged"
+        When call run_build_ai_input "$2"
+        The status should equal 0
+        The output should include "$(printf '===== USER INPUT =====\n%s\n===== END INPUT =====' "$2")"
       End
     End
   End

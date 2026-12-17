@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# src: ./skills/deckrd/scripts/generate-doc.sh
+# src: ./skills/deckrd/scripts/subcommands/generate-doc.sh
 # @(#) : deckrd script for executing AI prompts with configurable models
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
@@ -42,6 +42,12 @@
 #   already exists (even with --force). For tasks, also when the --output file exists without --force
 #   (checked before the AI runs) or the AI result is empty or whitespace only (even with --force),
 #   or the old bdd-coder progress cannot be cleared (tasks.md is already written)
+# @exitcode 2 AI CLI not found
+# @exitcode 3 The prompt on stdin of the AI runner is empty or cannot be read
+# @exitcode 4 The AI CLI exited 0 with an empty response
+# @exitcode 124 AI timeout
+#   2, 3, 4 and 124 are run_ai's statuses (libs/ai-runner.lib.sh); a failing AI CLI's own
+#   status is passed through as well
 #
 # @author atsushifx
 # @version 0.1.3
@@ -138,8 +144,10 @@ Document Types (long names are canonical; short names are aliases):
 
 Options:
   --ai-model <model>  AI model name (default: loaded from session, or sonnet)
-                      Supported: gpt-*, o1-*, claude-*, haiku, sonnet, opus
-                      Formats: 'model-name' or 'org/model-name'
+                      Claude: claude-*, default, sonnet, opus, haiku, sonnet-1m, opusplan
+                      OpenAI: gpt-*, o1-*, o3-*    Gemini: gemini-*
+                      Prefixes: anthropic/ openai/ google/ googleai/ (before the names above),
+                      github/ github-copilot/ copilot/ opencode/
   --lang <lang>       Document language (default: loaded from session, or system)
                       Values: system, en, ja, or any language name
   --output <file>     Output file path relative to DECKRD_BASE (default: stdout)
@@ -289,6 +297,15 @@ report_context_not_found() {
 }
 
 ##
+# @description Tell whether a glob match is a merged document: a regular file that is not a .rev.md draft
+#   An unmatched pattern stays as is, so it is rejected too.
+# @arg $1 string Path
+# @return 0 merged document, 1 otherwise
+is_merged_document() {
+  [[ -f $1 && $1 != *.rev.md ]]
+}
+
+##
 # @description Print every file matching a glob under DECKRD_BASE, each after its FILE label
 #   Matches ending in .rev.md (unmerged drafts written by rev) are skipped and do not
 #   count as a match.
@@ -302,8 +319,7 @@ resolve_context_glob() {
   local IFS=
   local match content found=0
   for match in "${DECKRD_BASE}/"$1; do
-    # An unmatched pattern stays as is, so it is skipped here too
-    [[ -f $match && $match != *.rev.md ]] || continue
+    is_merged_document "$match" || continue
     found=1
     printf -- '----- FILE: %s -----\n' "${match#"${DECKRD_BASE}/"}"
     content=$(cat "$match") || return 1
@@ -387,23 +403,6 @@ resolve_contexts() {
   done
 
   printf '%s\n' "${parts[@]}"
-}
-
-##
-# @description Get the prompt text from the argument, or detect prompt-file mode
-# @arg $1 string Raw first argument (doc-type name or @<keyword>)
-# @stdout Prompt content string
-# @return 0  prompt-text mode: the argument itself written to stdout
-# @return 1  prompt-file mode: caller should use cat on PROMPT_PATH
-get_prompt() {
-  local arg="$1"
-
-  if [[ $arg == @* ]]; then
-    return 1
-  fi
-
-  echo "$arg"
-  return 0
 }
 
 ##
@@ -588,14 +587,16 @@ is_progress_path() {
 }
 
 ##
-# @description Tell whether a module name stays inside the progress directories
+# @description Tell whether a module name is ns/mod, so it names one module's progress directories
+#   Either / or \ separates the two segments.
 # @arg $1 string Module name (session .active)
-# @return 0 if safe; 1 if empty, absolute, or holding a `..` segment
+# @return 0 if safe; 1 if not exactly two non-empty segments, absolute, or holding a `.` or `..` segment
 is_safe_module() {
   case "$1" in
     '' | /* | \\* | [A-Za-z]:*) return 1 ;;
   esac
-  [[ "/${1//\\//}/" != */../* ]]
+  local path="/${1//\\//}/"
+  [[ $path == /?*/?*/ && $path != /*/*/*/ && $path != */./* && $path != */../* ]]
 }
 
 ##
@@ -625,9 +626,15 @@ clear_bdd_session() {
 #   Deletes the T- task lists and checklists of the module under DECKRD_LOCAL_TEMP
 #   (a relative value starts at PROJECT_ROOT, as in bdd-coder), then clears the session entry.
 #   N- files, other modules and subdirectories are kept.
-# @stderr Deleted files, the warning for an unusable module, or error messages
-# @return 0 on success or when the module is unusable, 1 if a read, deletion or update fails
+# @stderr Deleted files, the warning for a missing session or unusable module, or error messages
+# @return 0 on success, or when the session file is missing or the module is unusable;
+#   1 if a read, deletion or update fails
 reset_tasks_progress() {
+  if [[ ! -e $SESSION_FILE ]]; then
+    echo "Warning: bdd-coder progress not cleared: no session file: $SESSION_FILE" >&2
+    return 0
+  fi
+
   local module temp_dir
   module=$(jq_read -r '.active // empty' "$SESSION_FILE") || return 1
   if ! is_safe_module "$module"; then
@@ -728,8 +735,8 @@ resolve_asset_paths() {
   doc_type=$(config_get "doc_type")
   ASSET_TYPE=$(get_prompt_file "@${doc_type}") || exit 1
   paths=$(resolve_doc_paths "$ASSET_TYPE") || exit 1
-  config_set "prompt_path" "$(echo "$paths" | head -1)"
-  config_set "template_path" "$(echo "$paths" | tail -1)"
+  config_set "prompt_path" "${paths%%$'\n'*}"
+  config_set "template_path" "${paths##*$'\n'}"
 }
 
 ##
@@ -867,8 +874,7 @@ guard_rev_existing() {
   name=${name%.template.md}
 
   for match in "${DECKRD_BASE}/${name}/${name}"*.md; do
-    # An unmatched pattern stays as is, so it is skipped here too
-    [[ -f $match && $match != *.rev.md ]] || continue
+    is_merged_document "$match" || continue
     reject_existing_document "$match"
   done
 }

@@ -311,8 +311,8 @@ _kv_json_to_buff() {
 
   # Build schema key list as JSON array for unknown-key detection
   local schema_keys_json
-  if ! schema_keys_json=$(printf '%s\n' "${!_kv_schema_chk[@]}" \
-    | jq_read -Rcs '[split("\n")[] | select(. != "")]'); then
+  # A here-string, not a pipe: jq can exit before printf finishes, and printf then reports "Broken pipe" on stderr
+  if ! schema_keys_json=$(jq_read -Rcs '[split("\n")[] | select(. != "")]' <<< "$(printf '%s\n' "${!_kv_schema_chk[@]}")"); then
     echo "Error: _kv_json_to_buff: jq failed to build the schema key list" >&2
     return 1
   fi

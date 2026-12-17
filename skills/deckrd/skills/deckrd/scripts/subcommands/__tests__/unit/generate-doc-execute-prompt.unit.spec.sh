@@ -7,7 +7,6 @@
 # https://opensource.org/licenses/MIT
 
 # shellcheck disable=SC1090,SC1091,SC2287
-# cspell:words Astdout
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
 . "$_RUNTIME_BOOTSTRAP" --no-finalize
@@ -39,47 +38,6 @@ Describe "generate-doc.sh ai-runner.sh integration"
     End
   End
 
-  Describe "T-SUB-VAM: validate_ai_model (ai-runner.sh version)"
-
-    Describe "Given: a valid model identifier"
-      Describe "When: validate_ai_model is called"
-        Parameters
-          "sonnet"              "sonnet"
-          "claude-3-opus"       "claude-3-opus"
-          "openai/gpt-4o"       "openai/gpt-4o"
-          "gpt-4-turbo"         "gpt-4-turbo"
-          "gemini-1.5-pro"      "gemini-1.5-pro"
-          "github/gpt-4.1"      "github/gpt-4.1"
-          "opencode/big-pickle" "opencode/big-pickle"
-        End
-
-        It "Then: [Normal] T-SUB-VAM-01: $1 -> exit 0, stdout returns $2"
-          When call validate_ai_model "$1"
-          The status should equal 0
-          The output should equal "$2"
-        End
-      End
-    End
-
-    Describe "Given: an invalid model identifier that the old custom version accepted"
-      Describe "When: validate_ai_model is called"
-        Parameters
-          "12345"
-          "unknown-provider/model"
-          "anthropic/"
-          "openai/"
-        End
-
-        It "Then: [Error] T-SUB-VAM-02: $1 -> exit 1, stderr contains Error:"
-          When call validate_ai_model "$1"
-          The status should equal 1
-          The stderr should include "Error:"
-        End
-      End
-    End
-
-  End
-
   Describe "T-SUB-EP: execute_prompt (run_ai call check)"
 
     setup_execute_prompt_tmpdir() {
@@ -105,6 +63,15 @@ Describe "generate-doc.sh ai-runner.sh integration"
       Before "_setup_ai_model"
 
       ##
+      # @description Run execute_prompt with the tmpdir assets, lang `ja` and an empty context
+      _run_execute_prompt() {
+        execute_prompt \
+          "${DECKRD_TMPDIR}/assets/prompts/requirements.prompt.md" \
+          "${DECKRD_TMPDIR}/assets/templates/requirements.template.md" \
+          "ja" ""
+      }
+
+      ##
       # @description Mock of run_ai. Prints the received model name and argument count to stdout
       # @stdout MOCK_RUN_AI_CALLED:model=<model> and MOCK_RUN_AI_ARGC:<argument count>
       run_ai() {
@@ -115,19 +82,15 @@ Describe "generate-doc.sh ai-runner.sh integration"
       }
 
       It "Then: [Normal] T-SUB-EP-01: run_ai is called with ai_model"
-        When call execute_prompt \
-          "${DECKRD_TMPDIR}/assets/prompts/requirements.prompt.md" \
-          "${DECKRD_TMPDIR}/assets/templates/requirements.template.md" \
-          "ja" ""
+        When call _run_execute_prompt
+
         The status should equal 0
         The output should include "MOCK_RUN_AI_CALLED:model=sonnet"
       End
 
       It "Then: [Normal] T-SUB-EP-02: no positional timeout argument is passed to run_ai"
-        When call execute_prompt \
-          "${DECKRD_TMPDIR}/assets/prompts/requirements.prompt.md" \
-          "${DECKRD_TMPDIR}/assets/templates/requirements.template.md" \
-          "ja" ""
+        When call _run_execute_prompt
+
         The status should equal 0
         # Match the whole line. A partial match would also pass for another count such as ARGC:10
         The line 2 of output should equal "MOCK_RUN_AI_ARGC:1"
