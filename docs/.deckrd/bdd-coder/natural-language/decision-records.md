@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 2.0.0
+version: 3.0.0
 created: "2026-12-17"
 ---
 
@@ -52,7 +52,7 @@ created: "2026-12-17"
 
 ## DR-03: A natural-language module contains only tasks/ and temp/
 
-- Status: Proposed
+- Status: Partially superseded by DR-17（contents of a natural-language module）
 - Context: Natural-language requests need only the tasks document among the spec documents.
 - Alternatives: Create the full set (requirements, specifications, implementation, tasks). Not selected.
 - Decision: Create only `tasks/` and `temp/`.
@@ -360,9 +360,792 @@ The adjective and the hash keep the file names of different runs apart.
 
 ---
 
+## DR-13: Numbering stops with an error instead of guessing or repairing - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The numbering rules do not settle several failure cases:
+
+- which index file content is valid
+- which status applies when the store cannot be written
+- what happens to exclusive access left by an interrupted call
+- which value a new index gets at module creation
+
+They also state uniqueness without the condition under which it holds.
+
+### Decision
+
+1. Decision 1: A valid index value is a number of 1 or more, without padding. One trailing line ending is allowed.
+2. Decision 2: Any failure of the numbering store ends with status 2 and issues no number.
+3. Decision 3: Leftover exclusive access is never cleared automatically.
+4. Decision 4: A missing index file is seeded from existing numbers, including at module creation.
+5. Decision 5: Uniqueness is guaranteed only while the index file is kept.
+6. Decision 6: A stale index value makes the call fail with status 2 (an error).
+   A value is stale when it is not above the highest existing number.
+   The call issues no number and sets the index to the highest existing number plus 1.
+
+### Scope
+
+- Applies to: numbering of all kinds in both plugins.
+- Not decided here:
+  - The length of the bounded wait → decided in implementation.
+  - The method of exclusion → decided in implementation.
+
+### Alternatives Considered
+
+- Use the larger of the index and the highest existing number plus 1, and continue.
+  Rejected: a stale index would be repaired without the user knowing.
+- Normalize padded or spaced values and continue. Rejected: it hides a broken or hand-edited index.
+- Add a new exit status for write failures.
+  Rejected: callers would have to handle a status that the requirements do not define.
+- Clear exclusive access after a time limit.
+  Rejected: a slow holder could lose it, and two calls could get the same number.
+- Keep a separate record of issued numbers. Rejected: it adds a second source of numbers.
+
+### Rationale
+
+A stopped call can be repaired by the user.
+A repeated number changes the meaning of an ID that tests and commits may already cite.
+
+### Consequences
+
+- Positive:
+  - No failure case leads to a guessed number.
+  - A stale index is reported once, and the next call succeeds.
+- Negative:
+  - A leftover from an interrupted call blocks numbering until the user removes it.
+  - A lost index file can lead to reuse of a number that left no file.
+  - REQ-F-018 describes status 2 as a broken index file only.
+    Its wording needs to cover the other store failures.
+  - A stale index is the one failure that changes the index file.
+  - Each call reads the existing numbers.
+- Revisit Trigger:
+  - Leftover access blocks users often, or a reused number is observed after an index loss.
+
+### Related
+
+- requirements/requirements.md: REQ-F-005
+- requirements/requirements.md: REQ-F-015
+- requirements/requirements.md: REQ-F-018
+- requirements/requirements.md: REQ-F-033
+- decision-records.md: DR-04
+- decision-records.md: DR-10
+- decision-records.md: DR-11
+
+---
+
+## DR-14: Forced task addition is all-or-nothing and ends progress on superseded work - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Forced task addition supersedes earlier tasks and adds new ones.
+The requirements do not say what a partial failure leaves behind.
+They also do not say whether bdd-coder can resume a run on a superseded task.
+
+### Decision
+
+1. Decision 1: The task document changes only when all new tasks are recorded.
+2. Decision 2:
+   A bdd-coder progress record that points to a superseded task is cleared.
+   Its task lists and checklists are kept.
+
+### Scope
+
+- Applies to: forced task addition to the deckrd task document.
+- Not decided here:
+  - How the document is replaced safely → decided in implementation.
+
+### Alternatives Considered
+
+- Keep the tasks written before the failure. Rejected: earlier tasks could be superseded without complete replacements.
+- Keep the progress record. Rejected: a resumed run would implement superseded work.
+- Clear the progress record on every forced addition. Rejected: it would also end a run on an unaffected task.
+
+### Rationale
+
+Superseded work is not to be implemented, and no file needs to be deleted to ensure that.
+Clearing only the record that points to superseded work meets both conditions.
+
+### Consequences
+
+- Positive:
+  - A failed addition can be run again from the same document.
+- Negative:
+  - A run on a superseded task cannot be resumed.
+  - Numbers taken by a failed addition remain as gaps.
+- Revisit Trigger:
+  - Users need to finish a run on a task after it is superseded.
+
+### Related
+
+- requirements/requirements.md: REQ-F-023
+- specifications/specifications-numbering.md: R-011
+- specifications/specifications-numbering.md: R-012
+- decision-records.md: DR-09
+- decision-records.md: DR-12
+
+---
+
+## DR-15: Validate every module name before creating anything - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Name errors lead the system to ask the user for a name. The specification does not define how that answer is checked.
+It also does not define the outcome when no answer is possible.
+
+### Decision
+
+1. A user-given name is normalized and checked in the same way as an inferred name. An invalid name is asked for again.
+2. A name that yields no test scope of at least 2 characters is invalid.
+3. When no name can be obtained, the request ends with an error and nothing is created or written.
+
+### Alternatives Considered
+
+- Option A:
+  Accept a user-given name only when it is already valid, without normalizing it.
+  Rejected: the same input would be treated differently depending on its source.
+- Option B:
+  Use a fallback module name when the user cannot be asked.
+  Rejected: unrelated requests would collect in one module.
+
+### Rationale
+
+One validation rule for every source keeps invalid module names out.
+Stopping before creation leaves no partial module or unused ID.
+
+### Consequences
+
+- Positive:
+  - Every created module has a valid name and a derivable test scope.
+- Negative:
+  - A non-interactive run with an unusable inferred name records nothing.
+
+---
+
+## DR-16: Compare the inferred name with the active module name without its namespace - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+An inferred name has no namespace, while the active module has one.
+The target selection depends on which parts are compared.
+
+### Decision
+
+The inferred name is compared with the module name of the active module only.
+The namespace is ignored, and the active module name is not normalized.
+
+### Alternatives Considered
+
+- Option A:
+  Compare with `<namespace>/<module>`, using the default namespace.
+  Rejected: an active module in another namespace could never match.
+- Option B: Also normalize the active module name. Rejected: it could make different names match.
+
+### Rationale
+
+The source requirement compares module names.
+The user chose the active module, so it is the natural target for a request with the same name.
+
+### Consequences
+
+- Positive:
+  - Requests about the active module stay in it, whatever its namespace.
+- Negative:
+  - The active module takes precedence over a natural-language module of the same name.
+
+---
+
+## DR-17: Resolve a test scope collision of a new module by a numeric suffix - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+**Supersedes**: DR-03 (contents of a natural-language module)
+
+### Context
+
+A natural-language module gets its name by inference, so two modules can derive the same test scope.
+`/deckrd module` stops with an error on such a collision and asks for another scope.
+Natural-language modules also have no `module.md` to declare a scope in.
+
+### Decision
+
+1. A colliding test scope receives the smallest unused numeric suffix, starting at 2.
+2. The result stays within the existing 2-4 character format.
+3. The collision check covers both declared scopes and scopes recorded in the session record.
+4. A natural-language module declares its scope in `workspaces/module/module.md`.
+   The module therefore holds that file in addition to `tasks/` and `temp/`.
+
+### Alternatives Considered
+
+- Option A:
+  Stop with an error, as `/deckrd module` does.
+  Rejected: the user did not choose the name, and the natural-language path would be interrupted.
+- Option C: Record the scope only in the session record. Rejected: it is lost on a clone.
+- Option B: Share the scope between the colliding modules. Rejected: test IDs could clash.
+
+### Rationale
+
+A suffix resolves the collision without another question. Showing the result keeps the user informed.
+
+### Consequences
+
+- Positive:
+  - Module creation does not fail on a scope collision.
+- Negative:
+  - The natural-language path and `/deckrd module` handle a collision differently.
+  - REQ-F-004 limits a natural-language module to `tasks/` and `temp/`, so it needs to be widened.
+
+---
+
+## DR-18: Warn before the switch answer and register only the session entry - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The order of the run-state warning and the user's consent is ambiguous.
+The registration process of `/deckrd module` can also add files.
+A natural-language module must not have those files.
+
+### Decision
+
+1. The warning is shown before the user answers the switch question.
+2. An absent run status counts as not "done".
+3. Registration on consent changes only the session record.
+4. A module that already has a session entry keeps it. Only the active module changes.
+
+### Alternatives Considered
+
+- Option A:
+  Warn after consent, just before switching.
+  Rejected: the user would consent without knowing about the unfinished run.
+- Option B:
+  Skip the warning when no run status exists.
+  Rejected: the requirement warns for any status other than "done".
+- Option C:
+  Run `/deckrd module` with forced initialization.
+  Rejected: it adds a file that a natural-language module must not contain.
+
+### Rationale
+
+Consent is meaningful only when the warning comes first.
+Changing only the session record adds no file at registration and loses no recorded progress.
+
+### Consequences
+
+- Positive:
+  - The user decides with the run state in view.
+- Negative:
+  - A warning can appear before the first bdd-coder run.
+
+---
+
+## DR-19: Keep implementation progress in tracked records - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Detailed task lists are temporary and are never reused (DR-12).
+Progress must therefore come from a tracked record.
+The specification reads that progress but does not say when it is written.
+It also does not say where it is kept for every kind of target.
+
+### Decision
+
+1. Decision 1: A completed Scenario is marked finished in its basic task list.
+2. Decision 2:
+   A run of a basic requirement task covers all its basic task lists.
+   A task without a list keeps its progress in its task file.
+3. Decision 3: A run of a task or a basic task list does not implement finished Scenarios again.
+4. Decision 4: A run that names one Scenario implements it, even when it is finished.
+
+### Scope
+
+- Applies to: new runs and progress records of a deckrd module.
+- Not decided here:
+  - The notation of the finished mark: decided in implementation.
+  - How `--resume` restores a run: covered by DR-20.
+
+### Alternatives Considered
+
+- Take progress from an earlier detailed task list. Rejected: DR-12 forbids its reuse.
+- Implement every Scenario again on each run. Rejected: the recorded progress would have no effect.
+- Require a basic task list for every task. Rejected: tasks created by `/deckrd tasks` have none.
+
+### Rationale
+
+The basic task list is already the tracked record of an ID (DR-06).
+It holds what the ID means and how far it has progressed.
+
+### Consequences
+
+- Positive:
+  - Progress survives the deletion of temporary files.
+- Negative:
+  - Every implementation run changes a tracked file.
+- Revisit Trigger:
+  - Users need to implement all finished Scenarios of a list again in one run.
+
+### Related
+
+- requirements/requirements.md: REQ-F-012
+- specifications/specifications-recording.md: R-009, R-011
+- decision-records.md: DR-06, DR-12
+
+---
+
+## DR-20: Resume only from the recorded detailed task list - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+A resumed run is not a new run (DR-12), so it depends on one temporary file.
+The specification does not cover the loss of that file.
+
+### Decision
+
+1. Decision 1: A resumed run stops with an error when its recorded detailed task list is missing.
+2. Decision 2: The list of an unfinished session is not deleted automatically.
+
+### Scope
+
+- Applies to: `--resume` runs and the retention of detailed task lists.
+- Not decided here: the deletion timing of other lists (decided in spec).
+
+### Alternatives Considered
+
+- Create a new list and continue. Rejected: the run would silently become a new run.
+- Rebuild the list from the checklist. Rejected: the checklist is made from the list, not the reverse (UD-ART-004).
+
+### Rationale
+
+Stopping keeps the difference between a resumed run and a new run visible to the user.
+
+### Consequences
+
+- Positive:
+  - A resumed run never continues on different content.
+- Negative:
+  - The user has to start a new run after losing the file.
+- Revisit Trigger:
+  - Temporary files are often removed while a session is unfinished.
+
+### Related
+
+- requirements/requirements.md: REQ-F-012
+- specifications/specifications-recording.md: R-008
+- decision-records.md: DR-12
+
+---
+
+## DR-21: Report every recording outcome and keep partial records - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+One request writes a task file and one or more basic task lists.
+The specification does not say what the user sees when there is no task.
+It also does not say what remains when a write fails.
+
+### Decision
+
+1. Decision 1: A request that yields no task ends normally, with a report that nothing was recorded.
+2. Decision 2: A failed write stops the path and keeps the records already written.
+3. Decision 3: The failure report lists the written files and the unwritten items.
+
+### Scope
+
+- Applies to: the recording of a natural-language request.
+- Not decided here: how the user completes or removes a partial record (decided in spec).
+
+### Alternatives Considered
+
+- Delete the written records on failure.
+  Rejected: the deletion can also fail, and it removes what the user could inspect.
+- Treat no task as an error. Rejected: nothing failed and nothing was written.
+
+### Rationale
+
+Keeping and listing the partial result lets the user see the exact state.
+It also adds no second failure path.
+
+### Consequences
+
+- Positive:
+  - No record disappears without the user knowing.
+- Negative:
+  - A task file can remain without some of its basic task lists.
+- Revisit Trigger:
+  - Partial records cause wrong implementation runs.
+
+### Related
+
+- requirements/requirements.md: REQ-F-006, REQ-F-009
+- specifications/specifications-recording.md: R-002, R-004, R-005
+
+---
+
+## DR-22: Stop ID resolution when no module can be selected - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+An ID given without a module argument is searched only in the active module.
+No behavior is defined for a session that records no active module.
+
+### Decision
+
+ID resolution stops with an error when there is no module argument and no active module.
+The error asks the user for a module argument.
+
+### Scope
+
+- Applies to: resolution of `T-xx`, `N-xx`, and `N-xx-yy` IDs.
+- Not decided here: the error message text → decided in implementation.
+
+### Alternatives Considered
+
+- Option A: Search all modules. Rejected: numbers are per module, so the ID can be ambiguous (DR-08).
+- Option B: Use the module if only one holds the ID. Rejected: the result would change when another module is added.
+
+### Rationale
+
+The module must be settled before the ID is searched. An explicit argument settles it without guessing.
+
+### Consequences
+
+- Positive:
+  - No task of an unintended module is implemented.
+- Negative:
+  - The user has to type the command again with a module argument.
+- Revisit Trigger:
+  - IDs become unique across modules.
+
+### Related
+
+- requirements/requirements.md: REQ-F-013
+- requirements/requirements.md: REQ-F-014
+- decision-records.md: DR-08
+
+---
+
+## DR-23: Repair every duplicate ID by user-directed renumbering without guessing parents - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The duplicate check reads only file numbers.
+A duplicate `T-xx` can therefore appear only at ID resolution.
+A basic task list records its parent as a `T-xx`, which is ambiguous while that ID is duplicated.
+
+### Decision
+
+1. Decision 1: A duplicate reported by the check or by ID resolution can be repaired by renumbering.
+2. Decision 2: The old `T-xx` can be duplicated.
+   The user then decides which basic task lists follow the renumbered task.
+3. Decision 3: `tasks.md` is not a renumbering target.
+
+### Scope
+
+- Applies to: task files and basic task lists of one module.
+- Not decided here:
+  - Repair of a `T-xx` that appears twice inside `tasks.md` → undecided; add a DR when needed.
+  - Rewriting references in tests and commits → not done.
+
+### Alternatives Considered
+
+- Option A:
+  Repair only duplicates that the check reports.
+  Rejected: a duplicate `T-xx` with different file numbers would stay unusable.
+- Option B:
+  Infer the parent from file history or content.
+  Rejected: a wrong inference silently changes the meaning of an ID.
+- Option C: Renumber tasks inside `tasks.md`. Rejected: tests and commits are more likely to cite its long-standing IDs.
+
+### Rationale
+
+The main reason is that an ambiguous ID is never resolved by choosing.
+DR-11 already has the user direct renumbering after a resolution error.
+
+### Consequences
+
+- Positive:
+  - A duplicate between a `task-<xx>` file and another task file has a repair path.
+  - No parent reference is moved by guesswork.
+- Negative:
+  - Renumbering needs an answer from the user when the old `T-xx` is duplicated.
+  - A duplicate inside `tasks.md` has no defined repair.
+  - REQ-F-026 names only the check as its precondition, so it needs to be widened.
+- Revisit Trigger:
+  - A duplicate inside `tasks.md` occurs.
+  - `parent` comes to identify the task file as well as the task.
+
+### Related
+
+- requirements/requirements.md: REQ-F-025
+- requirements/requirements.md: REQ-F-026
+- decision-records.md: DR-06
+- decision-records.md: DR-11
+
+---
+
+## DR-24: Add no gap task unless its Target is in exactly one task file - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+A gap task is appended to the task file that holds its Target.
+A module can hold several task files, so the Target can match none or several.
+
+### Decision
+
+A gap task is added only when exactly one task file holds the Target.
+Otherwise the system reports the result, adds no task, and takes no number.
+
+### Scope
+
+- Applies to: gap addition of basic requirement tasks.
+- Not decided here: how a Target is matched to a task file → decided in spec.
+
+### Alternatives Considered
+
+- Option A: Append to `tasks.md`. Rejected: the module may not have it, and the task would be separated from its Target.
+- Option B: Append to the newest matching file. Rejected: the system would pick one of several matches.
+- Option C: Create a new task file. Rejected: only a natural-language request creates one (DR-09).
+
+### Rationale
+
+The destination must follow from the Target. Selecting the file before numbering avoids an unused number.
+
+### Consequences
+
+- Positive:
+  - A gap task stays with the work that it completes.
+- Negative:
+  - The user has to resolve the Target by hand before the gap can be added.
+- Revisit Trigger:
+  - Targets are often shared by several task files.
+
+### Related
+
+- requirements/requirements.md: REQ-F-027
+- decision-records.md: DR-09
+
+---
+
+## DR-25: Run work only under exactly one parent task that is not superseded - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Forced task addition marks earlier tasks as superseded and keeps them on record.
+Their IDs still resolve, and so do the IDs of their basic task lists.
+
+### Decision
+
+1. Decision 1: A superseded task is not run.
+2. Decision 2: A basic task list or Scenario under a superseded task is not run.
+3. Decision 3: A basic task list or Scenario is run only when its parent identifies exactly one task.
+
+### Scope
+
+- Applies to: ID resolution by `/bdd-coder`.
+- Not decided here: restoring a superseded task → undecided; add a DR when needed.
+
+### Alternatives Considered
+
+- Option A: Run it with a warning. Rejected: replaced work could be implemented again.
+- Option B: Skip the parent check for `N-xx` IDs. Rejected: superseded work could be run through its basic task list.
+
+### Rationale
+
+A superseded task has been replaced by newer tasks. Its state can be judged only when the parent is unambiguous.
+
+### Consequences
+
+- Positive:
+  - Replaced or orphaned work is not implemented.
+- Negative:
+  - Unfinished Scenarios under a superseded task cannot be run.
+- Revisit Trigger:
+  - Users need to finish work that was started before a forced task addition.
+
+### Related
+
+- requirements/requirements.md: REQ-F-023
+- requirements/requirements.md: REQ-F-025
+- decision-records.md: DR-09
+
+---
+
+## DR-26: Read the split specification with shared constraints and file-qualified rule IDs - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The specification is split into four files by area.
+Two points are undefined when it is read as one.
+First, the index claims one file per requirement.
+Its table covers functional requirements only. Second, every split file numbers its rules from R-001.
+A bare rule ID is therefore ambiguous outside its file.
+
+### Decision
+
+- Decision 1:
+  Only functional requirements are assigned to exactly one split file.
+  Constraints and non-functional requirements apply across the split files wherever they are relevant.
+- Decision 2:
+  Rule IDs stay local to each split file.
+  A reference from outside the file names both the file and the rule ID.
+
+### Scope
+
+- Applies to: the index, the four split files, and documents that cite their rules.
+- Not decided here: which rule realizes each constraint in each file.
+  The traceability table of that file records it.
+
+### Alternatives Considered
+
+- Assign each constraint and non-functional requirement to one file.
+  Rejected because requirements such as cross-platform Bash support are not limited to one area.
+- Number rules uniquely across all split files. Rejected because it changes existing rule IDs.
+  It also needs coordination between files for every new rule.
+- Do nothing. Rejected because a bare rule ID does not identify one rule.
+
+### Rationale
+
+Both decisions remove the ambiguity without changing any behavior or existing rule ID.
+
+### Consequences
+
+- Positive:
+  - Every cited rule can be identified.
+  - Shared constraints are not read as belonging to the numbering area alone.
+- Negative:
+  - Cross-file references are longer.
+- Revisit Trigger:
+  - The split files are merged into one specification.
+  - A tool requires rule IDs that are unique across files.
+
+### Related
+
+- requirements/requirements.md: REQ-C-001 to REQ-C-005
+- requirements/requirements.md: REQ-NF-002 and REQ-NF-003
+- specifications/specifications-index.md: Overview
+
+---
+
+## DR-27: Keep checklists in the module temp/ - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Checklists are written under `<temp_dir>/checklist/<scope>/`, where the Scope is the module name.
+Two modules with the same name in different namespaces would share that directory.
+
+### Decision
+
+A checklist of a deckrd module is written under `<ns>/<module>/temp/`.
+
+### Alternatives Considered
+
+- Add the namespace to the checklist directory under `<temp_dir>`.
+  Rejected: the module already has its own temporary directory.
+- Keep the current location. Rejected: a run could overwrite the checklist of another module.
+
+### Rationale
+
+Each module owns its temporary files, so names do not collide across modules.
+
+### Consequences
+
+- Positive:
+  - Modules with the same name keep separate checklists.
+- Negative:
+  - The checklist path rule and `--resume` need changes.
+
+### Related
+
+- requirements/requirements.md: REQ-F-029
+- decision-records.md: DR-07
+- decision-records.md: DR-12
+
+---
+
+## DR-28: Keep the existing N- and T- input forms within one module - 2026-12-17 18:05:05
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+bdd-coder accepts `T01-02`, ranges, and `*` today. The specification lists only `T-xx`, `N-xx`, and `N-xx-yy`.
+
+### Decision
+
+1. The existing input forms stay accepted.
+2. Each resolved ID follows the module selection, duplicate, and superseded rules.
+3. Task lists under `<temp_dir>/tasklist/` are not searched.
+
+### Alternatives Considered
+
+- Accept only `T-xx`, `N-xx`, and `N-xx-yy`. Rejected: current commands would stop working.
+- Also search `<temp_dir>/tasklist/`. Rejected: an ID could name two different items.
+
+### Rationale
+
+Users keep their commands, and every ID is resolved by one set of rules.
+
+### Consequences
+
+- Positive:
+  - Existing invocation forms keep working.
+- Negative:
+  - An ID of an old temporary list no longer resolves.
+
+### Related
+
+- requirements/requirements.md: REQ-F-010
+- requirements/requirements.md: REQ-F-013
+- decision-records.md: DR-08
+
+---
+
 ## Change History
 
 | Date       | Version | Description                                                                                                        |
 | ---------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
 | 2026-12-17 | 1.0.0   | Initial release with DR-01..DR-11                                                                                  |
 | 2026-12-17 | 2.0.0   | Add DR-12: Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run (supersedes DR-07) |
+| 2026-12-17 | 3.0.0   | Add DR-13..DR-28 from the spec harden review (DR-17 supersedes DR-03 in part)                                      |
