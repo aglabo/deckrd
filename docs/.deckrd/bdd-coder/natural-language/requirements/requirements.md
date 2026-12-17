@@ -2,7 +2,7 @@
 title: "Requirements: bdd-coder natural-language tasks in a deckrd module"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 4.0.0
+version: 5.0.0
 created: "2026-12-17"
 ---
 
@@ -67,7 +67,7 @@ This module holds the requirements of the whole EPIC.
 | ----------------------- | ----------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | EPIC (#415)             | both        | This module: requirements and decision records                           | all                                                                                                                                                                   |
 | Child: deckrd (#416)    | `deckrd`    | Several task files per module, T-xx continuation, `/deckrd module` setup | REQ-F-016, REQ-F-015 (module creation part), REQ-F-018, REQ-F-023, REQ-F-033, DR-09, DR-10, DR-13, DR-14, DR-29, REQ-F-036                                            |
-| Child: bdd-coder (#417) | `bdd-coder` | Natural-language path, module-builder, basic task lists, ID resolution   | REQ-F-001 to REQ-F-015, REQ-F-017, REQ-F-019 to REQ-F-022, REQ-F-024 to REQ-F-029, REQ-F-034, REQ-F-035, DR-01 to DR-08, DR-11, DR-12, DR-15 to DR-28, DR-30 to DR-38 |
+| Child: bdd-coder (#417) | `bdd-coder` | Natural-language path, module-builder, basic task lists, ID resolution   | REQ-F-001 to REQ-F-015, REQ-F-017, REQ-F-019 to REQ-F-022, REQ-F-024 to REQ-F-029, REQ-F-034, REQ-F-035, DR-01 to DR-08, DR-11, DR-12, DR-15 to DR-28, DR-30 to DR-41 |
 
 The bdd-coder child depends on the deckrd child.
 It needs the T-xx index, the multi-file task format, and the shared numbering script.
@@ -172,6 +172,9 @@ It needs the T-xx index, the multi-file task format, and the shared numbering sc
 | DR-36 | Keep every progress entry when a module is registered                                                          | ../decision-records.md#DR-36 |
 | DR-37 | Repair partial records by hand                                                                                 | ../decision-records.md#DR-37 |
 | DR-38 | Derive the test scope as the deckrd module command does                                                        | ../decision-records.md#DR-38 |
+| DR-39 | Renumber only the later duplicates inside a task file                                                          | ../decision-records.md#DR-39 |
+| DR-40 | Report and end when nothing is left to implement                                                               | ../decision-records.md#DR-40 |
+| DR-41 | Do not run a request task that has no basic task list                                                          | ../decision-records.md#DR-41 |
 
 ## 4. Functional Requirements
 
@@ -403,6 +406,8 @@ THEN the system SHALL create <slug>-<adjective>-<hash>.tasklist.md under <ns>/<m
   <slug> SHALL be a kebab-case summary of at most 4 words and 40 characters.
   <adjective> SHALL come from adjective_random, and <hash> SHALL be 4 hexadecimal characters of SHA-256.
   Every new run SHALL create a new list, and lists SHALL NOT be deleted automatically.
+  When every specified Scenario is complete, the system SHALL report it and create no list.
+  When a task of a request task file has no basic task list, the system SHALL stop with an error.
   The system SHALL NOT reuse or update an earlier detailed task list, even when the Scenario IDs are the same.
 ```
 
@@ -717,7 +722,8 @@ THEN the system SHALL leave the current number as a gap,
   The system SHALL update the parent field of the basic task lists that refer to them.
   The system SHALL NOT reuse the old number.
   When the old T-xx is duplicated, the system SHALL ask the user which basic task lists follow the renumbered task.
-  The system SHALL also repair a duplicate T-xx inside one task file in this way.
+  When one task file holds the same T-xx twice, the system SHALL renumber only the second and later tasks.
+  It SHALL NOT rename that file.
   When the named file has no reported duplicate, the system SHALL change nothing.
 ```
 
@@ -842,7 +848,8 @@ THEN the system SHALL record the scope in workspaces/module/module.md and show i
 ```text
 GIVEN bdd-coder receives an existing N- or T- input form, such as T01-02, a range, or a wildcard
   WHEN the system resolves it
-THEN the system SHALL accept T01-01..03, T01-*, N-007-01..03, and N-007-*,
+THEN the system SHALL accept T01-02, T01-01..03, T01-*, N-007-01..03, and N-007-*,
+  SHALL run nothing when any ID of a range fails to resolve,
   SHALL apply the module selection, duplicate, and superseded rules to each resolved ID,
   and SHALL NOT search <temp_dir>/tasklist/.
 ```
@@ -1301,3 +1308,4 @@ None.
 | 2026-12-17 | 2.0.0   | Detailed task lists are named `<slug>-<adjective>-<hash>` and are new on every run; drop reuse by ID (REQ-F-012, AC-008, DR-12); list the T-xx index in scope                                                                                                                                                                                                                                                                                                                                                                         |
 | 2026-12-17 | 3.0.0   | Apply DR-13 to DR-28: module.md in a new module, stale index error, wider renumbering, checklists in the module temp/; add REQ-F-034, 035 and AC-030 to 032                                                                                                                                                                                                                                                                                                                                                                           |
 | 2026-12-17 | 4.0.0   | Apply DR-29 to DR-38: drop tasks.md, fix the call order and the list naming; add REQ-F-036 and AC-033, 034                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 2026-12-17 | 5.0.0   | Apply DR-39 to DR-41; restore the T01-02 form in REQ-F-035                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
