@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Per-Module ID Numbering and Task Addition"
-based-on: requirements.md v5.0.0
+based-on: requirements.md v6.2.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 3.1.0
+version: 3.6.0
 created: "2026-12-17"
 ---
 
@@ -17,8 +17,10 @@ This specification defines how numbers are assigned per module.
 It also defines how tasks are added without changing the meaning of existing IDs.
 It covers parts of two child issues, following section 1.3 of `requirements.md`:
 
-- #416 (deckrd plugin): REQ-F-016, 018, 023, 033 and 036
-  and the module creation part of REQ-F-015
+- #416 (deckrd plugin):
+  - REQ-F-016, 018, 023 and 033
+  - REQ-F-036 to 039
+  - the module creation part of REQ-F-015
 - #417 (bdd-coder plugin): REQ-F-005 and the rest of REQ-F-015
 
 ### 1.2 Scope
@@ -33,7 +35,7 @@ It covers these requirements:
 - REQ-F-018
 - REQ-F-023
 - REQ-F-033
-- REQ-F-036
+- REQ-F-036 to REQ-F-039
 
 Implementation details are explicitly out of scope.
 
@@ -75,7 +77,7 @@ This specification cites them by UD-ID and does not redefine them.
 ### 2.2 Design Assumptions
 
 - The module exists before a number is requested.
-- Index files (UD-ART-005) are git tracked. The module's temporary directory is git-ignored.
+- Index files (UD-ART-005) are git tracked. The module's temporary area (`temp/`) is git-ignored.
 - Exclusivity applies to calls within one working tree.
   Numbering on parallel branches is outside it.
   Duplicate detection is covered in `specifications-resolution.md`.
@@ -92,7 +94,7 @@ This specification cites them by UD-ID and does not redefine them.
 | Unit          | Responsibility                                                           | REQ Coverage                               |
 | ------------- | ------------------------------------------------------------------------ | ------------------------------------------ |
 | Numbering     | Issue the next number of one kind in one module, exclusively             | REQ-F-005, REQ-F-015, REQ-F-018, REQ-F-033 |
-| Module setup  | Prepare the index files and temporary directory at module creation       | REQ-F-015                                  |
+| Module setup  | Prepare the index files and temporary area (`temp/`) at module creation  | REQ-F-015                                  |
 | Task addition | Continue T-xx numbers across task files and perform forced task addition | REQ-F-016, REQ-F-023, REQ-F-036            |
 
 #### Unit Interaction Map
@@ -129,15 +131,15 @@ This specification cites them by UD-ID and does not redefine them.
 
 - Spec writing ← REQ: Out of Scope #1
 - Implementation (RGR) ← REQ: Out of Scope #2
-- Existing lists under the old temporary task list location ← REQ: Out of Scope #3
+- Existing lists under `<temp_dir>/tasklist/` ← REQ: Out of Scope #3
 
 ### 2.5 Behavioral Design Decisions
 
-| ID    | Decision                                                                              | Rationale                                                   | Affected Rules             | Status           |
-| ----- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------- | ---------------- |
-| DD-01 | Keep the next number of each kind in a tracked index file (UD-ART-005) per module     | Numbers are per module and survive a clone or branch switch | R-005, R-006, R-007, R-013 | Promoted → DR-04 |
-| DD-02 | A module holds several task files (UD-ART-001), and T-xx numbers continue across them | A T-xx stays unique in a module without naming a file       | R-009, R-010, R-011, R-012 | Promoted → DR-09 |
-| DD-03 | One numbering behavior serves all kinds, with one command entry point                 | Two sources of numbers can disagree                         | R-001 to R-008             | Promoted → DR-10 |
+| ID    | Decision                                                                              | Rationale                                                   | Affected Rules             | Status                                  |
+| ----- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------- | --------------------------------------- |
+| DD-01 | Keep the next number of each kind in a tracked index file (UD-ART-005) per module     | Numbers are per module and survive a clone or branch switch | R-005, R-006, R-007, R-013 | Promoted → DR-04                        |
+| DD-02 | A module holds several task files (UD-ART-001), and T-xx numbers continue across them | A T-xx stays unique in a module without naming a file       | R-009, R-010, R-011, R-012 | Promoted → DR-09 (partially superseded) |
+| DD-03 | One numbering behavior serves all kinds, with one command entry point                 | Two sources of numbers can disagree                         | R-001 to R-008             | Promoted → DR-10                        |
 
 > **Note**: These derive from REQUIREMENTS Design Decisions.
 > To promote one to a Decision Record, use `/deckrd dr --add`.
@@ -160,8 +162,22 @@ This specification cites them by UD-ID and does not redefine them.
 | DR-11 | Detect duplicate numbers by a check and at ID resolution                                  | req           | Numbers left as gaps are never reused                                   |
 | DR-13 | Numbering stops with an error instead of guessing or repairing                            | review-harden | Index validity, store failures, and stale index                         |
 | DR-14 | Forced task addition is all-or-nothing and ends progress on superseded work               | review-harden | Partial failure and the progress record                                 |
-| DR-29 | Store every task in task-<xx> files and drop tasks.md                                     | review-harden | One task file form, and the rename of `tasks.md`                        |
+| DR-29 | Store every task in task-<xx> files and drop tasks.md                                     | review-harden | One task file form, and the rename of `tasks.md` (partially superseded) |
 | DR-33 | Show the lock file path when exclusive access is not obtained                             | review-harden | Content of the access error                                             |
+| DR-42 | Assign numbers only after the generated tasks pass every check                            | review-harden | Order of checks, numbering, and writing                                 |
+| DR-43 | Judge a superseded progress record from the task list content                             | review-harden | How the progress record is judged                                       |
+| DR-44 | Identify task file kinds and task states from the file content                            | review-harden | Rename of `tasks.md` and the unit of the marker                         |
+| DR-46 | Change files with scripts that can be tested                                              | review-harden | Changes are made by scripts                                             |
+| DR-47 | Use one task file form in every command that writes tasks                                 | review-harden | Writers of the deckrd task file                                         |
+| DR-48 | Rename all modules at once with `update --update`                                         | review-harden | Conditions and scope of the rename                                      |
+| DR-50 | Put the superseded marker directly under the task heading                                 | review-harden | Position of the marker                                                  |
+| DR-51 | Create index files without issuing a number                                               | review-harden | Index creation at module setup                                          |
+| DR-52 | Make no detailed task list in `/deckrd tasks`                                             | review-harden | No detailed task list                                                   |
+| DR-53 | Build the deckrd task file slug from the module name                                      | review-harden | Slug of the deckrd task file                                            |
+| DR-54 | Warn and keep an unfinished record on rename                                              | review-harden | Warning on rename                                                       |
+| DR-55 | Stop `rev --to tasks --force` on an existing task file                                    | review-fix    | `rev` with `--force`                                                    |
+| DR-56 | Bound the lock wait at 3 minutes                                                          | review-fix    | Lock wait limit                                                         |
+| DR-57 | Use one form for every slug                                                               | review-fix    | Form of every slug                                                      |
 
 ### 2.7 DD to DR Promotion Criteria
 
@@ -200,21 +216,22 @@ This specification cites them by UD-ID and does not redefine them.
 
 ### 3.2 Output Semantics
 
-| Item                     | Class     | Description                                                                                                                                           |
-| ------------------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Issued number            | Contract  | The number to use in the ID, left-padded with zeros to 2 digits (`task-file`, `task-id`) or to 3 digits (`n-id`). A wider number keeps all its digits |
-| Success status           | Contract  | Exit status 0, with the issued number as output                                                                                                       |
-| Invalid argument status  | Contract  | Exit status 1, with an error message                                                                                                                  |
-| Index failure status     | Contract  | Exit status 2, with an error message that names the path. The index is unchanged, except that a stale index is corrected (R-014)                      |
-| Command entry point      | Contract  | The command entry point returns the output and exit status of the numbering behavior unchanged                                                        |
-| Added tasks              | Contract  | New basic requirement tasks (UD-CON-004) are added with numbers that follow the module's T-xx index                                                   |
-| Superseded marker        | Contract  | A task in the superseded state (UD-ST-001) carries `status: superseded`                                                                               |
-| Tracking                 | Contract  | Index files (UD-ART-005) can be tracked by git. Ignore rules of the repository do not exclude them                                                    |
-| Uniqueness               | Guarantee | While an index file is kept, the same number of one kind in one module is never issued twice in one working tree                                      |
-| Module independence      | Guarantee | Numbering in one module never changes the index files (UD-ART-005) of another                                                                         |
-| Atomic update            | Guarantee | An index file (UD-ART-005) holds either its old value or its new value, never a partial one                                                           |
-| Single numbering source  | Guarantee | Numbers come only from index files (UD-ART-005). No separate per-ID reservation record is written                                                     |
-| Same behavior per plugin | Guarantee | The deckrd and bdd-coder plugins behave identically for the same numbering call                                                                       |
+| Item                     | Class     | Description                                                                                                                                                                  |
+| ------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Issued number            | Contract  | The number to use in the ID, left-padded with zeros to 2 digits (`task-file`, `task-id`) or to 3 digits (`n-id`). A wider number keeps all its digits                        |
+| Success status           | Contract  | Exit status 0, with the issued number as output                                                                                                                              |
+| Invalid argument status  | Contract  | Exit status 1, with an error message                                                                                                                                         |
+| Index failure status     | Contract  | Exit status 2, with an error message that names the path. The index is unchanged, except that a stale index is corrected (R-014)                                             |
+| Command entry point      | Contract  | The command entry point returns the output and exit status of the numbering behavior unchanged                                                                               |
+| Added tasks              | Contract  | New basic requirement tasks (UD-CON-004) are added with numbers that follow the module's T-xx index                                                                          |
+| Superseded marker        | Contract  | A task in the superseded state (UD-ST-001) carries `status: superseded`. The marker belongs to each task, not to the file. It is on the line directly under the task heading |
+| Tracking                 | Contract  | Index files (UD-ART-005) can be tracked by git. Ignore rules of the repository do not exclude them                                                                           |
+| Uniqueness               | Guarantee | While an index file is kept, the same number of one kind in one module is never issued twice in one working tree                                                             |
+| Module independence      | Guarantee | Numbering in one module never changes the index files (UD-ART-005) of another                                                                                                |
+| Atomic update            | Guarantee | An index file (UD-ART-005) holds either its old value or its new value, never a partial one                                                                                  |
+| Single numbering source  | Guarantee | Numbers come only from index files (UD-ART-005). No separate per-ID reservation record is written                                                                            |
+| Same behavior per plugin | Guarantee | The deckrd and bdd-coder plugins behave identically for the same numbering call                                                                                              |
+| Scripted changes         | Guarantee | Every change to a file or record is made by a function or script. The same input gives the same result                                                                       |
 
 <!-- impl-note: function `get_reserved_id <ns>/<module> <kind>` in
 `scripts/libs/reserved-id.lib.sh`, synchronous.
@@ -254,9 +271,9 @@ Evaluation MUST follow this order:
 | Rule ID | Step | Class     | Condition                                                                                                        | Outcome                                                                                                                                          |
 | ------- | ---: | --------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | R-001   |    1 | Contract  | An argument is missing, the kind is unknown, or the module does not exist                                        | MUST fail with status 1. Nothing is created or changed                                                                                           |
-| R-002   |    2 | Guarantee | The module lacks its `tasks/` or temporary directory                                                             | MUST create the missing directory                                                                                                                |
+| R-002   |    2 | Guarantee | The module lacks its `tasks/` or temporary area (`temp/`)                                                        | MUST create the missing directory                                                                                                                |
 | R-003   |    3 | Guarantee | The arguments are valid                                                                                          | MUST take exclusive access to the index file (UD-ART-005) before reading or seeding it, and keep it until the update ends                        |
-| R-004   |    4 | Contract  | Exclusive access is not obtained within a bounded wait                                                           | MUST fail with status 2, name the index file and the lock file path, and leave the index file unchanged. The lock is never cleared automatically |
+| R-004   |    4 | Contract  | Exclusive access is not obtained within a bounded wait of at most 3 minutes                                      | MUST fail with status 2, name the index file and the lock file path, and leave the index file unchanged. The lock is never cleared automatically |
 | R-005   |    5 | Contract  | The index file is missing                                                                                        | MUST set it to one more than the highest existing number of that kind, or 1 when none exists, then continue                                      |
 | R-006   |    6 | Contract  | The index content is not a decimal number of 1 or more, without leading zero, followed by at most one LF or CRLF | MUST fail with status 2, name the file, and leave it unchanged                                                                                   |
 | R-014   |    7 | Contract  | The value is not above the highest existing number of that kind (stale index)                                    | MUST fail with status 2, issue no number, and set the index to the highest existing number plus 1                                                |
@@ -271,17 +288,23 @@ R-015 applies at whichever step the failure occurs.
 
 Evaluation MUST follow this order:
 
-| Rule ID | Step | Class     | Condition                                                                                               | Outcome                                                                                                                                    |
-| ------- | ---: | --------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| R-020   |    1 | Contract  | A command other than `/deckrd update` finds `tasks.md`                                                  | MUST stop with an error that names `/deckrd update`                                                                                        |
-| R-009   |    2 | Contract  | `/deckrd tasks` runs, the deckrd task file exists, and `--force` is not given                           | MUST stop. No file changes and no number is taken                                                                                          |
-| R-010   |    3 | Contract  | `/deckrd tasks` or a natural-language request (UD-CON-001) creates basic requirement tasks (UD-CON-004) | Each new task MUST take its T-xx number from the T-xx index, after the module's existing T-xx                                              |
-| R-011   |    4 | Contract  | `/deckrd tasks --force` runs and the deckrd task file exists                                            | MUST add the new tasks to that file and mark its earlier tasks superseded (UD-ST-001). Other task files (UD-ART-001) are not changed       |
-| R-012   |    5 | Guarantee | Any forced task addition                                                                                | MUST NOT delete any task, basic task list (UD-ART-002), detailed task list (UD-ART-003), checklist (UD-ART-004), or task file (UD-ART-001) |
-| R-016   |    6 | Contract  | Forced task addition fails before all new tasks are recorded                                            | The deckrd task file stays unchanged. Numbers already taken stay as gaps                                                                   |
-| R-017   |    7 | Contract  | The bdd-coder progress record points to a task that is superseded (UD-ST-001)                           | The record is cleared. Task lists and checklists are kept. A record that points elsewhere is kept                                          |
-| R-018   |    8 | Contract  | `/deckrd tasks` writes its tasks                                                                        | MUST write `task-<xx>-<slug>.tasks.md` with `source: deckrd` in the frontmatter. A module holds at most one such file                      |
-| R-019   |    9 | Contract  | `/deckrd update` finds `tasks.md`                                                                       | MUST rename it to the form of R-018, taking the file number from the `task-file` index. No `T-xx` changes                                  |
+| Rule ID | Step | Class     | Condition                                                                                                                          | Outcome                                                                                                                                                                                                                                                                                                                 |
+| ------- | ---: | --------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-020   |    1 | Contract  | A command other than `/deckrd update`, whether or not it runs a script, finds `tasks.md`                                           | MUST stop with an error that names `/deckrd update --update`                                                                                                                                                                                                                                                            |
+| R-009   |    2 | Contract  | `/deckrd tasks` or `/deckrd rev --to tasks` runs, the deckrd task file exists, and `--force` is not given                          | MUST stop. No file changes and no number is taken                                                                                                                                                                                                                                                                       |
+| R-026   |    3 | Contract  | `/deckrd rev --to tasks` runs with `--force` and the deckrd task file exists                                                       | MUST stop with an error. No file changes and no number is taken                                                                                                                                                                                                                                                         |
+| R-021   |    4 | Contract  | `/deckrd tasks` or `/deckrd rev --to tasks` generates tasks                                                                        | MUST take numbers and write the deckrd task file only after the output passes every check of the generated output. On failure, the file stays unchanged and no number is taken. The command replaces every provisional number at once and writes the file atomically. When a number cannot be taken, no file is written |
+| R-010   |    5 | Contract  | `/deckrd tasks`, `/deckrd rev --to tasks`, or a natural-language request (UD-CON-001) creates basic requirement tasks (UD-CON-004) | Each new task MUST take its T-xx number from the T-xx index, after the module's existing T-xx                                                                                                                                                                                                                           |
+| R-011   |    6 | Contract  | `/deckrd tasks --force` runs and the deckrd task file exists                                                                       | MUST add the new tasks to that file and mark its earlier tasks superseded (UD-ST-001). Other task files (UD-ART-001) are not changed                                                                                                                                                                                    |
+| R-012   |    7 | Guarantee | Any forced task addition                                                                                                           | MUST NOT delete any task, basic task list (UD-ART-002), detailed task list (UD-ART-003), checklist (UD-ART-004), or task file (UD-ART-001)                                                                                                                                                                              |
+| R-016   |    8 | Contract  | Forced task addition fails before all new tasks are recorded                                                                       | The deckrd task file stays unchanged. Numbers already taken stay as gaps                                                                                                                                                                                                                                                |
+| R-017   |    9 | Contract  | Forced task addition supersedes tasks, and a bdd-coder progress record exists                                                      | The record is judged by the parent task of the task list items it points to. It is cleared when that task is superseded (UD-ST-001). When that cannot be judged, the record is kept and the user is warned. A record that points elsewhere is kept. Task lists and checklists are kept                                  |
+| R-018   |   10 | Contract  | `/deckrd tasks` or `/deckrd rev --to tasks` writes its tasks                                                                       | MUST write `task-<xx>-<slug>.tasks.md` with `source: deckrd` in the frontmatter. A module holds at most one such file. The slug comes from the module name in the form of REQ-C-006, and `documents.tasks` records the file name                                                                                        |
+| R-024   |   11 | Contract  | `/deckrd tasks` writes its tasks                                                                                                   | MUST NOT create a detailed task list                                                                                                                                                                                                                                                                                    |
+| R-023   |   12 | Contract  | `/deckrd update` without `--update` finds `tasks.md`                                                                               | MUST list what would be renamed. No file changes                                                                                                                                                                                                                                                                        |
+| R-022   |   13 | Contract  | `/deckrd update --update` finds `tasks.md` and a deckrd task file in any module                                                    | MUST show every conflict with both paths. No module is renamed and no number is taken                                                                                                                                                                                                                                   |
+| R-019   |   14 | Contract  | `/deckrd update --update` finds `tasks.md` and no module has a conflict                                                            | MUST rename it in every module to the form of R-018 and set `source: deckrd`, taking the file number from the `task-file` index. No `T-xx` changes. `documents.tasks` records the new name                                                                                                                              |
+| R-025   |   15 | Contract  | The rename runs, `bdd_coder.status` is not `done`, and the recorded list names `tasks.md`                                          | MUST warn with the list path and the new file name. The record and the list stay unchanged                                                                                                                                                                                                                              |
 
 No reordering is permitted.
 
@@ -289,9 +312,9 @@ No reordering is permitted.
 
 Evaluation MUST follow this order:
 
-| Rule ID | Step | Class    | Condition                         | Outcome                                                                                                                                 |
-| ------- | ---: | -------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| R-013   |    1 | Contract | `/deckrd module` creates a module | MUST create the three index files (UD-ART-005) and the temporary directory. A new value follows R-005. An existing value is never reset |
+| Rule ID | Step | Class    | Condition                         | Outcome                                                                                                                                                                               |
+| ------- | ---: | -------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-013   |    1 | Contract | `/deckrd module` creates a module | MUST create the three index files (UD-ART-005) and the temporary area (`temp/`). A new value follows R-005. An existing value is never reset. Creating an index file issues no number |
 
 ---
 
@@ -312,7 +335,9 @@ Evaluation MUST follow this order:
 | Task writing fails after a number was taken                                | Guarantee | The number stays a gap and is not reused                         | REQ-F-033            | A gap is safe; a reused number is not                  |
 | N-xx index holds 3 and a basic task list (UD-ART-002) numbered 7 exists    | Contract  | Status 2; the file then holds 8, and the next call returns `008` | REQ-F-018            | A stale index is reported once                         |
 | Index file holds `008`                                                     | Contract  | Status 2, file unchanged                                         | REQ-F-033            | A padded value is not valid                            |
-| A module still holds `tasks.md`                                            | Contract  | Error that names `/deckrd update`                                | REQ-F-036            | Only one file form is read                             |
+| A module still holds `tasks.md`                                            | Contract  | Error that names `/deckrd update --update`                       | REQ-F-036            | Only one file form is read                             |
+| The generated tasks fail a check                                           | Contract  | No file change and no number; the command can run again          | REQ-F-016            | A failed output leaves no record                       |
+| `tasks.md` and the deckrd task file both exist at `/deckrd update`         | Contract  | Error that shows both paths                                      | REQ-F-036            | A merge would have to guess `T-xx` numbers             |
 
 ---
 
@@ -322,18 +347,23 @@ Evaluation MUST follow this order:
 | --------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------ |
 | REQ-F-005                                                 | R-005, R-007, R-008                      | Per-module numbering for three kinds             |
 | REQ-F-015                                                 | R-002, R-005, R-013                      | On-demand creation and early setup               |
-| REQ-F-016                                                 | R-009, R-010                             | T-xx continuation                                |
+| REQ-F-016                                                 | R-009, R-010, R-021                      | T-xx continuation                                |
 | REQ-F-018                                                 | R-001, R-004, R-006, R-008, R-014, R-015 | Numbering behavior and command entry point       |
-| REQ-F-023                                                 | R-011, R-012, R-016, R-017               | Forced addition deletes nothing                  |
+| REQ-F-023                                                 | R-011, R-012, R-016, R-017, R-021        | Forced addition deletes nothing                  |
 | REQ-F-033                                                 | R-003, R-004, R-006, R-007               | Exclusivity                                      |
-| REQ-F-036                                                 | R-018, R-019, R-020                      | The deckrd task file and the rename              |
-| REQ-C-001                                                 | Section 2.2                              | Applies to all scripts that realize these rules  |
+| REQ-F-036                                                 | R-018 to R-020, R-022, R-023, R-026      | The deckrd task file and the rename              |
+| REQ-F-037                                                 | R-021                                    | Numbers after every check                        |
+| REQ-F-038                                                 | R-024                                    | No detailed task list                            |
+| REQ-F-039                                                 | R-025                                    | Unfinished record on rename                      |
+| REQ-C-001                                                 | N/A                                      | Handled in later phases                          |
 | REQ-C-002                                                 | N/A                                      | Verification obligation, handled in later phases |
 | REQ-C-003                                                 | N/A                                      | Module naming, see `specifications-module.md`    |
 | REQ-C-004                                                 | Section 3.2 (Tracking)                   | Index files are tracked                          |
 | REQ-C-005                                                 | R-008                                    | ID widths                                        |
 | REQ-NF-002                                                | N/A                                      | Handled in later phases                          |
-| REQ-NF-003                                                | Section 2.2                              | Same behavior on Windows, Linux, and macOS       |
+| REQ-NF-003                                                | N/A                                      | Handled in later phases                          |
+| REQ-NF-004                                                | Section 3.2                              | Scripted changes                                 |
+| REQ-C-006                                                 | R-018                                    | Slug form                                        |
 | REQ-F-001 to REQ-F-004, REQ-F-008, REQ-F-019 to REQ-F-022 | —                                        | Covered in: `specifications-module.md`           |
 | REQ-F-006, REQ-F-007, REQ-F-009 to REQ-F-012, REQ-F-029   | —                                        | Covered in: `specifications-recording.md`        |
 | REQ-F-013, REQ-F-014, REQ-F-017, REQ-F-024 to REQ-F-028   | —                                        | Covered in: `specifications-resolution.md`       |
@@ -348,9 +378,15 @@ None.
 
 ## 8. Change History
 
-| Date       | Version | Description                                         |
-| ---------- | ------- | --------------------------------------------------- |
-| 2026-12-17 | 1.0.0   | Initial specification                               |
-| 2026-12-17 | 2.0.0   | Correct the issue assignment; apply DR-13 and DR-14 |
-| 2026-12-17 | 3.0.0   | Apply DR-29 and DR-33                               |
-| 2026-12-17 | 3.1.0   | Check for tasks.md first and count its T-xx         |
+| Date       | Version | Description                                                    |
+| ---------- | ------- | -------------------------------------------------------------- |
+| 2026-12-17 | 1.0.0   | Initial specification                                          |
+| 2026-12-17 | 2.0.0   | Correct the issue assignment; apply DR-13 and DR-14            |
+| 2026-12-17 | 3.0.0   | Apply DR-29 and DR-33                                          |
+| 2026-12-17 | 3.1.0   | Check for tasks.md first and count its T-xx                    |
+| 2026-12-17 | 3.2.0   | Apply DR-42 to DR-44                                           |
+| 2026-12-17 | 3.3.0   | Apply DR-47, DR-48, DR-50, and DR-51                           |
+| 2026-12-17 | 3.4.0   | Follow requirements 6.0.0 and the decision records up to DR-54 |
+| 2026-12-17 | 3.5.0   | Apply the fix review findings and DR-55, DR-56                 |
+| 2026-12-17 | 3.5.1   | Cite requirements 6.1.0                                        |
+| 2026-12-17 | 3.6.0   | Apply DR-57                                                    |
