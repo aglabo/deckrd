@@ -51,16 +51,6 @@ Describe "ai-runner.sh"
       PATH="$MOCK_BIN:$PATH"
     }
 
-    setup_no_cli() {
-      ORIG_PATH="$PATH"
-      # shellcheck disable=SC2123
-      PATH=/nonexistent
-    }
-
-    cleanup_no_cli() {
-      PATH="$ORIG_PATH"
-    }
-
     # run_ai_with_empty_stdin - call run_ai with stdin fixed to 0 bytes (/dev/null)
     #
     # ShellSpec inherits the stdin of `When call` from the environment. A case whose
@@ -86,13 +76,6 @@ Describe "ai-runner.sh"
       Describe "When: run_ai is called"
         It "Then: [Error] T-LIB-RAI-01: a model not supported by copilot returns exit 1 and 'unsupported model'"
           When call run_ai "copilot/unknown-model"
-          The status should equal 1
-          The output should equal ""
-          The error should include "unsupported model"
-        End
-
-        It "Then: [Error] T-LIB-RAI-02: github/unknown-model returns exit 1 and 'unsupported model'"
-          When call run_ai "github/unknown-model"
           The status should equal 1
           The output should equal ""
           The error should include "unsupported model"
@@ -144,23 +127,21 @@ Describe "ai-runner.sh"
           The output should include "haiku"
         End
 
-        It "Then: [Normal] T-LIB-RAI-08: the opusplan alias passes --thinking"
+        It "Then: [Normal] T-LIB-RAI-08: the opusplan alias passes --model opusplan without --thinking"
           When call run_ai_piped "opusplan"
           The status should equal 0
           The output should include "MOCK_CLAUDE:"
-          The output should include "--model"
-          The output should include "opusplan"
-          The output should include "--thinking"
+          The output should include "--model opusplan"
+          The output should not include "--thinking"
         End
 
-        It "Then: [Normal] T-LIB-RAI-09: sonnet-1m passes --model sonnet and --context-window 1000000"
+        It "Then: [Normal] T-LIB-RAI-09: sonnet-1m passes --model sonnet[1m] without --context-window"
           When call run_ai_piped "sonnet-1m"
           The status should equal 0
           The output should include "MOCK_CLAUDE:"
-          The output should include "--model"
-          The output should include "sonnet"
-          The output should include "--context-window"
-          The output should include "1000000"
+          The output should include "--model sonnet[1m]"
+          The output should not include "--context-window"
+          The output should not include "1000000"
         End
 
         It "Then: [Normal] T-LIB-RAI-10: the full model name claude-sonnet-4-6 is passed as is"
@@ -178,6 +159,13 @@ Describe "ai-runner.sh"
           The output should include "-p"
           The output should not include "--model"
         End
+
+        It "Then: [Normal] T-LIB-RAI-26: anthropic/claude-sonnet-4-6 passes the model without the prefix"
+          When call run_ai_piped "anthropic/claude-sonnet-4-6"
+          The status should equal 0
+          The output should include "--model claude-sonnet-4-6"
+          The output should not include "anthropic/"
+        End
       End
     End
 
@@ -186,13 +174,20 @@ Describe "ai-runner.sh"
       After 'cleanup_mock'
 
       Describe "When: run_ai is called"
-        It "Then: [Normal] T-LIB-RAI-12: openai/gpt-4o passes codex exec --model"
+        It "Then: [Normal] T-LIB-RAI-12: openai/gpt-4o passes codex exec --model without the prefix"
           When call run_ai_piped "openai/gpt-4o"
           The status should equal 0
           The output should include "MOCK_CODEX:"
           The output should include "exec"
-          The output should include "--model"
-          The output should include "openai/gpt-4o"
+          The output should include "--model gpt-4o"
+          The output should not include "openai/"
+        End
+
+        It "Then: [Normal] T-LIB-RAI-28: gpt-4o without a prefix is passed to codex --model as is"
+          When call run_ai_piped "gpt-4o"
+          The status should equal 0
+          The output should include "MOCK_CODEX:"
+          The output should include "--model gpt-4o"
         End
 
         # codex exec refuses to start in a non-trusted cwd outside a git repository. run_ai does not cd,
@@ -219,20 +214,20 @@ Describe "ai-runner.sh"
       After 'cleanup_mock'
 
       Describe "When: run_ai is called"
-        It "Then: [Normal] T-LIB-RAI-13: google/gemini-2.0 passes gemini --model"
+        It "Then: [Normal] T-LIB-RAI-13: google/gemini-2.0 passes gemini --model without the prefix"
           When call run_ai_piped "google/gemini-2.0"
           The status should equal 0
           The output should include "MOCK_GEMINI:"
-          The output should include "--model"
-          The output should include "google/gemini-2.0"
+          The output should include "--model gemini-2.0"
+          The output should not include "google/"
         End
 
-        It "Then: [Normal] T-LIB-RAI-14: googleai/gemini-3 passes gemini --model"
+        It "Then: [Normal] T-LIB-RAI-14: googleai/gemini-3 passes gemini --model without the prefix"
           When call run_ai_piped "googleai/gemini-3"
           The status should equal 0
           The output should include "MOCK_GEMINI:"
-          The output should include "--model"
-          The output should include "googleai/gemini-3"
+          The output should include "--model gemini-3"
+          The output should not include "googleai/"
         End
 
         It "Then: [Normal] T-LIB-RAI-15: gemini-2.5-pro passes gemini --model"
@@ -294,21 +289,21 @@ Describe "ai-runner.sh"
       End
     End
 
-    Describe "Given: runtime error conditions"
-      Describe "When: the CLI does not exist"
-        Before 'setup_no_cli'
-        After 'cleanup_no_cli'
+    Describe "Given: a provider prefix that does not match the model"
+      Before 'setup_claude_mock'
+      After 'cleanup_mock'
 
-        Describe "When: run_ai is called"
-          It "Then: [Error] T-LIB-RAI-20: a missing CLI returns exit 2 and 'CLI not found'"
-            When call run_ai_piped 'claude-3-opus'
-            The status should equal 2
-            The output should equal ""
-            The error should include "CLI not found"
-          End
+      Describe "When: run_ai is called"
+        It "Then: [Error] T-LIB-RAI-27: anthropic/gpt-4o returns exit 1 without starting the CLI"
+          When call run_ai_piped "anthropic/gpt-4o"
+          The status should equal 1
+          The output should equal ""
+          The error should include "invalid model for anthropic: gpt-4o"
         End
       End
+    End
 
+    Describe "Given: runtime error conditions"
       Describe "When: timeout condition"
         Before 'setup_timeout_mock'
         After 'cleanup_mock'

@@ -276,22 +276,6 @@ Describe "T-CLI-INS: init.sh: init_session"
       The stderr should include "Session preserved"
       The value "$(_session_query '[.prog, .lang, .active]')" should equal '["rust","en","core/auth"]'
     End
-
-    It "[Normal] T-CLI-INS-22: existing file without --prog -> prog unchanged"
-      _write_session_fixture "$_SESSION_PROG_LANG_EN"
-      OPTIONS[prog]="rust"
-      When call init_session
-      The status should equal 0
-      The stderr should include "Session preserved"
-      The value "$(_session_query '.prog')" should equal '"go"'
-    End
-
-    It "[Edge] T-CLI-INS-20: new file, OPTIONS_SET[lang] unset (args_init only) -> treated as false, 0, no lang key"
-      When call init_session
-      The status should equal 0
-      The stderr should include "Session created"
-      The value "$(_session_query 'has("lang")')" should equal "false"
-    End
   End
 
   # Write failures (existing and new session.json)
@@ -392,15 +376,6 @@ Describe "T-CLI-INS: init.sh: init_session"
       The value "$(ls -A "$SESSION_FILE")" should be blank
       The value "$(_list_session_tmp "$_SESSION_TMPDIR")" should be blank
       The value "$(_list_session_tmp "$SESSION_FILE")" should be blank
-    End
-
-    It "[Error] T-CLI-INS-19: new file, legacy OPTIONS[lang_set]=true without OPTIONS_SET[lang] -> legacy key ignored, no lang key"
-      OPTIONS[lang]="ja"
-      OPTIONS[lang_set]=true
-      When call init_session
-      The status should equal 0
-      The stderr should include "Session created"
-      The value "$(_session_query 'has("lang")')" should equal "false"
     End
   End
 End

@@ -282,6 +282,79 @@ Describe "T-CLI-WPJ: init.sh: write_project"
     End
   End
 
+  # Empty existing values
+  Describe "When: boundary cases"
+    It "[Edge] T-CLI-WPJ-15: existing empty (0 byte) file -> regenerated, created_at == updated_at (ISO)"
+      _write_project_fixture ""
+      When call write_project
+      The status should equal 0
+      The stderr should include "Project written: ${PROJECT_FILE}"
+      The value "$(_project_query 'keys')" should equal "$_PROJECT_KEYS"
+      The value "$(_project_created_at_fresh)" should equal "true"
+    End
+
+    It "[Edge] T-CLI-WPJ-16: existing empty prog without --prog -> OPTIONS[prog] is written"
+      _write_project_fixture '{"prog":""}'
+      When call write_project
+      The status should equal 0
+      The stderr should include "Project written: ${PROJECT_FILE}"
+      The value "$(_project_query '.prog')" should equal '"go"'
+    End
+  End
+
+  # Carrying a legacy `language` key over to prog (OPTIONS[prog] starts at the CLI default)
+  Describe "Given: an existing .project.json with a legacy language key"
+    Describe "When: write_project runs without --prog"
+      Before "OPTIONS[prog]=typescript"
+
+      Describe "Then: [T-01-01] - a supported language is adopted as prog"
+        It "[Normal] T-CLI-WPJ-17: language go -> prog go, no language key"
+          _write_project_fixture '{"project":"old","language":"go"}'
+          When call write_project
+          The status should equal 0
+          The stderr should include "Project written: ${PROJECT_FILE}"
+          The value "$(_project_query '[.prog, has("language")]')" should equal '["go",false]'
+        End
+
+        It "[Normal] T-CLI-WPJ-18: language bash (alias) -> prog shell, no language key"
+          _write_project_fixture '{"project":"old","language":"bash"}'
+          When call write_project
+          The status should equal 0
+          The stderr should include "Project written: ${PROJECT_FILE}"
+          The value "$(_project_query '[.prog, has("language")]')" should equal '["shell",false]'
+        End
+      End
+
+      Describe "Then: [T-01-02] - an unsupported language is not adopted"
+        It "[Error] T-CLI-WPJ-19: language ja -> default prog kept, Warning names the value"
+          _write_project_fixture '{"project":"old","language":"ja"}'
+          When call write_project
+          The status should equal 0
+          The stderr should match pattern "*Warning:*'ja'*"
+          The value "$(_project_query '.prog')" should equal '"typescript"'
+        End
+      End
+
+      Describe "Then: [T-01-03] - prog wins and a non-string language is ignored"
+        It "[Edge] T-CLI-WPJ-20: prog rust with language ja -> prog rust, language not evaluated"
+          _write_project_fixture '{"project":"old","prog":"rust","language":"ja"}'
+          When call write_project
+          The status should equal 0
+          The stderr should not include "Warning:"
+          The value "$(_project_query '.prog')" should equal '"rust"'
+        End
+
+        It "[Edge] T-CLI-WPJ-21: non-string language -> default prog kept"
+          _write_project_fixture '{"project":"old","language":5}'
+          When call write_project
+          The status should equal 0
+          The stderr should not include "Warning:"
+          The value "$(_project_query '.prog')" should equal '"typescript"'
+        End
+      End
+    End
+  End
+
   # Write failures (new and existing .project.json)
   Describe "When: error cases"
     It "[Error] T-CLI-WPJ-08: new file, jq fails on the write -> 1, Error:, no 'Project written', no file, no tmp left"

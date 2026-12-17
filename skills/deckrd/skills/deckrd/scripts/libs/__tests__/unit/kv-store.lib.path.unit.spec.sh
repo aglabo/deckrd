@@ -17,46 +17,6 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 Describe "kv-store.lib.sh"
 
-  Describe "T-LIB-KPLD: kv-store.lib.sh loading"
-    Describe "When: the script is loaded"
-      It "Then: [Normal] T-LIB-KPLD-01: the kv_init function exists"
-        When call type kv_init
-        The status should equal 0
-        The output should include "kv_init"
-      End
-
-      It "Then: [Normal] T-LIB-KPLD-02: the kv_get function exists"
-        When call type kv_get
-        The status should equal 0
-        The output should include "kv_get"
-      End
-
-      It "Then: [Normal] T-LIB-KPLD-03: the kv_set function exists"
-        When call type kv_set
-        The status should equal 0
-        The output should include "kv_set"
-      End
-
-      It "Then: [Normal] T-LIB-KPLD-04: the kv_load function exists"
-        When call type kv_load
-        The status should equal 0
-        The output should include "kv_load"
-      End
-
-      It "Then: [Normal] T-LIB-KPLD-05: the kv_save function exists"
-        When call type kv_save
-        The status should equal 0
-        The output should include "kv_save"
-      End
-
-      It "Then: [Normal] T-LIB-KPLD-06: the kv_all function exists"
-        When call type kv_all
-        The status should equal 0
-        The output should include "kv_all"
-      End
-    End
-  End
-
   Describe "T-LIB-KPFP: _kv_file_path"
     Describe "Given: a Windows path (backslash separated)"
       Describe "When: _kv_file_path is called"
@@ -187,6 +147,26 @@ Describe "kv-store.lib.sh"
         End
       End
     End
+
+    Describe "Given: empty paths or paths with spaces"
+      It "Then: [Error] T-LIB-KPFP-18: an empty path returns 1"
+        When call _kv_file_path ""
+        The status should equal 1
+        The stderr should include "must not be empty"
+      End
+
+      It "Then: [Error] T-LIB-KPFP-19: a file name with surrounding whitespace returns 1"
+        When call _kv_file_path " session "
+        The status should equal 1
+        The stderr should include "invalid basename"
+      End
+
+      It "Then: [Edge] T-LIB-KPFP-20: spaces in the directory part are kept"
+        When call _kv_file_path "/my dir/session"
+        The status should equal 0
+        The output should equal "/my dir/session.kv"
+      End
+    End
   End
 
   Describe "T-LIB-KPSP: kv_store_path"
@@ -291,6 +271,27 @@ Describe "kv-store.lib.sh"
             The output should equal "/foo/bar/session.kv"
           End
         End
+      End
+    End
+
+    Describe "Given: empty values"
+      It "Then: [Error] T-LIB-KPSP-13: an empty path returns 1"
+        When call kv_store_path ""
+        The status should equal 1
+        The stderr should include "must not be empty"
+      End
+
+      It "Then: [Error] T-LIB-KPSP-14: an empty DECKRD_LOCAL_DATA returns 1 for a bare file name"
+        DECKRD_LOCAL_DATA=""
+        When call kv_store_path "session"
+        The status should equal 1
+        The stderr should include "DECKRD_LOCAL_DATA is not set"
+      End
+
+      It "Then: [Error] T-LIB-KPSP-15: a trailing slash is reported under the name kv_store_path"
+        When call kv_store_path 'foo\'
+        The status should equal 1
+        The stderr should include "Error: kv_store_path: path must not end with '/': 'foo/'"
       End
     End
   End
@@ -451,6 +452,20 @@ Describe "kv-store.lib.sh"
           The status should equal 1
           The stderr should include "Error:"
         End
+      End
+    End
+
+    Describe "Given: boundary names"
+      It "Then: [Edge] T-LIB-KPNF-24: a single letter is valid"
+        When call _kv_normalize_filename "a"
+        The status should equal 0
+        The output should equal "a"
+      End
+
+      It "Then: [Error] T-LIB-KPNF-25: surrounding whitespace is not trimmed and returns 1"
+        When call _kv_normalize_filename " name "
+        The status should equal 1
+        The stderr should include "invalid basename"
       End
     End
   End

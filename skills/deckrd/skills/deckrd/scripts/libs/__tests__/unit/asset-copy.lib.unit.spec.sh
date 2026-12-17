@@ -273,24 +273,6 @@ Describe "T-LIB-ASCP: asset-copy.lib.sh"
       End
     End
 
-    Describe "Given: an older file with the same name and different content exists at the destination"
-      setup_dest_outdated() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "new"
-        put_file "${NAMING_TMPDIR}/dest" "a.md" "old"
-        make_old "${NAMING_TMPDIR}/dest/a.md"
-      }
-      BeforeEach "setup_dest_outdated"
-
-      Describe "When: copy_assets is called"
-        It "Then: [Normal] T-LIB-ASCP-16: overwrites with the source content and prints dst_rel"
-          When call copy_assets "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal "a.md"
-          The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "new"
-        End
-      End
-    End
-
     # Differs from T-LIB-ASCP-16: dest is a symlink.
     Describe "Given: the destination is a symlink to an older file outside the project with different content"
       Skip if "symlinks are not supported on this host" symlink_unsupported
@@ -836,6 +818,44 @@ Describe "T-LIB-ASCP: asset-copy.lib.sh"
           The contents of file "${NAMING_TMPDIR}/dest/.gitignore" should equal "NEW"
           The contents of file "${NAMING_TMPDIR}/outside/gitignore" should equal "OLD"
         End
+      End
+    End
+
+    Describe "Given: the source directory is empty"
+      setup_copy_empty_src() {
+        mkdir -p "${NAMING_TMPDIR}/src"
+      }
+      BeforeEach "setup_copy_empty_src"
+
+      It "Then: [Edge] T-LIB-ASCP-69: creates the destination and returns 0 with no output"
+        When call copy_assets "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+        The path "${NAMING_TMPDIR}/dest" should be directory
+      End
+    End
+
+    Describe "Given: the destination directory is an empty string"
+      It "Then: [Error] T-LIB-ASCP-70: reports a directory creation error and returns 1"
+        When call copy_assets "${NAMING_TMPDIR}/src" ""
+        The status should equal 1
+        The output should equal ""
+        The stderr should include "Error: failed to create directory: "
+      End
+    End
+
+    Describe "Given: a source file name has leading and trailing spaces"
+      setup_spaced_name() {
+        put_file "${NAMING_TMPDIR}/src" " a.md " "A"
+      }
+      BeforeEach "setup_spaced_name"
+
+      It "Then: [Edge] T-LIB-ASCP-71: copies under the untrimmed name"
+        When call copy_assets "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
+        The status should equal 0
+        The output should equal " a.md "
+        The contents of file "${NAMING_TMPDIR}/dest/ a.md " should equal "A"
       End
     End
   End

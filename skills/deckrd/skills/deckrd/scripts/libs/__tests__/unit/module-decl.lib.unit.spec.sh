@@ -22,9 +22,6 @@ Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/doc.
 # _MDL_SUFFIX - location of the declaration file relative to the <ns>/<mod> directory. Expected values are written without using the lib constant
 _MDL_SUFFIX='workspaces/module/module.md'
 
-# _MDL_NL - a single newline character. Used to check that the resolved path has no newline
-_MDL_NL=$'\n'
-
 # Functions
 
 # _mdl_setup - create an empty temp directory and use a path under it as the docs root _MDL_DOCS
@@ -100,6 +97,15 @@ Describe "doc.lib.sh (module-decl)"
         The output should equal ""
       End
     End
+
+    Describe "When: the docs root is empty"
+      It "Then: [Edge] T-LIB-MDLS-04: succeeds and prints nothing"
+        When call module_decl_list ""
+        The status should be success
+        The output should equal ""
+        The stderr should equal ""
+      End
+    End
   End
 
   # Derive the <ns>/<mod> reference from the path of a declaration file. The inverse of module_decl_file_of
@@ -151,12 +157,6 @@ Describe "doc.lib.sh (module-decl)"
     End
 
     Describe "When: edge cases"
-      It "Then: [Edge] T-LIB-MDFL-03: adds no newline to the resolved path"
-        When call module_decl_file_of "/r/docs" "ns/alpha"
-        The status should be success
-        The variable _MODULE_FILE should not include "$_MDL_NL"
-      End
-
       It "Then: [Edge] T-LIB-MDFL-04: with a docs root containing spaces, a reference round-trips through the path"
         When call _mdl_round_trip "/r x/docs" "ns/alpha"
         The status should be success

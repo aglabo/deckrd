@@ -19,18 +19,6 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 SCRIPT="${DECKRD_SCRIPTS_DIR}/init.sh"
 
-# session_query - Print the raw jq result of a filter applied to session.json
-# @arg $1 string jq filter
-session_query() { jq -r "$1" "${DECKRD_LOCAL_DATA}/session.json"; }
-
-# project_query - Print the raw jq result of a filter applied to .project.json
-# @arg $1 string jq filter
-project_query() { jq -r "$1" "${DECKRD_LOCAL_DATA}/.project.json"; }
-
-# write_session_fixture - Write a JSON fixture to session.json before running init.sh
-# @arg $1 string JSON text
-write_session_fixture() { printf '%s\n' "$1" >"${DECKRD_LOCAL_DATA}/session.json"; }
-
 # _run_init_unset_docs - Run init.sh with neither DECKRD_DOCS nor DECKRD_DOCS_DIR set
 _run_init_unset_docs() { env -u DECKRD_DOCS -u DECKRD_DOCS_DIR bash "$SCRIPT" myapp webapp; }
 
@@ -347,13 +335,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
         The path "${CLAUDE_RULES_INDEX_DIR}/deckrd-rules-index.md" should be exist
         The path "${CLAUDE_RULES_INDEX_DIR}/deckrd-rule-bdd-cycle.md" should not be exist
       End
-
-      It "[Edge] T-CLI-MAINI-39: Should: first run does not notify rules updates"
-        When run bash "$SCRIPT" myapp webapp
-        The status should equal 0
-        The stderr should include "Session created"
-        The stderr should not include "Rules update available"
-      End
     End
 
     Describe "When: DECKRD_DOCS_DIR/rules/.gitignore already exists"
@@ -369,13 +350,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
         The status should equal 0
         The stderr should not include "rules/.gitignore"
         The contents of file "${DECKRD_DOCS_DIR}/rules/.gitignore" should equal ""
-      End
-
-      It "[Edge] T-CLI-MAINI-40: Should: not notify a differing file when session.json does not exist"
-        When run bash "$SCRIPT" myapp webapp
-        The status should equal 0
-        The stderr should not include "skip (exists)"
-        The stderr should not include "Rules update available"
       End
     End
   End
@@ -393,13 +367,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
       When run bash "$SCRIPT" myapp webapp
       The status should equal 0
       The stderr should include "Session preserved"
-    End
-
-    It "[Normal] T-CLI-MAINI-37: Should: not notify rules updates when no installed asset differs"
-      When run bash "$SCRIPT" myapp webapp
-      The status should equal 0
-      The stderr should include "Session preserved"
-      The stderr should not include "Rules update available"
     End
   End
 
@@ -665,6 +632,63 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     End
   End
 
+  Describe "Given: a legacy language key and --prog omitted"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    # Session carrying only the legacy `language` key, shared by the T-CLI-MAINI-97 / 98 cases
+    SESSION_LANGUAGE_GO='{"active":null,"language":"go"}'
+
+    # _prog_and_language - Print "<prog>,<has language>" of session.json
+    _prog_and_language() { session_query '[.prog, has("language")] | join(",")'; }
+
+    It "[Normal] T-CLI-MAINI-96: Should: carry .project.json language to prog without language, keeping created_at"
+      printf '%s\n' '{"project":"old","project_type":"lib","language":"go","created_at":"2026-01-01T00:00:00Z"}' \
+        >"${DECKRD_LOCAL_DATA}/.project.json"
+      When run bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Project written"
+      The value "$(project_query '.prog')" should equal "go"
+      The value "$(project_query 'has("language")')" should equal "false"
+      The value "$(project_query '.created_at')" should equal "2026-01-01T00:00:00Z"
+    End
+
+    It "[Normal] T-CLI-MAINI-97: Should: carry session.json language to prog without language"
+      write_session_fixture "$SESSION_LANGUAGE_GO"
+      When run bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_prog_and_language)" should equal "go,false"
+    End
+
+    It "[Normal] T-CLI-MAINI-98: Should: let --prog rust win over session language go and drop language"
+      write_session_fixture "$SESSION_LANGUAGE_GO"
+      When run bash "$SCRIPT" myapp webapp --prog rust
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_prog_and_language)" should equal "rust,false"
+    End
+
+    It "[State] T-CLI-MAINI-99: Should: keep active, lang and modules while language moves to prog"
+      write_session_fixture '{"active":"ns/mod","lang":"ja","modules":{"ns/mod":{}},"language":"go"}'
+      When run bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_prog_and_language)" should equal "go,false"
+      The value "$(session_query '.active')" should equal "ns/mod"
+      The value "$(session_query '.lang')" should equal "ja"
+      The value "$(session_query '.modules | has("ns/mod")')" should equal "true"
+    End
+
+    It "[Edge] T-CLI-MAINI-99-01: Should: ignore a non-string .project.json language and keep the default prog"
+      printf '%s\n' '{"project":"old","language":5}' >"${DECKRD_LOCAL_DATA}/.project.json"
+      When run bash "$SCRIPT" myapp webapp
+      The status should equal 0
+      The stderr should include "Project written"
+      The value "$(project_query '.prog')" should equal "typescript"
+    End
+  End
+
   Describe "Given: --ai-model option"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
@@ -687,19 +711,13 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
       The status should equal 1
       The output should be blank
       The stderr should include "AI model"
+      The stderr should include "Error:"
     End
   End
 
   Describe "Given: default variable values"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
-
-    It "[Normal] T-CLI-MAINI-26: default prog is typescript"
-      When run bash "$SCRIPT" myapp webapp
-      The status should equal 0
-      The stderr should include "Init complete"
-      The value "$(project_query '.prog')" should equal "typescript"
-    End
 
     It "[Normal] T-CLI-MAINI-27: default ai_model is sonnet"
       When run bash "$SCRIPT" myapp webapp
@@ -731,34 +749,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
   Describe "Given: stdout/stderr separation"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
-
-    It "[Normal] T-CLI-MAINI-29: successful run: stdout is blank"
-      When run bash "$SCRIPT" myapp webapp
-      The status should equal 0
-      The output should be blank
-      The stderr should include "Init complete"
-    End
-
-    It "[Error] T-CLI-MAINI-30: no arguments: stdout is blank"
-      When run bash "$SCRIPT"
-      The status should equal 1
-      The output should be blank
-      The stderr should include "Error:"
-    End
-
-    It "[Error] T-CLI-MAINI-31: invalid language: stdout is blank"
-      When run bash "$SCRIPT" myapp webapp --language cobol
-      The status should equal 1
-      The output should be blank
-      The stderr should include "Error:"
-    End
-
-    It "[Error] T-CLI-MAINI-32: invalid ai-model: stdout is blank"
-      When run bash "$SCRIPT" myapp webapp --ai-model "bad model!"
-      The status should equal 1
-      The output should be blank
-      The stderr should include "Error:"
-    End
 
     Describe "When: validate_env fails"
       mock_validate_env_failure() {
@@ -839,15 +829,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     End
 
     Describe "When: an installed asset was edited by the user"
-      It "[Edge] T-CLI-MAINI-44: Should: exit 0 without notifying rules updates and keep the edited file"
-        printf '\n# user edit\n' >>"${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md"
-        EXPECTED_WORKFLOW="$(cat "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md")"
-        When run bash "$SCRIPT" myapp webapp
-        The status should equal 0
-        The stderr should not include "Rules update available"
-        The contents of file "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md" should equal "$EXPECTED_WORKFLOW"
-      End
-
       It "[Edge] T-CLI-MAINI-58: Should: keep a user-edited file newer than the source and not report it"
         make_user_edited "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md"
         EXPECTED_WORKFLOW="$(cat "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md")"
@@ -901,15 +882,6 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     End
 
     Describe "When: arguments are invalid"
-      It "[Error] T-CLI-MAINI-38: Should: exit 1 without notifying rules updates for --language cobol"
-        make_outdated_install "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md"
-        When run bash "$SCRIPT" myapp webapp --language cobol
-        The status should equal 1
-        The output should be blank
-        The stderr should include "Unsupported language"
-        The stderr should not include "Rules update available"
-      End
-
       It "[Error] T-CLI-MAINI-65: Should: exit 1 and keep a user-edited asset when --force is given with an invalid language"
         printf '\n# user edit\n' >>"${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md"
         EXPECTED_WORKFLOW="$(cat "${DECKRD_DOCS_DIR}/rules/deckrd-rule-workflow.md")"

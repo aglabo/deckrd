@@ -39,6 +39,12 @@ _reserved() {
   done
 }
 
+# Prints how many reservation entries the fixture holds
+_count_reservations() {
+  local entries=("${_D}"/id-reservations/N-*)
+  echo "${#entries[@]}"
+}
+
 # Replaces mkdir with a stub that only records the call, so nothing is created outside the fixture
 _record_mkdir() {
   mkdir() { : >"${_D}/mkdir-called"; }
@@ -63,6 +69,12 @@ _read_no_reservation() {
 # so that no entry can be created, and reports no reservation
 _remove_store_before_reserving() {
   _max_reserved_number() { rmdir "$1" && echo 0; }
+}
+
+# Replaces _reserve_next with a stub that fails at once, so that a count that is wrongly
+# accepted stops the run instead of reserving until the disk is full
+_stop_at_first_reservation() {
+  _reserve_next() { return 1; }
 }
 
 # --- Tests ---
@@ -109,6 +121,15 @@ Describe 'T-IDR-RNI: reserve_n_id'
       The status should be success
       The output should equal 'N-004'
     End
+
+    It '[Normal] T-IDR-RNI-20: count 3 -> reserves exactly three IDs and files'
+      When call reserve_n_id "$_D" 3
+      The status should be success
+      The output should equal "$(printf '%s\n' N-001 N-002 N-003)"
+      The error should equal ''
+      The path "$_D/id-reservations/N-003" should be file
+      The path "$_D/id-reservations/N-004" should not be exist
+    End
   End
 
   Context 'When: 異常系'
@@ -135,15 +156,32 @@ Describe 'T-IDR-RNI: reserve_n_id'
         '03' 'decimal' '1.5'
         '04' 'non-numeric' 'abc'
         '05' 'explicit empty' ''
+        '06' 'leading space' ' 1'
+        '07' 'trailing space' '1 '
+        '08' 'trailing newline' $'1\n'
+        '09' 'leading zero' '01'
+        '10' 'blank only' ' '
+        '11' 'long zero-padded' '0000000000000000000000005'
       End
 
       It "[Error] T-IDR-RNI-08-$1: $2 count -> fails and reserves nothing"
+        _stop_at_first_reservation
         When call reserve_n_id "$_D" "$3"
         The status should be failure
         The output should equal ''
-        The error should start with 'Error:'
+        The error should start with 'Error: count must be a positive integer: '
         The path "$_D/id-reservations" should not be exist
       End
+    End
+
+    It '[Error] T-IDR-RNI-21: count of 20 digits -> fails without reserving anything'
+      _stop_at_first_reservation
+      When call reserve_n_id "$_D" 99999999999999999999
+      The status should be failure
+      The output should equal ''
+      The error should start with 'Error:'
+      The error should include '99999999999999999999'
+      The path "$_D/id-reservations" should not be exist
     End
 
     It '[Error] T-IDR-RNI-09: reservation directory is a file -> fails with an error'
@@ -210,6 +248,47 @@ Describe 'T-IDR-RNI: reserve_n_id'
       When call reserve_n_id "$_D"
       The status should be success
       The output should equal 'N-002'
+    End
+
+    It '[Edge] T-IDR-RNI-19: count 1 -> reserves only one ID'
+      When call reserve_n_id "$_D" 1
+      The status should be success
+      The output should equal 'N-001'
+      The path "$_D/id-reservations/N-002" should not be exist
+    End
+
+    It '[Edge] T-IDR-RNI-22: count 1000 -> reserves exactly 1000 IDs'
+      When call reserve_n_id "$_D" 1000
+      The status should be success
+      The lines of stdout should equal 1000
+      The line 1 of stdout should equal 'N-001'
+      The line 1000 of stdout should equal 'N-1000'
+      The result of function _count_reservations should equal 1000
+    End
+
+    It '[Edge] T-IDR-RNI-23: count 1001 -> fails and leaves the reservations unchanged'
+      _reserved N-003
+      When call reserve_n_id "$_D" 1001
+      The status should be failure
+      The output should equal ''
+      The error should equal 'Error: count must be at most 1000: 1001'
+      The result of function _count_reservations should equal 1
+      The path "$_D/id-reservations/N-003" should be exist
+    End
+
+    It '[Edge] T-IDR-RNI-17: empty reservation directory -> reserves N-001'
+      mkdir "$_D/id-reservations"
+      When call reserve_n_id "$_D"
+      The status should be success
+      The output should equal 'N-001'
+      The error should equal ''
+    End
+
+    It '[Edge] T-IDR-RNI-18: entries not named N-<digits> -> ignored for the maximum'
+      _reserved N- N-9a 'N-005 ' ' N-007'
+      When call reserve_n_id "$_D"
+      The status should be success
+      The output should equal 'N-001'
     End
   End
 End

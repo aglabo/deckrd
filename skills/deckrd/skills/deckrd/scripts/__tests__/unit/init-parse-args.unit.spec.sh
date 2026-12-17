@@ -185,6 +185,27 @@ Describe "T-CLI-PA: init.sh: main argument parsing"
     End
   End
 
+  Describe "When: empty or padded values"
+    It "[Edge] T-CLI-PA-41: empty string as <project> -> exit 1, <project> is required, Usage shown"
+      When run main "" webapp
+      The status should equal 1
+      The stderr should include "Error: <project> is required"
+      The stderr should include "Usage: init.sh"
+    End
+
+    It "[Edge] T-CLI-PA-42: --prog with a leading space -> not trimmed, exit 1, Unsupported language"
+      When run main myapp webapp --prog " go"
+      The status should equal 1
+      The stderr should include "Error: Unsupported language:  go."
+    End
+
+    It "[Edge] T-CLI-PA-43: --ai-model \"\" (empty separate value) -> exit 1, requires a value"
+      When run main myapp webapp --ai-model ""
+      The status should equal 1
+      The stderr should include "Error: --ai-model requires a value"
+    End
+  End
+
   Describe "When: edge cases"
     It "[Edge] T-CLI-PA-33: --lang bash -> lang=bash kept as is (bash to shell applies to prog only)"
       When run main myapp webapp --lang bash
@@ -223,23 +244,6 @@ End
 
 Describe "T-CLI-STR: init.sh: structure after the args.lib.sh migration"
   Before "_load_script_with_dumper"
-
-  Describe "When: normal cases"
-    It "[Normal] T-CLI-STR-01: after sourcing init.sh -> library API defined and parse_args is the library's"
-      When call declare -F args_init args_value args_flag args_positional parse_args
-      The status should equal 0
-      The lines of stdout should equal 5
-      Assert eval '[[ "$(declare -f parse_args)" == *_args_option* ]]'
-    End
-  End
-
-  Describe "When: error cases"
-    It "[Error] T-CLI-STR-02: after sourcing init.sh -> the removed local parser helpers are undefined"
-      When call declare -F _require_option_value _set_prog_option _set_lang_option _normalize_prog_option
-      The status should equal 1
-      The stdout should equal ""
-    End
-  End
 
   Describe "When: edge cases"
     It "[Edge] T-CLI-STR-03: unset OPTIONS; init_vars -> OPTIONS stays undeclared (args_init owns it)"

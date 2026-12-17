@@ -57,6 +57,7 @@ unset _SCRIPT_DIR
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
 . "${DECKRD_LIB_DIR}/doc.lib.sh"
+. "${DECKRD_LIB_DIR}/session.lib.sh"
 
 # ============================================================================
 # Script Configuration
@@ -227,27 +228,18 @@ validate_and_normalize_with_fallback() {
 # @exitcode 0 Success
 # @exitcode 1 Derived scope is shorter than 2 characters
 derive_test_scope() {
-  local rest="$1"
-  local scope=""
-  local word
+  local scope="" word
+  local -a words
 
-  if [[ $rest != *[-_]* ]]; then
-    scope="${rest:0:3}"
+  if [[ $1 != *[-_]* ]]; then
+    scope="${1:0:3}"
   else
-    while [[ -n $rest ]]; do
-      word="${rest%%[-_]*}"
-      if [[ $rest == *[-_]* ]]; then
-        rest="${rest#*[-_]}"
-      else
-        rest=""
-      fi
-      if [[ -n $word ]]; then
-        scope+="${word:0:1}"
-      fi
-      if [[ ${#scope} -ge 4 ]]; then
-        break
-      fi
+    IFS='-_' read -r -a words <<< "$1"
+    # empty words (leading or repeated separators) contribute nothing
+    for word in "${words[@]}"; do
+      scope+="${word:0:1}"
     done
+    scope="${scope:0:4}"
   fi
 
   scope="${scope^^}"
@@ -305,26 +297,36 @@ read_declared_scope() {
 }
 
 ##
+# @description Check that a test scope is 2-4 uppercase letters or digits
+# @arg $1 string Test scope to check
+# @arg $2 string Path of the module.md the scope was read from (optional, omitted for an explicit scope)
+# @stderr Error message if the scope is malformed, naming $2 when given
+# @exitcode 0 Well-formed
+# @exitcode 1 Malformed
+_check_scope_format() {
+  [[ $1 =~ ^[A-Z0-9]{2,4}$ ]] && return 0
+  echo "Error: invalid test scope '$1'${2:+ declared in $2}" >&2
+  echo "  A test scope must be 2-4 uppercase letters or digits (e.g. NOR)." >&2
+  return 1
+}
+
+##
 # @description Validate an explicitly given test scope for a module
-# @description Rejects a malformed scope, and a scope differing from the one the module already declares
+# @description Rejects a malformed scope, a malformed declaration, and a scope differing from the one the module already declares
 # @arg $1 string Normalized module path (namespace/module)
 # @arg $2 string Explicit test scope (non-empty)
-# @stderr Error message if the scope is malformed or differs from the declared one,
-#         or if the module's own module.md cannot be read
+# @stderr Error message if the explicit or declared scope is malformed, the two differ,
+#         or the module's own module.md cannot be read
 # @exitcode 0 The explicit scope is acceptable (conflicts with other modules are not checked here)
-# @exitcode 1 Malformed scope, different declared scope, or an unreadable module.md
+# @exitcode 1 Malformed explicit or declared scope, different declared scope, or an unreadable module.md
 _validate_explicit_scope() {
   local path="$1"
   local explicit="$2"
   local own_scope
 
-  if [[ ! $explicit =~ ^[A-Z0-9]{2,4}$ ]]; then
-    echo "Error: invalid test scope '${explicit}'" >&2
-    echo "  A test scope must be 2-4 uppercase letters or digits (e.g. NOR)." >&2
-    return 1
-  fi
+  _check_scope_format "$explicit" || return 1
   # Rewriting a declared scope would invalidate every test ID already using it
-  own_scope=$(read_declared_scope "$path") || return 1
+  own_scope=$(_read_valid_declared_scope "$path") || return 1
   if [[ -n $own_scope && $own_scope != "$explicit" ]]; then
     echo "Error: module '${path}' already declares test scope '${own_scope}'" >&2
     echo "  given explicit scope: '${explicit}'" >&2
@@ -334,16 +336,34 @@ _validate_explicit_scope() {
 }
 
 ##
+# @description Read the test scope a module declares in its own module.md, rejecting a malformed one
+# @arg $1 string Normalized module path (namespace/module)
+# @stdout The declared test scope, or nothing when module.md or its test_scope is absent
+# @stderr Error message if the declared scope is malformed or module.md cannot be read
+# @exitcode 0 Well-formed declaration, or none
+# @exitcode 1 Malformed declaration, or an unreadable module.md
+_read_valid_declared_scope() {
+  local declared_scope
+  declared_scope=$(read_declared_scope "$1") || return 1
+  [[ -n $declared_scope ]] || return 0
+
+  module_decl_file_of "$DECKRD_DOCS_DIR" "$1"
+  _check_scope_format "$declared_scope" "$_MODULE_FILE" || return 1
+  echo "$declared_scope"
+}
+
+##
 # @description Resolve the test scope a module should declare
-# @description An explicit scope is validated as given; otherwise it is derived from the module name
+# @description An explicit or already declared scope is validated as is; when the module declares none,
+#   one is derived from the module name
 # @description The module's own module.md is excluded from conflict detection (--force re-initialization)
 # @arg $1 string Normalized module path (namespace/module)
 # @arg $2 string Explicit test scope (optional, may be empty)
 # @stdout The resolved scope (uppercase alphanumeric, 2-4 characters)
-# @stderr Error message if the explicit scope is malformed or already taken, no scope can be derived,
-#         or a module.md cannot be read
+# @stderr Error message if the explicit or declared scope is malformed, the scope is already taken,
+#         no scope can be derived, or a module.md cannot be read
 # @exitcode 0 Success
-# @exitcode 1 Malformed explicit scope, failure to derive a scope, conflict with an existing module,
+# @exitcode 1 Malformed explicit or declared scope, failure to derive a scope, conflict with an existing module,
 #           or an unreadable module.md
 resolve_test_scope() {
   local path="$1"
@@ -354,7 +374,9 @@ resolve_test_scope() {
     _validate_explicit_scope "$path" "$explicit" || return 1
     candidate="$explicit"
   else
-    candidate=$(derive_test_scope "${path#*/}") || return 1
+    # The module's own module.md is the source of truth when no scope is given explicitly
+    candidate=$(_read_valid_declared_scope "$path") || return 1
+    [[ -n $candidate ]] || candidate=$(derive_test_scope "${path#*/}") || return 1
   fi
 
   declared=$(collect_declared_scopes) || return 1
@@ -411,6 +433,7 @@ create_module_dirs() {
   local namespace="${path%%/*}"
   local module="${path#*/}"
   local base="${DECKRD_DOCS_DIR}/${namespace}/${module}"
+  local subdir
 
   if [[ -d $base && $force == false ]]; then
     echo "Error: Module directory already exists: ${base}" >&2
@@ -431,20 +454,100 @@ create_module_dirs() {
 }
 
 ##
-# @description Create the module metadata file (<module>/workspaces/module/module.md)
-# @description An existing module.md is left untouched so that --force re-initialization keeps its test_scope
+# @description Check that a module.md starts with a frontmatter opening --- (LF or CRLF)
+# @arg $1 string Path of module.md
+# @stderr `Error: no frontmatter in <path>` when the first line is not ---
+# @exitcode 0 The first line is ---
+# @exitcode 1 The first line is not ---, or the file is empty
+_require_frontmatter() {
+  local first=""
+  IFS= read -r first < "$1" || true
+  [[ ${first%$'\r'} == --- ]] && return 0
+  echo "Error: no frontmatter in $1" >&2
+  return 1
+}
+
+##
+# @description Write an explicit test scope into an existing module.md
+# @description An empty test_scope line is filled; with no test_scope line, one is added after the opening ---
+# @description Only the frontmatter is searched and changed; test_scope lines in the body are left as they are
+# @description A module.md whose first line is not --- (including an empty file), or with no closing ---, is rejected
+# @description The closing --- is a later line that is exactly --- followed by LF or CRLF:
+#   `--- ` and a final --- without a newline do not close the frontmatter
+# @description The written line takes the line ending (LF or CRLF) of the opening ---
+# @description Written through a temporary file, so a failure leaves module.md unchanged
+# @arg $1 string Path of module.md
+# @arg $2 string Test scope to write
+# @stderr `Error: no frontmatter in <path>` when the first line is not ---
+# @stderr `Error: unclosed frontmatter in <path>` when no closing --- follows
+# @exitcode 0 Success
+# @exitcode 1 module.md has no closed frontmatter or could not be rewritten
+set_meta_scope() {
+  local file="$1"
+  local scope="$2"
+  local tmp="${file}.tmp.$$"
+  local program='NR == 1 { print; print "test_scope: " ENVIRON["SCOPE"] ENVIRON["EOL"]; next } { print }'
+
+  _require_frontmatter "$file" || return 1
+  local first="" eol=""
+  IFS= read -r first < "$file" || true
+  [[ $first == *$'\r' ]] && eol=$'\r'
+  if _fm_is_unclosed "$file"; then
+    echo "Error: unclosed frontmatter in ${file}" >&2
+    return 1
+  fi
+
+  if awk 'NR == 1 { next } /^---\r?$/ { exit } /^test_scope:/ { found = 1; exit } END { exit !found }' "$file"; then
+    program='NR > 1 && /^---\r?$/ { body = 1 }
+      !body && /^test_scope:[[:space:]]*$/ { print "test_scope: " ENVIRON["SCOPE"] ENVIRON["EOL"]; next }
+      { print }'
+  fi
+
+  if SCOPE="$scope" EOL="$eol" awk "$program" "$file" > "$tmp"; then
+    mv "$tmp" "$file"
+  else
+    rm -f "$tmp"
+    return 1
+  fi
+}
+
+##
+# @description Check that an explicit test scope can be written into the module's existing module.md
+# @description Passes when no scope is given or the module has no module.md yet
 # @arg $1 string Normalized module path (namespace/module)
-# @arg $2 string Resolved test scope
+# @arg $2 string Explicit --test-scope value (may be empty)
+# @stderr `Error: no frontmatter in <path>` when the first line of module.md is not ---
+# @exitcode 0 Nothing to write, or module.md starts with ---
+# @exitcode 1 A scope is given and the existing module.md has no frontmatter
+check_meta_writable() {
+  [[ -n $2 ]] || return 0
+  module_decl_file_of "$DECKRD_DOCS_DIR" "$1"
+  [[ -f $_MODULE_FILE ]] || return 0
+  _require_frontmatter "$_MODULE_FILE"
+}
+
+##
+# @description Create the module metadata file (<module>/workspaces/module/module.md)
+# @description An existing module.md is kept so that --force re-initialization keeps its content and declared test_scope
+# @description Only an explicitly given scope is written into it: set on a missing or empty test_scope line, never duplicated
+# @description A derived scope is not written into an existing module.md
+# @arg $1 string Normalized module path (namespace/module)
+# @arg $2 string Resolved test scope (used when module.md is created)
+# @arg $3 string Explicit --test-scope value (optional, may be empty)
 # @stdout Path of the module metadata file
 # @exitcode 0 Success
 create_module_meta() {
   local path="$1"
   local scope="$2"
+  local explicit="${3:-}"
   local module="${path#*/}"
   module_decl_file_of "$DECKRD_DOCS_DIR" "$path"
   local meta_file="$_MODULE_FILE"
 
   if [[ -f $meta_file ]]; then
+    if [[ -n $explicit ]]; then
+      set_meta_scope "$meta_file" "$explicit" || return 1
+    fi
     echo "Module meta: ${meta_file} (kept existing test_scope)"
     return 0
   fi
@@ -488,14 +591,19 @@ resolve_prog() {
     echo "$prog"
     return 0
   fi
-  [[ -f ${DECKRD_LOCAL_DATA}/.project.json ]] || return 0
-  jq_read -r '.prog // empty' "${DECKRD_LOCAL_DATA}/.project.json" 2> /dev/null || true
+  local project_file="${DECKRD_LOCAL_DATA}/.project.json"
+  [[ -f $project_file ]] || return 0
+  jq_read -r '.prog // empty' "$project_file" 2> /dev/null || true
 }
 
 ##
 # @description Update session.json with active module
 # @description Records the module test scope alongside the workflow state
 # @description Writes through write_json_file, so a failed write leaves no partial file or temp file
+# @description When a prog is set, a legacy programming-language `lang` is dropped in the same write
+#   (only when `prog` is absent, i.e. missing, null, "" or not a string; the condition comes from
+#   _session_legacy_lang_jq in session.lib.sh, shared with session_set_prog).
+#   A document language such as `ja` is kept. Without a prog, `lang` is not touched
 # @arg $1 string Normalized module path
 # @arg $2 string Resolved test scope
 # @arg $3 string Programming language to set as `prog` (optional; empty keeps the existing value)
@@ -508,7 +616,11 @@ update_session() {
   local prog="${3:-}"
   local timestamp
   timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-  local -a jq_args=(--arg path "$path" --arg scope "$scope" --arg timestamp "$timestamp" --arg prog "$prog")
+  local langs
+  langs="$(_session_legacy_langs_json)"
+  local legacy_lang
+  legacy_lang="$(_session_legacy_lang_jq)"
+  local -a jq_args=(--arg path "$path" --arg scope "$scope" --arg timestamp "$timestamp" --arg prog "$prog" --argjson langs "$langs")
 
   mkdir -p "$DECKRD_LOCAL_DATA"
 
@@ -517,7 +629,9 @@ update_session() {
     write_json_file "$SESSION_FILE" "${jq_args[@]}" \
       '.active = $path |
         .updated_at = $timestamp |
-        (if $prog != "" then .prog = $prog else . end) |
+        (if $prog != "" then
+          (if '"$legacy_lang"' then del(.lang) else . end) | .prog = $prog
+        else . end) |
         .modules[$path] = {
           current_step: "module",
           completed: ["module"],
@@ -592,6 +706,9 @@ switch_session() {
 # @description An existing module directory without --force switches the active module (progress is kept)
 # @description A missing directory, or --force, runs the create flow (re-initialization)
 # @description A missing directory without --force is an error when session.json already registers the module
+# @description The test scope is resolved before anything is created, so a rejected scope leaves no directory,
+#   module.md or session.json change (also under --force)
+# @description --test-scope on an existing module.md without frontmatter is also rejected before anything is created
 # @description Every exit of the script happens here; the other functions only return
 # @arg $@ Command-line arguments
 # @stdout Usage (on --help or argument errors), progress messages, and the session or switch summary
@@ -660,16 +777,14 @@ main() {
   fi
 
   require_unregistered "$normalized" "${OPTIONS[force]}" || exit 1
+
+  # Resolve before creating anything: a rejected scope must leave no trace
+  scope=$(resolve_test_scope "$normalized" "${OPTIONS[test_scope]}") || exit 1
+
+  check_meta_writable "$normalized" "${OPTIONS[test_scope]}" || exit 1
+
   create_module_dirs "$normalized" "${OPTIONS[force]}" || exit 1
-
-  # The module's own module.md is the source of truth when no scope is given explicitly
-  scope="${OPTIONS[test_scope]}"
-  if [[ -z $scope ]]; then
-    scope=$(read_declared_scope "$normalized") || exit 1
-  fi
-
-  scope=$(resolve_test_scope "$normalized" "$scope") || exit 1
-  create_module_meta "$normalized" "$scope"
+  create_module_meta "$normalized" "$scope" "${OPTIONS[test_scope]}"
   update_session "$normalized" "$scope" "$prog" || exit 1
 }
 

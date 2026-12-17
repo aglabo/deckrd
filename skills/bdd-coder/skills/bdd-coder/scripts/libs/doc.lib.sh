@@ -34,6 +34,26 @@ declare -gA _FM_LIST_CACHE=()
 # Result of fm_load_list
 declare -ga _FM_LIST=()
 
+# _fm_is_unclosed - Test whether a file opens a frontmatter and never closes it
+#
+# Done with the `read` builtin: it costs no fork, and awk cannot tell whether its last
+# record ended with a newline. `read` fails on such a record, so the loop never sees a
+# final `---` without LF, while the opening line is tested even without one.
+#
+# @arg $1 string Path to a readable file
+# @return 0 when line 1 is `---` and no later line is `---` + LF or CRLF, 1 otherwise
+_fm_is_unclosed() {
+  local line=''
+  {
+    IFS= read -r line || true
+    [[ ${line%$'\r'} == '---' ]] || return 1
+    while IFS= read -r line; do
+      [[ ${line%$'\r'} == '---' ]] && return 1
+    done
+  } < "$1"
+  return 0
+}
+
 # fm_read_scalar - Read a scalar field from a YAML frontmatter block
 #
 # jq cannot read frontmatter, so the block is parsed with awk (`$AWK` when set).
@@ -49,9 +69,11 @@ declare -ga _FM_LIST=()
 # @arg $1 string Path to the Markdown file
 # @arg $2 string Field name
 # @stdout Field value with surrounding quotes stripped; empty when undeclared, the file
-#   is absent, or the read fails
-# @return 0 on success or when the file is absent, 1 when awk fails (not found, or
-#   unable to open or read the file); a failed read is not cached
+#   is absent, the frontmatter is unclosed, or the read fails
+# @stderr `Error: unclosed frontmatter in <path>` when the file opens with `---` and no
+#   later line is exactly `---` followed by LF or CRLF, even if the field was found
+# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
+#   awk fails (not found, or unable to open or read the file); a failed read is not cached
 fm_read_scalar() {
   local file="$1" field="$2"
   local key="${field}"$'\037'"${file}"
@@ -64,6 +86,7 @@ fm_read_scalar() {
     # `x` keeps the trailing newline
     value="$(
       "${AWK:-awk}" -v key="$field" '
+    { sub(/\r$/, "") }
     NR == 1 && $0 == "---" { in_fm = 1; next }
     in_fm && $0 == "---" { exit }
     in_fm && index($0, key ":") == 1 {
@@ -81,6 +104,10 @@ fm_read_scalar() {
         && printf 'x'
     )" || return 1
     value="${value%x}"
+    if _fm_is_unclosed "$file"; then
+      echo "Error: unclosed frontmatter in ${file}" >&2
+      return 1
+    fi
   fi
   _FM_SCALAR_CACHE[$key]="$value"
   printf '%s' "$value"
@@ -88,12 +115,16 @@ fm_read_scalar() {
 
 # fm_read_list - Read a block-style list field from a YAML frontmatter block
 #
+# A trailing CR is removed from every line, so LF and CRLF files read the same.
+#
 # @arg $1 string Path to the Markdown file
 # @arg $2 string Field name
 # @stdout One item per line, in declaration order; empty when undeclared, the file is
-#   absent, or the read fails
-# @return 0 on success or when the file is absent, 1 when awk fails (not found, or
-#   unable to open or read the file); a failed read is not cached
+#   absent, the frontmatter is unclosed, or the read fails
+# @stderr `Error: unclosed frontmatter in <path>` when the file opens with `---` and no
+#   later line is exactly `---` followed by LF or CRLF, even if items were found
+# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
+#   awk fails (not found, or unable to open or read the file); a failed read is not cached
 fm_read_list() {
   local file="$1" field="$2"
   local cache_key="${field}"$'\037'"${file}"
@@ -105,6 +136,7 @@ fm_read_list() {
   if [[ -f $file ]]; then
     value="$(
       "${AWK:-awk}" -v key="$field" '
+    { sub(/\r$/, "") }
     NR == 1 && $0 == "---" { in_fm = 1; next }
     in_fm && $0 == "---" { exit }
     in_fm && index($0, key ":") == 1 && substr($0, length(key) + 2) ~ /^[[:space:]]*$/ { in_list = 1; next }
@@ -121,6 +153,10 @@ fm_read_list() {
         && printf 'x'
     )" || return 1
     value="${value%x}"
+    if _fm_is_unclosed "$file"; then
+      echo "Error: unclosed frontmatter in ${file}" >&2
+      return 1
+    fi
   fi
   _FM_LIST_CACHE[$cache_key]="$value"
   printf '%s' "$value"
@@ -139,7 +175,10 @@ fm_read_list() {
 # @arg $1 string Path to the Markdown file
 # @arg $2 string Field name
 # @set _FM_LIST Items in declaration order; replaced on every call, empty on failure
-# @return 0 on success or when the file is absent, 1 when the read fails
+# @stderr `Error: unclosed frontmatter in <path>` from fm_read_list when the frontmatter
+#   is unclosed
+# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
+#   awk fails
 fm_load_list() {
   local file="$1" field="$2"
   local cache_key="${field}"$'\037'"${file}"
@@ -254,6 +293,10 @@ readonly -a LONG_TYPES=(
 
 # normalize_doc_type - Normalize short doc-type aliases to canonical long form
 #
+# Accepted review types are review-explore, review-harden and review-fix;
+# the short forms explore, harden and fix map to them. Any other review-*
+# value is an unknown doc-type.
+#
 # @arg $1 string Doc-type (short or long form)
 # @stdout Canonical doc-type string
 # @return 0 on success, 1 on unknown doc-type
@@ -286,20 +329,11 @@ normalize_doc_type() {
     dict)
       echo "universal-dictionary"
       ;;
-    requirements | specifications | implementation | tasks | rev | decision-record | universal-dictionary)
+    requirements | specifications | implementation | tasks | rev | decision-record | universal-dictionary | review-explore | review-harden | review-fix)
       echo "${doc_type}"
       ;;
-    explore)
-      echo "review-explore"
-      ;;
-    harden)
-      echo "review-harden"
-      ;;
-    fix)
-      echo "review-fix"
-      ;;
-    review-*)
-      echo "${doc_type}"
+    explore | harden | fix)
+      echo "review-${doc_type}"
       ;;
     *)
       echo "Error: unknown doc-type: ${doc_type}" >&2

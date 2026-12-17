@@ -186,6 +186,29 @@ Describe 'T-RUN-RFL: read_file_lines'
     End
   End
 
+  Describe 'When: boundary inputs'
+    It 'Then: [Edge] T-RUN-RFL-15: passes a single empty line to the handler once'
+      printf '\n' >"${_FIXTURE}/a.txt"
+      When call read_file_lines "$_FIXTURE" a.txt _record
+      The status should be success
+      The output should equal 'a.txt:1||'
+    End
+
+    It 'Then: [Edge] T-RUN-RFL-16: passes an empty line for a file holding only a byte order mark'
+      printf '%s' "$_UTF8_BOM" >"${_FIXTURE}/a.txt"
+      When call read_file_lines "$_FIXTURE" a.txt _record
+      The status should be success
+      The output should equal 'a.txt:1||'
+    End
+
+    It 'Then: [Edge] T-RUN-RFL-17: reads a file whose name has leading and inner spaces'
+      _write_file ' a b.txt' x
+      When call read_file_lines "$_FIXTURE" ' a b.txt' _record
+      The status should be success
+      The output should equal ' a b.txt:1|x|'
+    End
+  End
+
   Describe 'When: state transitions'
     It 'Then: [Normal] T-RUN-RFL-14: keeps the loop state from line to line within a file'
       _write_file a.txt 'for (const x of xs) {' '  f(x);'

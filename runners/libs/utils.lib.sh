@@ -95,6 +95,23 @@ resolve_config_file() {
 }
 
 #
+# @description Resolve a tool config file like resolve_config_file(), and report when there is none
+# @arg $1 string Config file path relative to the global config directory
+# @arg $2 string Local config file path relative to PROJECT_ROOT
+# @stdout Path to the config file; nothing when no file is found
+# @stderr "Error: <not-found message>" when no config file is found
+# @exitcode 0 Config file found
+# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
+#
+require_config_file() {
+  local __status=0
+  resolve_config_file "$1" "$2" || __status=$?
+  [[ $__status == 0 ]] && return 0
+  echo "Error: $(format_config_not_found "$__status" "$1" "$2")" >&2
+  return "$EXIT_CONFIG_NOT_FOUND"
+}
+
+#
 # @description Format the not-found message for a config file resolved by resolve_config_file().
 #              Lists the local config path and, depending on the status, the global config file
 #              candidates or the global-configs directory candidates

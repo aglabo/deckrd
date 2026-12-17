@@ -102,6 +102,71 @@ Describe "T-CLI-VA: init.sh: validate_args"
 
 End
 
+Describe "T-CLI-VAB: init.sh: validate_args boundaries"
+  # shellcheck disable=SC2329
+  load_script_for_boundaries() {
+    # shellcheck disable=SC2329
+    validate_env() { return 0; }
+    # shellcheck disable=SC1090
+    . "$SCRIPT"
+  }
+  Before "load_script_for_boundaries" "init_vars" "args_init"
+
+  Describe "Given: one-character names (shortest valid)"
+    It "[Edge] T-CLI-VAB-01: Should: return 0"
+      OPTIONS["project"]="a"
+      OPTIONS["project_type"]="b"
+      When call validate_args
+      The status should equal 0
+    End
+  End
+
+  Describe "Given: OPTIONS[project] outside the name pattern"
+    Parameters
+      "01" " myapp"
+      "02" "myapp "
+      "03" " "
+      "04" "-app"
+      "05" "_app"
+      "06" "app1"
+    End
+
+    It "[Edge] T-CLI-VAB-02-$1: project '$2' -> return 1 naming the project"
+      OPTIONS["project"]="$2"
+      OPTIONS["project_type"]="webapp"
+      When call validate_args
+      The status should equal 1
+      The variable VALIDATE_ARGS_ERROR should include "project name"
+    End
+  End
+
+  Describe "Given: OPTIONS[project_type] padded with whitespace"
+    Parameters
+      "01" " webapp"
+      "02" "webapp "
+      "03" "$(printf '\twebapp')"
+    End
+
+    It "[Edge] T-CLI-VAB-03-$1: padded project type -> return 1 naming the project type"
+      OPTIONS["project"]="myapp"
+      OPTIONS["project_type"]="$2"
+      When call validate_args
+      The status should equal 1
+      The variable VALIDATE_ARGS_ERROR should include "project type"
+    End
+  End
+
+  Describe "Given: the positional keys are unset"
+    It "[Edge] T-CLI-VAB-04: Should: return 1 and report <project> as required"
+      unset 'OPTIONS[project]' 'OPTIONS[project_type]'
+      When call validate_args
+      The status should equal 1
+      The variable VALIDATE_ARGS_ERROR should equal "<project> is required"
+    End
+  End
+
+End
+
 Describe "T-CLI-VL: init.sh: validate_language"
   load_script_with_mocks() {
     # shellcheck disable=SC2329
@@ -144,6 +209,20 @@ Describe "T-CLI-VL: init.sh: validate_language"
     End
     It "[Error] T-CLI-VL-06: empty string returns 1"
       When call validate_language ""
+      The status should equal 1
+    End
+  End
+
+  Describe "Given: a supported name with padding or another case"
+    Parameters
+      "01" " go"
+      "02" "go "
+      "03" "GO"
+      "04" " "
+    End
+
+    It "[Edge] T-CLI-VL-07-$1: '$2' returns 1"
+      When call validate_language "$2"
       The status should equal 1
     End
   End

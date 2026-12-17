@@ -283,6 +283,7 @@ Combined prompt context:
 
 ```text
 TARGET:             <--to value>
+TARGET:             <--to value>
 EXTRACTION CONTEXT: <Phase 0 findings>      # --to tasks
 CHECKLIST:          <bdd-coder checklists>  # --to tasks, when found
 SOURCE DOCUMENT:    <Phase 0 document text> # --to impl, spec, req

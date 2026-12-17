@@ -12,6 +12,12 @@
 #   bash scripts/bump-version.sh 0.7.0
 #   bash scripts/bump-version.sh --dry-run 0.7.0
 #
+# Target:
+#   The repository the script belongs to: PROJECT_ROOT is the parent of the
+#   directory holding this script (symlinks resolved with readlink -f).
+#   It does not depend on the current directory or on git, so the script
+#   works from any cwd and also when it sits outside a git repository.
+#
 # Updates:
 #   - package.json, deckrd.json                      ("version")
 #   - .claude-plugin/marketplace*.json               ("metadata.version")
@@ -20,9 +26,10 @@
 
 set -euo pipefail
 
-PROJECT_ROOT="$(git rev-parse --show-toplevel 2> /dev/null || { cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd; })"
+_AGLA_SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+PROJECT_ROOT="$(cd "${_AGLA_SCRIPT_DIR}/.." && pwd)"
 
-_AGLA_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/libs"
+_AGLA_LIB_DIR="${_AGLA_SCRIPT_DIR}/libs"
 # shellcheck source=libs/args.lib.sh disable=SC1091
 . "${_AGLA_LIB_DIR}/args.lib.sh"
 

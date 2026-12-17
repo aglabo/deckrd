@@ -1211,6 +1211,37 @@ Describe "asset-diff.lib.sh"
       End
     End
 
+
+    Describe "Given: a protected-looking file is older and the keep pattern is an empty string"
+      setup_empty_keep() {
+        put_file "${NAMING_TMPDIR}/src" ".gitignore.org" "upstream"
+        put_file "${NAMING_TMPDIR}/dest" ".gitignore" "user"
+        make_old "${NAMING_TMPDIR}/dest/.gitignore"
+      }
+      BeforeEach "setup_empty_keep"
+
+      It "Then: [Edge] T-LIB-LAF-55: an empty keep pattern keeps nothing"
+        When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" ""
+        The status should equal 0
+        The output should equal ".gitignore.org"
+      End
+    End
+
+    Describe "Given: the destination is an older 0-byte file"
+      setup_zero_byte_dest() {
+        put_file "${NAMING_TMPDIR}/src" "a.md" "A"
+        mkdir -p "${NAMING_TMPDIR}/dest"
+        : >"${NAMING_TMPDIR}/dest/a.md"
+        make_old "${NAMING_TMPDIR}/dest/a.md"
+      }
+      BeforeEach "setup_zero_byte_dest"
+
+      It "Then: [Edge] T-LIB-LAF-56: lists it as outdated"
+        When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
+        The status should equal 0
+        The output should equal "a.md"
+      End
+    End
   End
 
   Describe "T-LIB-IAD: init_asset_dirs"
@@ -1365,6 +1396,13 @@ Describe "asset-diff.lib.sh"
         End
       End
     End
+
+    Describe "Given: a rule line with trailing whitespace"
+      It "Then: [Edge] T-LIB-WRM-07: is not treated as the rule and ends with status 0"
+        When call workspaces_rule_missing "!/workspaces/ "
+        The status should equal 0
+      End
+    End
   End
 
   Describe "T-LIB-WRB: workspaces_rule_block"
@@ -1437,6 +1475,14 @@ Describe "asset-diff.lib.sh"
           The status should equal 1
           The output should equal ""
         End
+      End
+    End
+
+    Describe "Given: empty template content"
+      It "Then: [Edge] T-LIB-WRB-05: prints nothing and ends with status 1"
+        When call workspaces_rule_block ""
+        The status should equal 1
+        The output should equal ""
       End
     End
   End

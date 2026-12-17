@@ -87,6 +87,7 @@ Describe 'T-RUN-PGO: check_go_line'
         '01' 'a title without an ID' 't.Run("sample", f)'
         '02' 'a call without a title literal' 't.Run(name, f)'
         '03' 'a blank before the quote' 't.Run( "T-ABC-AA-01: x", f)'
+        '04' 'an empty title literal' 't.Run("", f)'
       End
 
       It "Then: [Error] T-RUN-PGO-04-$1: reports $2"
@@ -119,6 +120,8 @@ Describe 'T-RUN-PGO: check_go_line'
       Parameters
         '01' 'a call that does not start its line' 'if !t.Run("T-ABC-AA-01: x", f) {'
         '02' 'a word that differs from t.Run at the dot' $'\ttXRun(name, f)'
+        '03' 'an empty line' ''
+        '04' 'a blank line' $' \t '
       End
 
       It "Then: [Edge] T-RUN-PGO-06-$1: ignores $2"
