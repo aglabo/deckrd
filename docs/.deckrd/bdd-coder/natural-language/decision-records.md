@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 5.0.0
+version: 5.7.0
 created: "2026-12-17"
 ---
 
@@ -1637,6 +1637,654 @@ A request always records lists, so a missing list shows a partial record.
 
 ---
 
+## DR-42: Assign numbers only after the generated tasks pass every check - 2026-12-17 19:55:09
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+A content check can fail after the deckrd task file is written.
+The same command cannot then generate again, because it stops when that file exists.
+
+### Decision
+
+1. Decision 1: Take numbers and write the deckrd task file only after the output passes every check.
+2. Decision 2: On failure, leave the deckrd task file unchanged and take no number.
+
+### Alternatives Considered
+
+- Check after writing and delete the file on failure.
+  Rejected: taken numbers become gaps, and an appended file cannot be restored.
+- Run again with `--force`. Rejected: the failed tasks stay as superseded tasks.
+
+### Rationale
+
+The user can run the same command again after a failure.
+
+### Consequences
+
+- Positive:
+  - A failed output affects no number and no record.
+- Negative:
+  - Checking and recording become separate steps.
+
+### Related
+
+- requirements/requirements.md: REQ-F-016
+- requirements/requirements.md: REQ-F-023
+- specifications/specifications-numbering.md: R-009, R-010, R-016
+
+---
+
+## DR-43: Judge a superseded progress record from the task list content - 2026-12-17 19:55:09
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The name of a detailed task list holds no ID.
+A resumed run also skips ID resolution.
+The record path alone therefore cannot stop superseded work.
+
+### Decision
+
+1. Decision 1: Judge a record by the parent task of the task list items it points to.
+2. Decision 2: When that cannot be judged, keep the record and warn the user.
+3. Decision 3: A resumed run checks the parent task first and stops when it is superseded.
+
+### Alternatives Considered
+
+- Judge by the file name. Rejected: the name holds no ID.
+- Clear the record on every forced addition. Rejected: unrelated work could not be resumed.
+- Clear a record that cannot be judged. Rejected: unaffected work could be lost.
+
+### Rationale
+
+The check at resume also covers a record that was kept without a judgment.
+
+### Consequences
+
+- Positive:
+  - Superseded work is not resumed.
+- Negative:
+  - The deckrd plugin depends on the content of task lists.
+
+### Related
+
+- requirements/requirements.md: REQ-F-023
+- specifications/specifications-numbering.md: R-017
+- specifications/specifications-recording.md: R-008, R-019
+- decision-records.md: DR-14
+
+---
+
+## DR-44: Identify task file kinds and task states from the file content - 2026-12-17 19:55:09
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+One module can hold a deckrd task file and request task files.
+Two plugins read and write them.
+The identifying values and the unit of the superseded marker are not defined.
+
+### Decision
+
+1. Decision 1: A deckrd task file has `source: deckrd`.
+   A request task file has `source: natural-language`.
+2. Decision 2: Renaming `tasks.md` sets `source: deckrd`.
+   When a deckrd task file already exists, stop and change nothing.
+3. Decision 3: The slug of a request task file summarizes the request.
+   It has at most 4 words and 40 characters.
+4. Decision 4: The superseded marker belongs to each task, not to the file.
+
+### Alternatives Considered
+
+- Identify the kind by the file name. Rejected: both kinds use the same form.
+- Merge the two files on rename. Rejected: duplicate `T-xx` numbers would need guessing.
+- Use the module name as the slug. Rejected: request files could not be told apart by name.
+- Mark the whole file as superseded. Rejected: appended tasks would be covered too.
+
+### Rationale
+
+Both plugins can judge by the same content.
+
+### Consequences
+
+- Positive:
+  - A forced addition has one destination.
+- Negative:
+  - A module with both files has to be fixed by hand.
+
+### Related
+
+- requirements/requirements.md: REQ-F-006
+- requirements/requirements.md: REQ-F-036
+- specifications/specifications-numbering.md: R-011, R-018, R-019
+- specifications/specifications-recording.md: R-019, R-023
+- decision-records.md: DR-29
+
+---
+
+## DR-45: Bring the changes of both plugins into main at once - 2026-12-17 19:55:09
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The task file form spans both plugins, and no compatibility code is written.
+When only one change is published, the other plugin cannot read the tasks.
+
+### Decision
+
+1. Decision 1: Collect both changes on an integration branch and merge them into main at once.
+2. Decision 2: The integration branch is the `feat-415` branch in this repository.
+3. Decision 3: The `feat-416` and `feat-417` branches open pull requests to it.
+   Create the `feat-417` branch after `feat-416` is merged.
+4. Decision 4: The CI pull request triggers also cover the integration branch.
+5. Decision 5: The pull request from `feat-415` to main closes the Issues.
+
+### Alternatives Considered
+
+- Merge each change into main. Rejected: the published plugins would disagree for a while.
+- Add compatibility code. Rejected: two file forms would need rules.
+- Use a separate repository for each Issue.
+  Rejected: the shared copy test compares both plugins in one repository.
+- Run the checks by hand for pull requests to the integration branch.
+  Rejected: a missed run would not be noticed.
+
+### Rationale
+
+An integration branch avoids a mismatch without compatibility code.
+
+### Consequences
+
+- Positive:
+  - The main branch always holds a matching pair.
+- Negative:
+  - The integration branch lives longer.
+
+### Related
+
+- requirements/requirements.md: REQ-F-036
+- decision-records.md: DR-29
+
+---
+
+## DR-46: Change files with scripts that can be tested - 2026-12-17 19:55:09
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The feature renames, creates, rewrites, and clears files and records.
+Examples are the rename of `tasks.md`, forced task addition, renumbering, and gap addition.
+Agent instructions alone give results that cannot be reproduced or tested automatically.
+
+### Decision
+
+1. Decision 1: Every change to a file or record of this feature is made by a function or script.
+2. Decision 2: The same input gives the same result, and automated tests verify it.
+3. Decision 3: The agent writes the task content, and the skill asks the user and selects the targets.
+   Neither edits the files directly.
+4. Decision 4: Values that vary, such as random names and times, can be fixed in tests.
+
+### Alternatives Considered
+
+- Limit scripts to ID rewrites. Rejected: a rename or a deletion can also lose records.
+- Use agent instructions only. Rejected: a missed change would not be detected.
+- Put the dialogue into scripts too. Rejected: the skill owns the dialogue with the user.
+
+### Rationale
+
+A file change follows fixed rules, so tests can fix its result.
+
+### Consequences
+
+- Positive:
+  - A failed or missed change is found by tests.
+- Negative:
+  - More scripts and tests are needed.
+
+### Related
+
+- requirements/requirements.md: REQ-F-023
+- requirements/requirements.md: REQ-F-026
+- requirements/requirements.md: REQ-F-036
+- requirements/requirements.md: REQ-NF-002
+- specifications/specifications-numbering.md: R-011, R-017 to R-019, R-021, R-022
+- specifications/specifications-recording.md: R-004, R-005, R-013, R-018
+- specifications/specifications-resolution.md: R-016 to R-020, R-024, R-030, R-031
+
+---
+
+## DR-47: Use one task file form in every command that writes tasks - 2026-12-17 20:18:15
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+`/deckrd tasks` is not the only command that writes tasks.
+`/deckrd rev --to tasks` writes `tasks.md`, and a left `tasks.md` stops the other commands.
+
+### Decision
+
+1. Decision 1: Every command that writes tasks uses `task-<xx>-<slug>.tasks.md` with `source: deckrd`.
+2. Decision 2: The deckrd task file is found by its `source` value, not by a fixed file name.
+
+### Alternatives Considered
+
+- Let `rev` write `tasks.md` and rename it later. Rejected: other commands would stop at once.
+- Drop `rev --to tasks`. Rejected: tasks could not be recovered from code.
+
+### Rationale
+
+One form needs one rule for numbering and repair (DR-29).
+
+### Consequences
+
+- Positive:
+  - A module holds one deckrd task file on every path.
+- Negative:
+  - `rev` also has to take numbers and record them.
+
+### Related
+
+- requirements/requirements.md: REQ-F-036
+- specifications/specifications-numbering.md: R-018
+- decision-records.md: DR-29, DR-44
+
+---
+
+## DR-48: Rename all modules at once with `update --update` - 2026-12-17 20:18:15
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+`/deckrd update` changes nothing without `--update`.
+A left `tasks.md` stops other commands and asks the user to run the update.
+
+### Decision
+
+1. Decision 1: Rename only with `--update`. Without it, list what would be renamed.
+2. Decision 2: The rename covers every module.
+3. Decision 3: When any module has a conflict, rename none and take no number.
+
+### Alternatives Considered
+
+- Rename without `--update`. Rejected: it breaks the list-only contract.
+- Rename only the active module. Rejected: each module switch would stop again.
+- Rename the modules without conflicts. Rejected: the migration would stay half done.
+
+### Rationale
+
+The user can check every target before a change.
+
+### Consequences
+
+- Positive:
+  - The migration finishes in one run.
+- Negative:
+  - One conflict blocks the migration of all modules.
+
+### Related
+
+- requirements/requirements.md: REQ-F-036
+- specifications/specifications-numbering.md: R-019, R-020, R-022
+- decision-records.md: DR-44
+
+---
+
+## DR-49: Check the write-back target before a resumed run implements - 2026-12-17 20:18:15
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+A resumed run skips ID resolution, so the `tasks.md` check there does not run.
+After the rename, an earlier list can name a task file that does not exist.
+
+### Decision
+
+1. Decision 1: A resumed run checks the task file state before implementing.
+2. Decision 2: When `tasks.md` remains or the target file is missing, stop and change nothing.
+
+### Alternatives Considered
+
+- Map the old name to the new file. Rejected: it is compatibility code.
+- Implement without writing back. Rejected: the progress would not be recorded.
+
+### Rationale
+
+Stopping first keeps the records and the code consistent.
+
+### Consequences
+
+- Positive:
+  - No run loses its progress.
+- Negative:
+  - An unfinished run cannot be resumed across the rename.
+    The user starts a new run with the ID.
+
+### Related
+
+- requirements/requirements.md: REQ-F-036
+- specifications/specifications-recording.md: R-008, R-016, R-025
+- decision-records.md: DR-32, DR-43
+
+---
+
+## DR-50: Put the superseded marker directly under the task heading - 2026-12-17 20:18:15
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The deckrd plugin writes the marker and the bdd-coder plugin reads it.
+The marker belongs to a task, but its position is not defined.
+
+### Decision
+
+1. Decision 1: The marker is on the line directly under the heading of its task.
+2. Decision 2: Both plugins follow one definition in the numbering specification.
+
+### Alternatives Considered
+
+- List superseded numbers in the frontmatter. Rejected: the state is away from the task.
+- Leave it to each plugin. Rejected: unit tests would not find a mismatch.
+
+### Rationale
+
+A reader judges the state where it finds the task.
+
+### Consequences
+
+- Positive:
+  - Both plugins judge a superseded task the same way.
+- Negative:
+  - The numbering specification has to be revised.
+
+### Related
+
+- requirements/requirements.md: REQ-F-023
+- specifications/specifications-numbering.md: R-011
+- specifications/specifications-resolution.md: R-011
+- decision-records.md: DR-44
+
+---
+
+## DR-51: Create index files without issuing a number - 2026-12-17 20:18:15
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Module creation prepares the index files, and no task uses a number at that time.
+Creating them by issuing a number would leave a gap.
+
+### Decision
+
+1. Decision 1: The numbering library creates a missing index without issuing a number.
+2. Decision 2: It uses the same initial value and exclusive access as issuing a number.
+
+### Alternatives Considered
+
+- Take one number to create the index. Rejected: every new module would have a gap.
+- Let module setup write the index. Rejected: the rules would be in two places.
+
+### Rationale
+
+The numbers keep one source (DR-10).
+
+### Consequences
+
+- Positive:
+  - The numbers of a new module start at 1.
+- Negative:
+  - The shared library has one more operation.
+
+### Related
+
+- requirements/requirements.md: REQ-F-015
+- specifications/specifications-numbering.md: R-003, R-005, R-013
+- decision-records.md: DR-10
+
+---
+
+## DR-52: Make no detailed task list in `/deckrd tasks` - 2026-12-17 20:51:29
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+`/deckrd tasks` makes detailed task lists in advance.
+Every bdd-coder run makes a new list and never reuses one.
+
+### Decision
+
+1. Decision 1: `/deckrd tasks` makes no detailed task list.
+
+### Alternatives Considered
+
+- Keep making them from the new task file. Rejected: no run would use them.
+
+### Rationale
+
+A list that no run reads only adds files.
+
+### Consequences
+
+- Positive:
+  - No unused list is left.
+- Negative:
+  - A user cannot read a detailed list before a run.
+
+### Related
+
+- requirements/requirements.md: REQ-F-038
+- specifications/specifications-numbering.md: R-024
+- decision-records.md: DR-12
+
+---
+
+## DR-53: Build the deckrd task file slug from the module name - 2026-12-17 20:51:29
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+A request task file takes its slug from the request.
+The deckrd task file has no request to summarize.
+
+### Decision
+
+1. Decision 1: The slug of the deckrd task file is built from the module name.
+
+### Alternatives Considered
+
+- Summarize the specification. Rejected: the same input could give another name.
+
+### Rationale
+
+A module holds one such file, so the module name identifies it.
+
+### Consequences
+
+- Positive:
+  - The file name can be predicted.
+- Negative:
+  - The name says nothing about the tasks.
+
+### Related
+
+- requirements/requirements.md: REQ-F-036
+- specifications/specifications-numbering.md: R-018
+- decision-records.md: DR-44
+
+---
+
+## DR-54: Warn and keep an unfinished record on rename - 2026-12-17 20:51:29
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+An unfinished bdd-coder record can point to a list that names `tasks.md`.
+Lists under `<temp_dir>/tasklist/` must not be changed.
+
+### Decision
+
+1. Decision 1: The rename warns the user and keeps the record and the list unchanged.
+2. Decision 2: The warning holds the list path and the new file name.
+
+### Alternatives Considered
+
+- Rewrite the list. Rejected: existing lists must not be changed.
+- Clear the record. Rejected: the user would lose track of the run.
+
+### Rationale
+
+The user learns which run to finish or start again.
+
+### Consequences
+
+- Positive:
+  - No existing list is changed.
+- Negative:
+  - That run cannot be resumed after the rename (DR-49).
+
+### Related
+
+- requirements/requirements.md: REQ-F-039
+- specifications/specifications-numbering.md: R-025
+- decision-records.md: DR-49
+
+---
+
+## DR-55: Stop `rev --to tasks --force` on an existing task file - 2026-12-17 21:17:17
+
+**Phase**: review-fix
+**Status**: Accepted
+
+### Context
+
+`/deckrd tasks --force` adds tasks to the deckrd task file.
+The behavior of `rev --to tasks --force` was not decided.
+
+### Decision
+
+1. Decision 1: `/deckrd rev --to tasks --force` stops with an error when the deckrd task file exists.
+
+### Alternatives Considered
+
+- Append as `/deckrd tasks --force` does. Rejected: `rev` creates missing documents only.
+
+### Rationale
+
+An existing document is neither replaced nor extended by `rev`.
+
+### Consequences
+
+- Positive:
+  - No task is superseded by reverse engineering.
+- Negative:
+  - The user adds tasks with `/deckrd tasks --force`.
+
+### Related
+
+- specifications/specifications-numbering.md: R-026
+- decision-records.md: DR-47
+
+---
+
+## DR-56: Bound the lock wait at 3 minutes - 2026-12-17 21:17:17
+
+**Phase**: review-fix
+**Status**: Accepted
+
+### Context
+
+A numbering call waits for the lock, and the wait had no upper limit.
+
+### Decision
+
+1. Decision 1: The wait is at most 3 minutes. The value is adjusted from test results.
+
+### Alternatives Considered
+
+- Leave the value to the implementation. Rejected: no test could judge it.
+
+### Rationale
+
+A call never waits forever.
+
+### Consequences
+
+- Positive:
+  - The wait has a value that tests can check.
+- Negative:
+  - A leftover lock delays the error by up to 3 minutes.
+
+### Related
+
+- specifications/specifications-numbering.md: R-004
+- decision-records.md: DR-33
+
+---
+
+## DR-57: Use one form for every slug - 2026-12-17 21:34:51
+
+**Phase**: review-fix
+**Status**: Accepted
+
+### Context
+
+File names of task files, basic task lists, and detailed task lists hold a slug.
+Only some of them had a form and a length limit.
+
+### Decision
+
+1. Decision 1: Every slug is kebab-case. Where kebab-case is not permitted, it is snake_case.
+2. Decision 2: Every slug has at most 4 words and at most 40 characters.
+3. Decision 3: A longer source is cut after the last whole word that fits both limits.
+
+### Alternatives Considered
+
+- Keep a form per file kind. Rejected: one test could not check every name.
+
+### Rationale
+
+One form gives one rule to implement and to test.
+
+### Consequences
+
+- Positive:
+  - Every file name can be checked with one pattern.
+- Negative:
+  - A long module name is shortened in the deckrd task file name.
+
+### Related
+
+- requirements/requirements.md: REQ-C-006
+- specifications/specifications-recording.md: R-019, R-024
+- decision-records.md: DR-12, DR-53
+
+---
+
 ## Change History
 
 | Date       | Version | Description                                                                                                        |
@@ -1646,3 +2294,21 @@ A request always records lists, so a missing list shows a partial record.
 | 2026-12-17 | 3.0.0   | Add DR-13..DR-28 from the spec harden review (DR-17 supersedes DR-03 in part)                                      |
 | 2026-12-17 | 4.0.0   | Add DR-29..DR-38 (DR-29 supersedes DR-09 and DR-23 in part, DR-34 supersedes DR-05 in part)                        |
 | 2026-12-17 | 5.0.0   | Add DR-39..DR-41 (DR-39 supersedes DR-29 in part, DR-41 supersedes DR-19 in part)                                  |
+| 2026-12-17 | 5.1.0   | Add DR-42: Assign numbers only after the generated tasks pass every check                                          |
+| 2026-12-17 | 5.1.0   | Add DR-43: Judge a superseded progress record from the task list content                                           |
+| 2026-12-17 | 5.1.0   | Add DR-44: Identify task file kinds and task states from the file content                                          |
+| 2026-12-17 | 5.1.0   | Add DR-45: Bring the changes of both plugins into main at once                                                     |
+| 2026-12-17 | 5.1.0   | Add DR-46: Rewrite IDs with scripts that can be tested                                                             |
+| 2026-12-17 | 5.2.0   | Add the branch layout and CI triggers to DR-45                                                                     |
+| 2026-12-17 | 5.3.0   | Widen DR-46 from ID rewrites to every file change                                                                  |
+| 2026-12-17 | 5.4.0   | Add DR-47: Use one task file form in every command that writes tasks                                               |
+| 2026-12-17 | 5.4.0   | Add DR-48: Rename all modules at once with `update --update`                                                       |
+| 2026-12-17 | 5.4.0   | Add DR-49: Check the write-back target before a resumed run implements                                             |
+| 2026-12-17 | 5.4.0   | Add DR-50: Put the superseded marker directly under the task heading                                               |
+| 2026-12-17 | 5.4.0   | Add DR-51: Create index files without issuing a number                                                             |
+| 2026-12-17 | 5.5.0   | Add DR-52: Make no detailed task list in `/deckrd tasks`                                                           |
+| 2026-12-17 | 5.5.0   | Add DR-53: Build the deckrd task file slug from the module name                                                    |
+| 2026-12-17 | 5.5.0   | Add DR-54: Warn and keep an unfinished record on rename                                                            |
+| 2026-12-17 | 5.6.0   | Add DR-55: Stop `rev --to tasks --force` on an existing task file                                                  |
+| 2026-12-17 | 5.6.0   | Add DR-56: Bound the lock wait at 3 minutes                                                                        |
+| 2026-12-17 | 5.7.0   | Add DR-57: Use one form for every slug                                                                             |
