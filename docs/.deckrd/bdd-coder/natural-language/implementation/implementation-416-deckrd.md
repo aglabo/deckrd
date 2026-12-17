@@ -1,8 +1,8 @@
 ---
 title: "Implementation Plan: bdd-coder natural-language tasks (deckrd plugin, Issue #416)"
-based-on: specifications-index.md v1.3.4
+based-on: specifications-index.md v1.4.0
 status: Draft
-version: 2.2.0
+version: 2.3.0
 created: "2026-12-17"
 ---
 
@@ -39,7 +39,7 @@ The agent writes the content and asks the user, but does not edit the files dire
 
 - Prior Art / Reference PR: none (no PoC or reference PR)
 - Specifications:
-  - `specifications/specifications-index.md` v1.3.4
+  - `specifications/specifications-index.md` v1.4.0
   - `specifications/specifications-numbering.md` v4.2.0 (the rules implemented by this plan)
   - `specifications/specifications-module.md` v2.3.0
   - `specifications/specifications-recording.md` v4.5.0
@@ -326,7 +326,98 @@ See DR-45.
 
 ---
 
-## 3. Change History
+## 3. Interfaces
+
+This section fixes the conventions that the tests rely on. Paths follow Section 1.1.
+
+### 3.1 Files and formats
+
+| Item              | Convention                                                               |
+| ----------------- | ------------------------------------------------------------------------ |
+| `task-file` index | `tasks/tasks.index`                                                      |
+| `task-id` index   | `tasks/tasks.t-id.index`                                                 |
+| `n-id` index      | `tasks/tasks.n-tasklist.index`                                           |
+| Index content     | The next number, decimal, no padding, no sign, no leading zero, no space |
+| Index line ending | None, one LF, or one CRLF is accepted                                    |
+| Lock file         | `<index file name>.lock` in the module `temp/`, made with noclobber      |
+| Task file         | `tasks/task-<xx>-<slug>.tasks.md` with `source: deckrd`                  |
+| Renamed unit      | The frontmatter `summary` keeps the lost meaning                         |
+| Superseded task   | `status: superseded` on the line directly under the task heading         |
+| Session record    | `documents.tasks` is a list of task file names                           |
+
+### 3.2 Scripts and functions
+
+| Name                      | Call                                        | Output and effect                                |
+| ------------------------- | ------------------------------------------- | ------------------------------------------------ |
+| `get_reserved_id`         | `<ns>/<module> <kind>`                      | Padded number on stdout                          |
+| `get-reserved-id.sh`      | Same as the function                        | Output and status of the library, unchanged      |
+| `create_index_files`      | `<module dir>`                              | No stdout; keeps an existing file                |
+| `module.sh`               | As before                                   | Also creates `temp/` and the three indexes       |
+| `finalize-tasks.sh`       | `<ns>/<module> [--force]`, outputs on stdin | Checks, numbers, and writes task files           |
+| `make_slug`               | `<text>`, or `<text> _`                     | Kebab-case, or snake_case                        |
+| `guard_rev_existing`      | `rev --to tasks`                            | Stops when a deckrd task file exists             |
+| `rename_tasks_md`         | `update --update`                           | Renames `tasks.md` and updates `documents.tasks` |
+| `update.sh`               | Without `--update`                          | Lists the rename targets only                    |
+| `check-tasks-md.sh`       | `[<ns>/<module>]`                           | Checks the given or the active module            |
+| `clear_superseded_record` | After a `--force` addition                  | Clears or keeps the `bdd_coder` record           |
+| `/deckrd tasks --retry`   | After a failed AI call                      | Generates only the failed units                  |
+
+The kinds are `task-file`, `task-id`, and `n-id`.
+The padded width is 2 digits for `task-file` and `task-id`, and 3 digits for `n-id`.
+A wider number is printed in full.
+
+`finalize-tasks.sh` reads one `=== <unit name>` line before each output.
+A failed run keeps these files in `<temp_dir>/deckrd-work/<ns>/<module>/retry/`:
+
+- `<unit name>.md` for each passed output
+- `failed.txt`, one line per failed unit: the name, a tab, and the reason
+
+### 3.3 Exit statuses
+
+| Name                 | 0                                  | 1                               | 2                           |
+| -------------------- | ---------------------------------- | ------------------------------- | --------------------------- |
+| `get_reserved_id`    | Issued                             | Argument, kind, or module error | Index, lock, or write error |
+| `create_index_files` | Created or kept                    | -                               | Lock or write error         |
+| `module.sh`          | Done                               | Index creation failed           | -                           |
+| `make_slug`          | Slug made                          | No slug character remains       | -                           |
+| `finalize-tasks.sh`  | Written                            | Ignored file name               | -                           |
+| `update.sh`          | Done                               | Conflict or partial rename      | -                           |
+| `check-tasks-md.sh`  | No `tasks.md`, or no active module | `tasks.md` exists               | Unknown module              |
+
+- Errors of `get_reserved_id` go to stderr. A lock timeout names the index path and the lock path.
+- On a stale index, `get_reserved_id` issues no number and sets the index to the next free number.
+- A call with an invalid argument creates no directory, index file, or lock file.
+- `check-tasks-md.sh` prints nothing when no module is active.
+
+### 3.4 Lock and environment
+
+- The lock wait is bounded at 180 seconds at most.
+- `DECKRD_LOCK_WAIT` shortens the wait, in seconds. Tests set it.
+- A call removes its own lock when it ends, also on failure.
+- A leftover lock is never removed by another call.
+- `DECKRD_DOCS_DIR` selects the docs directory of the wrapper.
+- `module.lib.sh` creates no file when sourced.
+
+### 3.5 Test method
+
+- Static checks read a document for a fixed string. They do not prove that the agent follows it.
+- Static checks look for these strings:
+  - `feat-415/**`
+  - `task-<xx>-<slug>.tasks.md`
+  - `status: superseded`
+  - `check-tasks-md.sh` and `finalize-tasks.sh`
+  - `/deckrd update --update`
+- The legacy reference check excludes tests, the rename, and the stop check.
+- Ignore rule tests use `git check-ignore --no-index`. Status 0 means ignored.
+- Lock and write failures are forced with an `mv` wrapper or stub, and waits with a `sleep` stub.
+- The shared-copies spec compares the libraries of both plugins.
+- Two behaviors are checked by hand:
+  - the existing module specs after the library extraction
+  - the `review` stop on a leftover `tasks.md`
+
+---
+
+## 4. Change History
 
 | Date       | Version | Description                                            |
 | ---------- | ------- | ------------------------------------------------------ |
@@ -349,3 +440,4 @@ See DR-45.
 | 2026-12-17 | 2.0.0   | Apply DR-58                                            |
 | 2026-12-17 | 2.1.0   | Create the files on --force when none exists (DR-59)   |
 | 2026-12-17 | 2.2.0   | Name the scripts (DR-60) and apply DR-61 to DR-66      |
+| 2026-12-17 | 2.3.0   | Add the interfaces fixed while writing the tasks       |
