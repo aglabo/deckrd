@@ -1,8 +1,8 @@
 ---
 title: "Implementation Plan: bdd-coder natural-language tasks (deckrd plugin, Issue #416)"
-based-on: specifications-index.md v1.4.0
+based-on: specifications-index.md v1.4.1
 status: Draft
-version: 2.4.0
+version: 2.6.0
 created: "2026-12-17"
 ---
 
@@ -89,6 +89,15 @@ See DR-45.
 - Base it on `_reserve_next` in
   `skills/bdd-coder/skills/bdd-coder/scripts/reserve-n-id.sh`.
 - Provide `get_reserved_id <ns>/<module> <kind>` for the kinds `task-file`, `task-id`, and `n-id`.
+- Check the module argument with two functions before any file is touched (DR-70):
+  - `normalize_module_path` turns `\` into `/` and returns the parts, or only `<module>` for a bare name.
+  - `validate_module_name` accepts a part that matches `^${MODULE_SYMBOL}$`, judged with `LC_ALL=C`.
+- Define `MODULE_SYMBOL` as `[a-z][a-z0-9_-]*` in `bootstrap.lib.sh` of both plugins.
+  The value from the environment does not replace it.
+  The library does not define it.
+- Load `bootstrap.lib.sh` from the library and call `bootstrap` (DR-71).
+- Call `validate_environment` in `get_reserved_id` and `create_index_files` (DR-71).
+  On an invalid `DECKRD_LOCK_WAIT`, fail with status 1 before anything is created or changed.
 - Take exclusive access with a noclobber lock file in the module `temp/`.
   Retry within a bounded wait, then fail with status 2 (`specifications-numbering.md` R-004).
   The wait is at most 3 minutes (DR-56). Make it shorter in tests.
@@ -100,6 +109,22 @@ See DR-45.
 - Add the library tests.
 - Make index creation leave an existing file unchanged, with status 0 (DR-62).
 - Seed `task-id` only from task headings and Case lines (DR-62).
+
+#### Commit 1a: refactor(deckrd/libs): run bootstrap by an explicit call
+
+Do this before the remaining work on the numbering library of Commit 1.
+
+- Make `bootstrap.lib.sh` only define functions when it is sourced.
+- Add `bootstrap [--no-finalize]`, which stops at the first failure.
+  It runs these steps in order:
+  `bootstrap_init`, `validate_environment`, `bootstrap_finalize`.
+- Make a second call of `bootstrap` do nothing, with status 0.
+- Add `validate_environment`. It fails with status 1 and names the variable
+  when `DECKRD_LOCK_WAIT` is invalid (DR-71).
+- A caller overrides a step by redefining the function after sourcing and before calling `bootstrap`.
+  Do not define a function only when it is absent: a function exported from the environment would win.
+- Add the `bootstrap` call to every script that sources the library, in both plugins.
+- Keep the two copies of the library identical, and update the tests that source it.
 
 #### Commit 2: feat(deckrd/scripts): add get-reserved-id.sh wrapper
 
@@ -117,6 +142,9 @@ See DR-45.
 
 #### Commit 4: refactor(deckrd/libs): extract module.lib.sh
 
+- Make the module name check of `/deckrd module` use `MODULE_SYMBOL` (DR-70).
+  `SYMBOL` stays for project names and types.
+  Update `references/commands/module.md` to the same rule.
 - Extract `skills/deckrd/skills/deckrd/scripts/libs/module.lib.sh`.
   The source is `skills/deckrd/skills/deckrd/scripts/module.sh`.
 - Keep the behavior unchanged.
@@ -351,6 +379,8 @@ This section fixes the conventions that the tests rely on. Paths follow Section 
 | Name                      | Call                                                 | Output and effect                                |
 | ------------------------- | ---------------------------------------------------- | ------------------------------------------------ |
 | `get_reserved_id`         | `<ns>/<module> <kind>`                               | Padded number on stdout                          |
+| `normalize_module_path`   | `<path>`                                             | One part per line; status 1 for a malformed path |
+| `validate_module_name`    | `<name>`                                             | Status 0 for a valid name, else 1                |
 | `get-reserved-id.sh`      | Same as the function                                 | Output and status of the library, unchanged      |
 | `generate-doc.sh`         | `@tasks ... --unit <name>` (one per unit), `--retry` | Outputs in the retry directory                   |
 | `create_index_files`      | `<module dir>`                                       | No stdout; keeps an existing file                |
@@ -398,6 +428,7 @@ The frontmatter `summary` then keeps the module name.
 
 - The lock wait is bounded at 180 seconds at most.
 - `DECKRD_LOCK_WAIT` shortens the wait, in seconds. Tests set it.
+  An invalid value is an error (DR-71).
 - A call removes its own lock when it ends, also on failure.
 - A leftover lock is never removed by another call.
 - `DECKRD_DOCS_DIR` selects the docs directory of the wrapper.
@@ -447,3 +478,5 @@ The frontmatter `summary` then keeps the module name.
 | 2026-12-17 | 2.2.0   | Name the scripts (DR-60) and apply DR-61 to DR-66                       |
 | 2026-12-17 | 2.3.0   | Add the interfaces fixed while writing the tasks                        |
 | 2026-12-18 | 2.4.0   | Apply DR-69: rename of ignored names, generation call and exit statuses |
+| 2026-12-18 | 2.5.0   | Apply DR-70: module name form, argument functions, and `MODULE_SYMBOL`  |
+| 2026-12-18 | 2.6.0   | Apply DR-71: explicit bootstrap call and startup validation             |

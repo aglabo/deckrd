@@ -1,9 +1,9 @@
 ---
 title: "Design Specification Index: bdd-coder natural-language tasks"
-based-on: requirements.md v7.0.0
+based-on: requirements.md v7.1.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 1.4.0
+version: 1.4.1
 created: "2026-12-17"
 ---
 
@@ -43,3 +43,4 @@ REQ-F-016 and 018, 023 and 033, and 036 belong to #416.
 | 2026-12-17 | 1.3.3   | Cite requirements 6.2.0                                                        |
 | 2026-12-17 | 1.3.4   | Cite requirements 7.0.0                                                        |
 | 2026-12-17 | 1.4.0   | Follow the decision records up to DR-66                                        |
+| 2026-12-18 | 1.4.1   | Cite requirements 7.1.0                                                        |

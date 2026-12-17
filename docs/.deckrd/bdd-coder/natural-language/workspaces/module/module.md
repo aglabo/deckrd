@@ -11,6 +11,8 @@ owns:
 
 ## Test target abbreviations
 
-| Abbreviation | Target |
-| ------------ | ------ |
-|              |        |
+| Abbreviation | Target                |
+| ------------ | --------------------- |
+| `CIW`        | CI workflow triggers  |
+| `RID`        | Reserved ID numbering |
+| `RIC`        | Reserved ID copy      |

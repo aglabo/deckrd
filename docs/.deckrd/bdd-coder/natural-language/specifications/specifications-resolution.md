@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Task ID Resolution and Duplicate Numbers"
-based-on: requirements.md v7.0.0
+based-on: requirements.md v7.1.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 4.2.0
+version: 4.2.1
 created: "2026-12-17"
 ---
 
@@ -393,3 +393,4 @@ None.
 | 2026-12-17 | 4.1.3   | Cite requirements 6.2.0                                         |
 | 2026-12-17 | 4.1.4   | Cite requirements 7.0.0                                         |
 | 2026-12-17 | 4.2.0   | Name the scripts (DR-60); add R-032 to R-042 (DR-64, DR-65)     |
+| 2026-12-18 | 4.2.1   | Cite requirements 7.1.0                                         |

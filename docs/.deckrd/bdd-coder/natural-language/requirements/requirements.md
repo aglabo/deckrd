@@ -2,7 +2,7 @@
 title: "Requirements: bdd-coder natural-language tasks in a deckrd module"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 7.0.0
+version: 7.1.0
 created: "2026-12-17"
 ---
 
@@ -253,7 +253,8 @@ The names are compared without the namespace (DR-16).
 ```text
 GIVEN the module-builder agent has received a natural-language request
   WHEN the agent infers the module name
-THEN the system SHALL produce a module name that consists only of lowercase a-z, hyphen, and underscore.
+THEN the system SHALL produce a module name that starts with a lowercase letter a-z
+  and consists only of lowercase a-z, digits, hyphen, and underscore.
 ```
 
 **Rationale**: Module-name constraint (REQ-C-003).
@@ -648,7 +649,7 @@ THEN the system SHALL use the module docs/.deckrd/naturallanguage/<inferred name
 GIVEN module-builder infers a module name
   NOT DO create a module when the name is invalid after normalization
 THEN the system SHALL normalize the name to lowercase,
-  SHALL replace every character other than a-z, hyphen, and underscore with a hyphen,
+  SHALL replace every character other than a-z, 0-9, hyphen, and underscore with a hyphen,
   and SHALL merge repeated hyphens and trim them at both ends.
   The system SHALL report an error and ask the user for a name when it is still invalid.
 ```
@@ -1029,7 +1030,8 @@ Unit and integration specs exist under `scripts/__tests__/`.
 
 ### REQ-C-003: Module name characters
 
-Module names MUST consist only of lowercase a-z, hyphen, and underscore.
+Each part of a module name, `<namespace>` and `<module>`, MUST start with a lowercase letter a-z.
+The later characters MUST be only lowercase a-z, digits, hyphen, or underscore (DR-70).
 
 ### REQ-C-004: Git tracking
 
@@ -1116,7 +1118,8 @@ Scenario: Existing temp task lists are left unchanged
 Scenario: Inferred name with invalid characters is not used
   Given a natural-language request from which module-builder infers a name with uppercase letters or spaces
   When  module-builder produces the module name
-  Then  the name consists only of lowercase a-z, hyphen, and underscore
+  Then  the name starts with a lowercase letter a-z
+  And   it consists only of lowercase a-z, digits, hyphen, and underscore
   And   no module with an invalid name is created
 
 # AC-007: Basic task lists are recorded as children of a T-xx task
@@ -1485,3 +1488,4 @@ None.
 | 2026-12-17 | 6.1.0   | Apply the fix review findings; add the DR-55 and DR-56 behaviors                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 2026-12-17 | 6.2.0   | Add REQ-C-006, AC-038, and DR-57; state the unit of an N-xx task                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 2026-12-17 | 7.0.0   | Allow several deckrd task files (DR-58); add AC-039                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 2026-12-18 | 7.1.0   | Allow digits after the first letter of a module name (DR-70)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
