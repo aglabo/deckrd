@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 3.0.0
+version: 4.0.0
 created: "2026-12-17"
 ---
 
@@ -88,7 +88,7 @@ created: "2026-12-17"
 
 ## DR-05: Add a module-builder agent
 
-- Status: Proposed
+- Status: Partially superseded by DR-34（run order）
 - Context: Natural-language input needs name inference, module creation, and handoff.
   Existing agents:
   - id-manager
@@ -188,7 +188,7 @@ created: "2026-12-17"
 
 ## DR-09: Support several task files per module with continuing T-xx numbers
 
-- Status: Proposed
+- Status: Partially superseded by DR-29（the task document of deckrd）
 - Context: An active module holds `tasks.md` (T-xx).
   It can gain task files of natural-language requests.
   The same T-xx would appear in two files.
@@ -853,7 +853,7 @@ The module must be settled before the ID is searched. An explicit argument settl
 ## DR-23: Repair every duplicate ID by user-directed renumbering without guessing parents - 2026-12-17 18:05:05
 
 **Phase**: review-harden
-**Status**: Accepted
+**Status**: Partially superseded by DR-29
 
 ### Context
 
@@ -1142,6 +1142,387 @@ Users keep their commands, and every ID is resolved by one set of rules.
 
 ---
 
+## DR-29: Store every task in task-<xx> files and drop tasks.md - 2026-12-17 18:37:04
+
+**Phase**: review-harden
+**Status**: Accepted
+**Supersedes**: DR-09 (task document), DR-23 (Decision 3)
+
+### Context
+
+`tasks.md` has no file number, so a file renumbering cannot repair a duplicate `T-xx` inside it.
+A second file form would need its own rule.
+
+### Decision
+
+1. Decision 1: `/deckrd tasks` writes `task-<xx>-<slug>.tasks.md` with `source: deckrd` in the frontmatter.
+2. Decision 2: A module holds at most one such file.
+   `/deckrd tasks` stops when it exists, unless `--force` is given.
+3. Decision 3: `--force` adds tasks to that file and marks its earlier tasks as superseded.
+4. Decision 4: `/deckrd update` renames an existing `tasks.md`. Its `T-xx` IDs do not change.
+5. Decision 5: A command that finds a remaining `tasks.md` stops and names `/deckrd update`.
+6. Decision 6: A duplicate `T-xx` inside one file is repaired by renumbering that file.
+   Each of its tasks takes its own new number.
+
+### Alternatives Considered
+
+- Keep `tasks.md` with a special renumbering rule. Rejected: two file forms need two sets of rules.
+- Read `tasks.md` as a legacy form. Rejected: the special rule would remain.
+- Create a new file on each `--force`. Rejected: the task document of a module would be split.
+
+### Rationale
+
+One file form lets one numbering and repair rule cover every task.
+
+### Consequences
+
+- Positive:
+  - Every duplicate `T-xx` can be repaired by the same command.
+- Negative:
+  - Existing modules need a rename, and the deckrd and bdd-coder plugins need more changes.
+
+### Related
+
+- requirements/requirements.md: REQ-F-016
+- requirements/requirements.md: REQ-F-023
+- requirements/requirements.md: REQ-F-026
+- requirements/requirements.md: REQ-F-036
+- decision-records.md: DR-09
+- decision-records.md: DR-23
+
+---
+
+## DR-30: Accept only the existing range forms and renumber only reported files - 2026-12-17 18:37:04
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The accepted range syntax and the outcome for an unreported file were not defined.
+
+### Decision
+
+1. Decision 1: The accepted forms are `T01-01..03`, `T01-*`, `N-007-01..03`, and `N-007-*`.
+2. Decision 2: A renumber instruction that names a file without a reported duplicate changes nothing.
+
+### Alternatives Considered
+
+- Widen the range syntax. Rejected: no request needs it.
+- Renumber any named file. Rejected: references to its IDs would break without a reason.
+
+### Rationale
+
+Both rules keep the current behavior and avoid needless changes.
+
+### Consequences
+
+- Positive:
+  - The accepted input is fixed and testable.
+- Negative:
+  - A healthy file cannot be renumbered.
+
+### Related
+
+- requirements/requirements.md: REQ-F-026
+- requirements/requirements.md: REQ-F-035
+
+---
+
+## DR-31: End normally when decomposition questions cannot be asked - 2026-12-17 18:37:04
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Decomposition can return questions when no user is available to answer them.
+
+### Decision
+
+1. Decision 1: The questions are output, nothing is recorded, and the path ends without an error.
+
+### Alternatives Considered
+
+- End with an error. Rejected: nothing failed, and a run with no task already ends normally.
+
+### Rationale
+
+This treats both results without a record in the same way (DR-21).
+
+### Consequences
+
+- Positive:
+  - The questions remain visible.
+- Negative:
+  - A script cannot tell this result from the exit state alone.
+
+### Related
+
+- requirements/requirements.md: REQ-F-007
+
+---
+
+## DR-32: Judge completion by case results and an unfinished run by session status - 2026-12-17 18:37:04
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The specification did not define when a Scenario is complete or when a run is unfinished.
+
+### Decision
+
+1. Decision 1: A Scenario is complete when every Case of it reports `DONE` or `DONE_WITH_CONCERNS`.
+2. Decision 2: A run is unfinished while the session status is not `done`.
+
+### Alternatives Considered
+
+- Also require the quality gate to pass. Rejected: it would change how results are written back.
+- Treat an old session as finished. Rejected: the run could still be resumed.
+
+### Rationale
+
+Both conditions are the ones that bdd-coder already uses.
+
+### Consequences
+
+- Positive:
+  - No new state is needed.
+- Negative:
+  - A Scenario can be complete while the quality gate fails.
+
+### Related
+
+- requirements/requirements.md: REQ-F-012
+- decision-records.md: DR-19
+- decision-records.md: DR-20
+
+---
+
+## DR-33: Show the lock file path when exclusive access is not obtained - 2026-12-17 18:37:04
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+The error for exclusive access must name what holds it (DR-13).
+
+### Decision
+
+1. Decision 1: The error message names the lock file path.
+
+### Alternatives Considered
+
+- Also record the process ID and the time. Rejected: they add content that no rule reads.
+
+### Rationale
+
+The path is what the user needs to remove a leftover lock.
+
+### Consequences
+
+- Positive:
+  - The lock file needs no content.
+- Negative:
+  - The user cannot see which process took the lock.
+
+### Related
+
+- requirements/requirements.md: REQ-F-033
+- decision-records.md: DR-13
+
+---
+
+## DR-34: Decompose a request before assigning its IDs - 2026-12-17 18:37:04
+
+**Phase**: review-harden
+**Status**: Accepted
+**Supersedes**: DR-05 (run order)
+
+### Context
+
+REQ-F-007 named id-manager and then tasklist-builder.
+The existing flow decomposes first, because IDs are assigned to decomposed items.
+
+### Decision
+
+1. Decision 1: tasklist-builder decomposes, id-manager assigns IDs, and the lists are written last.
+
+### Alternatives Considered
+
+- Decompose and write in one call. Rejected: the IDs are not known before decomposition.
+
+### Rationale
+
+The existing agents already work in this order.
+
+### Consequences
+
+- Positive:
+  - The natural-language path reuses the existing operations.
+- Negative:
+  - One request calls tasklist-builder twice.
+
+### Related
+
+- requirements/requirements.md: REQ-F-007
+- decision-records.md: DR-05
+
+---
+
+## DR-35: Name detailed task lists from the existing helpers and keep them - 2026-12-17 18:37:04
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+DR-12 names a detailed task list `<slug>-<adjective>-<hash>`.
+The way to make each part and the deletion time were open.
+
+### Decision
+
+1. Decision 1: The slug is a kebab-case summary of at most 4 words and 40 characters.
+2. Decision 2: The adjective comes from `adjective_random` of `naming.lib.sh`.
+3. Decision 3: The hash is 4 hexadecimal characters of SHA-256, as `naming.lib.sh` makes it.
+4. Decision 4: An existing name is never overwritten. A new name is made instead.
+5. Decision 5: Detailed task lists are not deleted automatically.
+
+### Alternatives Considered
+
+- Use a 6-character hash. Rejected: regeneration on a collision makes 4 characters enough.
+- Delete a list when its run ends. Rejected: the user can no longer inspect it.
+
+### Rationale
+
+Existing helpers give the name, and keeping the lists avoids any loss.
+
+### Consequences
+
+- Positive:
+  - No new naming library is needed.
+- Negative:
+  - Temporary lists accumulate until the user removes them.
+
+### Related
+
+- requirements/requirements.md: REQ-F-012
+- decision-records.md: DR-12
+
+---
+
+## DR-36: Keep every progress entry when a module is registered - 2026-12-17 18:37:04
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+Registration must keep the recorded run state, and its range was not defined.
+
+### Decision
+
+1. Decision 1: Registration keeps every bdd-coder progress entry of the session record.
+
+### Alternatives Considered
+
+- Keep only the run status. Rejected: a resumed run needs the other entries.
+
+### Rationale
+
+Registration only adds a module and makes it active.
+
+### Consequences
+
+- Positive:
+  - An interrupted run stays resumable.
+- Negative:
+  - Old entries stay in the session record.
+
+### Related
+
+- requirements/requirements.md: REQ-F-022
+- decision-records.md: DR-18
+
+---
+
+## DR-37: Repair partial records by hand - 2026-12-17 18:37:04
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+A failed write leaves some records (DR-21), and their cleanup was open.
+
+### Decision
+
+1. Decision 1: The user repairs or removes them by hand, using the reported file list.
+
+### Alternatives Considered
+
+- Complete the records on a second run. Rejected: the run would have to match earlier records.
+
+### Rationale
+
+The report already shows the exact state.
+
+### Consequences
+
+- Positive:
+  - No recovery logic is needed.
+- Negative:
+  - The user has to act on a partial result.
+
+### Related
+
+- requirements/requirements.md: REQ-F-006
+- requirements/requirements.md: REQ-F-009
+- decision-records.md: DR-21
+
+---
+
+## DR-38: Derive the test scope as the deckrd module command does - 2026-12-17 18:37:04
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+A new natural-language module needs a test scope, and its derivation was not stated.
+
+### Decision
+
+1. Decision 1: The scope is derived as `/deckrd module` derives it.
+   A name with `-` or `_` gives the initials of its words.
+   That scope has at most 4 characters.
+   Without them, it is the first 3 characters. Both are uppercase.
+
+### Alternatives Considered
+
+- Let the AI choose the scope. Rejected: the same name could give different scopes.
+
+### Rationale
+
+Both ways of creating a module then give the same scope.
+
+### Consequences
+
+- Positive:
+  - The scope is predictable.
+- Negative:
+  - A one-character name is rejected.
+
+### Related
+
+- requirements/requirements.md: REQ-F-034
+- decision-records.md: DR-17
+
+---
+
 ## Change History
 
 | Date       | Version | Description                                                                                                        |
@@ -1149,3 +1530,4 @@ Users keep their commands, and every ID is resolved by one set of rules.
 | 2026-12-17 | 1.0.0   | Initial release with DR-01..DR-11                                                                                  |
 | 2026-12-17 | 2.0.0   | Add DR-12: Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run (supersedes DR-07) |
 | 2026-12-17 | 3.0.0   | Add DR-13..DR-28 from the spec harden review (DR-17 supersedes DR-03 in part)                                      |
+| 2026-12-17 | 4.0.0   | Add DR-29..DR-38 (DR-29 supersedes DR-09 and DR-23 in part, DR-34 supersedes DR-05 in part)                        |
