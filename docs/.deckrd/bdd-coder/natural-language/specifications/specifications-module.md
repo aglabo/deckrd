@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Module Selection and Setup for Natural-Language Requests"
-based-on: requirements.md v4.0.0
+based-on: requirements.md v5.0.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 2.1.0
+version: 2.1.1
 created: "2026-12-17"
 ---
 
@@ -304,6 +304,7 @@ Those files follow `specifications-numbering.md`.
 | REQ-F-033      | —                          | Covered in: `specifications-numbering.md`  |
 | REQ-F-034      | R-002, R-013, R-014        | Unique test scope                          |
 | REQ-F-035      | —                          | Covered in: `specifications-resolution.md` |
+| REQ-F-036      | —                          | Covered in: `specifications-numbering.md`  |
 
 ---
 
@@ -320,3 +321,4 @@ None.
 | 2026-12-17 | 1.0.0   | Initial specification                                   |
 | 2026-12-17 | 2.0.0   | State the phase of DR-01 to DR-05; apply DR-15 to DR-18 |
 | 2026-12-17 | 2.1.0   | Apply DR-36 and DR-38                                   |
+| 2026-12-17 | 2.1.1   | Add the REQ-F-036 traceability row                      |
