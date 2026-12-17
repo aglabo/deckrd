@@ -168,23 +168,6 @@ _apos_parse() {
   return "$rc"
 }
 
-# _apos_parse_with_force - declare args_flag force --force and args_positional project type, then run parse_args
-#
-# @arg $@ string args arguments passed to parse_args
-# @stdout line 1: project=<value> / line 2: type=<value> / line 3: force=<value> ("<unset>" if unset)
-# @return exit status of parse_args
-_apos_parse_with_force() {
-  local rc=0
-  args_init
-  args_flag force --force
-  args_positional project type
-  parse_args "$@" || rc=$?
-  echo "project=${OPTIONS[project]-<unset>}"
-  echo "type=${OPTIONS[type]-<unset>}"
-  echo "force=${OPTIONS[force]-<unset>}"
-  return "$rc"
-}
-
 # _apos_table_after_declare - declare args_positional project type and print the contents of _ARGS_POSITIONAL
 #
 # @stdout the elements of _ARGS_POSITIONAL joined by spaces
@@ -394,15 +377,6 @@ _afix_parse_flag() {
 _apex_parse() {
   args_init
   args_positional project type
-  parse_args "$@"
-}
-
-# _apex_parse_undeclared - run parse_args without declaring positionals (no output)
-#
-# @arg $@ string args arguments passed to parse_args
-# @return exit status of parse_args
-_apex_parse_undeclared() {
-  args_init
   parse_args "$@"
 }
 
@@ -827,11 +801,11 @@ Describe "args.lib.sh"
       End
 
       It "Then: [Edge] T-LIB-APOS-05: positional order is kept even with options in between"
-        When call _apos_parse_with_force foo --force bar
+        When call _parg_set_two_positionals foo --force bar
         The status should equal 0
-        The line 1 of output should equal "project=foo"
-        The line 2 of output should equal "type=bar"
-        The line 3 of output should equal "force=true"
+        The line 1 of output should equal "force=true"
+        The line 2 of output should equal "project=foo"
+        The line 3 of output should equal "type=bar"
         The stderr should equal ""
       End
     End
@@ -1155,13 +1129,13 @@ Describe "args.lib.sh"
 
     Describe "When: edge cases"
       It "Then: [Edge] T-LIB-APEX-02: with no positional declared, the first one sets \"Unexpected argument: foo\""
-        When call _apex_parse_undeclared foo
+        When call _parg_parse_bare foo
         The status should equal 1
         The variable ARGS_ERROR should equal "Unexpected argument: foo"
       End
 
       It "Then: [Edge] T-LIB-APEX-03: a lone \"-\" with no positional left and no args_rest sets \"Unexpected argument: -\""
-        When call _apex_parse_undeclared -
+        When call _parg_parse_bare -
         The status should equal 1
         The variable ARGS_ERROR should equal "Unexpected argument: -"
         The output should equal ""
