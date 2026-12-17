@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 5.11.0
+version: 5.12.0
 created: "2026-12-17"
 ---
 
@@ -2954,6 +2954,62 @@ Each form follows an existing script or record, so no new kind of input is added
 
 ---
 
+## DR-69: Fix rename of ignored names, generation calls, and record inputs
+
+**Phase**: review-harden
+**Status**: Accepted
+
+### Context
+
+A module whose name the ignore rules match could not be renamed from `tasks.md`.
+Some call forms and exit statuses that tests need were also open.
+
+### Decision
+
+1. Decision 1: When the ignore rules match the file name of a rename, the slug is `tasks`.
+   The frontmatter `summary` keeps the module name.
+2. Decision 2: `generate-doc.sh` takes one `--unit <name>` per unit, and `--retry` for a retry.
+   It puts the outputs in the retry directory of the module.
+3. Decision 3: `finalize-tasks.sh` exits 1 when a check fails.
+   It exits 2 when numbering or writing fails.
+4. Decision 4: `clear_superseded_record` reads `tasks_md` of the list and the `Task ID` of each item.
+5. Decision 5: `write-tasks.sh` writes each section unchanged under the given file name.
+   The caller builds the slug with `make_slug`.
+
+### Scope
+
+- Applies to: task file rename, task generation, the progress record, and request records.
+- Not decided here: the wording of error messages (decided in the implementation).
+
+### Alternatives Considered
+
+- Stop the rename and leave `tasks.md` in place.
+  Rejected: every module command would stop for that module with no way out.
+- Let `write-tasks.sh` build file names and items.
+  Rejected: its input already holds both, so the content would be built twice.
+- Use one failure status for `finalize-tasks.sh`.
+  Rejected: the caller could not tell a bad output from a broken record.
+
+### Rationale
+
+Each choice follows an existing format or status convention.
+
+### Consequences
+
+- Positive:
+  - Every module can be migrated.
+- Negative:
+  - A renamed file of an ignored module name no longer shows the module in its name.
+- Revisit Trigger:
+  - Two such files make users unable to tell modules apart.
+
+### Related
+
+- specifications/specifications-numbering.md: R-019, R-021, R-042
+- decision-records.md: DR-53, DR-61, DR-63, DR-68
+
+---
+
 ## Change History
 
 | Date       | Version | Description                                                                                                                    |
@@ -2986,3 +3042,4 @@ Each form follows an existing script or record, so no new kind of input is added
 | 2026-12-17 | 5.10.0  | Add DR-60: Name the scripts and share the module functions in a library; add DR-61 to DR-67 for the open items (harden review) |
 | 2026-12-17 | 5.10.1  | Name the manual checks of DR-66 without task IDs                                                                               |
 | 2026-12-17 | 5.11.0  | Add DR-68: Fix the remaining call forms, lock names, and retry storage                                                         |
+| 2026-12-18 | 5.12.0  | Add DR-69: Fix rename of ignored names, generation calls, and record inputs                                                    |
