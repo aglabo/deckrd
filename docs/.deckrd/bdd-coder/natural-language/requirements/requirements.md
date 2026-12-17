@@ -2,7 +2,7 @@
 title: "Requirements: bdd-coder natural-language tasks in a deckrd module"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 2.0.0
+version: 3.0.0
 created: "2026-12-17"
 ---
 
@@ -31,7 +31,7 @@ Both are recorded in the `tasks/` directory of a deckrd module.
 The work covers these items:
 
 - Inferring the module name from the request
-- Creating the module (only `tasks/` and `temp/`)
+- Creating the module (`tasks/`, `temp/`, and `workspaces/module/module.md`)
 - Adding the tasks to the active module when the inferred name equals it
 - Supporting several task files per module (`/deckrd tasks` and bdd-coder)
 - Continuing T-xx numbers across the task files of a module
@@ -62,11 +62,11 @@ Issue #415 becomes the EPIC.
 It has two child issues, one for the deckrd plugin and one for the bdd-coder plugin.
 This module holds the requirements of the whole EPIC.
 
-| Issue                   | Plugin      | Scope                                                                    | Requirements and DRs                                                                                            |
-| ----------------------- | ----------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| EPIC (#415)             | both        | This module: requirements and decision records                           | all                                                                                                             |
-| Child: deckrd (#416)    | `deckrd`    | Several task files per module, T-xx continuation, `/deckrd module` setup | REQ-F-016, REQ-F-015 (module creation part), REQ-F-018, REQ-F-023, REQ-F-033, DR-09, DR-10                      |
-| Child: bdd-coder (#417) | `bdd-coder` | Natural-language path, module-builder, basic task lists, ID resolution   | REQ-F-001 to REQ-F-015, REQ-F-017, REQ-F-019 to REQ-F-022, REQ-F-024 to REQ-F-029, DR-01 to DR-08, DR-11, DR-12 |
+| Issue                   | Plugin      | Scope                                                                    | Requirements and DRs                                                                                                                                  |
+| ----------------------- | ----------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EPIC (#415)             | both        | This module: requirements and decision records                           | all                                                                                                                                                   |
+| Child: deckrd (#416)    | `deckrd`    | Several task files per module, T-xx continuation, `/deckrd module` setup | REQ-F-016, REQ-F-015 (module creation part), REQ-F-018, REQ-F-023, REQ-F-033, DR-09, DR-10, DR-13, DR-14                                              |
+| Child: bdd-coder (#417) | `bdd-coder` | Natural-language path, module-builder, basic task lists, ID resolution   | REQ-F-001 to REQ-F-015, REQ-F-017, REQ-F-019 to REQ-F-022, REQ-F-024 to REQ-F-029, REQ-F-034, REQ-F-035, DR-01 to DR-08, DR-11, DR-12, DR-15 to DR-28 |
 
 The bdd-coder child depends on the deckrd child.
 It needs the T-xx index, the multi-file task format, and the shared numbering script.
@@ -145,6 +145,22 @@ It needs the T-xx index, the multi-file task format, and the shared numbering sc
 | DR-10 | Implement numbering as a library function and call it from a wrapper script in `scripts/`                      | ../decision-records.md#DR-10 |
 | DR-11 | Detect duplicate numbers by a check and stop at ID resolution                                                  | ../decision-records.md#DR-11 |
 | DR-12 | Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run                           | ../decision-records.md#DR-12 |
+| DR-13 | Numbering stops with an error instead of guessing or repairing                                                 | ../decision-records.md#DR-13 |
+| DR-14 | Forced task addition is all-or-nothing and ends progress on superseded work                                    | ../decision-records.md#DR-14 |
+| DR-15 | Validate every module name before creating anything                                                            | ../decision-records.md#DR-15 |
+| DR-16 | Compare the inferred name with the active module name without its namespace                                    | ../decision-records.md#DR-16 |
+| DR-17 | Resolve a test scope collision of a new module by a numeric suffix                                             | ../decision-records.md#DR-17 |
+| DR-18 | Warn before the switch answer and register only the session entry                                              | ../decision-records.md#DR-18 |
+| DR-19 | Keep implementation progress in tracked records                                                                | ../decision-records.md#DR-19 |
+| DR-20 | Resume only from the recorded detailed task list                                                               | ../decision-records.md#DR-20 |
+| DR-21 | Report every recording outcome and keep partial records                                                        | ../decision-records.md#DR-21 |
+| DR-22 | Stop ID resolution when no module can be selected                                                              | ../decision-records.md#DR-22 |
+| DR-23 | Repair every duplicate ID by user-directed renumbering without guessing parents                                | ../decision-records.md#DR-23 |
+| DR-24 | Add no gap task unless its Target is in exactly one task file                                                  | ../decision-records.md#DR-24 |
+| DR-25 | Run work only under exactly one parent task that is not superseded                                             | ../decision-records.md#DR-25 |
+| DR-26 | Read the split specification with shared constraints and file-qualified rule IDs                               | ../decision-records.md#DR-26 |
+| DR-27 | Keep checklists in the module temp/                                                                            | ../decision-records.md#DR-27 |
+| DR-28 | Keep the existing N- and T- input forms within one module                                                      | ../decision-records.md#DR-28 |
 
 ## 4. Functional Requirements
 
@@ -211,10 +227,12 @@ THEN the system SHALL produce a module name that consists only of lowercase a-z,
 ```text
 GIVEN the module-builder agent creates a new natural-language module
   NOT DO create requirements, specifications, or implementation documents
-THEN the system SHALL create only the tasks/ and temp/ directories in docs/.deckrd/naturallanguage/<inferred name>/.
+THEN the system SHALL create only tasks/, temp/, and workspaces/module/module.md
+  in docs/.deckrd/naturallanguage/<inferred name>/.
 ```
 
 **Rationale**: Among the spec documents, only the implementation-oriented tasks document is needed.
+`module.md` declares the test scope of the module (REQ-F-034).
 
 **Acceptance Criteria**:
 
@@ -500,7 +518,11 @@ GIVEN a module and an index kind (task-file, task-id, or n-id) are passed to the
   WHEN the function runs
 THEN the system SHALL return the number to use in the ID,
   and SHALL add 1 to the value of that index file.
-  The function SHALL exit with 0 on success, 1 on an invalid argument, and 2 on a broken index file.
+  The function SHALL exit with 0 on success, 1 on an invalid argument, and 2 on a failure of the numbering store.
+  A failure of the numbering store is a broken or stale index file, or a path that cannot be read, written, or created.
+  An index is stale when its value is not above the highest existing number.
+  For a stale index, the function SHALL return no number,
+  and SHALL set the index to the highest existing number plus 1.
   The wrapper script SHALL pass <module> <kind> to the function.
   The wrapper SHALL return the output and the exit status of the function unchanged.
 ```
@@ -521,6 +543,7 @@ The old behavior (a file per reserved ID under `<local_dir>/id-reservations/`) i
 | ------ | --------------------------------------------------------------------- |
 | AC-015 | The numbering function returns a number and adds 1 to the index       |
 | AC-021 | The wrapper script returns the output and exit status of the function |
+| AC-030 | A stale index fails once and is corrected                             |
 
 ### REQ-F-019: Existing natural-language module reused
 
@@ -673,13 +696,15 @@ The error stops a wrong task from being implemented.
 - EARS Type: Event-driven
 
 ```text
-GIVEN the check reported a duplicate file number
+GIVEN the check reported a duplicate file number, or ID resolution reported a duplicate ID
   WHEN the user instructs the AI to renumber the files
 THEN the system SHALL leave the current number as a gap,
   and SHALL give the files new numbers from the index files.
   For a task file, the system SHALL renumber its T-xx tasks from the T-xx index.
   The system SHALL update the parent field of the basic task lists that refer to them.
   The system SHALL NOT reuse the old number.
+  When the old T-xx is duplicated, the system SHALL ask the user which basic task lists follow the renumbered task.
+  The system SHALL NOT renumber tasks.md.
 ```
 
 **Rationale**: The user chooses which files to renumber.
@@ -731,7 +756,7 @@ The form `<ns>/<module>` stays available to name one module exactly.
 | ------ | -------------------------------------------------- |
 | AC-027 | A bare module name finds a natural-language module |
 
-### REQ-F-029: Task list scope is the module name
+### REQ-F-029: Task list scope and checklist location
 
 - EARS Type: Event-driven
 
@@ -740,9 +765,11 @@ GIVEN tasklist-builder creates a task list for a module
   WHEN it sets the Scope of each item
 THEN the system SHALL use the real module name as the Scope,
   and SHALL NOT use "-".
+  The checklist of that task list SHALL be written under <ns>/<module>/temp/.
 ```
 
-**Rationale**: `checklist-path.md` derives the checklist path from the Scope.
+**Rationale**: Modules of the same name in different namespaces must not share checklists.
+`checklist-path.md` needs the change.
 The old template used "-" for natural language.
 
 **Acceptance Criteria**:
@@ -771,6 +798,48 @@ The method is decided in spec.
 | AC ID  | Scenario                                      |
 | ------ | --------------------------------------------- |
 | AC-028 | Concurrent calls never return the same number |
+
+### REQ-F-034: Unique test scope of a new module
+
+- EARS Type: Event-driven
+
+```text
+GIVEN the module-builder agent creates a new natural-language module
+  WHEN it derives the test scope of the module
+THEN the system SHALL record the scope in workspaces/module/module.md and show it.
+  When the derived scope is in use, the system SHALL append the smallest unused number, starting at 2,
+  and SHALL keep the result within 4 characters.
+  A scope is in use when a module.md or the session record holds it.
+  A name that yields no scope of at least 2 characters is invalid (REQ-F-021).
+```
+
+**Rationale**: Test IDs of different modules must not clash, and the scope must survive a clone.
+
+**Acceptance Criteria**:
+
+| AC ID  | Scenario                             |
+| ------ | ------------------------------------ |
+| AC-031 | A colliding test scope gets a suffix |
+
+### REQ-F-035: Existing input forms within one module
+
+- EARS Type: Event-driven
+
+```text
+GIVEN bdd-coder receives an existing N- or T- input form, such as T01-02, a range, or a wildcard
+  WHEN the system resolves it
+THEN the system SHALL accept the form,
+  SHALL apply the module selection, duplicate, and superseded rules to each resolved ID,
+  and SHALL NOT search <temp_dir>/tasklist/.
+```
+
+**Rationale**: Current commands keep working, and every ID is resolved by one set of rules.
+
+**Acceptance Criteria**:
+
+| AC ID  | Scenario                                 |
+| ------ | ---------------------------------------- |
+| AC-032 | An existing input form is still accepted |
 
 ## 5. Non-Functional Requirements
 
@@ -861,7 +930,7 @@ Scenario: N-xx IDs are numbered per module
 Scenario: New module contains only tasks/ and temp/
   Given the module-builder agent creates a new natural-language module
   When  creation completes
-  Then  the module contains only tasks/ and temp/
+  Then  the module contains only tasks/, temp/, and workspaces/module/module.md
   And   no requirements, specifications, or implementation documents exist
   And   no RGR cycle has been run
 
@@ -1089,7 +1158,33 @@ Scenario: The Scope of a task list is the module name
   When  tasklist-builder creates the detailed task list for T-12
   Then  the Scope of each item is the module name of "beta"
   And   the Scope is not "-"
-  And   the checklist path is derived from that Scope
+  And   the checklist is created under docs/.deckrd/naturallanguage/beta/temp/
+
+# AC-030: A stale index fails once and is corrected
+# Requirement: REQ-F-018
+Scenario: A stale index fails once and is corrected
+  Given the N-xx index of module "alpha" holds 3
+  And   N-007-foo.tasklist.md exists in "alpha"
+  When  the numbering function is called for n-id
+  Then  the call fails with exit code 2 and returns no number
+  And   the index holds 8
+  And   the next call returns 008
+
+# AC-031: A colliding test scope gets a suffix
+# Requirement: REQ-F-034
+Scenario: A colliding test scope gets a suffix
+  Given an existing module declares the test scope "BE"
+  When  module-builder creates a module that derives "BE"
+  Then  its module.md declares "BE2"
+  And   the output shows "BE2"
+
+# AC-032: An existing input form is still accepted
+# Requirement: REQ-F-035
+Scenario: An existing input form is still accepted
+  Given module "alpha" holds N-007-01 to N-007-03
+  When  the user runs /bdd-coder N-007-01..03
+  Then  the three Scenarios of "alpha" are resolved
+  And   nothing under <temp_dir>/tasklist/ is searched
 ```
 
 ## 9. Open Questions
@@ -1098,45 +1193,47 @@ None.
 
 ## 10. Traceability
 
-| REQ ID     | AC IDs         | Type           |
-| ---------- | -------------- | -------------- |
-| REQ-F-001  | AC-001         | Functional     |
-| REQ-F-002  | AC-002         | Functional     |
-| REQ-F-003  | AC-006         | Functional     |
-| REQ-F-004  | AC-004         | Functional     |
-| REQ-F-005  | AC-003         | Functional     |
-| REQ-F-006  | AC-001         | Functional     |
-| REQ-F-007  | AC-001, AC-003 | Functional     |
-| REQ-F-008  | AC-001, AC-002 | Functional     |
-| REQ-F-009  | AC-007         | Functional     |
-| REQ-F-010  | AC-005         | Functional     |
-| REQ-F-011  | AC-004         | Functional     |
-| REQ-F-012  | AC-008         | Functional     |
-| REQ-F-013  | AC-009         | Functional     |
-| REQ-F-014  | AC-010, AC-011 | Functional     |
-| REQ-F-015  | AC-012         | Functional     |
-| REQ-F-016  | AC-013         | Functional     |
-| REQ-F-017  | AC-014         | Functional     |
-| REQ-F-018  | AC-015, AC-021 | Functional     |
-| REQ-F-019  | AC-016         | Functional     |
-| REQ-F-020  | AC-017         | Functional     |
-| REQ-F-021  | AC-018         | Functional     |
-| REQ-F-022  | AC-019, AC-024 | Functional     |
-| REQ-F-023  | AC-020         | Functional     |
-| REQ-F-024  | AC-022         | Functional     |
-| REQ-F-025  | AC-023         | Functional     |
-| REQ-F-026  | AC-025         | Functional     |
-| REQ-F-027  | AC-026         | Functional     |
-| REQ-F-028  | AC-027         | Functional     |
-| REQ-F-029  | AC-029         | Functional     |
-| REQ-F-033  | AC-028         | Functional     |
-| REQ-NF-002 | N/A            | Non-Functional |
-| REQ-NF-003 | N/A            | Non-Functional |
-| REQ-C-001  | N/A            | Constraint     |
-| REQ-C-002  | N/A            | Constraint     |
-| REQ-C-003  | AC-018         | Constraint     |
-| REQ-C-004  | AC-007         | Constraint     |
-| REQ-C-005  | AC-003         | Constraint     |
+| REQ ID     | AC IDs                 | Type           |
+| ---------- | ---------------------- | -------------- |
+| REQ-F-001  | AC-001                 | Functional     |
+| REQ-F-002  | AC-002                 | Functional     |
+| REQ-F-003  | AC-006                 | Functional     |
+| REQ-F-004  | AC-004                 | Functional     |
+| REQ-F-005  | AC-003                 | Functional     |
+| REQ-F-006  | AC-001                 | Functional     |
+| REQ-F-007  | AC-001, AC-003         | Functional     |
+| REQ-F-008  | AC-001, AC-002         | Functional     |
+| REQ-F-009  | AC-007                 | Functional     |
+| REQ-F-010  | AC-005                 | Functional     |
+| REQ-F-011  | AC-004                 | Functional     |
+| REQ-F-012  | AC-008                 | Functional     |
+| REQ-F-013  | AC-009                 | Functional     |
+| REQ-F-014  | AC-010, AC-011         | Functional     |
+| REQ-F-015  | AC-012                 | Functional     |
+| REQ-F-016  | AC-013                 | Functional     |
+| REQ-F-017  | AC-014                 | Functional     |
+| REQ-F-018  | AC-015, AC-021, AC-030 | Functional     |
+| REQ-F-019  | AC-016                 | Functional     |
+| REQ-F-020  | AC-017                 | Functional     |
+| REQ-F-021  | AC-018                 | Functional     |
+| REQ-F-022  | AC-019, AC-024         | Functional     |
+| REQ-F-023  | AC-020                 | Functional     |
+| REQ-F-024  | AC-022                 | Functional     |
+| REQ-F-025  | AC-023                 | Functional     |
+| REQ-F-026  | AC-025                 | Functional     |
+| REQ-F-027  | AC-026                 | Functional     |
+| REQ-F-028  | AC-027                 | Functional     |
+| REQ-F-029  | AC-029                 | Functional     |
+| REQ-F-033  | AC-028                 | Functional     |
+| REQ-F-034  | AC-031                 | Functional     |
+| REQ-F-035  | AC-032                 | Functional     |
+| REQ-NF-002 | N/A                    | Non-Functional |
+| REQ-NF-003 | N/A                    | Non-Functional |
+| REQ-C-001  | N/A                    | Constraint     |
+| REQ-C-002  | N/A                    | Constraint     |
+| REQ-C-003  | AC-018                 | Constraint     |
+| REQ-C-004  | AC-007                 | Constraint     |
+| REQ-C-005  | AC-003                 | Constraint     |
 
 ## 11. Change History
 
@@ -1150,3 +1247,4 @@ None.
 | 2026-12-17 | 1.0.0   | Initial release                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 2026-12-17 | 1.1.0   | Use task-<xx>-<slug>.tasks.md and tracked index files; track N-xx task lists; add REQ-F-012 to 014, DR-06 to DR-08; define task file and basic and detailed task lists; equal name adds to the active module; add REQ-F-015 to 017, DR-09; add work split; index file format and ID padding (REQ-C-005); numbering function in `scripts/libs/` with a wrapper script (REQ-F-018, DR-10); REQ-F-019 to 029, 033, DR-11; /deckrd tasks --force adds tasks, module-builder returns to the orchestrator; ask to switch module (REQ-F-022) |
 | 2026-12-17 | 2.0.0   | Detailed task lists are named `<slug>-<adjective>-<hash>` and are new on every run; drop reuse by ID (REQ-F-012, AC-008, DR-12); list the T-xx index in scope                                                                                                                                                                                                                                                                                                                                                                         |
+| 2026-12-17 | 3.0.0   | Apply DR-13 to DR-28: module.md in a new module, stale index error, wider renumbering, checklists in the module temp/; add REQ-F-034, 035 and AC-030 to 032                                                                                                                                                                                                                                                                                                                                                                           |
