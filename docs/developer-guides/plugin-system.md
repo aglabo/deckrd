@@ -4,7 +4,7 @@ description: "Detailed documentation of the deckrd plugin architecture and imple
 category: "developer-guides"
 tags: ["plugins", "skills", "architecture", "modular"]
 created: "2026-01-14"
-version: "0.7.0"
+version: "0.7.1"
 authors:
   - atsushifx <https://github.com/atsushifx>
 changes:
@@ -17,6 +17,7 @@ changes:
   - 0.6.2   2026-11-30  Add the temp_dir path argument and the cautions for DECKRD_LOCAL_TEMP
   - 0.6.3   2026-12-04  Add the N- ID format and reservation to id-manager, and the gap handling of checklist-builder
   - 0.7.0   2026-12-05  Move the natural-language breakdown to tasklist-builder (decompose); stop after the task list
+  - 0.7.1   2026-12-18  Call bootstrap after sourcing bootstrap.lib.sh in the script examples
 copyright:
   - Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
   - This software is released under the MIT License.
@@ -167,6 +168,7 @@ set -eo pipefail
 
 # Source bootstrap
 . "${DECKRD_ROOT}/scripts/libs/bootstrap.lib.sh"
+bootstrap || exit 1
 
 # Functions
 main() {
@@ -625,6 +627,7 @@ sanitize_input() {
 ```bash
 # Use absolute paths via bootstrap
 . "${DECKRD_ROOT}/scripts/libs/bootstrap.lib.sh"
+bootstrap || exit 1
 ```
 
 ### Secret Handling
