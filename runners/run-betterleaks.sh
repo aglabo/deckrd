@@ -54,9 +54,14 @@ _parse_args() {
 
 # @description Run betterleaks with the checked-in config,
 #              or with the global config when the checked-in one is absent.
-#              With --staged, scan the staged changes (pre-commit);
-#              with --outgoing, scan every commit not yet on the remote (pre-push);
-#              otherwise scan each given path (default: the current directory).
+#              With --staged, scan the staged changes (pre-commit) by piping
+#              "git diff --cached" into "betterleaks stdin --git-diff";
+#              with --outgoing, scan every commit not yet on the remote (pre-push) by
+#              piping "git rev-list HEAD --branches --tags --not --remotes=<remote>" into
+#              "betterleaks git --commit-list-file=- --include=merges";
+#              otherwise run one "betterleaks filesystem" call with all given paths
+#              (default: "."). The betterleaks exit status is returned unchanged
+#              (with a pipeline, when git succeeds).
 #              Findings are printed with the secret redacted
 # @arg $@ string "--staged" or "--outgoing <remote>" to select the scan mode (--staged wins),
 #                and paths to scan (ignored with --staged and --outgoing)
@@ -66,9 +71,10 @@ _parse_args() {
 # @exitcode 1 Leaks found
 # @exitcode 2 Invalid option, such as --outgoing without a remote name
 # @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
+# @exitcode * Any other betterleaks exit status, unchanged
 main() {
   _parse_args "$@" || return 2
-  local mode='dir' remote="${OPTIONS[REMOTE]}"
+  local mode='path' remote="${OPTIONS[REMOTE]}"
   if [[ ${OPTIONS[STAGED]} == true ]]; then
     mode='staged'
   elif [[ -n $remote ]]; then
@@ -82,27 +88,17 @@ main() {
     return "$EXIT_CONFIG_NOT_FOUND"
   fi
 
-  local -a commonOpts=(--config "${configFile}" --no-banner --redact --verbose)
+  local -a commonOpts=(--config "${configFile}" --no-banner --redact)
   if [[ $mode == 'staged' ]]; then
-    betterleaks git --pre-commit --staged "${commonOpts[@]}"
+    git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \
+      | betterleaks stdin --git-diff "${commonOpts[@]}"
   elif [[ $mode == 'outgoing' ]]; then
     # scan every outgoing commit, including the changes brought in by merges
-    betterleaks git "${commonOpts[@]}" \
-      --log-opts="--diff-merges=first-parent HEAD --branches --tags --not --remotes=${remote}"
-  elif [[ ${#targets[@]} -eq 0 ]]; then
-    betterleaks dir "${commonOpts[@]}" .
+    git rev-list HEAD --branches --tags --not --remotes="${remote}" \
+      | betterleaks git --commit-list-file=- --include=merges "${commonOpts[@]}"
   else
-    # BetterLeaks v1.0.0 `dir` scans only one path and falls back to "."
-    # when given more, so scan each target separately and keep the first failure
-    local target rc
-    for target in "${targets[@]}"; do
-      rc=0
-      betterleaks dir "${commonOpts[@]}" "${target}" || rc=$?
-      if [[ $status -eq 0 ]]; then
-        status=$rc
-      fi
-    done
-    return "$status"
+    [[ ${#targets[@]} -gt 0 ]] || targets=(.)
+    betterleaks filesystem "${commonOpts[@]}" "${targets[@]}"
   fi
 }
 
