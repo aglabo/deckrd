@@ -13,7 +13,8 @@
 
 # ---- test base ----
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
-. "$_RUNTIME_BOOTSTRAP" "--no-finalize"
+. "$_RUNTIME_BOOTSTRAP"
+bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 # ---- test target ----
@@ -29,7 +30,7 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 # _E2E_OVERRIDE_VARS - Path overrides that would redirect the scripts away from PROJECT_ROOT
 #
-# bootstrap.lib.sh (`--no-finalize`) exported repository paths for some of them; any one left
+# `bootstrap --no-finalize` exported repository paths for some of them; any one left
 # set makes init.sh / update.sh write into the real repository instead of the e2e project.
 # GIT_DIR / GIT_WORK_TREE are listed so that the non-git precondition holds.
 # PROJECT_FILE / SESSION_FILE / DECKRD_* roots are listed because the scripts honor an inherited

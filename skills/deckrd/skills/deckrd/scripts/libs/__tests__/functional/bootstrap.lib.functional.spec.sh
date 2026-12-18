@@ -25,13 +25,13 @@ Describe "bootstrap.lib.sh"
   Describe "T-LIB-BPRF: PROJECT_ROOT: preset value is kept"
 
     It "[Normal] T-LIB-BPRF-01: the preset value is kept"
-      When run bash -c "export PROJECT_ROOT=/tmp; . \"$SCRIPT\" && echo \"\$PROJECT_ROOT\""
+      When run bash -c "export PROJECT_ROOT=/tmp; . \"$SCRIPT\" && bootstrap && echo \"\$PROJECT_ROOT\""
       The status should equal 0
       The output should equal "/tmp"
     End
 
     It "[Edge] T-LIB-BPRF-03: a path with spaces is kept"
-      When run bash -c "export PROJECT_ROOT='/tmp/my project'; . \"$SCRIPT\" && echo \"\$PROJECT_ROOT\""
+      When run bash -c "export PROJECT_ROOT='/tmp/my project'; . \"$SCRIPT\" && bootstrap && echo \"\$PROJECT_ROOT\""
       The status should equal 0
       The output should equal "/tmp/my project"
     End
@@ -43,21 +43,21 @@ Describe "bootstrap.lib.sh"
   Describe "T-LIB-BROOTF: DECKRD_ROOT: based on BASH_SOURCE"
 
     It "[Normal] T-LIB-BROOTF-01: DECKRD_ROOT ends with /skills/deckrd/skills/deckrd"
-      When run bash -c "unset DECKRD_ROOT; unset PROJECT_ROOT; . \"$SCRIPT\" && [[ \"\$DECKRD_ROOT\" == */skills/deckrd/skills/deckrd ]] && echo ok"
+      When run bash -c "unset DECKRD_ROOT; unset PROJECT_ROOT; . \"$SCRIPT\" && bootstrap && [[ \"\$DECKRD_ROOT\" == */skills/deckrd/skills/deckrd ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BROOTF-02: a fixed DECKRD_ROOT is not affected by PROJECT_ROOT changes"
-      root_a=$(bash -c "export DECKRD_ROOT=/tmp/fixed; export PROJECT_ROOT=/tmp/a; . \"$SCRIPT\" && echo \"\$DECKRD_ROOT\"")
-      root_b=$(bash -c "export DECKRD_ROOT=/tmp/fixed; export PROJECT_ROOT=/tmp/b; . \"$SCRIPT\" && echo \"\$DECKRD_ROOT\"")
+      root_a=$(bash -c "export DECKRD_ROOT=/tmp/fixed; export PROJECT_ROOT=/tmp/a; . \"$SCRIPT\" && bootstrap && echo \"\$DECKRD_ROOT\"")
+      root_b=$(bash -c "export DECKRD_ROOT=/tmp/fixed; export PROJECT_ROOT=/tmp/b; . \"$SCRIPT\" && bootstrap && echo \"\$DECKRD_ROOT\"")
       When call test "$root_a" = "/tmp/fixed" -a "$root_b" = "/tmp/fixed"
       The status should equal 0
     End
 
     It "[Edge] T-LIB-BROOTF-03: DECKRD_ROOT stays based on BASH_SOURCE even if PROJECT_ROOT=/tmp/bogus is set"
       # shellcheck disable=SC2016
-      When run bash -c "export PROJECT_ROOT=/tmp/bogus; unset DECKRD_ROOT; . \"$SCRIPT\" && [[ \"\$DECKRD_ROOT\" != */tmp/bogus* ]] && [[ \"\$DECKRD_ROOT\" == */skills/deckrd/skills/deckrd ]] && echo ok"
+      When run bash -c "export PROJECT_ROOT=/tmp/bogus; unset DECKRD_ROOT; . \"$SCRIPT\" && bootstrap && [[ \"\$DECKRD_ROOT\" != */tmp/bogus* ]] && [[ \"\$DECKRD_ROOT\" == */skills/deckrd/skills/deckrd ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
@@ -69,8 +69,8 @@ Describe "bootstrap.lib.sh"
   Describe "T-LIB-BSCRF: DECKRD_SCRIPTS_DIR / DECKRD_LIB_DIR: DECKRD_ROOT chain"
 
     It "[Normal] T-LIB-BSCRF-03: changing DECKRD_ROOT -> DECKRD_SCRIPTS_DIR follows"
-      scripts_a=$(bash -c "export DECKRD_ROOT=/tmp/a; unset DECKRD_SCRIPTS_DIR; . \"$SCRIPT\" && echo \"\$DECKRD_SCRIPTS_DIR\"")
-      scripts_b=$(bash -c "export DECKRD_ROOT=/tmp/b; unset DECKRD_SCRIPTS_DIR; . \"$SCRIPT\" && echo \"\$DECKRD_SCRIPTS_DIR\"")
+      scripts_a=$(bash -c "export DECKRD_ROOT=/tmp/a; unset DECKRD_SCRIPTS_DIR; . \"$SCRIPT\" && bootstrap && echo \"\$DECKRD_SCRIPTS_DIR\"")
+      scripts_b=$(bash -c "export DECKRD_ROOT=/tmp/b; unset DECKRD_SCRIPTS_DIR; . \"$SCRIPT\" && bootstrap && echo \"\$DECKRD_SCRIPTS_DIR\"")
       When call test "$scripts_a" = "/tmp/a/scripts" -a "$scripts_b" = "/tmp/b/scripts"
       The status should equal 0
     End
@@ -82,13 +82,13 @@ Describe "bootstrap.lib.sh"
   Describe "T-LIB-BASSETF: DECKRD_ASSETS_DIR: preset value kept and real asset tree"
 
     It "[Normal] T-LIB-BASSETF-01: the preset value is kept"
-      When run bash -c "export DECKRD_ASSETS_DIR=/tmp/custom-assets; . \"$SCRIPT\" && echo \"\$DECKRD_ASSETS_DIR\""
+      When run bash -c "export DECKRD_ASSETS_DIR=/tmp/custom-assets; . \"$SCRIPT\" && bootstrap && echo \"\$DECKRD_ASSETS_DIR\""
       The status should equal 0
       The output should equal "/tmp/custom-assets"
     End
 
     It "[Normal] T-LIB-BASSETF-02: the real default directory has prompts/ and templates/"
-      When run bash -c "unset DECKRD_ASSETS_DIR; . \"$SCRIPT\" && [[ -d \"\$DECKRD_ASSETS_DIR\" && -d \"\${DECKRD_ASSETS_DIR}/prompts\" && -d \"\${DECKRD_ASSETS_DIR}/templates\" ]] && echo ok"
+      When run bash -c "unset DECKRD_ASSETS_DIR; . \"$SCRIPT\" && bootstrap && [[ -d \"\$DECKRD_ASSETS_DIR\" && -d \"\${DECKRD_ASSETS_DIR}/prompts\" && -d \"\${DECKRD_ASSETS_DIR}/templates\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
@@ -100,13 +100,13 @@ Describe "bootstrap.lib.sh"
   Describe "T-LIB-BLOCDF: DECKRD_LOCAL_DATA / DECKRD_DOCS_DIR: PROJECT_ROOT chain"
 
     It "[Normal] T-LIB-BLOCDF-03: DECKRD_LOCAL_DATA depends on PROJECT_ROOT, not on DECKRD_ROOT"
-      local_a=$(bash -c "export PROJECT_ROOT=/tmp/p; export DECKRD_ROOT=/tmp/d; unset DECKRD_LOCAL_DATA; . \"$SCRIPT\" && echo \"\$DECKRD_LOCAL_DATA\"")
+      local_a=$(bash -c "export PROJECT_ROOT=/tmp/p; export DECKRD_ROOT=/tmp/d; unset DECKRD_LOCAL_DATA; . \"$SCRIPT\" && bootstrap && echo \"\$DECKRD_LOCAL_DATA\"")
       When call test "$local_a" = "/tmp/p/.local/deckrd"
       The status should equal 0
     End
 
     It "[Normal] T-LIB-BLOCDF-04: DECKRD_DOCS_DIR depends on PROJECT_ROOT, not on DECKRD_ROOT"
-      docs_a=$(bash -c "export PROJECT_ROOT=/tmp/p; export DECKRD_ROOT=/tmp/d; unset DECKRD_DOCS_DIR; . \"$SCRIPT\" && echo \"\$DECKRD_DOCS_DIR\"")
+      docs_a=$(bash -c "export PROJECT_ROOT=/tmp/p; export DECKRD_ROOT=/tmp/d; unset DECKRD_DOCS_DIR; . \"$SCRIPT\" && bootstrap && echo \"\$DECKRD_DOCS_DIR\"")
       When call test "$docs_a" = "/tmp/p/docs/.deckrd"
       The status should equal 0
     End
@@ -162,14 +162,14 @@ Describe "bootstrap.lib.sh"
   Describe "T-LIB-BINTF: Side effects: internal variables"
 
     It "[Normal] T-LIB-BINTF-02: _BOOTSTRAP_LOADED is set"
-      When run bash -c ". \"$SCRIPT\" && [[ -n \"\${_BOOTSTRAP_LOADED+x}\" ]] && echo ok"
+      When run bash -c ". \"$SCRIPT\" && bootstrap && [[ -n \"\${_BOOTSTRAP_LOADED+x}\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BINTF-03: all 11 public variables set by bootstrap_init are set"
       When run bash -c "
-        . \"$SCRIPT\"
+        . \"$SCRIPT\" && bootstrap
         expected='PROJECT_ROOT DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR DECKRD_DATA_DIR DECKRD_LOCAL_DATA DECKRD_LOCAL_WORKSPACES DECKRD_LOCAL_TEMP DECKRD_DOCS_DIR SYMBOL'
         for var in \$expected; do
           [[ -n \"\${!var+x}\" ]] || { echo \"missing: \$var\"; exit 1; }
@@ -187,25 +187,25 @@ Describe "bootstrap.lib.sh"
   Describe "T-LIB-BENVF: Side effects: shell environment variables"
 
     It "[Normal] T-LIB-BENVF-01: PATH does not change"
-      When run bash -c "before=\"\$PATH\"; . \"$SCRIPT\"; [[ \"\$PATH\" == \"\$before\" ]] && echo ok"
+      When run bash -c "before=\"\$PATH\"; . \"$SCRIPT\" && bootstrap; [[ \"\$PATH\" == \"\$before\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BENVF-02: IFS does not change"
-      When run bash -c "before=\"\${IFS}\"; . \"$SCRIPT\"; [[ \"\${IFS}\" == \"\$before\" ]] && echo ok"
+      When run bash -c "before=\"\${IFS}\"; . \"$SCRIPT\" && bootstrap; [[ \"\${IFS}\" == \"\$before\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BENVF-03: PWD does not change"
-      When run bash -c "before=\"\$PWD\"; . \"$SCRIPT\"; [[ \"\$PWD\" == \"\$before\" ]] && echo ok"
+      When run bash -c "before=\"\$PWD\"; . \"$SCRIPT\" && bootstrap; [[ \"\$PWD\" == \"\$before\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Edge] T-LIB-BENVF-04: OLDPWD does not change"
-      When run bash -c "before=\"\${OLDPWD:-}\"; . \"$SCRIPT\"; [[ \"\${OLDPWD:-}\" == \"\$before\" ]] && echo ok"
+      When run bash -c "before=\"\${OLDPWD:-}\"; . \"$SCRIPT\" && bootstrap; [[ \"\${OLDPWD:-}\" == \"\$before\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End

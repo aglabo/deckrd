@@ -15,6 +15,9 @@ Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/__te
 
 # --- test target ---
 
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
+# The cases assign DECKRD_DOCS_DIR, so keep the runtime variables writable
+bootstrap_finalize() { :; }
 Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/reserved-id.lib.sh"
 
 # --- internal helpers ---
@@ -29,6 +32,15 @@ _RID_NO_MODULE="ns/none"
 
 # _RID_BARE_MODULE - module whose directory holds neither tasks/ nor temp/
 _RID_BARE_MODULE="ns/bare"
+
+# _RID_BOOTSTRAP_LIB - bootstrap library that a case loads first to override a step
+_RID_BOOTSTRAP_LIB="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
+
+# _RID_LIB - library that the cases source in a fresh bash process
+_RID_LIB="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/reserved-id.lib.sh"
+
+# _RID_PROBE_LOCK - command that tells whether DECKRD_DOCS_DIR is readonly in the shell that runs it
+_RID_PROBE_LOCK='(DECKRD_DOCS_DIR=x) 2>/dev/null && echo writable || echo readonly'
 
 # functions
 
@@ -433,6 +445,47 @@ _rid_cleanup() {
   unset_sandbox_local_dirs
   rm -rf "$DECKRD_DOCS_DIR"
 }
+
+# _rid_in_fresh_bash - run commands in a new bash process, where the load guard is not set
+#
+# DECKRD_DOCS is unset there, because it takes priority over DECKRD_DOCS_DIR.
+#
+# @arg $1 string Commands to run; they get the library path as $1 and the bootstrap library path as $2
+# @return The status of the commands
+_rid_in_fresh_bash() {
+  env -u DECKRD_DOCS bash -c "$1" _ "$_RID_LIB" "$_RID_BOOTSTRAP_LIB"
+}
+
+# _rid_source_with_docs_dir - source the library and report DECKRD_DOCS_DIR and whether it is locked
+#
+# @stdout "<DECKRD_DOCS_DIR>:readonly" or "<DECKRD_DOCS_DIR>:writable"
+# @return The status of sourcing when it fails, 0 otherwise
+_rid_source_with_docs_dir() {
+  _rid_in_fresh_bash '. "$1" || exit
+    printf "%s:" "$DECKRD_DOCS_DIR"
+    '"$_RID_PROBE_LOCK"
+}
+
+# _rid_source_with_overridden_finalize - override bootstrap_finalize, then source the library
+#
+# DECKRD_DOCS_DIR is unset before the sourcing, so a value shows that bootstrap ran.
+#
+# @stdout "set:" when DECKRD_DOCS_DIR has a value, ":" otherwise, then "writable" or "readonly"
+# @return The status of sourcing when it fails, 0 otherwise
+_rid_source_with_overridden_finalize() {
+  _rid_in_fresh_bash 'unset DECKRD_DOCS_DIR
+    . "$2" || exit
+    bootstrap_finalize() { :; }
+    . "$1" || exit
+    printf "%s:" "${DECKRD_DOCS_DIR:+set}"
+    '"$_RID_PROBE_LOCK"
+}
+
+# _rid_given_invalid_wait - set a wait limit that the startup check rejects
+#
+# @set DECKRD_LOCK_WAIT "abc", exported
+# @return 0 on success
+_rid_given_invalid_wait() { export DECKRD_LOCK_WAIT=abc; }
 
 # --- test body ---
 
@@ -1389,6 +1442,46 @@ Describe "T-NL-RID: get_reserved_id"
           When call get_reserved_id "$_RID_MODULE" task-file
           The status should be success
           The output should equal "09"
+        End
+      End
+    End
+  End
+
+  Describe "Given: DECKRD_DOCS_DIR set to an absolute path"
+    Describe "When: the library is sourced in a fresh bash process"
+      Describe "Then: [T-01-01] - initializes through bootstrap"
+        It "[Normal] T-NL-RID-87: keeps the value, locks it, and writes no error"
+          When call _rid_source_with_docs_dir
+          The status should equal 0
+          The output should equal "${DECKRD_DOCS_DIR}:readonly"
+          The error should equal ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: DECKRD_LOCK_WAIT=abc"
+    BeforeEach "_rid_given_invalid_wait"
+
+    Describe "When: the library is sourced in a fresh bash process"
+      Describe "Then: [T-01-02] - fails to load when bootstrap fails"
+        It "[Error] T-NL-RID-88: fails with status 1, names the variable, and writes no output"
+          When call _rid_in_fresh_bash '. "$1"'
+          The status should equal 1
+          The error should include "DECKRD_LOCK_WAIT"
+          The output should equal ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: bootstrap_finalize overridden after bootstrap.lib.sh is sourced"
+    Describe "When: the library is sourced in a fresh bash process"
+      Describe "Then: [T-01-03] - keeps a bootstrap step that the caller overrides"
+        It "[Edge] T-NL-RID-89: sets DECKRD_DOCS_DIR and leaves it writable"
+          When call _rid_source_with_overridden_finalize
+          The status should equal 0
+          The output should equal "set:writable"
         End
       End
     End

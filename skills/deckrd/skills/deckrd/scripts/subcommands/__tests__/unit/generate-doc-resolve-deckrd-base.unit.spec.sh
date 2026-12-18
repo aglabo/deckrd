@@ -2,7 +2,7 @@
 # generate-doc-resolve-deckrd-base.unit.spec.sh - ShellSpec tests for resolve_deckrd_base in generate-doc.sh
 #
 # Unit test design:
-#   - bootstrap.lib.sh is sourced with --no-finalize. finalize makes DECKRD_DOCS_DIR
+#   - bootstrap is called with --no-finalize. finalize makes DECKRD_DOCS_DIR
 #     readonly, so cases could no longer set up their preconditions.
 #   - setup_deckrd_tmpdir is not used at group level. spec_helper exports DECKRD_DOCS_DIR,
 #     so the "both unset" precondition would never hold.
@@ -27,7 +27,8 @@
 # ============================================================================
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
-. "$_RUNTIME_BOOTSTRAP" --no-finalize
+. "$_RUNTIME_BOOTSTRAP"
+bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"

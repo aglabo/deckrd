@@ -23,7 +23,7 @@ unset DECKRD_DOCS
 # Missing one lets scripts reading that variable write into the real repository.
 # The override is defined only here, and isolation helpers call it.
 #
-# Callers must be specs that sourced bootstrap.lib.sh with `--no-finalize`.
+# Callers must be specs that called `bootstrap --no-finalize`.
 # Once finalized, readonly makes the assignments fail.
 #
 # @arg $1 string Directory to use as the sandbox DECKRD_LOCAL_DATA
@@ -49,7 +49,7 @@ unset_sandbox_local_dirs() {
 # Override every DECKRD_LOCAL_* exported by bootstrap.lib.sh.
 # Missing one lets scripts reading that variable write into the real repository.
 #
-# Call this helper only from specs that sourced bootstrap.lib.sh with `--no-finalize`.
+# Call this helper only from specs that called `bootstrap --no-finalize`.
 # Once finalized, readonly makes the assignments fail.
 setup_deckrd_tmpdir() {
   DECKRD_TMPDIR="$(mktemp -d)"
