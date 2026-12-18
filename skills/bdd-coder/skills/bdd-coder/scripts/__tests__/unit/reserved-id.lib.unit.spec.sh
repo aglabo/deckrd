@@ -13,6 +13,9 @@
 # --- Target ---
 
 # The bdd-coder copy. The cases of the numbering itself are in the deckrd spec
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/libs/bootstrap.lib.sh"
+# The cases assign DECKRD_DOCS_DIR, so keep the runtime variables writable
+bootstrap_finalize() { :; }
 Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/libs/reserved-id.lib.sh"
 
 # --- Internal helpers ---

@@ -8,11 +8,17 @@
 #
 # @version 0.1.0
 # USAGE: source this file, do NOT execute directly.
+#   Sourcing calls bootstrap, which locks the runtime variables: set them before.
 #   . "$(dirname "${BASH_SOURCE[0]}")/libs/reserved-id.lib.sh"
 
 if [[ -n ${_RESERVED_ID_LIB_LOADED:-} ]]; then
   return 0
 fi
+
+# shellcheck disable=SC1091
+. "$(dirname "${BASH_SOURCE[0]}")/bootstrap.lib.sh"
+bootstrap || return 1
+
 readonly _RESERVED_ID_LIB_LOADED=1
 
 # _print_highest - Print the highest of the numbers on standard input
