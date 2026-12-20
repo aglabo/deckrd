@@ -16,7 +16,7 @@ set -euo pipefail
 
 # load argument parser library
 # shellcheck source=runners/libs/args.lib.sh
-. "${SCRIPT_ROOT}/../libs/args.lib.sh"
+. "${_AGLA_LIB_DIR}/args.lib.sh"
 
 SHELLSPEC="${SHELLSPEC:-${PROJECT_ROOT}/.tools/shellspec/shellspec}"
 
@@ -56,7 +56,7 @@ SKIP_INTEGRATION_TESTS="${SKIP_INTEGRATION_TESTS:-1}"
 SPEC_SEARCH_ROOT="${SPEC_SEARCH_ROOT:-${PROJECT_ROOT}}"
 
 # shellcheck source=runners/libs/get-filelist.lib.sh
-. "${SCRIPT_ROOT}/../libs/get-filelist.lib.sh"
+. "${_AGLA_LIB_DIR}/get-filelist.lib.sh"
 
 #
 # @description Check if argument is a valid test type
@@ -97,22 +97,29 @@ is_spec_glob() {
 #   Matches with a path element exactly equal to node_modules are always excluded.
 # @arg $1 string Glob path pattern (e.g. runners/libs/__tests__/unit/*.spec.sh)
 # @stdout List of matching spec file paths; nothing when no file matches
-# @exitcode 0 always
+# @stderr Error when the search root cannot be entered
+# @exitcode 0 on success, including when no file matches
+# @exitcode 2 when the search root cannot be entered
 #
 expand_spec_glob() {
   local pattern="$1"
   local norm_pattern
-  norm_pattern=$(normalize_path "$pattern")
+  norm_pattern=$(to_slash_path "$pattern")
 
   local -a matches
-  # Use compgen -G for glob expansion (handles no-match gracefully)
-  mapfile -t matches < <(
-    cd "$SPEC_SEARCH_ROOT" && compgen -G "$norm_pattern" 2> /dev/null || true
-  )
+  local found
+  # Use compgen -G for glob expansion (handles no-match gracefully).
+  # Command substitution, not process substitution, so a failed cd is not lost
+  found=$(
+    cd "$SPEC_SEARCH_ROOT" || exit 2
+    compgen -G "$norm_pattern" 2> /dev/null || true
+  ) || return 2
+  mapfile -t matches <<< "$found"
+  _drop_empty_mapfile matches
 
   local f path
   for f in ${matches[@]+"${matches[@]}"}; do
-    path=$(normalize_path "$f")
+    path=$(to_slash_path "$f")
     # Slashes on both ends let the first and last elements match as whole elements
     [[ "/${path}/" == */node_modules/* ]] && continue
     printf '%s\n' "$path"
@@ -123,10 +130,7 @@ expand_spec_glob() {
 # @description Get spec files for a given test type
 # @arg $1 string Test type (all, unit, functional, etc.)
 # @arg $@ Additional file patterns to filter by
-# @stdout List of spec file paths relative to project root; empty when no file matches
-# @stderr Error: line from get_filelist when the listing fails
-# @exitcode 0 on success, including when no file matches
-# @exitcode non-zero when the listing fails (rg error or rg missing)
+# @stdout List of spec file paths relative to project root
 #
 get_spec_files() {
   local test_type="$1"
@@ -184,8 +188,7 @@ _parse_args() {
 # @exitcode 0 on success (RESOLVED_SPEC_FILES may be empty)
 # @exitcode 1 no arguments given
 # @exitcode 2 an argument is neither a test type, a spec file nor a glob
-# @exitcode 3 the spec file listing failed (get_spec_files returned non-zero); the lib has
-#         already written its Error: line to stderr
+# @exitcode 3 spec discovery failed (the cause is already on stderr)
 #
 resolve_spec_files() {
   RESOLVED_SPEC_FILES=()
@@ -204,11 +207,10 @@ resolve_spec_files() {
   local test_type="$1"
   shift
   [[ $test_type == "system" ]] && SKIP_INTEGRATION_TESTS=0
-  # Captured into a variable: a process substitution would discard the listing status
-  local listing listing_status=0
-  listing=$(get_spec_files "$test_type" "$@") || listing_status=$?
-  [[ $listing_status -ne 0 ]] && return 3
-  mapfile -t RESOLVED_SPEC_FILES <<< "$listing"
+  # Capture first: mapfile < <(...) would succeed even when discovery fails
+  local found
+  found=$(get_spec_files "$test_type" "$@") || return 3
+  mapfile -t RESOLVED_SPEC_FILES <<< "$found"
   _drop_empty_mapfile RESOLVED_SPEC_FILES
   return 0
 }
@@ -220,14 +222,17 @@ resolve_spec_files() {
 # @sideeffect Appends globs that matched nothing to UNMATCHED_SPEC_GLOBS
 # @sideeffect Sets UNKNOWN_SPEC_ARG to the rejected argument (exit code 2)
 # @exitcode 0 on success, 2 on an argument that is neither a spec file nor a glob
+# @exitcode 3 when glob expansion fails
 #
 _resolve_spec_paths() {
   local arg
   local -a matches
+  local found
   for arg in "$@"; do
     # A glob also ends in .spec.sh, so test for it before the plain spec file
     if is_spec_glob "$arg"; then
-      mapfile -t matches < <(expand_spec_glob "$arg")
+      found=$(expand_spec_glob "$arg") || return 3
+      mapfile -t matches <<< "$found"
       _drop_empty_mapfile matches
       if [[ ${#matches[@]} -eq 0 ]]; then
         UNMATCHED_SPEC_GLOBS+=("$arg")
@@ -260,14 +265,14 @@ _drop_empty_mapfile() {
 #
 # @description Run ShellSpec with normalized path arguments
 # @arg $@ Spec file paths followed by ShellSpec options (options pass through
-#         normalize_path unchanged unless they contain backslashes)
+#         to_slash_path unchanged unless they contain backslashes)
 # @exitcode Exit code from ShellSpec
 #
 run_shellspec() {
   local -a normalized_args=()
   local arg
   for arg in "$@"; do
-    normalized_args+=("$(normalize_path "$arg")")
+    normalized_args+=("$(to_slash_path "$arg")")
   done
 
   # Run ShellSpec from project root using subshell
@@ -278,10 +283,9 @@ run_shellspec() {
 #
 # @description Main entry point for running ShellSpec tests
 # @arg $@ Command line arguments (test type, paths and options)
-# @stderr Errors for invalid arguments or a failed spec file listing (after the lib's own
-#         Error: line); warnings when no spec file is found
-# @exitcode 1 on an invalid argument or when the spec file listing fails (ShellSpec is not run)
-# @exitcode Exit code from ShellSpec otherwise (0 when no spec file is found, without running it)
+# @stderr Errors for invalid arguments; warnings when no spec file is found
+# @exitcode 1 on an invalid argument or when spec discovery fails
+# @exitcode Exit code from ShellSpec otherwise (0 when no spec file is found)
 #
 # @example
 #   main unit                         # Run unit tests (auto-resolved)
@@ -323,7 +327,7 @@ main() {
       exit 1
       ;;
     3)
-      printf 'Error: spec file listing failed; no tests were run.\n' >&2
+      printf 'Error: Spec file discovery failed.\n' >&2
       exit 1
       ;;
     *)

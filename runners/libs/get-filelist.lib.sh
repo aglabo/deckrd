@@ -8,8 +8,8 @@
 # https://opensource.org/licenses/MIT
 
 # Guard against double sourcing
-[[ -n ${_GET_FILELIST_SH:-} ]] && return 0
-readonly _GET_FILELIST_SH=1
+[[ -n ${_LIB_GET_FILELIST_LOADED:-} ]] && return 0
+readonly _LIB_GET_FILELIST_LOADED=1
 
 #
 # @description Convert shell glob pattern to rg-compatible regex filter
@@ -35,7 +35,7 @@ args_to_filter() {
 # @stdout Normalized path string
 # @exitcode 0 always
 #
-normalize_path() {
+to_slash_path() {
   local __path
   if [[ $# -gt 0 ]]; then
     __path="$1"
@@ -91,7 +91,7 @@ get_filelist() {
   local -a __filters=()
   local __f __norm
   for __f in "$@"; do
-    __norm=$(normalize_path "$__f")
+    __norm=$(to_slash_path "$__f")
     # Strip leading ./ so filter matches rg output (hidden paths have no ./ prefix)
     __norm="${__norm#./}"
     __filters+=("$(args_to_filter "$__norm")")
@@ -337,6 +337,16 @@ _list_candidates() {
 }
 
 #
+# @description Test whether an argument is a glob for rg: besides * and ?, rg -g expands {} and [].
+#   is_glob_pattern is not widened, because compgen -G (spec globs) does not expand braces.
+# @arg $1 string Argument to test
+# @exitcode 0 if the argument contains *, ?, [ or {, 1 otherwise
+#
+_is_rg_glob() {
+  is_glob_pattern "$1" || [[ $1 == *'['* || $1 == *'{'* ]]
+}
+
+#
 # @description List the files named by a glob or directory, without the gitignored ones.
 #   An rg -g glob overrides .gitignore, so the matches are intersected with a listing made without one.
 # @arg $1 string Directory (its *.md files, recursively) or glob, relative to the working directory
@@ -347,7 +357,7 @@ _list_candidates() {
 #
 _list_unignored() {
   local __matched __plain __rc=0
-  if [[ ! -e $1 ]] && ! is_glob_pattern "$1"; then
+  if [[ ! -e $1 ]] && ! _is_rg_glob "$1"; then
     printf 'Error: path not found: %s\n' "$1" >&2
     return 1
   fi
@@ -478,6 +488,7 @@ _add_exclusion() {
 
 #
 # @description Sort lint arguments into options, exclusions and positive arguments.
+#   Backslash separators of positive arguments become '/' here, before any file test.
 #   Works on the caller's `__globs` and `__positives` arrays through dynamic scope.
 # @arg $1 string Space-separated options that take a value
 # @arg $@ Lint arguments
@@ -499,7 +510,7 @@ _split_lint_args() {
     case "$__arg" in
       '!'* | '#'*) _add_exclusion "$__arg" || return 1 ;;
       -?*) LINT_OPTIONS+=("$__arg") ;;
-      *) __positives+=("$__arg") ;;
+      *) __positives+=("${__arg//\\//}") ;;
     esac
   done
 }
@@ -574,7 +585,8 @@ _select_lint_files() {
 #
 # @description Resolve the arguments of a lint runner into options and a list of files to lint.
 #   Call it in the current shell (not in $(...)): the results are returned in global variables.
-#   - An existing file is listed as given, whether or not it is gitignored.
+#   - Backslashes in a file, directory or glob argument are read as '/'.
+#   - An existing file is listed as given (apart from that), whether or not it is gitignored.
 #   - A glob (anchored at the working directory) or a directory (its *.md files) contributes
 #     the files that rg does not ignore, ./-prefixed and sorted, after the named files.
 #     Hidden files are included; .git and node_modules are not.

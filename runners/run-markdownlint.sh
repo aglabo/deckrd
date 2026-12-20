@@ -17,21 +17,15 @@ set -euo pipefail
 
 # load utility library
 # shellcheck source=runners/libs/utils.lib.sh
-. "${SCRIPT_ROOT}/libs/utils.lib.sh"
+. "${_AGLA_LIB_DIR}/utils.lib.sh"
 
 # load argument parser library
 # shellcheck source=runners/libs/args.lib.sh
-. "${SCRIPT_ROOT}/libs/args.lib.sh"
+. "${_AGLA_LIB_DIR}/args.lib.sh"
 
 # load lint argument resolution (resolve_lint_filelist)
 # shellcheck source=runners/libs/get-filelist.lib.sh
-. "${SCRIPT_ROOT}/libs/get-filelist.lib.sh"
-
-# Config file path relative to the global config directory
-readonly CONFIG_GLOBAL_RELPATH='.markdownlint-cli2.yaml'
-
-# Config file path relative to PROJECT_ROOT
-readonly CONFIG_LOCAL_RELPATH='configs/.markdownlint-cli2.yaml'
+. "${_AGLA_LIB_DIR}/get-filelist.lib.sh"
 
 # markdownlint-cli2 options whose value is the next argument (see `markdownlint --help`)
 readonly MARKDOWNLINT_VALUE_OPTIONS='--config --configPointer'
@@ -84,16 +78,20 @@ _native_path() {
 #   so a file named directly is linted even if it is gitignored; its `ignores` still applies.
 #   Unsupported by decision: directories and globs outside the project root
 #   (absolute, or containing '..'). A single file outside it can still be named, without exclusions.
-# @stderr "Error: <not-found message>" when no config file is found
 # @stderr "Error: path not found: <path>" when a path does not exist and is not a glob
 # @stderr "Error: no files to lint" when no file is left
 # @exitcode 0 All checks passed
-# @exitcode 1 Lint error, or the arguments could not be resolved to at least one file
-# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
+# @exitcode 1 Lint error, a rejected config path, or no file resolved from the arguments
+# @exitcode 78 No config file
 main() {
   _parse_args "$@"
   local configFile
-  configFile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" || return $?
+  # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
+  configFile="$(resolve_configs strict \
+    configs/.markdownlint-cli2.yaml \
+    .markdownlint-cli2.yaml \
+    '${XDG_CONFIG_HOME}/global-configs/.markdownlint-cli2.yaml' \
+    '${HOME}/.config/global-configs/.markdownlint-cli2.yaml')" || report_config_error $? .markdownlint-cli2.yaml || return
 
   _resolve_args ${ARGS_REST[@]+"${ARGS_REST[@]}"} || return 1
   local file
