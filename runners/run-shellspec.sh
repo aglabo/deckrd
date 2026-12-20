@@ -15,11 +15,11 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/libs/init-vars.lib.sh"
 
 # include using wsl library
-. "${SCRIPT_ROOT}/libs/wsl.lib.sh"
+. "${_AGLA_LIB_DIR}/wsl.lib.sh"
 
 # load argument parser library
 # shellcheck source=runners/libs/args.lib.sh
-. "${SCRIPT_ROOT}/libs/args.lib.sh"
+. "${_AGLA_LIB_DIR}/args.lib.sh"
 
 # Main ShellSpec entry point. The path is relative to PROJECT_ROOT, so it also works as-is on the WSL side
 readonly EXEC_SCRIPT='runners/exec/shellspec-exec.sh'
