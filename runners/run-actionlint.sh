@@ -17,17 +17,11 @@ set -euo pipefail
 
 # load utility library
 # shellcheck source=runners/libs/utils.lib.sh
-. "${SCRIPT_ROOT}/libs/utils.lib.sh"
+. "${_AGLA_LIB_DIR}/utils.lib.sh"
 
 # load argument parser library
 # shellcheck source=runners/libs/args.lib.sh
-. "${SCRIPT_ROOT}/libs/args.lib.sh"
-
-# Config file path relative to the global config directory
-readonly CONFIG_GLOBAL_RELPATH='jactionlint.yaml'
-
-# Config file path relative to PROJECT_ROOT
-readonly CONFIG_LOCAL_RELPATH='configs/jactionlint.yaml'
+. "${_AGLA_LIB_DIR}/args.lib.sh"
 
 # @description Parse arguments: every argument is passed through
 # @arg $@ Command line arguments
@@ -38,22 +32,23 @@ _parse_args() {
   parse_args "$@"
 }
 
-# @description Run jactionlint with the checked-in config,
+# @description Run arbitre with the checked-in config,
 #              or with the global config when the checked-in one is absent
-# @arg $@ Arguments forwarded to jactionlint
-# @stderr "Error: <not-found message>" when no config file is found
-# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
-# @exitcode Exit code of jactionlint otherwise
+# @arg $@ Arguments forwarded to arbitre
+# @exitcode 1 A config path is rejected
+# @exitcode 78 No config file
+# @exitcode Exit code of arbitre otherwise
 main() {
   _parse_args "$@"
-  local configFile status=0
-  configFile="$(resolve_config_file "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" || status=$?
-  if [[ $status -ne 0 ]]; then
-    echo "Error: $(format_config_not_found "$status" "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" >&2
-    return "$EXIT_CONFIG_NOT_FOUND"
-  fi
+  local configFile
+  # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
+  configFile="$(resolve_configs strict \
+    configs/arbitre.yaml \
+    arbitre.yaml \
+    '${XDG_CONFIG_HOME}/global-configs/arbitre.yaml' \
+    '${HOME}/.config/global-configs/arbitre.yaml')" || report_config_error $? arbitre.yaml || return
 
-  jactionlint --config-file "$configFile" "${ARGS_REST[@]+"${ARGS_REST[@]}"}"
+  arbitre --config-file "$configFile" "${ARGS_REST[@]+"${ARGS_REST[@]}"}"
 }
 
 if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then

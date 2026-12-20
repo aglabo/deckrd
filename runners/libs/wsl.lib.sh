@@ -8,8 +8,8 @@
 # https://opensource.org/licenses/MIT
 
 # Guard against double sourcing
-[[ -n ${_WSL_LIB_SH:-} ]] && return 0
-readonly _WSL_LIB_SH=1
+[[ -n ${_LIB_WSL_LOADED:-} ]] && return 0
+readonly _LIB_WSL_LOADED=1
 
 #
 # @description Check if an OS name denotes a Windows host shell (Git Bash / MSYS2 / Cygwin).
