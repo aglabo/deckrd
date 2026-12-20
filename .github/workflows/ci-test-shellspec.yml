@@ -24,6 +24,7 @@ on:
       - main
       - master
       - releases
+      - feat-415/**
 
   workflow_dispatch:
 
@@ -71,7 +72,7 @@ jobs:
       - name: Validate environment
         id: env-validation
         if: steps.shellspec-install.outcome == 'success'
-        uses: aglabo/ci-platform/.github/actions/ca-validate-environment@v0.9.4
+        uses: aglabo/ci-platform/.github/actions/ca-validate-environment@v0.10.0
         with:
           actions-type: read
           additional-apps: |
