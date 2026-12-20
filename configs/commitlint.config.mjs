@@ -38,6 +38,7 @@ const BaseConfig = {
       'release', // (custom) For releases
       'merge', // (custom) For merge commits, especially when conflict resolution involved
       'build', // (custom) For build system or external dependencies
+      'revert', // for revert commit
       'style', // (custom) Non-functional code style changes (e.g., formatting, linting)
       'deps', // (custom) Updating third-party dependencies (npm/yarn/etc.)
     ]],
