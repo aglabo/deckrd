@@ -14,10 +14,10 @@
 # Test infrastructure
 # ============================================================================
 
-# Source bootstrap.lib.sh with `--no-finalize`.
+# Source bootstrap.lib.sh and call `bootstrap --no-finalize`.
 #
 # This reproduces the runtime initial state. bootstrap exports DECKRD_LOCAL_* as
-# paths under the real repository's .local/deckrd/, so skipping this source makes
+# paths under the real repository's .local/deckrd/, so skipping this call makes
 # it impossible to test the very state where real-repository paths remain.
 # `--no-finalize` suppresses readonly. Once finalized, the assignments in
 # setup_deckrd_tmpdir fail.
@@ -27,7 +27,8 @@
 # clearing them in the spec first would hide defects.
 # shellcheck disable=SC1090
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
-. "$_RUNTIME_BOOTSTRAP" --no-finalize
+. "$_RUNTIME_BOOTSTRAP"
+bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 # ============================================================================
@@ -44,8 +45,8 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 # _SPEC_HELPER_SCAN_DIR - Root scanned by the static check of the sandbox isolation invariant.
 # The __tests__/spec_helper.sh files of cli / libs / subcommands live under it.
-# Limiting it to deckrd's scripts/ tree is intentional. runners/__tests__/spec_helper.sh
-# and the like never touch DECKRD_LOCAL_*, so the invariant does not apply to them
+# Limiting it to deckrd's scripts/ tree is intentional. Harnesses outside it
+# (e.g. scripts/__tests__/spec_helper.sh at the repository root) are out of scope
 _SPEC_HELPER_SCAN_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts"
 
 # _SPEC_HELPER_GLOB - File names picked up by the static check. Only test harnesses are examined.

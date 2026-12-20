@@ -6,15 +6,25 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 #
-# @version 0.5.5
-# USAGE: source this file. It calls bootstrap_init and bootstrap_finalize
-#   (pass --no-finalize to skip bootstrap_finalize).
+# @version 0.6.0
+# USAGE: source this file, then call bootstrap. Sourcing only defines functions.
 #   . "$(dirname "${BASH_SOURCE[0]}")/bootstrap.lib.sh"
+#   bootstrap || exit 1                # set and lock the runtime variables
+#   bootstrap --no-finalize || exit 1  # set them and leave them writable
+#
+# Load guard: a second sourcing in the same shell does nothing. The guard tests whether
+# _BOOTSTRAP_LOADED is readonly, which only this file makes it. Neither a value of
+# _BOOTSTRAP_LOADED nor a function (such as `bootstrap`) inherited from the environment
+# (`export -f`) is readonly, so they do not stop the first sourcing, which then defines
+# the functions of this file over the inherited ones.
 
-if [[ -n ${_BOOTSTRAP_LOADED:-} ]]; then
+if [[ "$(declare -p _BOOTSTRAP_LOADED 2> /dev/null)" =~ ^declare\ -[a-zA-Z]*r ]]; then
   return 0
 fi
 readonly _BOOTSTRAP_LOADED=1
+
+# Set by a successful bootstrap; assigned here so that an inherited value does not count
+_BOOTSTRAP_DONE=''
 
 # _resolve_project_root - Resolve PROJECT_ROOT via git or the current directory
 #
@@ -189,20 +199,39 @@ _init_deckrd_dirs() {
   fi
 }
 
+# validate_environment - Check the settings read from the caller's environment
+#
+# DECKRD_LOCK_WAIT is valid when unset, empty, "0", or digits without a leading "0"
+# (DR-71). It is only matched as text: arithmetic evaluation could run a command.
+#
+# @env DECKRD_LOCK_WAIT Seconds to wait for the numbering lock
+# @stderr The variable name and the rejected value
+# @return 0 if the settings are valid, 1 otherwise
+validate_environment() {
+  if [[ ! ${DECKRD_LOCK_WAIT:-} =~ ^(0|[1-9][0-9]*)?$ ]]; then
+    printf 'bootstrap.lib.sh: DECKRD_LOCK_WAIT: expected 0 or digits without a leading 0, got "%s"\n' \
+      "${DECKRD_LOCK_WAIT}" >&2
+    return 1
+  fi
+}
+
 # bootstrap_init - Set all runtime variables (no readonly yet)
 #
 # Sets: PROJECT_ROOT, SKILL_ROOT, DECKRD_ROOT, DECKRD_SCRIPTS_DIR,
 #       DECKRD_ASSETS_DIR, DECKRD_LIB_DIR, DECKRD_DATA_DIR, DECKRD_LOCAL_DATA,
-#       DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR, SYMBOL
-# All variables except SKILL_ROOT and DECKRD_LOCAL_WORKSPACES respect pre-existing
+#       DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR, SYMBOL,
+#       MODULE_SYMBOL
+# All variables except SKILL_ROOT, DECKRD_LOCAL_WORKSPACES and MODULE_SYMBOL respect pre-existing
 # values (env var > computed default; DECKRD_DOCS_DIR has the exception below); SKILL_ROOT is always computed, and
 # DECKRD_LOCAL_WORKSPACES is always ${DECKRD_LOCAL_DATA}/workspaces.
+# MODULE_SYMBOL, the pattern of a module name, is always set to the same value: names
+# are judged by it, so the environment must not widen it.
 # A relative PROJECT_ROOT is made absolute (see _init_project_root).
 # DECKRD_DOCS_DIR takes the value of resolve_deckrd_docs_dir (see there for the
 # order and the handling of relative paths). DECKRD_DOCS is only read.
 # Exported: PROJECT_ROOT, DECKRD_DATA_DIR, DECKRD_LOCAL_DATA,
 #   DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR, SYMBOL
-#   (project-dependent).
+#   (project-dependent), and MODULE_SYMBOL.
 # Not exported: SKILL_ROOT, and computed values of DECKRD_ROOT,
 #   DECKRD_SCRIPTS_DIR, DECKRD_ASSETS_DIR, DECKRD_LIB_DIR (skill-dependent);
 #   a non-empty value of these four exported by the caller keeps its export.
@@ -248,6 +277,10 @@ bootstrap_init() {
     SYMBOL='[a-z][a-z_-]*'
   fi
   export SYMBOL
+
+  # MODULE_SYMBOL: module name pattern (the hyphen stays last in the brackets)
+  MODULE_SYMBOL='[a-z][a-z0-9_-]*'
+  export MODULE_SYMBOL
 }
 
 # bootstrap_finalize - Lock all runtime variables as readonly
@@ -269,15 +302,27 @@ bootstrap_finalize() {
   readonly DECKRD_LOCAL_TEMP
   readonly DECKRD_DOCS_DIR
   readonly SYMBOL
+  readonly MODULE_SYMBOL
 }
 
-# Auto-invocation: sourcing this file calls bootstrap_init and, by default,
-# bootstrap_finalize to lock all variables.
+# bootstrap - Set the runtime variables and, by default, lock them
 #
-# Pass "--no-finalize" as an argument to skip finalize:
-#   . bootstrap.lib.sh --no-finalize # init only - variables remain writable
-#   . bootstrap.lib.sh               # init + finalize - variables locked
-bootstrap_init || return 1
-if [[ ${1:-} != "--no-finalize" ]]; then
-  bootstrap_finalize
-fi
+# Runs bootstrap_init, validate_environment (also with --no-finalize), then
+# bootstrap_finalize, and stops at the first failure. Any non-zero status of
+# bootstrap_finalize (including one redefined after sourcing) makes bootstrap return 1.
+# After a successful call, further calls do nothing: a call that follows
+# --no-finalize does not lock the variables. A failed call can be retried.
+#
+# @arg $1 string Optional "--no-finalize": skip bootstrap_finalize
+# @stderr See bootstrap_init, validate_environment and bootstrap_finalize
+# @return 0 on success or if already done, 1 if bootstrap_init, validate_environment
+#         or bootstrap_finalize fails
+bootstrap() {
+  [[ -z ${_BOOTSTRAP_DONE} ]] || return 0
+  bootstrap_init || return 1
+  validate_environment || return 1
+  if [[ ${1:-} != "--no-finalize" ]]; then
+    bootstrap_finalize || return 1
+  fi
+  _BOOTSTRAP_DONE=1
+}

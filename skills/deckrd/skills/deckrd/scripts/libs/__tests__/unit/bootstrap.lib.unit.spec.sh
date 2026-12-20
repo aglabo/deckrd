@@ -34,12 +34,13 @@ SCRIPT="${_RUNTIME_LIBS_DIR}/bootstrap.lib.sh"
 # bootstrap.lib.sh in bdd-coder's copy of scripts/libs
 _CODER_SCRIPT="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/libs/bootstrap.lib.sh"
 
-# Source bootstrap with no-finalize so variables remain writable in this spec
+# Bootstrap with no-finalize so variables remain writable in this spec
 # process. Before blocks call bootstrap_init with fixed dependencies to re-set
 # variables under test. bootstrap_finalize is NOT called globally so that
 # "When call" can inspect mutable variable values.
 # shellcheck disable=SC1090
-. "$SCRIPT" --no-finalize
+. "$SCRIPT"
+bootstrap --no-finalize
 
 Describe "bootstrap.lib.sh"
 
@@ -48,23 +49,493 @@ Describe "bootstrap.lib.sh"
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BLOAD: loading"
 
-    It "[Normal] T-LIB-BLOAD-01: sourcing exits with status=0"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
+    # @description runs a script in a new bash whose environment already has _BOOTSTRAP_LOADED=1
+    # @arg $1 string Script for bash -c; the library path is its $1
+    # @exitcode The status of the script
+    _run_with_inherited_loaded() {
+      env _BOOTSTRAP_LOADED=1 bash -c "$1" _ "$SCRIPT"
+    }
+
+    # @description sources the library, redefines bootstrap_finalize, sources it a second time,
+    #   then prints the status of that second sourcing and runs bootstrap_finalize
+    # @arg $1 string Commands to run before the first sourcing (such as "set -a;")
+    # @exitcode 3 if the first sourcing defines no bootstrap_finalize, otherwise the status of bootstrap_finalize
+    _second_source_after_redefine() {
+      _run_with_inherited_loaded "$1"'. "$1" || exit 1; declare -F bootstrap_finalize > /dev/null || exit 3; bootstrap_finalize() { echo redefined; }; . "$1"; rc=$?; echo "rc=$rc"; bootstrap_finalize'
+    }
 
     It "[Normal] T-LIB-BLOAD-02: calling bootstrap_init exits with status=0"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" --no-finalize; bootstrap_init && echo ok"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; bootstrap_init && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
-    It "[Error] T-LIB-BLOAD-04: sourcing with an unexpanded ~ in DECKRD_DOCS returns status=1"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_DOCS='~/notes'; . \"$SCRIPT\""
-      The status should equal 1
-      The stderr should equal 'Error: the docs directory starts with an unexpanded ~: ~/notes'
-      The output should equal ""
+    Describe "Then: [T-01-01] - sourcing only defines functions"
+      It "[Normal] T-LIB-BLOAD-05: sourcing prints nothing and sets no runtime variable"
+        When run bash -c 'unset PROJECT_ROOT DECKRD_LIB_DIR; . "$1" || exit 1; printf "%s:%s" "${PROJECT_ROOT-unset}" "${DECKRD_LIB_DIR-unset}"' _ "$SCRIPT"
+        The status should equal 0
+        The output should equal "unset:unset"
+        The stderr should equal ""
+      End
+    End
+
+    Describe "Given: _BOOTSTRAP_LOADED inherited from the environment"
+      Describe "When: the library is sourced and bootstrap is called"
+        Describe "Then: [T-01-01] - the inherited value does not stop the sourcing"
+          It "[Error] T-LIB-BLOAD-06: inherited _BOOTSTRAP_LOADED=1 -> bootstrap is defined and succeeds"
+            When call _run_with_inherited_loaded 'export PROJECT_ROOT=/tmp/proj; . "$1" || exit 1; bootstrap --no-finalize'
+            The status should equal 0
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: _BOOTSTRAP_LOADED not in the environment"
+      Describe "When: the library is sourced"
+        Describe "Then: [T-01-02] - _BOOTSTRAP_LOADED is set"
+          It "[Normal] T-LIB-BLOAD-07: sourcing sets _BOOTSTRAP_LOADED to a non-empty value"
+            When run env -u _BOOTSTRAP_LOADED bash -c '. "$1" || exit 1; printf "%s" "${_BOOTSTRAP_LOADED:-unset}"' _ "$SCRIPT"
+            The status should equal 0
+            The output should equal "1"
+          End
+        End
+      End
+    End
+
+    Describe "Given: the library is already sourced in the shell"
+      Describe "When: it is sourced a second time"
+        Describe "Then: [T-01-03] - the second sourcing does nothing"
+          It "[Edge] T-LIB-BLOAD-08: a function redefined between the sourcings keeps its new body"
+            When run env -u _BOOTSTRAP_LOADED bash -c '. "$1" || exit 1; bootstrap_init() { echo redefined; }; . "$1" || exit 1; bootstrap_init' _ "$SCRIPT"
+            The status should equal 0
+            The output should equal "redefined"
+          End
+
+          It "[Normal] T-LIB-BLOAD-11: second sourcing returns 0 and keeps a redefined bootstrap_finalize despite an inherited _BOOTSTRAP_LOADED"
+            When call _second_source_after_redefine ""
+            The status should equal 0
+            The output should equal "rc=0
+redefined"
+            The stderr should equal ""
+          End
+
+          It "[Edge] T-LIB-BLOAD-12: under set -a, second source returns 0 and keeps a redefined bootstrap_finalize despite an inherited _BOOTSTRAP_LOADED"
+            When call _second_source_after_redefine "set -a;"
+            The status should equal 0
+            The output should equal "rc=0
+redefined"
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: exported functions and _BOOTSTRAP_LOADED inherited from the environment"
+      Describe "When: the library is sourced"
+        Describe "Then: [T-01-04] - the library's own functions replace the inherited ones"
+          It "[Edge] T-LIB-BLOAD-09: exported resolve_deckrd_docs_dir is replaced by the library's own"
+            When run bash -c 'resolve_deckrd_docs_dir() { printf inherited; }; export -f resolve_deckrd_docs_dir
+              _BOOTSTRAP_LOADED=1 DECKRD_DOCS=/docs bash -c "resolve_deckrd_docs_dir; echo; . \"\$1\" || exit 1; resolve_deckrd_docs_dir" _ "$1"' _ "$SCRIPT"
+            The status should equal 0
+            The output should equal "inherited
+/docs"
+          End
+
+          It "[Edge] T-LIB-BLOAD-10: exported bootstrap does not stop the library from defining its functions"
+            When run bash -c 'bootstrap() { printf inherited; }; export -f bootstrap
+              _BOOTSTRAP_LOADED=1 bash -c "bootstrap; echo; . \"\$1\" || exit 1; declare -F bootstrap_init; declare -f bootstrap | head -n 1" _ "$1"' _ "$SCRIPT"
+            The status should equal 0
+            The output should equal "inherited
+bootstrap_init
+bootstrap () "
+          End
+        End
+      End
+    End
+  End
+
+  # ------------------------------------------------------------------ #
+  #  bootstrap - initialize and finalize in one call                    #
+  # ------------------------------------------------------------------ #
+
+  # Runs bootstrap_init, validate_environment and bootstrap_finalize, stops at a failure, and runs only once.
+  Describe "T-LIB-BRUN: bootstrap"
+    # @description sources the library in a new shell with PROJECT_ROOT=/tmp/proj, runs the
+    #   commands, then prints DECKRD_LOCAL_DATA and whether it is writable
+    # @arg $1 string Commands to run after sourcing
+    # @exitcode The status of the commands when they fail, 0 otherwise
+    _state_after() {
+      env -u DECKRD_LOCAL_DATA PROJECT_ROOT=/tmp/proj bash -c '. "$1" || exit 1; eval "$2" || exit
+        printf "%s:" "$DECKRD_LOCAL_DATA"
+        (DECKRD_LOCAL_DATA=x) 2> /dev/null && echo writable || echo readonly' _ "$SCRIPT" "$1"
+    }
+
+    # @description runs the commands in a new shell with PROJECT_ROOT=/tmp/proj and no docs
+    #   directory variable set; the commands get the library path as $1
+    # @arg $1 string Commands to run
+    # @exitcode The status of the commands
+    _run_with_default_docs() {
+      env -u DECKRD_DOCS -u DECKRD_DOCS_DIR PROJECT_ROOT=/tmp/proj bash -c "$1" _ "$SCRIPT"
+    }
+
+    Describe "Given: a valid PROJECT_ROOT"
+      Describe "When: bootstrap is called"
+        Describe "Then: [T-01-02] - sets the variables, and locks them unless --no-finalize is given"
+          It "[Normal] T-LIB-BRUN-01: without arguments -> the variables are set and readonly"
+            When run _state_after 'bootstrap'
+            The status should equal 0
+            The output should equal "/tmp/proj/.local/deckrd:readonly"
+            The stderr should equal ""
+          End
+
+          It "[Normal] T-LIB-BRUN-02: with --no-finalize -> the variables are set and writable"
+            When run _state_after 'bootstrap --no-finalize'
+            The status should equal 0
+            The output should equal "/tmp/proj/.local/deckrd:writable"
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: the docs directory value is rejected"
+      Describe "When: bootstrap is called"
+        Describe "Then: [T-01-03] - stops at the first failure"
+          It "[Error] T-LIB-BRUN-03: status 1, the error on stderr, and PROJECT_ROOT stays writable"
+            When run bash -c 'export PROJECT_ROOT=/tmp/proj DECKRD_DOCS="~/notes"; . "$1" || exit 2; bootstrap; status=$?
+              (PROJECT_ROOT=x) 2> /dev/null && echo writable || echo readonly
+              exit "$status"' _ "$SCRIPT"
+            The status should equal 1
+            The output should equal "writable"
+            The stderr should equal 'Error: the docs directory starts with an unexpanded ~: ~/notes'
+          End
+        End
+      End
+    End
+
+    Describe "Given: bootstrap has already succeeded"
+      Describe "When: bootstrap is called again"
+        Describe "Then: [T-01-04] - does nothing"
+          It "[Edge] T-LIB-BRUN-04: after a finalized call -> status 0 without stderr"
+            When run _state_after 'bootstrap; bootstrap'
+            The status should equal 0
+            The output should equal "/tmp/proj/.local/deckrd:readonly"
+            The stderr should equal ""
+          End
+
+          It "[Edge] T-LIB-BRUN-06: a completion flag inherited from the environment does not count"
+            When run env _BOOTSTRAP_DONE=1 PROJECT_ROOT=/tmp/proj bash -c '. "$1" && bootstrap --no-finalize && printf "%s" "$SKILL_ROOT"' _ "$SCRIPT"
+            The status should equal 0
+            The output should end with "/skills/deckrd/skills/deckrd"
+          End
+
+          It "[Edge] T-LIB-BRUN-05: after a --no-finalize call -> the variables are not locked"
+            When run _state_after 'bootstrap --no-finalize; bootstrap'
+            The status should equal 0
+            The output should equal "/tmp/proj/.local/deckrd:writable"
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: resolve_deckrd_docs_dir is redefined after sourcing"
+      Describe "When: bootstrap is called"
+        Describe "Then: [T-01-01] - runs the redefined function"
+          It "[Normal] T-LIB-BRUN-07: DECKRD_DOCS_DIR takes the value of the redefined function"
+            When run _run_with_default_docs '. "$1" || exit 2
+              resolve_deckrd_docs_dir() { printf /tmp/redefined; }
+              bootstrap && printf "%s" "$DECKRD_DOCS_DIR"'
+            The status should equal 0
+            The output should equal "/tmp/redefined"
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: resolve_deckrd_docs_dir is exported from the environment"
+      Describe "When: the library is sourced and bootstrap is called"
+        Describe "Then: [T-01-02] - runs the library's own function"
+          # The child exits 3 unless it inherited the function, so the case cannot pass vacuously
+          It "[Edge] T-LIB-BRUN-08: DECKRD_DOCS_DIR takes the value of the library function"
+            When run _run_with_default_docs '
+              resolve_deckrd_docs_dir() { printf /tmp/from-env; }
+              export -f resolve_deckrd_docs_dir
+              bash -c '\''declare -F resolve_deckrd_docs_dir > /dev/null || exit 3
+                . "$1" || exit 2
+                bootstrap && printf "%s" "$DECKRD_DOCS_DIR"'\'' _ "$1"'
+            The status should equal 0
+            The output should equal "/tmp/proj/docs/.deckrd"
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    # @description runs the commands in a new shell with DECKRD_LOCK_WAIT set,
+    #   PROJECT_ROOT=/tmp/proj and no docs directory variable set
+    # @arg $1 string Value of DECKRD_LOCK_WAIT
+    # @arg $2 string Commands to run after sourcing
+    # @exitcode The status of the commands, 2 if sourcing fails
+    _run_with_wait() {
+      DECKRD_LOCK_WAIT="$1" _run_with_default_docs '. "$1" || exit 2; '"$2"
+    }
+    # Commands that print whether PROJECT_ROOT is writable
+    _REPORT_ROOT='(PROJECT_ROOT=x) 2> /dev/null && echo writable || echo readonly'
+
+    Describe "Given: DECKRD_LOCK_WAIT is valid"
+      Describe "When: bootstrap is called"
+        Describe "Then: [T-02-01] - succeeds and locks the variables"
+          It "[Normal] T-LIB-BRUN-09: 30 -> status 0 without stderr and PROJECT_ROOT is readonly"
+            When run _run_with_wait 30 "bootstrap || exit; $_REPORT_ROOT"
+            The status should equal 0
+            The output should equal "readonly"
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: DECKRD_LOCK_WAIT is invalid"
+      Describe "When: bootstrap is called"
+        Describe "Then: [T-02-02] - stops with an error"
+          It "[Error] T-LIB-BRUN-10: abc -> status 1, the variable named on stderr, no stdout"
+            When run _run_with_wait abc 'bootstrap'
+            The status should equal 1
+            The output should equal ""
+            The stderr should include "DECKRD_LOCK_WAIT"
+          End
+        End
+      End
+    End
+
+    Describe "Given: DECKRD_LOCK_WAIT is invalid and finalize is skipped"
+      Describe "When: bootstrap is called with --no-finalize"
+        Describe "Then: [T-02-03] - still validates"
+          It "[Edge] T-LIB-BRUN-11: --no-finalize with abc -> status 1, the variable named on stderr"
+            When run _run_with_wait abc 'bootstrap --no-finalize'
+            The status should equal 1
+            The stderr should include "DECKRD_LOCK_WAIT"
+          End
+        End
+      End
+    End
+
+    Describe "Given: DECKRD_LOCK_WAIT is invalid and the variables are checked after the call"
+      Describe "When: bootstrap is called"
+        Describe "Then: [T-02-04] - fails between init and finalize"
+          It "[Edge] T-LIB-BRUN-12: abc -> status 1, DECKRD_DOCS_DIR is set and PROJECT_ROOT stays writable"
+            When run _run_with_wait abc 'bootstrap; status=$?; printf "%s:" "$DECKRD_DOCS_DIR"
+              '"$_REPORT_ROOT"'; exit "$status"'
+            The status should equal 1
+            The output should equal "/tmp/proj/docs/.deckrd:writable"
+            The stderr should include "DECKRD_LOCK_WAIT"
+          End
+        End
+      End
+    End
+
+    Describe "Given: bootstrap has failed on an invalid DECKRD_LOCK_WAIT"
+      Describe "When: bootstrap is called again with a valid value"
+        Describe "Then: [T-02-04] - can be retried"
+          It "[Edge] T-LIB-BRUN-13: abc then 30 -> first status 1, second status 0 and PROJECT_ROOT is readonly"
+            When run _run_with_wait abc 'bootstrap; printf "%s:" "$?"; DECKRD_LOCK_WAIT=30
+              bootstrap || exit; '"$_REPORT_ROOT"
+            The status should equal 0
+            The output should equal "1:readonly"
+            The stderr should include "DECKRD_LOCK_WAIT"
+          End
+        End
+      End
+    End
+
+    # @description runs the commands in a new shell where bootstrap_finalize is redefined
+    #   after sourcing
+    # @arg $1 string Body of the new bootstrap_finalize
+    # @arg $2 string Commands to run after the redefinition
+    # @exitcode The status of the commands, 2 if sourcing fails
+    _run_with_finalize() {
+      _run_with_default_docs '. "$1" || exit 2
+        bootstrap_finalize() { '"$1"'; }
+        '"$2"
+    }
+
+    Describe "Given: bootstrap_finalize is redefined after sourcing to fail"
+      Describe "When: bootstrap is called"
+        Describe "Then: [T-03-01] - returns 1"
+          It "[Error] T-LIB-BRUN-14: bootstrap_finalize returns 3 -> status 1"
+            When run _run_with_finalize "return 3" bootstrap
+            The status should equal 1
+          End
+
+          It "[Error] T-LIB-BRUN-15: bootstrap_finalize returns 1 -> status 1"
+            When run _run_with_finalize "return 1" bootstrap
+            The status should equal 1
+          End
+        End
+      End
+    End
+
+    Describe "Given: bootstrap_finalize fails and the caller guards bootstrap with exit 1"
+      Describe "When: bootstrap is called as bootstrap || exit 1"
+        Describe "Then: [T-03-02] - the caller exits 1 and runs nothing later"
+          It "[Error] T-LIB-BRUN-16: bootstrap_finalize returns 3 -> status 1 and no later output"
+            When run _run_with_finalize "return 3" 'bootstrap || exit 1; echo reached'
+            The status should equal 1
+            The output should equal ""
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: bootstrap_finalize failed once and is then redefined to succeed"
+      Describe "When: bootstrap is called again in the same shell"
+        Describe "Then: [T-03-03] - the failed call was not recorded as done, so it runs again"
+          It "[Edge] T-LIB-BRUN-17: bootstrap_finalize fails then succeeds -> first status 1, second status 0 and it runs again"
+            When run _run_with_default_docs '. "$1" || exit 2
+              bootstrap_finalize() { printf "first,"; return 1; }
+              bootstrap; printf "%s," "$?"
+              bootstrap_finalize() { printf "second,"; return 0; }
+              bootstrap; printf "%s" "$?"'
+            The status should equal 0
+            The output should equal "first,1,second,0"
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: bootstrap_finalize is redefined after sourcing to succeed"
+      Describe "When: bootstrap is called twice in the same shell"
+        Describe "Then: [T-04-01] - both calls return 0 and finalize runs only once"
+          It "[Normal] T-LIB-BRUN-18: bootstrap_finalize returns 0 -> both statuses 0 and finalize runs once"
+            When run _run_with_finalize 'printf "run,"; return 0' 'bootstrap; printf "%s," "$?"; bootstrap; printf "%s" "$?"'
+            The status should equal 0
+            The output should equal "run,0,0"
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: bootstrap_finalize is redefined after sourcing to fail"
+      Describe "When: bootstrap is called with --no-finalize"
+        Describe "Then: [T-04-02] - returns 0 and bootstrap_finalize does not run"
+          It "[Edge] T-LIB-BRUN-19: --no-finalize with a failing bootstrap_finalize -> status 0 and it does not run"
+            When run _run_with_finalize 'printf "finalize-ran"; return 3' 'bootstrap --no-finalize'
+            The status should equal 0
+            The output should equal ""
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+  End
+
+  # ------------------------------------------------------------------ #
+  #  validate_environment - check the settings read from the caller     #
+  # ------------------------------------------------------------------ #
+
+  # Rejects an invalid DECKRD_LOCK_WAIT without evaluating it.
+  Describe "T-LIB-BVAL: validate_environment"
+    # @description calls validate_environment in a new shell with DECKRD_LOCK_WAIT set
+    # @arg $1 string Value of DECKRD_LOCK_WAIT
+    # @exitcode The status of validate_environment, 2 if sourcing fails
+    _validate_with() {
+      env DECKRD_LOCK_WAIT="$1" bash -c '. "$1" || exit 2; validate_environment' _ "$SCRIPT"
+    }
+
+    Describe "Given: DECKRD_LOCK_WAIT is a positive integer"
+      Describe "When: validate_environment is called"
+        Describe "Then: [T-01-01] - accepts the value"
+          It "[Normal] T-LIB-BVAL-01: 30 -> status 0 without output"
+            When run _validate_with 30
+            The status should equal 0
+            The output should equal ""
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: DECKRD_LOCK_WAIT is invalid"
+      Describe "When: validate_environment is called"
+        Describe "Then: [T-01-02] - rejects the value"
+          Parameters
+            "01" "abc"
+            "02" "08"
+            "03" "-1"
+            "04" "1.5"
+            "05" "1+1"
+            "06" "30 "
+          End
+
+          It "[Error] T-LIB-BVAL-02-$1: '$2' -> status 1, the variable named on stderr"
+            When run _validate_with "$2"
+            The status should equal 1
+            The output should equal ""
+            The stderr should include "DECKRD_LOCK_WAIT"
+          End
+        End
+      End
+    End
+
+    Describe "Given: DECKRD_LOCK_WAIT is unset"
+      Describe "When: validate_environment is called"
+        Describe "Then: [T-01-03] - accepts the unset variable"
+          It "[Edge] T-LIB-BVAL-03: unset -> status 0 without output"
+            When run env -u DECKRD_LOCK_WAIT bash -c '. "$1" || exit 2; validate_environment' _ "$SCRIPT"
+            The status should equal 0
+            The output should equal ""
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: DECKRD_LOCK_WAIT is a boundary value"
+      Describe "When: validate_environment is called"
+        Describe "Then: [T-01-03] - accepts the value"
+          Parameters
+            "01" ""
+            "02" "0"
+            "03" "600"
+          End
+
+          It "[Edge] T-LIB-BVAL-04-$1: '$2' -> status 0 without output"
+            When run _validate_with "$2"
+            The status should equal 0
+            The output should equal ""
+            The stderr should equal ""
+          End
+        End
+      End
+    End
+
+    Describe "Given: DECKRD_LOCK_WAIT holds a command substitution in an array index"
+      Describe "When: validate_environment is called"
+        Describe "Then: [T-01-04] - never evaluates the value"
+          # @description passes the literal value and reports whether its command ran
+          # @exitcode The status of validate_environment
+          _validate_with_payload() {
+            local _marker="${SHELLSPEC_TMPBASE}/bval-marker.$$" _status=0
+            rm -f "$_marker"
+            MARKER="$_marker" _validate_with 'a[$(touch "$MARKER")]' || _status=$?
+            [ ! -e "$_marker" ] || echo "evaluated"
+            return "$_status"
+          }
+
+          It "[Error] T-LIB-BVAL-05: status 1, the variable named on stderr, and the command is not run"
+            When run _validate_with_payload
+            The status should equal 1
+            The output should equal ""
+            The stderr should include "DECKRD_LOCK_WAIT"
+          End
+        End
+      End
     End
   End
 
@@ -131,51 +602,56 @@ Describe "bootstrap.lib.sh"
         When call bash -c 'export -p | grep -q "^declare -x SKILL_ROOT=" && echo found || echo not-found'
         The output should equal "not-found"
       End
+
+      It "[Normal] T-LIB-BEXP-21: MODULE_SYMBOL is exported"
+        When call bash -c 'export -p | grep -q "^declare -x MODULE_SYMBOL=" && echo ok'
+        The output should equal "ok"
+      End
     End
 
     It "[Edge] T-LIB-BEXP-13: SKILL_ROOT exported from the parent is not passed to the child process"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj SKILL_ROOT=/tmp/other; . \"$SCRIPT\" || exit 1; bash -c 'printf \"%s\" \"\${SKILL_ROOT-unset}\"'"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj SKILL_ROOT=/tmp/other; . \"$SCRIPT\" && bootstrap || exit 1; bash -c 'printf \"%s\" \"\${SKILL_ROOT-unset}\"'"
       The output should equal "unset"
     End
 
     It "[Error] T-LIB-BEXP-14: an empty SKILL_ROOT exported from the parent is not passed to the child process"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj SKILL_ROOT=''; . \"$SCRIPT\" || exit 1; bash -c 'printf \"%s\" \"\${SKILL_ROOT-unset}\"'"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj SKILL_ROOT=''; . \"$SCRIPT\" && bootstrap || exit 1; bash -c 'printf \"%s\" \"\${SKILL_ROOT-unset}\"'"
       The output should equal "unset"
     End
 
     It "[Edge] T-LIB-BEXP-15: the computed values of the 4 skill-dependent variables are not passed to the child process"
-      When run bash -c "unset DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; bash -c 'printf \"%s:%s:%s:%s\" \"\${DECKRD_ROOT-unset}\" \"\${DECKRD_SCRIPTS_DIR-unset}\" \"\${DECKRD_ASSETS_DIR-unset}\" \"\${DECKRD_LIB_DIR-unset}\"'"
+      When run bash -c "unset DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; bash -c 'printf \"%s:%s:%s:%s\" \"\${DECKRD_ROOT-unset}\" \"\${DECKRD_SCRIPTS_DIR-unset}\" \"\${DECKRD_ASSETS_DIR-unset}\" \"\${DECKRD_LIB_DIR-unset}\"'"
       The status should equal 0
       The output should equal "unset:unset:unset:unset"
     End
 
     It "[Error] T-LIB-BEXP-17: the computed values of the 4 skill-dependent variables exported as empty strings from the parent are not passed to the child process"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT='' DECKRD_SCRIPTS_DIR='' DECKRD_ASSETS_DIR='' DECKRD_LIB_DIR=''; . \"$SCRIPT\" || exit 1; bash -c 'printf \"%s:%s:%s:%s\" \"\${DECKRD_ROOT-unset}\" \"\${DECKRD_SCRIPTS_DIR-unset}\" \"\${DECKRD_ASSETS_DIR-unset}\" \"\${DECKRD_LIB_DIR-unset}\"'"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT='' DECKRD_SCRIPTS_DIR='' DECKRD_ASSETS_DIR='' DECKRD_LIB_DIR=''; . \"$SCRIPT\" && bootstrap || exit 1; bash -c 'printf \"%s:%s:%s:%s\" \"\${DECKRD_ROOT-unset}\" \"\${DECKRD_SCRIPTS_DIR-unset}\" \"\${DECKRD_ASSETS_DIR-unset}\" \"\${DECKRD_LIB_DIR-unset}\"'"
       The status should equal 0
       The output should equal "unset:unset:unset:unset"
     End
 
     It "[Edge] T-LIB-BEXP-19: the 4 skill-dependent variables exported as empty strings from the parent get default values in the parent"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT='' DECKRD_SCRIPTS_DIR='' DECKRD_ASSETS_DIR='' DECKRD_LIB_DIR=''; . \"$SCRIPT\" || exit 1; [ -n \"\$SKILL_ROOT\" ] && [ \"\$DECKRD_ROOT\" = \"\$SKILL_ROOT\" ] && r=skill-root || r=\"\$DECKRD_ROOT\"; printf \"%s:%s:%s:%s\" \"\$r\" \"\${DECKRD_SCRIPTS_DIR#\"\$DECKRD_ROOT\"}\" \"\${DECKRD_ASSETS_DIR#\"\$DECKRD_ROOT\"}\" \"\${DECKRD_LIB_DIR#\"\$DECKRD_ROOT\"}\""
+      When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT='' DECKRD_SCRIPTS_DIR='' DECKRD_ASSETS_DIR='' DECKRD_LIB_DIR=''; . \"$SCRIPT\" && bootstrap || exit 1; [ -n \"\$SKILL_ROOT\" ] && [ \"\$DECKRD_ROOT\" = \"\$SKILL_ROOT\" ] && r=skill-root || r=\"\$DECKRD_ROOT\"; printf \"%s:%s:%s:%s\" \"\$r\" \"\${DECKRD_SCRIPTS_DIR#\"\$DECKRD_ROOT\"}\" \"\${DECKRD_ASSETS_DIR#\"\$DECKRD_ROOT\"}\" \"\${DECKRD_LIB_DIR#\"\$DECKRD_ROOT\"}\""
       The status should equal 0
       The output should equal "skill-root:/scripts:/assets:/scripts/libs"
     End
 
     It "[Edge] T-LIB-BEXP-20: the 4 skill-dependent variables exported as empty strings from the parent lose the export attribute in the parent"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT='' DECKRD_SCRIPTS_DIR='' DECKRD_ASSETS_DIR='' DECKRD_LIB_DIR=''; . \"$SCRIPT\" || exit 1; o=''; for v in DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; do a=\$(declare -p \"\$v\") || exit 1; a=\${a#declare -}; a=\${a%% *}; case \$a in *x*) a=x ;; *) a=no-x ;; esac; o=\${o:+\$o:}\$a; done; printf \"%s\" \"\$o\""
+      When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT='' DECKRD_SCRIPTS_DIR='' DECKRD_ASSETS_DIR='' DECKRD_LIB_DIR=''; . \"$SCRIPT\" && bootstrap || exit 1; o=''; for v in DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; do a=\$(declare -p \"\$v\") || exit 1; a=\${a#declare -}; a=\${a%% *}; case \$a in *x*) a=x ;; *) a=no-x ;; esac; o=\${o:+\$o:}\$a; done; printf \"%s\" \"\$o\""
       The status should equal 0
       The output should equal "no-x:no-x:no-x:no-x"
     End
 
     Describe "Given: bdd-coder scripts/libs is a copy of deckrd scripts/libs"
       It "[Edge] T-LIB-BEXP-16: when a child of a parent that sourced deckrd sources the bdd-coder side, DECKRD_ROOT is bdd-coder"
-        When run bash -c "unset DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; bash -c '. \"${_CODER_SCRIPT}\" || exit 1; printf \"%s\" \"\$DECKRD_ROOT\"'"
+        When run bash -c "unset DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; bash -c '. \"${_CODER_SCRIPT}\" && bootstrap || exit 1; printf \"%s\" \"\$DECKRD_ROOT\"'"
         The status should equal 0
         The output should end with "/skills/bdd-coder/skills/bdd-coder"
       End
 
       It "[Edge] T-LIB-BEXP-18: even if the parent exports an empty DECKRD_ROOT and sources the deckrd side, DECKRD_ROOT is bdd-coder when a child sources the bdd-coder side"
-        When run bash -c "unset DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; export PROJECT_ROOT=/tmp/proj DECKRD_ROOT=''; . \"$SCRIPT\" || exit 1; bash -c '. \"${_CODER_SCRIPT}\" || exit 1; printf \"%s\" \"\$DECKRD_ROOT\"'"
+        When run bash -c "unset DECKRD_SCRIPTS_DIR DECKRD_ASSETS_DIR DECKRD_LIB_DIR; export PROJECT_ROOT=/tmp/proj DECKRD_ROOT=''; . \"$SCRIPT\" && bootstrap || exit 1; bash -c '. \"${_CODER_SCRIPT}\" && bootstrap || exit 1; printf \"%s\" \"\$DECKRD_ROOT\"'"
         The status should equal 0
         The output should end with "/skills/bdd-coder/skills/bdd-coder"
       End
@@ -188,25 +664,25 @@ Describe "bootstrap.lib.sh"
   Describe "T-LIB-BSIDE: Side effects: other variables"
 
     It "[Normal] T-LIB-BSIDE-01: the preset arbitrary variable FOO is kept after bootstrap_init"
-      When run bash -c "export FOO=bar; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; [[ \"\$FOO\" == \"bar\" ]] && echo ok"
+      When run bash -c "export FOO=bar; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap; [[ \"\$FOO\" == \"bar\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BSIDE-02: the preset arbitrary variable MY_VAR is kept after bootstrap_finalize"
-      When run bash -c "export MY_VAR=hello; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; bootstrap_finalize; [[ \"\$MY_VAR\" == \"hello\" ]] && echo ok"
+      When run bash -c "export MY_VAR=hello; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; bootstrap_finalize; [[ \"\$MY_VAR\" == \"hello\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BSIDE-03: PATH does not change"
-      When run bash -c "before=\"\$PATH\"; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; [[ \"\$PATH\" == \"\$before\" ]] && echo ok"
+      When run bash -c "before=\"\$PATH\"; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap; [[ \"\$PATH\" == \"\$before\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BSIDE-04: IFS does not change"
-      When run bash -c "before=\"\${IFS}\"; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\"; [[ \"\${IFS}\" == \"\$before\" ]] && echo ok"
+      When run bash -c "before=\"\${IFS}\"; export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap; [[ \"\${IFS}\" == \"\$before\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
@@ -218,91 +694,97 @@ Describe "bootstrap.lib.sh"
   Describe "T-LIB-BFIN: bootstrap_finalize"
 
     It "[Normal] T-LIB-BFIN-01: PROJECT_ROOT is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( PROJECT_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( PROJECT_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-03: DECKRD_ROOT is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( DECKRD_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-04: DECKRD_SCRIPTS_DIR is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_SCRIPTS_DIR=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( DECKRD_SCRIPTS_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-12: DECKRD_ASSETS_DIR is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_ASSETS_DIR=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( DECKRD_ASSETS_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-05: DECKRD_LIB_DIR is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_LIB_DIR=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( DECKRD_LIB_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-06: DECKRD_DATA_DIR is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_DATA_DIR=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( DECKRD_DATA_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-07: DECKRD_LOCAL_DATA is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_LOCAL_DATA=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( DECKRD_LOCAL_DATA=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-11: DECKRD_LOCAL_WORKSPACES is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_LOCAL_WORKSPACES=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( DECKRD_LOCAL_WORKSPACES=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-13: DECKRD_LOCAL_TEMP is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_LOCAL_TEMP=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( DECKRD_LOCAL_TEMP=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-08: DECKRD_DOCS_DIR is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( DECKRD_DOCS_DIR=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( DECKRD_DOCS_DIR=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-09: SYMBOL is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; ( SYMBOL=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( SYMBOL=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-14: SKILL_ROOT is readonly after finalize"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; . \"$SCRIPT\" || exit 1; ( SKILL_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; . \"$SCRIPT\" && bootstrap || exit 1; ( SKILL_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "readonly"
     End
 
     It "[Normal] T-LIB-BFIN-15: with --no-finalize, SKILL_ROOT stays writable"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; . \"$SCRIPT\" --no-finalize || exit 1; ( SKILL_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; . \"$SCRIPT\" && bootstrap --no-finalize || exit 1; ( SKILL_ROOT=x ) 2>/dev/null && echo writable || echo readonly"
       The status should equal 0
       The output should equal "writable"
     End
 
     It "[Edge] T-LIB-BFIN-16: a preset SKILL_ROOT is ignored and stays the computed value, readonly"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj SKILL_ROOT=/tmp/skill; . \"$SCRIPT\" || exit 1; printf '%s:' \"\$SKILL_ROOT\" && { ( SKILL_ROOT=x ) 2>/dev/null && echo writable || echo readonly; }"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj SKILL_ROOT=/tmp/skill; . \"$SCRIPT\" && bootstrap || exit 1; printf '%s:' \"\$SKILL_ROOT\" && { ( SKILL_ROOT=x ) 2>/dev/null && echo writable || echo readonly; }"
       The status should equal 0
       The output should end with "/skills/deckrd/skills/deckrd:readonly"
     End
 
+    It "[Normal] T-LIB-BFIN-17: MODULE_SYMBOL is readonly after finalize"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; ( MODULE_SYMBOL=x ) 2>/dev/null && echo writable || echo readonly"
+      The status should equal 0
+      The output should equal "readonly"
+    End
+
     It "[Edge] T-LIB-BFIN-10: calling bootstrap_finalize twice is not an error"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" || exit 1; bootstrap_finalize && echo ok"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap || exit 1; bootstrap_finalize && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
@@ -314,31 +796,31 @@ Describe "bootstrap.lib.sh"
   Describe "T-LIB-BIDEM: Idempotency: bootstrap_init twice"
 
     It "[Normal] T-LIB-BIDEM-01: PROJECT_ROOT does not change"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" --no-finalize; FIRST=\"\$PROJECT_ROOT\"; bootstrap_init; [[ \"\$PROJECT_ROOT\" == \"\$FIRST\" ]] && echo ok"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; . \"$SCRIPT\" && bootstrap --no-finalize; FIRST=\"\$PROJECT_ROOT\"; bootstrap_init; [[ \"\$PROJECT_ROOT\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BIDEM-02: DECKRD_ROOT does not change"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; . \"$SCRIPT\" --no-finalize; FIRST=\"\$DECKRD_ROOT\"; bootstrap_init; [[ \"\$DECKRD_ROOT\" == \"\$FIRST\" ]] && echo ok"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; . \"$SCRIPT\" && bootstrap --no-finalize; FIRST=\"\$DECKRD_ROOT\"; bootstrap_init; [[ \"\$DECKRD_ROOT\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BIDEM-03: DECKRD_SCRIPTS_DIR does not change"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; . \"$SCRIPT\" --no-finalize; FIRST=\"\$DECKRD_SCRIPTS_DIR\"; bootstrap_init; [[ \"\$DECKRD_SCRIPTS_DIR\" == \"\$FIRST\" ]] && echo ok"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; . \"$SCRIPT\" && bootstrap --no-finalize; FIRST=\"\$DECKRD_SCRIPTS_DIR\"; bootstrap_init; [[ \"\$DECKRD_SCRIPTS_DIR\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BIDEM-04: DECKRD_LIB_DIR does not change"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; . \"$SCRIPT\" --no-finalize; FIRST=\"\$DECKRD_LIB_DIR\"; bootstrap_init; [[ \"\$DECKRD_LIB_DIR\" == \"\$FIRST\" ]] && echo ok"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; export DECKRD_ROOT=/tmp/deckrd; . \"$SCRIPT\" && bootstrap --no-finalize; FIRST=\"\$DECKRD_LIB_DIR\"; bootstrap_init; [[ \"\$DECKRD_LIB_DIR\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
 
     It "[Normal] T-LIB-BIDEM-05: SKILL_ROOT does not change"
-      When run bash -c "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; . \"$SCRIPT\" --no-finalize; FIRST=\"\$SKILL_ROOT\"; bootstrap_init; [[ -n \"\$FIRST\" && \"\$SKILL_ROOT\" == \"\$FIRST\" ]] && echo ok"
+      When run bash -c "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT; . \"$SCRIPT\" && bootstrap --no-finalize; FIRST=\"\$SKILL_ROOT\"; bootstrap_init; [[ -n \"\$FIRST\" && \"\$SKILL_ROOT\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End
@@ -414,7 +896,7 @@ Describe "bootstrap.lib.sh"
 
     Describe "Given: CDPATH is set and sourcing uses a relative path"
       It "[Edge] T-LIB-BSKR-08: SKILL_ROOT is a one-line path without cd output"
-        When run bash -c "unset SKILL_ROOT DECKRD_ROOT; export PROJECT_ROOT=/tmp/proj; cd \"${_RUNTIME_LIBS_DIR}/../..\" || exit 1; export CDPATH=\"\$PWD\"; . scripts/libs/bootstrap.lib.sh || exit 1; printf '%s' \"\$SKILL_ROOT\""
+        When run bash -c "unset SKILL_ROOT DECKRD_ROOT; export PROJECT_ROOT=/tmp/proj; cd \"${_RUNTIME_LIBS_DIR}/../..\" || exit 1; export CDPATH=\"\$PWD\"; . scripts/libs/bootstrap.lib.sh && bootstrap || exit 1; printf '%s' \"\$SKILL_ROOT\""
         The status should equal 0
         The lines of output should equal 1
         The output should end with "/skills/deckrd/skills/deckrd"
@@ -422,8 +904,8 @@ Describe "bootstrap.lib.sh"
     End
 
     Describe "Given: SKILL_ROOT equal to the computed value is preset as readonly"
-      It "[Edge] T-LIB-BSKR-09: source succeeds, SKILL_ROOT does not change and is not passed to the child process"
-        When run bash -c "unset DECKRD_ROOT; export PROJECT_ROOT=/tmp/proj; readonly SKILL_ROOT=\"\$(cd \"${_RUNTIME_LIBS_DIR}/../..\" && pwd)\"; EXPECTED=\"\$SKILL_ROOT\"; . \"$SCRIPT\" || exit 1; [[ \"\$SKILL_ROOT\" == \"\$EXPECTED\" ]] || exit 2; bash -c 'printf \"%s\" \"\${SKILL_ROOT-unset}\"'"
+      It "[Edge] T-LIB-BSKR-09: bootstrap succeeds, SKILL_ROOT does not change and is not passed to the child process"
+        When run bash -c "unset DECKRD_ROOT; export PROJECT_ROOT=/tmp/proj; readonly SKILL_ROOT=\"\$(cd \"${_RUNTIME_LIBS_DIR}/../..\" && pwd)\"; EXPECTED=\"\$SKILL_ROOT\"; . \"$SCRIPT\" && bootstrap || exit 1; [[ \"\$SKILL_ROOT\" == \"\$EXPECTED\" ]] || exit 2; bash -c 'printf \"%s\" \"\${SKILL_ROOT-unset}\"'"
         The status should equal 0
         The output should equal "unset"
         The stderr should equal ""
@@ -431,8 +913,8 @@ Describe "bootstrap.lib.sh"
     End
 
     Describe "Given: SKILL_ROOT=/tmp/other differing from the computed value is preset as readonly"
-      It "[Error] T-LIB-BSKR-10: source fails and stderr contains readonly"
-        When run bash -c "unset DECKRD_ROOT; export PROJECT_ROOT=/tmp/proj; readonly SKILL_ROOT=/tmp/other; . \"$SCRIPT\""
+      It "[Error] T-LIB-BSKR-10: bootstrap fails and stderr contains readonly"
+        When run bash -c "unset DECKRD_ROOT; export PROJECT_ROOT=/tmp/proj; readonly SKILL_ROOT=/tmp/other; . \"$SCRIPT\" && bootstrap"
         The status should not equal 0
         The stderr should include "readonly"
       End
@@ -505,7 +987,7 @@ Describe "bootstrap.lib.sh"
 
     Describe "Given: DECKRD_ROOT=/tmp/custom is exported and then sourced"
       It "[Normal] T-LIB-BROOT-12: an explicitly exported DECKRD_ROOT is passed to the child process"
-        When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT=/tmp/custom; . \"$SCRIPT\" || exit 1; bash -c 'printf \"%s\" \"\${DECKRD_ROOT-unset}\"'"
+        When run bash -c "export PROJECT_ROOT=/tmp/proj DECKRD_ROOT=/tmp/custom; . \"$SCRIPT\" && bootstrap || exit 1; bash -c 'printf \"%s\" \"\${DECKRD_ROOT-unset}\"'"
         The status should equal 0
         The output should equal "/tmp/custom"
       End
@@ -949,7 +1431,7 @@ Describe "bootstrap.lib.sh"
     # @description sources the library in a new shell and prints the resulting PROJECT_ROOT
     # @arg $1 string PROJECT_ROOT given to the library
     _print_project_root() {
-      PROJECT_ROOT="$1" bash -c '. "$1" --no-finalize && printf "%s" "$PROJECT_ROOT"' _ "$SCRIPT"
+      PROJECT_ROOT="$1" bash -c '. "$1" && bootstrap --no-finalize && printf "%s" "$PROJECT_ROOT"' _ "$SCRIPT"
     }
 
     # @description _print_project_root run from another directory
@@ -999,33 +1481,33 @@ Describe "bootstrap.lib.sh"
       The output should equal "/proj"
     End
 
-    It "[Error] T-LIB-BPRA-09: a readonly relative name -> source returns 1 with the mismatch on stderr only"
-      When run bash -c 'readonly PROJECT_ROOT=proj; . "$1" || echo "status=$?"' _ "$SCRIPT"
+    It "[Error] T-LIB-BPRA-09: a readonly relative name -> bootstrap returns 1 with the mismatch on stderr only"
+      When run bash -c 'readonly PROJECT_ROOT=proj; . "$1" && bootstrap || echo "status=$?"' _ "$SCRIPT"
       The output should equal "status=1"
       The stderr should equal "bootstrap.lib.sh: PROJECT_ROOT: readonly variable (proj, expected ${PWD}/proj)"
     End
 
     It "[Error] T-LIB-BPRA-10: a readonly . -> bootstrap_init returns 1 and the value is kept"
-      When run bash -c '. "$1" --no-finalize && PROJECT_ROOT=. && readonly PROJECT_ROOT && { bootstrap_init || echo "status=$? root=$PROJECT_ROOT"; }' _ "$SCRIPT"
+      When run bash -c '. "$1" && bootstrap --no-finalize && PROJECT_ROOT=. && readonly PROJECT_ROOT && { bootstrap_init || echo "status=$? root=$PROJECT_ROOT"; }' _ "$SCRIPT"
       The output should equal "status=1 root=."
       The stderr should equal "bootstrap.lib.sh: PROJECT_ROOT: readonly variable (., expected ${PWD})"
     End
 
-    It "[Edge] T-LIB-BPRA-11: a readonly absolute path -> source succeeds and keeps it"
-      When run bash -c 'readonly PROJECT_ROOT=/rdd/proj; . "$1" && printf "%s" "$PROJECT_ROOT"' _ "$SCRIPT"
+    It "[Edge] T-LIB-BPRA-11: a readonly absolute path -> bootstrap succeeds and keeps it"
+      When run bash -c 'readonly PROJECT_ROOT=/rdd/proj; . "$1" && bootstrap && printf "%s" "$PROJECT_ROOT"' _ "$SCRIPT"
       The status should equal 0
       The output should equal "/rdd/proj"
       The stderr should equal ""
     End
 
-    It "[Error] T-LIB-BPRA-12: a readonly empty value -> source returns 1 with the mismatch on stderr only"
-      When run bash -c 'cd / && unset PROJECT_ROOT && readonly PROJECT_ROOT= && { . "$1" || echo "status=$?"; }' _ "$SCRIPT"
+    It "[Error] T-LIB-BPRA-12: a readonly empty value -> bootstrap returns 1 with the mismatch on stderr only"
+      When run bash -c 'cd / && unset PROJECT_ROOT && readonly PROJECT_ROOT= && { . "$1" && bootstrap || echo "status=$?"; }' _ "$SCRIPT"
       The output should equal "status=1"
       The stderr should equal "bootstrap.lib.sh: PROJECT_ROOT: readonly variable (, expected /)"
     End
 
-    It "[Error] T-LIB-BPRA-13: a readonly declared but unset name -> source returns 1 with the mismatch on stderr only"
-      When run bash -c 'cd / && unset PROJECT_ROOT && readonly PROJECT_ROOT && { . "$1" || echo "status=$?"; }' _ "$SCRIPT"
+    It "[Error] T-LIB-BPRA-13: a readonly declared but unset name -> bootstrap returns 1 with the mismatch on stderr only"
+      When run bash -c 'cd / && unset PROJECT_ROOT && readonly PROJECT_ROOT && { . "$1" && bootstrap || echo "status=$?"; }' _ "$SCRIPT"
       The output should equal "status=1"
       The stderr should equal "bootstrap.lib.sh: PROJECT_ROOT: readonly variable (, expected /)"
     End
@@ -1183,6 +1665,32 @@ Describe "bootstrap.lib.sh"
       It "[Edge] T-LIB-BSYM-14: an empty string falls back to the default value"
         When call echo "$SYMBOL"
         The output should equal '[a-z][a-z_-]*'
+      End
+    End
+
+    Describe "Given: MODULE_SYMBOL unset"
+      Describe "When: bootstrap_init is called"
+        Describe "Then: [T-01-01] - defines the module name pattern"
+          Before "export PROJECT_ROOT=/tmp/proj; unset MODULE_SYMBOL; bootstrap_init"
+
+          It "[Normal] T-LIB-BSYM-15: the pattern [a-z][a-z0-9_-]* is set"
+            When call echo "${MODULE_SYMBOL:-}"
+            The output should equal '[a-z][a-z0-9_-]*'
+          End
+        End
+      End
+    End
+
+    Describe "Given: MODULE_SYMBOL=custom_pattern is exported before bootstrap_init"
+      Describe "When: bootstrap_init is called"
+        Describe "Then: [T-01-02] - replaces the preset value"
+          Before "export PROJECT_ROOT=/tmp/proj; export MODULE_SYMBOL=custom_pattern; bootstrap_init"
+
+          It "[Edge] T-LIB-BSYM-16: the pattern [a-z][a-z0-9_-]* is set"
+            When call echo "$MODULE_SYMBOL"
+            The output should equal '[a-z][a-z0-9_-]*'
+          End
+        End
       End
     End
   End
