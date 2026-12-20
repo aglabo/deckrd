@@ -38,6 +38,7 @@
 !*.yaml
 !*.yml
 !*rc
+!*spec
 
 # allow pnpm packages
 !**/package.json
@@ -49,7 +50,7 @@
 ## Project general directories, configs, scripts
 # config files
 !configs/
-!configs/**
+!configs/**/
 !configs/**/*.json
 !configs/**/*.yml
 !configs/**/*.yaml
@@ -61,13 +62,13 @@
 ## Scripts
 # runners (for pnpm scripts)
 !/runners
-!/runners/**
+!/runners/**/
 !/runners/**/*.sh
 !/runners/**/*.ts
 
 # scripts (develop environment, ...)
 !/scripts
-!/scripts/**
+!/scripts/**/
 !/scripts/**/*.sh
 !/scripts/**/*.ts
 
@@ -93,6 +94,7 @@
 ##  Editor
 #   VSCode
 !.vscode/
+!.vscode/**/
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
@@ -187,11 +189,17 @@ thumbs.db
 
 #   node
 **/node_modules/
+**/dist/
 **/.pnpm-store/
 
 # Beads / Dolt files (added by bd init)
 !beads/
 !beads/**/SKILL.md
+!.beads/
+!.beads/**/
+!.beads/config.yaml
+!.beads/issues.jsonl
+!.beads/**/SKILL.md
 
 .dolt/
 *.db
