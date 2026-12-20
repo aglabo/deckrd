@@ -1,5 +1,5 @@
 # src: .editorconfig
-# @(#) : editorconfig template with shfmt settings
+# @(#) : editorconfig basic settings with shfmt settings
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -36,6 +36,7 @@ ignore = true
 
 [**/*.spec.sh]
 ignore = true
+
 
 # ----------------------------------------------------------
 # Shell Scripts
@@ -74,7 +75,6 @@ tab_width = 4
 #indent_style = space
 #indent_size = 2
 #tab_width = 2
-
 
 # ----------------------------------------------------------
 # Documents
@@ -122,7 +122,7 @@ indent_style = tab
 tab_width = 4
 
 # ----------------------------------------------------------
-# Special Files (e.g. Makefile, LICENSE)
+# Special Files (e.g. Makefile LICENSE)
 # ----------------------------------------------------------
 [{Makefile,*.mk}]
 indent_style = tab
