@@ -1,5 +1,5 @@
 # src: .textlintignore
-# @(#) : ignore settings for textlint
+# @(#) : textlint ignore settings
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -22,3 +22,7 @@
 
 ## Releases
 releases/**
+
+## English documents (Japanese rules do not apply)
+README.md
+.github/SECURITY.md
