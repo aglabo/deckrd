@@ -26,9 +26,9 @@
     "lint:sh": "cross-env MSYS=NOGLOB bash runners/run-shellcheck.sh ",
     "test:sh": "bash runners/run-shellspec.sh ",
     "test:sh:all": "bash runners/run-shellspec.sh all",
-    "lint:gha": "concurrently \"pnpm run lint:gha:actions\" \"pnpm run lint:gha:workflows\"",
+    "lint:gha": "concurrently --raw --group \"pnpm run lint:gha:actions\" \"pnpm run lint:gha:workflows\"",
     "lint:gha:actions": "bash runners/run-actionlint.sh ",
-    "lint:gha:workflows": "concurrently \"bash runners/run-ghalint.sh run\" \"bash runners/run-ghalint.sh act\"",
+    "lint:gha:workflows": "concurrently --raw --group \"bash runners/run-ghalint.sh run\" \"bash runners/run-ghalint.sh act\"",
     "lint:spells": "cspell --config .vscode/cspell.json --cache --cache-location .cache/cspell/cSpellCache ",
     "lint:text": "cross-env MSYS='NOGLOB' bash runners/run-textlint.sh ",
     "lint:markdown": "cross-env MSYS='NOGLOB' bash runners/run-markdownlint.sh ",
@@ -38,7 +38,7 @@
   "devDependencies": {
     "@commitlint/config-conventional": "^21.3.0"
   },
-  "packageManager": "pnpm@12.28.0",
+  "packageManager": "pnpm@12.30.1",
   "engines": {
     "pnpm": ">=12"
   },
