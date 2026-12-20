@@ -70,11 +70,12 @@ Limitation:
 
 ## Naming Rules
 
-| Rule               | Detail                                          |
-| ------------------ | ----------------------------------------------- |
-| Allowed characters | `a-z`, hyphen `-`, underscore `_`               |
-| Case sensitivity   | Lowercase only — uppercase letters are rejected |
-| Format             | Must contain exactly one `/` separator          |
+| Rule               | Detail                                           |
+| ------------------ | ------------------------------------------------ |
+| Allowed characters | `a-z`, digits `0-9`, hyphen `-`, underscore `_`  |
+| First character    | `a-z` (a name starting with a digit is rejected) |
+| Case sensitivity   | Lowercase only — uppercase letters are rejected  |
+| Format             | Must contain exactly one `/` separator           |
 
 ### Examples
 
@@ -82,6 +83,8 @@ Limitation:
 | ------------------------ | -------------------------------------------- |
 | `agt-kind/is-collection` | valid                                        |
 | `my-ns/my-mod`           | valid                                        |
+| `deckrd/oauth2`          | valid                                        |
+| `ns/2fa`                 | error (starts with a digit)                  |
 | `my-feature`             | AI infers namespace, confirms before running |
 | `AGTKind/isCollection`   | error (uppercase not allowed)                |
 | `MyNS/MyMod`             | error (uppercase not allowed)                |
@@ -127,7 +130,7 @@ AI runs: bash module.sh auth/user-login
 2. Validate module path:
    - `<namespace>/<module>`: validate both parts
    - `<module>`: namespace from `.local/deckrd/.project.json` (`project`), else git root directory name
-3. Both parts must match `a-z`, `-`, `_` (starting `a-z`). Reject uppercase; do not convert
+3. Both parts must match `a-z`, `0-9`, `-`, `_` (starting `a-z`). Reject uppercase; do not convert
 4. If the directory exists without `--force`, switch to it and stop
    ([Switching to an existing module](#switching-to-an-existing-module))
 5. Without `--force`, stop if `session.json` already registers the module.
@@ -217,7 +220,8 @@ Then:
 
 | Error                                         | Cause                                    | Solution                                   |
 | --------------------------------------------- | ---------------------------------------- | ------------------------------------------ |
-| `namespace '...' contains invalid characters` | Invalid chars in namespace               | Use only `a-z`, hyphen `-`, underscore `_` |
+| `namespace '...' contains invalid characters` | Invalid chars in namespace               | `a-z`, `0-9`, `-`, `_`; start with `a-z`   |
+| `module '...' contains invalid characters`    | Invalid chars in module                  | `a-z`, `0-9`, `-`, `_`; start with `a-z`   |
 | `no module entry for ... (use --force ...)`   | Directory exists, no session entry       | Add `--force` to register the module       |
 | `session not found ... (use --force ...)`     | Directory exists, no `session.json`      | Run `init`, or add `--force`               |
 | `... is registered ... has no directory`      | Session entry exists, directory missing  | Check `DECKRD_DOCS`, or add `--force`      |
