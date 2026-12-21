@@ -11,6 +11,12 @@ owns:
 
 ## Test target abbreviations
 
-| Abbreviation | Target |
-| ------------ | ------ |
-|              |        |
+| Abbreviation | Target                |
+| ------------ | --------------------- |
+| `CIW`        | CI workflow triggers  |
+| `RID`        | Reserved ID numbering |
+| `RIC`        | Reserved ID copy      |
+| `NMP`        | normalize_module_path |
+| `VMN`        | validate_module_name  |
+| `LWL`        | DECKRD_LOCK_WAIT      |
+| `RDI`        | _read_index           |
