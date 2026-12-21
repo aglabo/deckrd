@@ -22,6 +22,6 @@ owns:
 | `RDI`        | _index_read             |
 | `PFN`        | private function naming |
 | `FIH`        | _filename_get_highest   |
-| `NPH`        | _number_print_highest   |
+| `NPH`        | _get_max_number         |
 | `ISK`        | _index_select_kind      |
 | `TIH`        | _taskid_get_highest     |
