@@ -119,12 +119,29 @@ adjective_random() {
   printf '%s\n' "${_ADJECTIVES[$RANDOM % ${#_ADJECTIVES[@]}]}"
 }
 
+# generate_hash - Print a short random hex hash
+#
+# Mixes in the PID, $RANDOM and nanoseconds, so parallel runs differ.
+# Uniqueness is not guaranteed: callers retry on collision.
+#
+# @arg $1 int (optional) Number of hex characters, default 4
+# @stdout The first $1 hex characters of the sha256
+# @return 0 on success, 1 when the length is empty or not an integer from 1 to 64
+generate_hash() {
+  local length="${1-4}"
+  if [[ ! $length =~ ^[1-9][0-9]?$ ]] || ((length > 64)); then
+    echo "Error: generate_hash: length must be an integer from 1 to 64: ${length}" >&2
+    return 1
+  fi
+  printf '%s-%s-%s' "$$" "$RANDOM" "$(date +%N)" | sha256sum | cut -c"1-${length}"
+}
+
 # _generate_filename - Internal: generate a filename candidate (no collision check)
 #
 # @arg $1 string slug    Base identifier for the filename
 # @arg $2 string postfix File type/category suffix (e.g. "doc", "spec")
 # @stdout Filename in format: <slug>-<token>-<timestamp>-<hash>-<postfix>
-# @return 0 on success, 1 if hacker_random fails
+# @return 0 on success, 1 if hacker_random or generate_hash fails
 _generate_filename() {
   local slug="${1}"
   local postfix="${2}"
@@ -135,12 +152,9 @@ _generate_filename() {
   local timestamp
   timestamp=$(date +%y%m%d-%H%M%S)
 
-  local base="${slug}-${token}-${timestamp}"
-
-  # Mix in values not derivable from $base (PID, $RANDOM, nanoseconds), so parallel
-  # runs differ. Uniqueness comes from noclobber and the retry of generate_filename
+  # Uniqueness comes from noclobber and the retry of generate_filename
   local hash
-  hash=$(printf '%s-%s-%s-%s' "$base" "$$" "$RANDOM" "$(date +%N)" | sha256sum | cut -c1-4)
+  hash=$(generate_hash) || return 1
 
   printf '%s' "${slug}-${token}-${timestamp}-${hash}-${postfix}"
 }
