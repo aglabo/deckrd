@@ -169,7 +169,7 @@ _index_get_next_number() {
   echo $(($("${find_highest[0]}" "${index%/*}" "${find_highest[@]:1}") + 1))
 }
 
-# _index_read - Print the number of an index file
+# _index_get_highest - Print the number of an index file
 #
 # The content must be a decimal number of 1 or more without a leading zero,
 # followed by at most one LF or CRLF (R-006). $(< file) would drop every
@@ -182,18 +182,24 @@ _index_get_next_number() {
 #
 # @arg $1 string Index file
 # @stdout The number without the line ending
-# @stderr The index file when it cannot be opened or its content is broken,
-#   after the message of Bash when it cannot be opened
-# @return 0 on success, 2 when the file cannot be opened or its content is broken
-_index_read() {
+# @stderr The index file, with the reason: missing, cannot be read, or broken content
+#   (after the message of Bash when it cannot be opened)
+# @return 0 on success, 1 when the file does not exist,
+#   2 when it exists but cannot be opened or read (a directory, no permission),
+#   3 when its content is broken
+_index_get_highest() {
   local content='' valid=$'^([1-9][0-9]*)(\r?\n)?$'
-  { IFS= read -r -d '' content || :; } < "$1" || {
+  if [[ ! -e $1 ]]; then
+    echo "Error: missing index: '$1'" >&2
+    return 1
+  fi
+  { [[ ! -d $1 ]] && { IFS= read -r -d '' content || :; }; } < "$1" || {
     echo "Error: cannot read index: '$1'" >&2
     return 2
   }
   if [[ ! $content =~ $valid ]]; then
     echo "Error: broken index: '$1'" >&2
-    return 2
+    return 3
   fi
   echo "${BASH_REMATCH[1]}"
 }
@@ -227,6 +233,7 @@ _index_write() {
 # @stdout The number without padding
 # @stderr The index file when it cannot be read or written, or its content is broken or stale
 # @return 0 on success, 2 when the index cannot be read, or its content is broken or stale
+#   (every non-zero status of _index_get_highest becomes 2)
 _index_load_number() {
   local number next
   next="$(_index_get_next_number)"
@@ -238,7 +245,7 @@ _index_load_number() {
     echo "Error: cannot read index: '${index}'" >&2
     return 2
   fi
-  number="$(_index_read "$index")" || return
+  number="$(_index_get_highest "$index")" || return 2
   if ((number < next)); then
     _index_write "$index" "$next" && echo "Error: stale index: '${index}'; set to ${next}" >&2
     return 2

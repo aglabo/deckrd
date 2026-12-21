@@ -414,16 +414,28 @@ _rid_find_temporary_indexes() {
   find "$_RID_TASKS_DIR" -name '*.index.*'
 }
 
-# _rid_read_index_with_nounset - read the n-id index with set -u active
+# _rid_get_highest_with_nounset - read the n-id index with set -u active
 #
 # The body is a subshell, so the option does not reach other cases.
 #
-# @stdout the output of _index_read
-# @return the status of _index_read, or non-zero on an unset variable
-_rid_read_index_with_nounset() (
+# @stdout the output of _index_get_highest
+# @return the status of _index_get_highest, or non-zero on an unset variable
+_rid_get_highest_with_nounset() (
   set -u
-  _index_read "$_RID_N_ID_INDEX"
+  _index_get_highest "$_RID_N_ID_INDEX"
 )
+
+# _rdi_read_index_with - write the n-id index with the given content, then read it
+#
+# Folds the fixture write and the _index_get_highest call of the T-NL-RDI group.
+#
+# @arg $1 string printf format of the raw index content (e.g. '7\r\n'); it holds no % character
+# @stdout the output of _index_get_highest
+# @return the status of _index_get_highest
+_rdi_read_index_with() {
+  _rid_write_n_id_index "$1"
+  _index_get_highest "$_RID_N_ID_INDEX"
+}
 
 # _rid_cleanup - remove the temporary docs directory
 #
@@ -1769,7 +1781,7 @@ Describe "create_index_files"
   End
 End
 
-Describe "_index_read"
+Describe "_index_get_highest"
   BeforeEach "_rid_setup"
   AfterEach "_rid_cleanup"
 
@@ -1779,7 +1791,7 @@ Describe "_index_read"
     Describe "When: the index is read with set -u active"
       Describe "Then: [T-02-01] - reads a valid index"
         It "[Normal] T-NL-RID-94: prints 7 with status 0"
-          When call _rid_read_index_with_nounset
+          When call _rid_get_highest_with_nounset
           The output should equal "7"
           The status should be success
         End
@@ -1790,11 +1802,11 @@ Describe "_index_read"
   Describe "Given: an n-id index that does not exist"
     Describe "When: the index is read with set -u active"
       Describe "Then: [T-02-14] - stops on a read failure"
-        It "[Error] T-NL-RID-95: fails with status 2 and names the index"
-          When call _rid_read_index_with_nounset
-          The status should equal 2
+        It "[Error] T-NL-RID-95: fails with status 1 and names the missing index"
+          When call _rid_get_highest_with_nounset
+          The status should equal 1
           The output should equal ""
-          The error should include "cannot read index: '${_RID_N_ID_INDEX}'"
+          The error should include "missing index: '${_RID_N_ID_INDEX}'"
           The error should not include "broken index"
         End
       End
@@ -1806,9 +1818,9 @@ Describe "_index_read"
 
     Describe "When: the index is read with set -u active"
       Describe "Then: [T-02-12] - rejects broken index content"
-        It "[Error] T-NL-RID-96: fails with status 2 and names the empty index"
-          When call _rid_read_index_with_nounset
-          The status should equal 2
+        It "[Error] T-NL-RID-96: fails with status 3 and names the empty index"
+          When call _rid_get_highest_with_nounset
+          The status should equal 3
           The output should equal ""
           The error should include "broken index: '${_RID_N_ID_INDEX}'"
         End
@@ -1817,19 +1829,160 @@ Describe "_index_read"
   End
 End
 
-Describe "T-NL-RDI: _index_read"
+Describe "T-NL-RDI: _index_get_highest"
   BeforeEach "_rid_setup"
   AfterEach "_rid_cleanup"
 
   Describe "Given: an n-id index holding 1"
-    BeforeEach "_rid_write_n_id_index '1\n'"
-
     Describe "When: the index is read"
       Describe "Then: [T-02-01] - reads the smallest valid value"
         It "[Edge] T-NL-RDI-01: prints 1 with status 0"
-          When call _index_read "$_RID_N_ID_INDEX"
+          When call _rdi_read_index_with '1\n'
           The output should equal "1"
           The status should be success
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 7"
+    Describe "When: the index is read"
+      Describe "Then: [T-01-01-01] - prints the stored number"
+        It "[Normal] T-NL-RDI-02: prints 7 with status 0"
+          When call _rdi_read_index_with '7\n'
+          The output should equal "7"
+          The status should be success
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 7 with a CRLF ending"
+    Describe "When: the index is read"
+      Describe "Then: [T-01-01-01] - prints the number without the line ending"
+        It "[Normal] T-NL-RDI-09: prints 7 with status 0"
+          When call _rdi_read_index_with '7\r\n'
+          The output should equal "7"
+          The status should be success
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 7 with no line ending"
+    Describe "When: the index is read"
+      Describe "Then: [T-01-01-02] - prints the number as it is"
+        It "[Normal] T-NL-RDI-10: prints 7 with status 0"
+          When call _rdi_read_index_with '7'
+          The output should equal "7"
+          The status should be success
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 0"
+    Describe "When: the index is read"
+      Describe "Then: [T-01-02-01] - fails on the broken number 0"
+        It "[Error] T-NL-RDI-11: fails with status 3 and names the index"
+          When call _rdi_read_index_with '0\n'
+          The status should equal 3
+          The output should equal ""
+          The error should include "broken index: '${_RID_N_ID_INDEX}'"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 1000"
+    Describe "When: the index is read"
+      Describe "Then: [T-01-03-01] - prints a number of 4 digits as it is"
+        It "[Edge] T-NL-RDI-12: prints 1000 with status 0"
+          When call _rdi_read_index_with '1000\n'
+          The output should equal "1000"
+          The status should be success
+        End
+      End
+    End
+  End
+
+  Describe "Given: a directory at the n-id index path"
+    BeforeEach "_rid_given_index_is_directory"
+
+    Describe "When: the index is read"
+      Describe "Then: [T-01-02] - fails on an index that cannot be read"
+        It "[Error] T-NL-RDI-03: fails with status 2 and names the index"
+          When call _index_get_highest "$_RID_N_ID_INDEX"
+          The status should equal 2
+          The output should equal ""
+          The error should include "cannot read index: '${_RID_N_ID_INDEX}'"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding abc"
+    Describe "When: the index is read"
+      Describe "Then: [T-01-03] - fails on broken index content"
+        It "[Error] T-NL-RDI-04: fails with status 3 and names the index"
+          When call _rdi_read_index_with 'abc\n'
+          The status should equal 3
+          The output should equal ""
+          The error should include "broken index: '${_RID_N_ID_INDEX}'"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 07 with a leading zero"
+    Describe "When: the index is read"
+      Describe "Then: [T-01-03] - fails on broken index content"
+        It "[Error] T-NL-RDI-05: fails with status 3 and names the index"
+          When call _rdi_read_index_with '07\n'
+          The status should equal 3
+          The output should equal ""
+          The error should include "broken index: '${_RID_N_ID_INDEX}'"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 7 with a lone CR"
+    Describe "When: the index is read"
+      Describe "Then: [T-01-03] - fails on broken index content"
+        It "[Error] T-NL-RDI-06: fails with status 3 and names the index"
+          When call _rdi_read_index_with '7\r'
+          The status should equal 3
+          The output should equal ""
+          The error should include "broken index: '${_RID_N_ID_INDEX}'"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding two lines"
+    Describe "When: the index is read"
+      Describe "Then: [T-01-03] - fails on broken index content"
+        It "[Error] T-NL-RDI-07: fails with status 3 and names the index"
+          When call _rdi_read_index_with '7\n8\n'
+          The status should equal 3
+          The output should equal ""
+          The error should include "broken index: '${_RID_N_ID_INDEX}'"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding abc"
+    BeforeEach "_rid_write_n_id_index 'abc\n'"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-01-04] - keeps the own failure status of get_reserved_id"
+        It "[Error] T-NL-RDI-08: fails with status 2, not the status 3 of the index read"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should equal 2
+          The output should equal ""
+          The error should include "broken index: '${_RID_N_ID_INDEX}'"
         End
       End
     End
@@ -2312,7 +2465,7 @@ Describe "T-NL-PFN: private function naming"
   # _PFN_OLD_WORDS - the old private names without the leading underscore
   #
   # The names are kept as words, never as whole tokens, so the grep case does not match this file.
-  _PFN_OLD_WORDS="print_highest find_highest_file_number find_highest_task_id lock_wait_limit acquire_lock select_kind lock_index find_next_number read_index write_index load_number issue_number is_existing_module resolve_module create_index"
+  _PFN_OLD_WORDS="print_highest find_highest_file_number find_highest_task_id lock_wait_limit acquire_lock select_kind lock_index find_next_number read_index write_index load_number issue_number is_existing_module resolve_module create_index index_read"
 
   # _PFN_LIBS - the library, this spec, and the bdd-coder copy
   _PFN_LIBS="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/reserved-id.lib.sh"
