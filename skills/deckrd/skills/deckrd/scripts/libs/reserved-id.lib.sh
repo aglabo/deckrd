@@ -21,14 +21,14 @@ bootstrap || return 1
 
 readonly _RESERVED_ID_LIB_LOADED=1
 
-# _print_highest - Print the highest of the numbers on standard input
+# _index_print_highest - Print the highest of the numbers on standard input
 #
 # A line that is not a number is ignored. A leading zero does not make a number octal.
 #
 # @stdin One candidate per line
 # @stdout The highest number read as decimal, or 0 when there is none
 # @return 0 on success
-_print_highest() {
+_index_print_highest() {
   local number highest=0
   while IFS= read -r number; do
     [[ $number =~ ^[0-9]+$ ]] || continue
@@ -37,30 +37,30 @@ _print_highest() {
   echo "$highest"
 }
 
-# _find_highest_file_number - Print the highest number in the file names
+# _fileid_get_highest - Print the highest number in the file names
 #
 # @arg $1 string tasks/ directory of a module
 # @arg $2 string Name prefix before the number (task-, N-)
 # @arg $3 string Name suffix after the slug (.tasks.md, .tasklist.md)
 # @stdout The highest number read as decimal, or 0 when there is none
 # @return 0 on success
-_find_highest_file_number() {
+_fileid_get_highest() {
   local path name
   for path in "$1/$2"*"$3"; do
     [[ -f $path ]] || continue
     name="${path##*/"$2"}"
     echo "${name%%-*}"
-  done | _print_highest
+  done | _index_print_highest
 }
 
-# _find_highest_task_id - Print the highest T-xx in the task files and tasks.md
+# _taskid_get_highest - Print the highest T-xx in the task files and tasks.md
 #
 # Only task headings and Case lines, checked or not, count as T-xx (R-030).
 #
 # @arg $1 string tasks/ directory of a module
 # @stdout The highest number read as decimal, or 0 when there is none
 # @return 0 on success
-_find_highest_task_id() {
+_taskid_get_highest() {
   local path line
   local task_line='^(## T-([0-9]+):|#### T-([0-9]+)-[0-9]+:|- \[[ x]\] \*\*T-([0-9]+)-[0-9]+-[0-9]+\*\*)'
   for path in "$1"/task-*.tasks.md "$1/tasks.md"; do
@@ -69,10 +69,10 @@ _find_highest_task_id() {
       [[ $line =~ $task_line ]] || continue
       echo "${BASH_REMATCH[2]}${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
     done < "$path"
-  done | _print_highest
+  done | _index_print_highest
 }
 
-# _lock_wait_limit - Print the number of seconds to wait for a lock
+# _lock_get_wait_limit - Print the number of seconds to wait for a lock
 #
 # DECKRD_LOCK_WAIT only shortens the wait: a value above 180 gives 180 (DR-68).
 # A value of 4 or more digits is above 180 and is not compared as a number:
@@ -82,22 +82,22 @@ _find_highest_task_id() {
 # @env DECKRD_LOCK_WAIT Seconds to wait (default 180, at most 180)
 # @stdout The wait limit in seconds
 # @return 0 on success
-_lock_wait_limit() {
+_lock_get_wait_limit() {
   local limit="${DECKRD_LOCK_WAIT:-180}"
   ((${#limit} > 3 || limit > 180)) && limit=180
   echo "$limit"
 }
 
-# _acquire_lock - Create the lock file, waiting while another call holds it
+# _lock_acquire - Create the lock file, waiting while another call holds it
 #
 # noclobber makes the creation exclusive: it fails when the file already exists.
-# The wait adds up the seconds slept, up to the limit of _lock_wait_limit.
+# The wait adds up the seconds slept, up to the limit of _lock_get_wait_limit.
 #
 # @arg $1 string Lock file
 # @return 0 when the lock file is created, 2 when the wait limit is reached
-_acquire_lock() {
+_lock_acquire() {
   local limit waited=0
-  limit="$(_lock_wait_limit)"
+  limit="$(_lock_get_wait_limit)"
   until (set -o noclobber && : > "$1") 2> /dev/null; do
     ((waited < limit)) || return 2
     sleep 1
@@ -105,17 +105,17 @@ _acquire_lock() {
   done
 }
 
-# _select_kind - Set the index file name, the padding width, and the number finder of a kind
+# _index_select_kind - Set the index file name, the padding width, and the number finder of a kind
 #
 # @arg $1 string Kind (task-file, task-id, n-id)
 # @set file width find_highest  Variables that the caller declares as local
 # @stderr The unknown kind
 # @return 0 on success, 1 on a missing or unknown kind
-_select_kind() {
+_index_select_kind() {
   case "$1" in
-    task-file) file=tasks.index width=2 find_highest=(_find_highest_file_number task- .tasks.md) ;;
-    task-id) file=tasks.t-id.index width=2 find_highest=(_find_highest_task_id) ;;
-    n-id) file=tasks.n-tasklist.index width=3 find_highest=(_find_highest_file_number N- .tasklist.md) ;;
+    task-file) file=tasks.index width=2 find_highest=(_fileid_get_highest task- .tasks.md) ;;
+    task-id) file=tasks.t-id.index width=2 find_highest=(_taskid_get_highest) ;;
+    n-id) file=tasks.n-tasklist.index width=3 find_highest=(_fileid_get_highest N- .tasklist.md) ;;
     *)
       echo "Error: missing or unknown kind: '$1'" >&2
       return 1
@@ -123,7 +123,7 @@ _select_kind() {
   esac
 }
 
-# _lock_index - Select the index of a kind, prepare the module directories, and take the lock
+# _lock_take_index - Select the index of a kind, prepare the module directories, and take the lock
 #
 # A missing tasks/ or temp/ directory of the module is created first (R-002).
 # The lock file temp/<index file name>.lock must be held from before the index is read
@@ -136,9 +136,9 @@ _select_kind() {
 #   or the index file and the lock file when the lock is not obtained
 # @return 0 on success, 1 on a missing or unknown kind,
 #   2 when a directory cannot be created, or the lock is not obtained within the wait limit
-_lock_index() {
+_lock_take_index() {
   local file dir
-  _select_kind "$2" || return
+  _index_select_kind "$2" || return
   for dir in "$1/tasks" "$1/temp"; do
     mkdir -p "$dir" && continue
     echo "Error: cannot create directory: '${dir}'" >&2
@@ -146,23 +146,23 @@ _lock_index() {
   done
   index="$1/tasks/${file}"
   lock="$1/temp/${file}.lock"
-  _acquire_lock "$lock" && return 0
+  _lock_acquire "$lock" && return 0
   echo "Error: cannot lock index '${index}'; lock file: '${lock}'" >&2
   return 2
 }
 
-# _find_next_number - Print the number after the highest existing one
+# _index_get_next_number - Print the number after the highest existing one
 #
 # It seeds a missing index (R-005) and bounds a stale one (R-014).
 #
-# @env index find_highest  Set by _lock_index
+# @env index find_highest  Set by _lock_take_index
 # @stdout The number without padding
 # @return 0 on success
-_find_next_number() {
+_index_get_next_number() {
   echo $(($("${find_highest[0]}" "${index%/*}" "${find_highest[@]:1}") + 1))
 }
 
-# _read_index - Print the number of an index file
+# _index_read - Print the number of an index file
 #
 # The content must be a decimal number of 1 or more without a leading zero,
 # followed by at most one LF or CRLF (R-006). $(< file) would drop every
@@ -178,7 +178,7 @@ _find_next_number() {
 # @stderr The index file when it cannot be opened or its content is broken,
 #   after the message of Bash when it cannot be opened
 # @return 0 on success, 2 when the file cannot be opened or its content is broken
-_read_index() {
+_index_read() {
   local content='' valid=$'^([1-9][0-9]*)(\r?\n)?$'
   { IFS= read -r -d '' content || :; } < "$1" || {
     echo "Error: cannot read index: '$1'" >&2
@@ -191,7 +191,7 @@ _read_index() {
   echo "${BASH_REMATCH[1]}"
 }
 
-# _write_index - Replace an index file by rename, so that it is never partial
+# _index_write - Replace an index file by rename, so that it is never partial
 #
 # A directory at the index path is refused before mktemp: mv would move the
 # temporary file into it and succeed.
@@ -200,7 +200,7 @@ _read_index() {
 # @arg $2 int Value to store
 # @stderr The index file when it cannot be written
 # @return 0 on success, 2 when the index cannot be written
-_write_index() {
+_index_write() {
   local next
   if [[ ! -d $1 ]] && next="$(mktemp "$1.XXXXXX")"; then
     echo "$2" > "$next" && mv "$next" "$1" && return 0
@@ -210,19 +210,19 @@ _write_index() {
   return 2
 }
 
-# _load_number - Print the number that the index of the selected kind gives
+# _index_load_number - Print the number that the index of the selected kind gives
 #
 # A missing index is seeded from the existing numbers of the kind.
 # An index not above the highest existing number is stale (R-014).
 #
-# @env index find_highest  Set by _lock_index
+# @env index find_highest  Set by _lock_take_index
 # @set A stale index is replaced with the highest existing number plus 1
 # @stdout The number without padding
 # @stderr The index file when it cannot be read or written, or its content is broken or stale
 # @return 0 on success, 2 when the index cannot be read, or its content is broken or stale
-_load_number() {
+_index_load_number() {
   local number next
-  next="$(_find_next_number)"
+  next="$(_index_get_next_number)"
   if [[ ! -e $index ]]; then
     echo "$next"
     return 0
@@ -231,41 +231,41 @@ _load_number() {
     echo "Error: cannot read index: '${index}'" >&2
     return 2
   fi
-  number="$(_read_index "$index")" || return
+  number="$(_index_read "$index")" || return
   if ((number < next)); then
-    _write_index "$index" "$next" && echo "Error: stale index: '${index}'; set to ${next}" >&2
+    _index_write "$index" "$next" && echo "Error: stale index: '${index}'; set to ${next}" >&2
     return 2
   fi
   echo "$number"
 }
 
-# _issue_number - Print the number of the locked index and store the next one
+# _index_issue_number - Print the number of the locked index and store the next one
 #
-# @env index find_highest  Set by _lock_index
+# @env index find_highest  Set by _lock_take_index
 # @set The index file is replaced with the number plus 1
 # @stdout The number without padding
 # @stderr The reason of a failure
 # @return 0 on success, 2 when the index cannot be read or written, or is broken or stale
-_issue_number() {
+_index_issue_number() {
   local number
-  number="$(_load_number)" || return
-  _write_index "$index" $((number + 1)) || return
+  number="$(_index_load_number)" || return
+  _index_write "$index" $((number + 1)) || return
   echo "$number"
 }
 
-# _is_existing_module - Check that a normalized path names a module that exists
+# _module_is_existing - Check that a normalized path names a module that exists
 #
 # Both elements must pass validate_module_name, and the module directory must exist.
 #
 # @arg $1 string Module path, normalized and with its elements joined by slashes
 # @stderr The name that validate_module_name rejects; nothing for a missing slash or directory
 # @return 0 on an existing <namespace>/<module>, 1 otherwise
-_is_existing_module() {
+_module_is_existing() {
   [[ $1 == */* ]] && validate_module_name "${1%/*}" && validate_module_name "${1#*/}" \
     && [[ -d "${DECKRD_DOCS_DIR}/$1" ]]
 }
 
-# _resolve_module - Print the normalized form of a module that exists
+# _module_resolve - Print the normalized form of a module that exists
 #
 # The module is exactly two elements that both pass validate_module_name, and it is
 # built from the output of normalize_module_path, so ns\mod is ns/mod.
@@ -276,10 +276,10 @@ _is_existing_module() {
 # @stdout The module in the <namespace>/<module> form
 # @stderr The rejected module
 # @return 0 on success, 1 on a missing, malformed, or nonexistent module
-_resolve_module() {
+_module_resolve() {
   local module newline=$'\n'
   module="$(normalize_module_path "$1")" && module="${module//$newline//}"
-  if [[ $1 == *"$newline"* ]] || ! _is_existing_module "$module"; then
+  if [[ $1 == *"$newline"* ]] || ! _module_is_existing "$module"; then
     echo "Error: missing, malformed, or nonexistent module: '$1'" >&2
     return 1
   fi
@@ -291,7 +291,7 @@ _resolve_module() {
 # A missing index is seeded from the existing numbers of the kind.
 # A stale index is not used to issue a number: it is corrected instead (R-014).
 # The lock is removed after success and failure alike, only when this call took it.
-# The module is checked and normalized by _resolve_module.
+# The module is checked and normalized by _module_resolve.
 # An invalid DECKRD_LOCK_WAIT is refused by validate_environment before anything
 # is created or changed (DR-71): it can be set after this library is loaded.
 #
@@ -308,15 +308,15 @@ get_reserved_id() {
   local width index lock number module status=0
   local -a find_highest
   validate_environment || return 1
-  module="$(_resolve_module "${1:-}")" || return
-  _lock_index "${DECKRD_DOCS_DIR}/${module}" "${2:-}" || return
-  number="$(_issue_number)" || status=$?
+  module="$(_module_resolve "${1:-}")" || return
+  _lock_take_index "${DECKRD_DOCS_DIR}/${module}" "${2:-}" || return
+  number="$(_index_issue_number)" || status=$?
   rm -f "$lock"
   ((status == 0)) || return "$status"
   printf '%0*d\n' "$width" "$number"
 }
 
-# _create_index - Create the index file of one kind when it is missing
+# _index_create - Create the index file of one kind when it is missing
 #
 # The lock is removed after success and failure alike, only when this call took it.
 #
@@ -327,11 +327,11 @@ get_reserved_id() {
 # @return 0 on success, 1 on an unknown kind,
 #   2 when a directory cannot be created, the index cannot be written,
 #   or the lock is not obtained within the wait limit
-_create_index() {
+_index_create() {
   local width index lock status=0
   local -a find_highest
-  _lock_index "$1" "$2" || return
-  [[ -f $index ]] || _write_index "$index" "$(_find_next_number)" || status=$?
+  _lock_take_index "$1" "$2" || return
+  [[ -f $index ]] || _index_write "$index" "$(_index_get_next_number)" || status=$?
   rm -f "$lock"
   return "$status"
 }
@@ -355,7 +355,7 @@ create_index_files() {
   local kind
   validate_environment || return 1
   for kind in task-file task-id n-id; do
-    _create_index "$1" "$kind" || return
+    _index_create "$1" "$kind" || return
   done
 }
 

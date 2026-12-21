@@ -345,7 +345,7 @@ _rid_check_bound() {
 _rid_check_default_total_sleep() { _rid_check_bound "$(_rid_total_sleep)" 180; }
 
 # _rid_check_default_wait_limit - check the configured wait limit against the default bound
-_rid_check_default_wait_limit() { _rid_check_bound "$(_lock_wait_limit)" 180; }
+_rid_check_default_wait_limit() { _rid_check_bound "$(_lock_get_wait_limit)" 180; }
 
 # _rid_check_short_total_sleep - check the sleep total against a bound of 1 second
 _rid_check_short_total_sleep() { _rid_check_bound "$(_rid_total_sleep)" 1; }
@@ -418,11 +418,11 @@ _rid_find_temporary_indexes() {
 #
 # The body is a subshell, so the option does not reach other cases.
 #
-# @stdout the output of _read_index
-# @return the status of _read_index, or non-zero on an unset variable
+# @stdout the output of _index_read
+# @return the status of _index_read, or non-zero on an unset variable
 _rid_read_index_with_nounset() (
   set -u
-  _read_index "$_RID_N_ID_INDEX"
+  _index_read "$_RID_N_ID_INDEX"
 )
 
 # _rid_cleanup - remove the temporary docs directory
@@ -1769,7 +1769,7 @@ Describe "create_index_files"
   End
 End
 
-Describe "_read_index"
+Describe "_index_read"
   BeforeEach "_rid_setup"
   AfterEach "_rid_cleanup"
 
@@ -1817,7 +1817,7 @@ Describe "_read_index"
   End
 End
 
-Describe "T-NL-RDI: _read_index"
+Describe "T-NL-RDI: _index_read"
   BeforeEach "_rid_setup"
   AfterEach "_rid_cleanup"
 
@@ -1827,7 +1827,7 @@ Describe "T-NL-RDI: _read_index"
     Describe "When: the index is read"
       Describe "Then: [T-02-01] - reads the smallest valid value"
         It "[Edge] T-NL-RDI-01: prints 1 with status 0"
-          When call _read_index "$_RID_N_ID_INDEX"
+          When call _index_read "$_RID_N_ID_INDEX"
           The output should equal "1"
           The status should be success
         End
@@ -1983,16 +1983,16 @@ Describe "T-NL-VMN: validate_module_name"
   End
 End
 
-Describe "T-NL-LWL: _lock_wait_limit"
+Describe "T-NL-LWL: _lock_get_wait_limit"
   BeforeEach "_rid_setup"
   AfterEach "_rid_cleanup"
 
-  # _rid_limit_with_wait - call _lock_wait_limit with DECKRD_LOCK_WAIT set to $1
+  # _rid_limit_with_wait - call _lock_get_wait_limit with DECKRD_LOCK_WAIT set to $1
   #
   # @arg $1 string Value of DECKRD_LOCK_WAIT
-  # @stdout Output of _lock_wait_limit
-  # @return Status of _lock_wait_limit
-  _rid_limit_with_wait() { DECKRD_LOCK_WAIT="$1" _lock_wait_limit; }
+  # @stdout Output of _lock_get_wait_limit
+  # @return Status of _lock_get_wait_limit
+  _rid_limit_with_wait() { DECKRD_LOCK_WAIT="$1" _lock_get_wait_limit; }
 
   Describe "Given: a valid DECKRD_LOCK_WAIT, up to and including both boundaries"
     Describe "When: the wait limit is read"
@@ -2015,13 +2015,13 @@ Describe "T-NL-LWL: _lock_wait_limit"
     End
   End
 
-  # _rid_limit_without_wait - call _lock_wait_limit with DECKRD_LOCK_WAIT unset
+  # _rid_limit_without_wait - call _lock_get_wait_limit with DECKRD_LOCK_WAIT unset
   #
-  # @stdout Output of _lock_wait_limit
-  # @return Status of _lock_wait_limit
+  # @stdout Output of _lock_get_wait_limit
+  # @return Status of _lock_get_wait_limit
   _rid_limit_without_wait() {
     unset DECKRD_LOCK_WAIT
-    _lock_wait_limit
+    _lock_get_wait_limit
   }
 
   Describe "Given: DECKRD_LOCK_WAIT unset"
@@ -2296,6 +2296,295 @@ Describe "T-NL-LWL: _lock_wait_limit"
           The output should be blank
           The error should include "cannot lock index"
           The contents of file "$_RID_SLEEPS" should equal ""
+        End
+      End
+    End
+  End
+End
+
+Describe "T-NL-PFN: private function naming"
+  # _PFN_PATTERN - naming rule of the private functions: _<prefix>_<process words>
+  _PFN_PATTERN='^_(fileid|taskid|index|lock|module)_[a-z]+(_[a-z]+)*$'
+
+  # _PFN_OLD_WORDS - the old private names without the leading underscore
+  #
+  # The names are kept as words, never as whole tokens, so the grep case does not match this file.
+  _PFN_OLD_WORDS="print_highest find_highest_file_number find_highest_task_id lock_wait_limit acquire_lock select_kind lock_index find_next_number read_index write_index load_number issue_number is_existing_module resolve_module create_index"
+
+  # _PFN_LIBS - the library, this spec, and the bdd-coder copy
+  _PFN_LIBS="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/reserved-id.lib.sh"
+  _PFN_FILES="${_PFN_LIBS} ${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/reserved-id.lib.unit.spec.sh ${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/libs/reserved-id.lib.sh"
+
+  # _pfn_old_names - print the old private names, one per line
+  _pfn_old_names() {
+    local word
+    for word in $_PFN_OLD_WORDS; do printf '_%s\n' "$word"; done
+  }
+
+  # _pfn_defined_old - print the old private names that the sourced library defines
+  _pfn_defined_old() {
+    local name
+    while IFS= read -r name; do
+      declare -F "$name" >/dev/null && printf '%s\n' "$name"
+    done < <(_pfn_old_names)
+    return 0
+  }
+
+  # _pfn_library_private - print the private functions that the library adds
+  #
+  # A fresh bash process lists the functions once with bootstrap.lib.sh alone and once with the library;
+  # the difference holds only what the library defines, so functions of bootstrap, spec helpers, and the
+  # shell environment never appear. The public API is dropped from the difference.
+  _pfn_library_private() {
+    env -u DECKRD_DOCS bash -c '
+      lib=$1; boot=$2
+      base=$(. "$boot" && bootstrap >/dev/null 2>&1; declare -F | sed "s/^declare -f //" | sort)
+      with=$(. "$lib" >/dev/null 2>&1; declare -F | sed "s/^declare -f //" | sort)
+      comm -13 <(printf "%s\n" "$base") <(printf "%s\n" "$with") |
+        grep -E "^_" |
+        grep -vxE "get_reserved_id|create_index_files|normalize_module_path|validate_module_name"
+    ' _ "$_RID_LIB" "$_RID_BOOTSTRAP_LIB"
+  }
+
+  # _pfn_nonconforming - print the library private functions that break the naming rule
+  _pfn_nonconforming() {
+    local name count=0
+    while IFS= read -r name; do
+      count=$((count + 1))
+      [[ $name =~ $_PFN_PATTERN ]] || printf '%s\n' "$name"
+    done < <(_pfn_library_private)
+    # an empty list would pass vacuously
+    ((count > 0)) || echo "no private function found"
+    return 0
+  }
+
+  # _pfn_references - print the lines of the three files that name an old private name
+  _pfn_references() {
+    local name
+    _pfn_old_names | while IFS= read -r name; do
+      # shellcheck disable=SC2086
+      grep -nw -e "$name" $_PFN_FILES
+    done
+    return 0
+  }
+
+  # _pfn_matches - succeed when the name matches the naming rule
+  _pfn_matches() { [[ $1 =~ $_PFN_PATTERN ]]; }
+
+  Describe "Given: the library is sourced"
+    Describe "When: the old private names are looked up"
+      Describe "Then: [T-01-01] - none of them is defined"
+        It "[Normal] T-NL-PFN-01: defines none of the 15 old names"
+          When call _pfn_defined_old
+          The status should equal 0
+          The output should equal ""
+        End
+      End
+    End
+
+    Describe "When: the private functions of the library are listed"
+      Describe "Then: [T-01-02] - each follows the naming rule"
+        It "[Normal] T-NL-PFN-02: lists no private function that breaks the rule"
+          When call _pfn_nonconforming
+          The status should equal 0
+          The output should equal ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: the library, this spec, and the bdd-coder copy"
+    Describe "When: they are searched for the old private names"
+      Describe "Then: [T-01-03] - no old name is referenced"
+        It "[Error] T-NL-PFN-03: finds no line that names an old private name"
+          When call _pfn_references
+          The status should equal 0
+          The output should equal ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: a name that does not follow the naming rule"
+    Describe "When: the name is matched against the rule"
+      Describe "Then: [T-01-04] - it is rejected"
+        It "[Edge] T-NL-PFN-04: rejects the legacy name without a prefix"
+          When call _pfn_matches "_${_PFN_OLD_WORDS%% *}"
+          The status should be failure
+        End
+
+        It "[Edge] T-NL-PFN-05: rejects a name with an unknown prefix"
+          When call _pfn_matches "_util_get_value"
+          The status should be failure
+        End
+      End
+    End
+  End
+End
+
+Describe "T-NL-FIH: _fileid_get_highest"
+  # _fih_run - call _fileid_get_highest on a fresh tasks/ directory that holds empty files
+  #
+  # @arg $1 string Name prefix
+  # @arg $2 string Name suffix
+  # @arg $@ string File names to create
+  # @stdout The highest number, or 0
+  # @return status of _fileid_get_highest
+  _fih_run() {
+    local dir prefix="$1" suffix="$2" status name
+    shift 2
+    dir="$(mktemp -d)"
+    for name in "$@"; do : >"${dir}/${name}"; done
+    _fileid_get_highest "$dir" "$prefix" "$suffix"
+    status=$?
+    rm -rf "$dir"
+    return "$status"
+  }
+
+  # _fih_run_text - call _fileid_get_highest on a directory that holds one file with the given text
+  #
+  # @arg $1 string File name
+  # @arg $2 string Text of the file
+  # @stdout The highest number, or 0
+  # @return status of _fileid_get_highest
+  _fih_run_text() {
+    local dir status
+    dir="$(mktemp -d)"
+    printf '%s\n' "$2" >"${dir}/$1"
+    _fileid_get_highest "$dir" task- .tasks.md
+    status=$?
+    rm -rf "$dir"
+    return "$status"
+  }
+
+  Describe "Given: task files whose names carry numbers"
+    Describe "When: the highest number is requested"
+      Describe "Then: [T-02-01] - only the highest number is printed"
+        It "[Normal] T-NL-FIH-01: prints 5 for task-02 and task-05"
+          When call _fih_run task- .tasks.md task-02-a.tasks.md task-05-b.tasks.md
+          The status should equal 0
+          The output should equal "5"
+        End
+
+        It "[Normal] T-NL-FIH-02: does not read the file contents"
+          When call _fih_run_text task-03-a.tasks.md "task-99-x"
+          The status should equal 0
+          The output should equal "3"
+        End
+      End
+    End
+  End
+
+  Describe "Given: no file name carries a number"
+    Describe "When: the highest number is requested"
+      Describe "Then: [T-02-02] - 0 is printed"
+        It "[Error] T-NL-FIH-03: prints 0 for an empty directory"
+          When call _fih_run task- .tasks.md
+          The status should equal 0
+          The output should equal "0"
+        End
+
+        It "[Error] T-NL-FIH-04: prints 0 for a non-numeric name"
+          When call _fih_run task- .tasks.md task-abc.tasks.md
+          The status should equal 0
+          The output should equal "0"
+        End
+      End
+    End
+  End
+
+  Describe "Given: names that are unordered or have leading zeros"
+    Describe "When: the highest number is requested"
+      Describe "Then: [T-02-03] - the numbers are compared as decimal"
+        It "[Edge] T-NL-FIH-05: prints 100 when 100 is listed before 99"
+          When call _fih_run task- .tasks.md task-100-a.tasks.md task-99-b.tasks.md
+          The output should equal "100"
+        End
+
+        It "[Edge] T-NL-FIH-06: prints 1000 when 1000 is listed before 999"
+          When call _fih_run N- .tasklist.md N-1000-a.tasklist.md N-999-b.tasklist.md
+          The output should equal "1000"
+        End
+
+        It "[Edge] T-NL-FIH-07: prints 8 for the leading zero 08"
+          When call _fih_run task- .tasks.md task-08-a.tasks.md
+          The output should equal "8"
+        End
+
+        It "[Edge] T-NL-FIH-08: reads 010 as ten, not as octal eight"
+          When call _fih_run task- .tasks.md task-010-a.tasks.md task-9-b.tasks.md
+          The output should equal "10"
+        End
+      End
+    End
+  End
+End
+
+Describe "T-NL-TIH: _taskid_get_highest"
+  # _tih_run - call _taskid_get_highest on a fresh tasks/ directory
+  #
+  # Each argument is <file name>=<content>; a literal \n in the content is a line break.
+  #
+  # @arg $@ string File specifications
+  # @stdout The highest T-xx number, or 0
+  # @return status of _taskid_get_highest
+  _tih_run() {
+    local dir status spec
+    dir="$(mktemp -d)"
+    for spec in "$@"; do
+      printf '%b\n' "${spec#*=}" >"${dir}/${spec%%=*}"
+    done
+    _taskid_get_highest "$dir"
+    status=$?
+    rm -rf "$dir"
+    return "$status"
+  }
+
+  Describe "Given: task files and tasks.md with task headings"
+    Describe "When: the highest T-xx is requested"
+      Describe "Then: [T-03-01] - only the highest number is printed"
+        It "[Normal] T-NL-TIH-01: prints 5 for one task file up to T-05"
+          When call _tih_run 'task-01-a.tasks.md=## T-05: Title'
+          The status should equal 0
+          The output should equal "5"
+        End
+
+        It "[Normal] T-NL-TIH-02: prints 9 over several task files and tasks.md"
+          When call _tih_run 'task-01-a.tasks.md=## T-09: A' 'task-02-b.tasks.md=## T-03: B' 'tasks.md=## T-07: C'
+          The output should equal "9"
+        End
+
+        It "[Normal] T-NL-TIH-06: counts a heading of tasks.md above the task files"
+          When call _tih_run 'task-01-a.tasks.md=## T-09: A' 'tasks.md=## T-12: B'
+          The output should equal "12"
+        End
+      End
+    End
+  End
+
+  Describe "Given: no task heading is found"
+    Describe "When: the highest T-xx is requested"
+      Describe "Then: [T-03-02] - 0 is printed or the line is ignored"
+        It "[Error] T-NL-TIH-03: prints 0 without a task file and tasks.md"
+          When call _tih_run
+          The status should equal 0
+          The output should equal "0"
+        End
+
+        It "[Error] T-NL-TIH-04: ignores an Origin line"
+          When call _tih_run 'task-01-a.tasks.md=## T-05: Title\nOrigin: T-40'
+          The output should equal "5"
+        End
+      End
+    End
+  End
+
+  Describe "Given: task headings with leading zeros"
+    Describe "When: the highest T-xx is requested"
+      Describe "Then: [T-03-03] - the numbers are compared as decimal"
+        It "[Edge] T-NL-TIH-05: reads T-08 above T-7 as decimal"
+          When call _tih_run 'task-01-a.tasks.md=## T-08: A\n## T-7: B'
+          The output should equal "8"
         End
       End
     End
