@@ -247,11 +247,17 @@ Describe 'Shared copies of bdd-coder'
     End
   End
 
-  # Checks that the script both skills run is the same file
-  Describe 'T-SHR-SCR: copy of resolve-docs-dir.sh'
+  # Checks that the scripts both skills run (resolve-docs-dir.sh, run-watched.sh) are the same files
+  Describe 'T-SHR-SCR: copies of resolve-docs-dir.sh and run-watched.sh'
     Describe 'When: normal cases'
       It '[Normal] T-SHR-SCR-01: scripts/resolve-docs-dir.sh -> matches the source, status 0, no output'
         When run command diff "${_SOURCE_SKILL_DIR}/scripts/resolve-docs-dir.sh" "${_SKILL_DIR}/scripts/resolve-docs-dir.sh"
+        The status should equal 0
+        The output should equal ''
+      End
+
+      It '[Normal] T-SHR-SCR-02: scripts/run-watched.sh -> matches the source, status 0, no output'
+        When run command diff "${_SOURCE_SKILL_DIR}/scripts/run-watched.sh" "${_SKILL_DIR}/scripts/run-watched.sh"
         The status should equal 0
         The output should equal ''
       End
@@ -279,6 +285,13 @@ Describe 'Shared copies of bdd-coder'
         When run _run_copy_resolver_in_git_project
         The status should equal 0
         The output should equal 'my-docs'
+        The stderr should equal ''
+      End
+
+      It '[Normal] T-SHR-SCS-06: run-watched.sh --idle 2 -- echo hi -> status 0, prints hi'
+        When run _run_copy_script run-watched.sh --idle 2 -- echo hi
+        The status should equal 0
+        The output should equal 'hi'
         The stderr should equal ''
       End
     End
