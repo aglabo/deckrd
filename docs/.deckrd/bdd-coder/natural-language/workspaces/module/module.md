@@ -25,3 +25,4 @@ owns:
 | `NPH`        | _get_max_number         |
 | `ISK`        | _index_select_kind      |
 | `TIH`        | _taskid_get_highest     |
+| `LKG`        | _lock_get_path          |
