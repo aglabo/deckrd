@@ -817,6 +817,60 @@ CHILD_PID=4242
 walk_command
 printf 'READS=%s|TARGET=%s' "$READS" "${TARGET_PIDS[*]-}"
 HARNESS
+  cat > "$COPYDIR/reuse-harness.sh" << 'HARNESS'
+source "$COPYDIR/run-watched.sh"
+READS=0
+FRESH_PIDS=()
+FRESH_PPIDS=()
+KILLLOG=$COPYDIR/kill.log
+: > "$KILLLOG"
+read_ps() { READS=$((READS + 1)); PS_PIDS=("${FRESH_PIDS[@]+"${FRESH_PIDS[@]}"}"); PS_PPIDS=("${FRESH_PPIDS[@]+"${FRESH_PPIDS[@]}"}"); }
+kill() { printf '%s\n' "$*" >> "$KILLLOG"; return 1; }
+find() { return 0; }
+sleep() { :; }
+killed_pids() { grep -o '[0-9]\{4,\}' "$KILLLOG" | sort -u | paste -sd' '; }
+case ${MODE:-count} in
+  count)
+    KILL_TARGET=-5
+    kill_command
+    KC=$READS
+    READS=0
+    kill_relay_tree 4242
+    KR=$READS
+    READS=0
+    RELAY_PIDS=()
+    add_pipe_holders
+    printf 'KC=%s|KR=%s|APH=%s' "$KC" "$KR" "$READS"
+    ;;
+  kc)
+    KILL_TARGET=-5
+    FRESH_PIDS=(4242 99991) FRESH_PPIDS=(-5 4242)
+    PS_PIDS=(4242 77777) PS_PPIDS=(-5 4242)
+    kill_command
+    printf 'KILLED=%s' "$(killed_pids)"
+    ;;
+  kr)
+    FRESH_PIDS=(4242 99991) FRESH_PPIDS=(1 4242)
+    PS_PIDS=(4242 77777) PS_PPIDS=(1 4242)
+    kill_relay_tree 4242
+    printf 'KILLED=%s' "$(killed_pids)"
+    ;;
+  aph)
+    find() { echo /proc/99991/fd/3; }
+    RELAY_PIDS=(4242)
+    TARGET_PIDS=()
+    FRESH_PIDS=(4242 99991) FRESH_PPIDS=(1 1)
+    PS_PIDS=(4242 99991) PS_PPIDS=(1 4242)
+    add_pipe_holders
+    printf 'TARGET=%s' "${TARGET_PIDS[*]-}"
+    ;;
+  init)
+    INIT=${PS_REUSE-UNSET}
+    collect_tree 4242
+    printf 'PS_REUSE=[%s]|READS=%s' "$INIT" "$READS"
+    ;;
+esac
+HARNESS
 }
 
 # run_watch_case - run watch_command of the script copy over a background command with a stubbed read_marks
@@ -954,6 +1008,25 @@ run_dash_command() {
 #
 # @stdout "READS=<read_ps calls>|TARGET=<TARGET_PIDS>"
 run_walk_case() { env COPYDIR="$COPYDIR" bash "$COPYDIR/walk-harness.sh" 2> /dev/null; }
+
+# run_reuse_case - run kill_command, kill_relay_tree, add_pipe_holders or collect_tree of the script copy with PS_REUSE=1 exported (or as the second argument says)
+#
+# kill (it records its arguments), find and sleep are stubs; read_ps replaces the process table with the fresh one.
+#
+# @arg $1 string (optional) count: only the read_ps calls of each function are counted (empty table); kc, kr or aph: that function
+#   runs over a stale table pre-seeded in PS_PIDS and PS_PPIDS, and the fresh table differs from it; init: collect_tree runs once
+#   right after the script was sourced
+# @arg $2 string (optional) The PS_REUSE of the caller: unset (not in the environment), empty (exported as ''), default 1
+# @stdout init: "PS_REUSE=[<value after sourcing, UNSET if not set>]|READS=<reads of collect_tree>"; count: "KC=<reads of kill_command>|KR=<reads of kill_relay_tree>|APH=<reads of add_pipe_holders>"; kc and kr:
+#   "KILLED=<pids of 4 or more digits that kill got, sorted>"; aph: "TARGET=<TARGET_PIDS>"
+run_reuse_case() {
+  local caller=(PS_REUSE=1)
+  case ${2:-} in
+    unset) caller=(-u PS_REUSE) ;;
+    empty) caller=(PS_REUSE=) ;;
+  esac
+  env "${caller[@]}" MODE="${1:-count}" COPYDIR="$COPYDIR" bash "$COPYDIR/reuse-harness.sh" 2> /dev/null
+}
 
 # header_text - print the header comment of the script (up to `set -uo`) as one line, without the comment marks
 #
@@ -3060,6 +3133,47 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
         It "[State] T-NL-RWD-91-11: read_ps is called once and TARGET_PIDS holds the command and the descendant of that table"
           When call run_walk_case
           The output should equal "READS=1|TARGET=4242 99991"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a copy of the script and PS_REUSE=1 exported in the environment of the caller"
+    BeforeEach setup_script_copy
+    AfterEach cleanup_stub_copy
+    Describe "When: kill_command, kill_relay_tree and add_pipe_holders are called with a counting read_ps"
+      Describe "Then: [T-01-01-01] - each caller reads a fresh process table (the exported value does not reach collect_tree)"
+        It "[Normal] T-NL-RWD-90-01: kill_command reads once, kill_relay_tree twice (collect_tree and keep_tied), add_pipe_holders once"
+          When call run_reuse_case
+          The output should equal "KC=1|KR=2|APH=1"
+        End
+      End
+      Describe "Then: [T-01-01-01] - kill_command uses the fresh process table, not the stale one pre-seeded in the table"
+        It "[State] T-NL-RWD-90-02: kill_command signals the pids of the fresh table (99991), not those of the stale one (77777)"
+          When call run_reuse_case kc
+          The output should equal "KILLED=4242 99991"
+        End
+      End
+      Describe "Then: [T-01-01-02] - kill_relay_tree uses the fresh process table, not the stale one pre-seeded in the table"
+        It "[State] T-NL-RWD-90-03: kill_relay_tree signals the pids of the fresh table (99991), not those of the stale one (77777)"
+          When call run_reuse_case kr
+          The output should equal "KILLED=4242 99991"
+        End
+      End
+      Describe "Then: [T-01-01-03] - add_pipe_holders uses the fresh process table, not the stale one pre-seeded in the table"
+        It "[State] T-NL-RWD-90-04: add_pipe_holders adds the holder 99991 because the fresh table does not list it under the relay"
+          When call run_reuse_case aph
+          The output should equal "TARGET=99991"
+        End
+      End
+      Describe "Then: [T-01-01-01] - PS_REUSE is initialised to empty whatever the caller had, so collect_tree reads the table"
+        Parameters
+          unset
+          empty
+        End
+        It "[Normal] T-NL-RWD-90-05: with PS_REUSE $1 in the caller, PS_REUSE is empty after sourcing and collect_tree reads once"
+          When call run_reuse_case init "$1"
+          The output should equal "PS_REUSE=[]|READS=1"
         End
       End
     End

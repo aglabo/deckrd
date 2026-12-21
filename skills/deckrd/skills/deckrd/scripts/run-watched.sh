@@ -92,6 +92,7 @@ CLEANED=0
 START_SEC=0
 ACTIVITY_SEC=0
 STATUS_SEC=0
+PS_REUSE=''
 
 #
 # @description Find the script directory and source libs/naming.lib.sh; runs before anything is created
@@ -292,7 +293,8 @@ read_ps() {
 #   The process table is read fresh unless PS_REUSE is set for the call: walk_command sets it so that the tree is built
 #   from the table it has just checked, not from a second read taken a moment later
 # @arg $@ string The root pids
-# @env PS_REUSE When non-empty the table of the last read_ps is used as it is
+# @env PS_REUSE When non-empty the table of the last read_ps is used as it is; initialised to empty with the globals, so a value
+#   exported by the caller never reaches a call that does not set it itself
 # @set TARGET_PIDS The pids to stop
 # @exitcode 0 always
 #
