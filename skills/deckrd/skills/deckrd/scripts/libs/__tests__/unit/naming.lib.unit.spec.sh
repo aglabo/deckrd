@@ -91,6 +91,15 @@ _nhr_write_dic() {
   printf '%s' "$dic"
 }
 
+# _ngh_is_hex - check that a string is exactly N lowercase hex characters
+#
+# @arg $1 string The string to check
+# @arg $2 int    The expected length
+# @return 0 when it matches, 1 otherwise
+_ngh_is_hex() {
+  [[ $1 =~ ^[0-9a-f]{$2}$ ]]
+}
+
 Describe "naming.lib.sh"
 
   Describe "T-LIB-NHR: hacker_random"
@@ -326,6 +335,155 @@ Describe "naming.lib.sh"
           result=$(for _ in $(seq 1 30); do adjective_random; done | sort -u | wc -l | tr -d ' ')
           When call test "$result" -gt 1
           The status should equal 0
+        End
+      End
+    End
+  End
+
+  Describe "T-LIB-NGH: generate_hash"
+    Describe "Given: generate_hash is sourced"
+      Describe "When: generate_hash is called with no arguments"
+        Describe "Then: [T-01-01-01] - prints 4 hex characters"
+          It "[Normal] T-LIB-NGH-01: prints 4 hex characters and returns 0"
+            When call generate_hash
+            The status should equal 0
+            The output should match pattern "[0-9a-f][0-9a-f][0-9a-f][0-9a-f]"
+          End
+        End
+      End
+
+      Describe "When: generate_hash is called with length 8"
+        Describe "Then: [T-01-01-02] - prints 8 characters"
+          It "[Normal] T-LIB-NGH-02: prints 8 characters and returns 0"
+            When call generate_hash 8
+            The status should equal 0
+            The length of output should equal 8
+          End
+        End
+      End
+
+      Describe "When: generate_hash is called with length 16"
+        Describe "Then: [T-01-01-03] - prints hex characters only"
+          It "[Normal] T-LIB-NGH-03: the output is 16 lowercase hex characters"
+            result=$(generate_hash 16)
+            When call _ngh_is_hex "$result" 16
+            The status should equal 0
+          End
+        End
+      End
+
+      Describe "When: generate_hash 16 is called twice"
+        Describe "Then: [T-01-01-04] - the two outputs differ"
+          It "[Normal] T-LIB-NGH-04: the second output differs from the first"
+            first=$(generate_hash 16)
+            second=$(generate_hash 16)
+            When call test "$first" != "$second"
+            The status should equal 0
+          End
+        End
+      End
+    End
+
+    Describe "Given: an invalid length is given"
+      Describe "When: generate_hash is called with length 0"
+        Describe "Then: [T-01-02-01] - prints an error and returns 1"
+          It "[Error] T-LIB-NGH-05: returns 1, prints an error on stderr and nothing on stdout"
+            When call generate_hash 0
+            The status should equal 1
+            The output should equal ""
+            The error should include "generate_hash"
+          End
+        End
+      End
+
+      Describe "When: generate_hash is called with length abc"
+        Describe "Then: [T-01-02-02] - prints an error and returns 1"
+          It "[Error] T-LIB-NGH-06: a non-numeric length is rejected"
+            When call generate_hash abc
+            The status should equal 1
+            The output should equal ""
+            The error should include "generate_hash"
+          End
+        End
+      End
+
+      Describe "When: generate_hash is called with length 65"
+        Describe "Then: [T-01-02-03] - prints an error and returns 1"
+          It "[Error] T-LIB-NGH-07: a length above 64 is rejected"
+            When call generate_hash 65
+            The status should equal 1
+            The output should equal ""
+            The error should include "generate_hash"
+          End
+        End
+      End
+
+      Describe "When: generate_hash is called with an empty length"
+        Describe "Then: [T-01-02-04] - prints an error and returns 1"
+          It "[Error] T-LIB-NGH-08: an empty string length is rejected"
+            When call generate_hash ""
+            The status should equal 1
+            The output should equal ""
+            The error should include "generate_hash"
+          End
+        End
+      End
+
+      Describe "When: generate_hash is called with length 9223372036854775809 (2^63+1)"
+        Describe "Then: [T-01-01-01] - prints an error and returns 1"
+          It "[Error] T-LIB-NGH-12: a wrap-around length 2^63+1 is rejected"
+            When call generate_hash 9223372036854775809
+            The status should equal 1
+            The output should equal ""
+            The error should include "generate_hash"
+          End
+        End
+      End
+
+      Describe "When: generate_hash is called with length 18446744073709551617 (2^64+1)"
+        Describe "Then: [T-01-01-02] - prints an error and returns 1"
+          It "[Error] T-LIB-NGH-13: a wrap-around length 2^64+1 is rejected"
+            When call generate_hash 18446744073709551617
+            The status should equal 1
+            The output should equal ""
+            The error should include "generate_hash"
+          End
+        End
+      End
+    End
+
+    Describe "Given: a length at the boundary of the valid range"
+      Describe "When: generate_hash is called with length 1"
+        Describe "Then: [T-01-03-01] - prints 1 hex character"
+          It "[Edge] T-LIB-NGH-09: the output is 1 lowercase hex character"
+            result=$(generate_hash 1)
+            When call _ngh_is_hex "$result" 1
+            The status should equal 0
+          End
+        End
+      End
+
+      Describe "When: generate_hash is called with length 64"
+        Describe "Then: [T-01-03-02] - prints the full sha256"
+          It "[Edge] T-LIB-NGH-10: the output is 64 lowercase hex characters"
+            result=$(generate_hash 64)
+            When call _ngh_is_hex "$result" 64
+            The status should equal 0
+          End
+        End
+      End
+    End
+
+    Describe "Given: _generate_filename builds its hash part"
+      Describe "When: generate_hash is replaced by a stub that prints its argument count"
+        Describe "Then: [T-01-04-01] - _generate_filename uses the stub output, called with no argument"
+          It "[Normal] T-LIB-NGH-11: the hash part of the name is the stub output h0"
+            # shellcheck disable=SC2329
+            generate_hash() { printf 'h%d' "$#"; }
+            When call _generate_filename myfile doc
+            The status should equal 0
+            The output should match pattern "myfile-*-??????-??????-h0-doc"
+          End
         End
       End
     End
