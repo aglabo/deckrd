@@ -21,14 +21,18 @@ bootstrap || return 1
 
 readonly _RESERVED_ID_LIB_LOADED=1
 
-# _index_print_highest - Print the highest of the numbers on standard input
+# _get_max_number - Print the highest of the numbers on standard input
+#
+# Util function of the bottom layer: it is not bound to the <prefix> naming of the interface-level functions.
 #
 # A line that is not a number is ignored. A leading zero does not make a number octal.
+# It uses only a read loop and Bash arithmetic, so that no external command
+# (sort, awk, tail) is forked: every process start is a cost, most of all on Windows.
 #
 # @stdin One candidate per line
 # @stdout The highest number read as decimal, or 0 when there is none
 # @return 0 on success
-_index_print_highest() {
+_get_max_number() {
   local number highest=0
   while IFS= read -r number; do
     [[ $number =~ ^[0-9]+$ ]] || continue
@@ -37,20 +41,23 @@ _index_print_highest() {
   echo "$highest"
 }
 
-# _fileid_get_highest - Print the highest number in the file names
+# _filename_get_highest - Print the highest number in the file names
 #
-# @arg $1 string tasks/ directory of a module
+# Counts the files whose name starts with the prefix followed by digits.
+# What follows the digits is ignored, and the prefix is matched as literal text.
+#
+# @arg $1 string Directory that holds the files
 # @arg $2 string Name prefix before the number (task-, N-)
-# @arg $3 string Name suffix after the slug (.tasks.md, .tasklist.md)
 # @stdout The highest number read as decimal, or 0 when there is none
 # @return 0 on success
-_fileid_get_highest() {
+_filename_get_highest() {
   local path name
-  for path in "$1/$2"*"$3"; do
+  for path in "$1/$2"*; do
     [[ -f $path ]] || continue
-    name="${path##*/"$2"}"
-    echo "${name%%-*}"
-  done | _index_print_highest
+    name="${path##*/}"
+    [[ ${name:${#2}} =~ ^[0-9]+ ]] || continue
+    echo "${BASH_REMATCH[0]}"
+  done | _get_max_number
 }
 
 # _taskid_get_highest - Print the highest T-xx in the task files and tasks.md
@@ -69,7 +76,7 @@ _taskid_get_highest() {
       [[ $line =~ $task_line ]] || continue
       echo "${BASH_REMATCH[2]}${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
     done < "$path"
-  done | _index_print_highest
+  done | _get_max_number
 }
 
 # _lock_get_wait_limit - Print the number of seconds to wait for a lock
@@ -113,9 +120,9 @@ _lock_acquire() {
 # @return 0 on success, 1 on a missing or unknown kind
 _index_select_kind() {
   case "$1" in
-    task-file) file=tasks.index width=2 find_highest=(_fileid_get_highest task- .tasks.md) ;;
+    task-file) file=tasks.index width=2 find_highest=(_filename_get_highest task-) ;;
     task-id) file=tasks.t-id.index width=2 find_highest=(_taskid_get_highest) ;;
-    n-id) file=tasks.n-tasklist.index width=3 find_highest=(_fileid_get_highest N- .tasklist.md) ;;
+    n-id) file=tasks.n-tasklist.index width=3 find_highest=(_filename_get_highest N-) ;;
     *)
       echo "Error: missing or unknown kind: '$1'" >&2
       return 1

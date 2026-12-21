@@ -2303,8 +2303,11 @@ Describe "T-NL-LWL: _lock_get_wait_limit"
 End
 
 Describe "T-NL-PFN: private function naming"
-  # _PFN_PATTERN - naming rule of the private functions: _<prefix>_<process words>
-  _PFN_PATTERN='^_(fileid|taskid|index|lock|module)_[a-z]+(_[a-z]+)*$'
+  # _PFN_PATTERN - naming rule of the interface-level private functions: _<prefix>_<process words>
+  _PFN_PATTERN='^_(filename|taskid|index|lock|module|number)_[a-z]+(_[a-z]+)*$'
+
+  # _PFN_UTILS - the util functions at the bottom layer: they have no naming rule
+  _PFN_UTILS="_get_max_number"
 
   # _PFN_OLD_WORDS - the old private names without the leading underscore
   #
@@ -2351,7 +2354,7 @@ Describe "T-NL-PFN: private function naming"
     local name count=0
     while IFS= read -r name; do
       count=$((count + 1))
-      [[ $name =~ $_PFN_PATTERN ]] || printf '%s\n' "$name"
+      _pfn_is_util "$name" || [[ $name =~ $_PFN_PATTERN ]] || printf '%s\n' "$name"
     done < <(_pfn_library_private)
     # an empty list would pass vacuously
     ((count > 0)) || echo "no private function found"
@@ -2367,6 +2370,9 @@ Describe "T-NL-PFN: private function naming"
     done
     return 0
   }
+
+  # _pfn_is_util - succeed when the name is a util function, which the naming rule does not cover
+  _pfn_is_util() { [[ " $_PFN_UTILS " == *" $1 "* ]]; }
 
   # _pfn_matches - succeed when the name matches the naming rule
   _pfn_matches() { [[ $1 =~ $_PFN_PATTERN ]]; }
@@ -2420,48 +2426,93 @@ Describe "T-NL-PFN: private function naming"
       End
     End
   End
+
+  Describe "Given: the names of the file-name and number functions"
+    Describe "When: the name is matched against the rule"
+      Describe "Then: [T-01-05] - it is accepted"
+        It "[Normal] T-NL-PFN-06: accepts _filename_get_highest"
+          When call _pfn_matches _filename_get_highest
+          The status should be success
+        End
+
+        It "[Normal] T-NL-PFN-07: exempts the util _get_max_number from the rule"
+          When call _pfn_is_util _get_max_number
+          The status should be success
+        End
+      End
+    End
+  End
+
+  Describe "Given: the name with the dropped fileid prefix"
+    Describe "When: the name is matched against the rule"
+      Describe "Then: [T-01-06] - it is rejected"
+        It "[Error] T-NL-PFN-08: rejects the fileid prefix"
+          # built from two words so that no file holds the old name whole
+          When call _pfn_matches "_fileid""_get_highest"
+          The status should be failure
+        End
+      End
+    End
+  End
+
+  Describe "Given: the deckrd library and its bdd-coder copy"
+    Describe "When: the two files are compared"
+      Describe "Then: [T-01-07] - they are identical"
+        It "[Normal] T-NL-PFN-09: shows no difference between the copies"
+          When call diff "$_PFN_LIBS" "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/libs/reserved-id.lib.sh"
+          The status should equal 0
+          The output should equal ""
+        End
+      End
+    End
+  End
 End
 
-Describe "T-NL-FIH: _fileid_get_highest"
-  # _fih_run - call _fileid_get_highest on a fresh tasks/ directory that holds empty files
+Describe "T-NL-FIH: _filename_get_highest"
+  # _fih_run_with - call _filename_get_highest on a fresh directory filled by a fixture function
   #
-  # @arg $1 string Name prefix
-  # @arg $2 string Name suffix
-  # @arg $@ string File names to create
+  # @arg $1 string Name of the fixture function; it receives the directory and the rest of the arguments
+  # @arg $2 string Name prefix
+  # @arg $@ string Arguments for the fixture function
   # @stdout The highest number, or 0
-  # @return status of _fileid_get_highest
-  _fih_run() {
-    local dir prefix="$1" suffix="$2" status name
+  # @return status of _filename_get_highest
+  _fih_run_with() {
+    local fixture="$1" prefix="$2" dir status
     shift 2
     dir="$(mktemp -d)"
-    for name in "$@"; do : >"${dir}/${name}"; done
-    _fileid_get_highest "$dir" "$prefix" "$suffix"
+    "$fixture" "$dir" "$@"
+    _filename_get_highest "$dir" "$prefix"
     status=$?
     rm -rf "$dir"
     return "$status"
   }
 
-  # _fih_run_text - call _fileid_get_highest on a directory that holds one file with the given text
+  # _fih_fixture_files - create empty files; _fih_fixture_text - one file with text; _fih_fixture_dir - one sub-directory
   #
-  # @arg $1 string File name
-  # @arg $2 string Text of the file
-  # @stdout The highest number, or 0
-  # @return status of _fileid_get_highest
-  _fih_run_text() {
-    local dir status
-    dir="$(mktemp -d)"
-    printf '%s\n' "$2" >"${dir}/$1"
-    _fileid_get_highest "$dir" task- .tasks.md
-    status=$?
-    rm -rf "$dir"
-    return "$status"
+  # @arg $1 string Directory
+  # @arg $@ string File names / (file name, text) / sub-directory name
+  _fih_fixture_files() {
+    local dir="$1" name
+    shift
+    for name in "$@"; do : >"${dir}/${name}"; done
   }
+  _fih_fixture_text() { printf '%s\n' "$3" >"${1}/$2"; }
+  _fih_fixture_dir() { mkdir "${1}/$2"; }
+
+  # _fih_run - empty files named by the arguments: <prefix> <file name>...
+  _fih_run() { _fih_run_with _fih_fixture_files "$@"; }
+
+  # _fih_run_text - one file with text, prefix task-: <file name> <text>
+  _fih_run_text() { _fih_run_with _fih_fixture_text task- "$@"; }
+
+  # _fih_run_dir - only a sub-directory: <prefix> <directory name>
+  _fih_run_dir() { _fih_run_with _fih_fixture_dir "$@"; }
 
   Describe "Given: task files whose names carry numbers"
     Describe "When: the highest number is requested"
       Describe "Then: [T-02-01] - only the highest number is printed"
         It "[Normal] T-NL-FIH-01: prints 5 for task-02 and task-05"
-          When call _fih_run task- .tasks.md task-02-a.tasks.md task-05-b.tasks.md
+          When call _fih_run task- task-02-a.tasks.md task-05-b.tasks.md
           The status should equal 0
           The output should equal "5"
         End
@@ -2471,6 +2522,18 @@ Describe "T-NL-FIH: _fileid_get_highest"
           The status should equal 0
           The output should equal "3"
         End
+
+        It "[Normal] T-NL-FIH-09: prints 1 for N-001 with a tasklist name"
+          When call _fih_run N- N-001-y.tasklist.md
+          The status should equal 0
+          The output should equal "1"
+        End
+
+        It "[Normal] T-NL-FIH-10: ignores the ending after the digits"
+          When call _fih_run task- task-07-x.md
+          The status should equal 0
+          The output should equal "7"
+        End
       End
     End
   End
@@ -2479,13 +2542,31 @@ Describe "T-NL-FIH: _fileid_get_highest"
     Describe "When: the highest number is requested"
       Describe "Then: [T-02-02] - 0 is printed"
         It "[Error] T-NL-FIH-03: prints 0 for an empty directory"
-          When call _fih_run task- .tasks.md
+          When call _fih_run task-
           The status should equal 0
           The output should equal "0"
         End
 
         It "[Error] T-NL-FIH-04: prints 0 for a non-numeric name"
-          When call _fih_run task- .tasks.md task-abc.tasks.md
+          When call _fih_run task- task-abc.tasks.md
+          The status should equal 0
+          The output should equal "0"
+        End
+
+        It "[Error] T-NL-FIH-11: prints 0 for a name with another prefix"
+          When call _fih_run task- other-09-a.tasks.md
+          The status should equal 0
+          The output should equal "0"
+        End
+
+        It "[Error] T-NL-FIH-14: ignores a directory named task-09"
+          When call _fih_run_dir task- task-09
+          The status should equal 0
+          The output should equal "0"
+        End
+
+        It "[Error] T-NL-FIH-15: ignores tasklist-01-x.tasklist.md for the prefix task-"
+          When call _fih_run task- tasklist-01-x.tasklist.md
           The status should equal 0
           The output should equal "0"
         End
@@ -2497,23 +2578,91 @@ Describe "T-NL-FIH: _fileid_get_highest"
     Describe "When: the highest number is requested"
       Describe "Then: [T-02-03] - the numbers are compared as decimal"
         It "[Edge] T-NL-FIH-05: prints 100 when 100 is listed before 99"
-          When call _fih_run task- .tasks.md task-100-a.tasks.md task-99-b.tasks.md
+          When call _fih_run task- task-100-a.tasks.md task-99-b.tasks.md
           The output should equal "100"
         End
 
         It "[Edge] T-NL-FIH-06: prints 1000 when 1000 is listed before 999"
-          When call _fih_run N- .tasklist.md N-1000-a.tasklist.md N-999-b.tasklist.md
+          When call _fih_run N- N-1000-a.tasklist.md N-999-b.tasklist.md
           The output should equal "1000"
         End
 
         It "[Edge] T-NL-FIH-07: prints 8 for the leading zero 08"
-          When call _fih_run task- .tasks.md task-08-a.tasks.md
+          When call _fih_run task- task-08-a.tasks.md
           The output should equal "8"
         End
 
         It "[Edge] T-NL-FIH-08: reads 010 as ten, not as octal eight"
-          When call _fih_run task- .tasks.md task-010-a.tasks.md task-9-b.tasks.md
+          When call _fih_run task- task-010-a.tasks.md task-9-b.tasks.md
           The output should equal "10"
+        End
+
+        It "[Edge] T-NL-FIH-13: reads the digits that are followed by a dot"
+          When call _fih_run task- task-12.tasks.md
+          The status should equal 0
+          The output should equal "12"
+        End
+      End
+    End
+  End
+
+  # _fih_cannot_create - succeed when the file name cannot be created (? and * on Windows)
+  #
+  # @arg $1 string File name to probe
+  # @return 0 when the file cannot be created
+  _fih_cannot_create() {
+    local dir status=0
+    dir="$(mktemp -d)"
+    : >"${dir}/$1" 2>/dev/null || status=1
+    rm -rf "$dir"
+    [[ $status -eq 1 ]]
+  }
+
+  Describe "Given: a prefix with regex or glob characters"
+    Describe "When: the highest number is requested"
+      Describe "Then: [T-02-04] - the prefix is matched as literal text"
+        It "[Edge] T-NL-FIH-16: does not read . in the prefix as a regex any-character"
+          When call _fih_run a.b- aXb-09-x.tasks.md
+          The status should equal 0
+          The output should equal "0"
+        End
+
+        It "[Edge] T-NL-FIH-12: does not read ? in the prefix as a glob"
+          When call _fih_run 'a?b-' axb-09-x.tasks.md
+          The status should equal 0
+          The output should equal "0"
+        End
+
+        It "[Edge] T-NL-FIH-17: counts a file whose name has a literal ? in the prefix"
+          Skip if "the file name with ? cannot be created here" _fih_cannot_create 'a?b-03-x.tasks.md'
+          When call _fih_run 'a?b-' 'a?b-03-x.tasks.md'
+          The status should equal 0
+          The output should equal "3"
+        End
+
+        It "[Edge] T-NL-FIH-18: does not read * in the prefix as a glob"
+          When call _fih_run 'a*-' ab-123-x.tasks.md
+          The status should equal 0
+          The output should equal "0"
+        End
+
+        It "[Edge] T-NL-FIH-19: counts a file whose name has a literal * in the prefix"
+          Skip if "the file name with * cannot be created here" _fih_cannot_create 'a*-04-x.tasks.md'
+          When call _fih_run 'a*-' 'a*-04-x.tasks.md'
+          The status should equal 0
+          The output should equal "4"
+        End
+
+        It "[Edge] T-NL-FIH-20: does not read [a] in the prefix as a glob class"
+          When call _fih_run '[a]-' a-1234-x.tasks.md
+          The status should equal 0
+          The output should equal "0"
+        End
+
+        It "[Edge] T-NL-FIH-21: counts a file whose name has a literal [a] in the prefix"
+          When call _fih_run '[a]-' '[a]-05-x.tasks.md'
+          The status should equal 0
+          The output should equal "5"
         End
       End
     End
@@ -2585,6 +2734,115 @@ Describe "T-NL-TIH: _taskid_get_highest"
         It "[Edge] T-NL-TIH-05: reads T-08 above T-7 as decimal"
           When call _tih_run 'task-01-a.tasks.md=## T-08: A\n## T-7: B'
           The output should equal "8"
+        End
+      End
+    End
+  End
+End
+
+Describe "T-NL-NPH: _get_max_number"
+  # _nph_run - feed the lines to _get_max_number
+  #
+  # @arg $@ string Lines of standard input
+  # @stdout The highest number, or 0
+  # @return status of _get_max_number
+  _nph_run() { printf '%s\n' "$@" | _get_max_number; }
+
+  # _nph_old_name - the name before the rename, built from two words so that no file holds it whole
+  _nph_old_name() { printf '_%s_%s_%s\n' number print highest; }
+
+  # _nph_old_defined - succeed when the library still defines the old name
+  _nph_old_defined() { declare -F "$(_nph_old_name)" >/dev/null; }
+
+  Describe "Given: numbers on standard input"
+    Describe "When: the highest number is requested"
+      Describe "Then: [T-02-01] - the highest number is printed"
+        It "[Normal] T-NL-NPH-01: prints 12 for 3, 12 and 7"
+          When call _nph_run 3 12 7
+          The status should equal 0
+          The output should equal "12"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the library after the rename"
+    Describe "When: the old name is looked up"
+      Describe "Then: [T-02-02] - it is not defined"
+        It "[Error] T-NL-NPH-02: does not define the old name"
+          When call _nph_old_defined
+          The status should be failure
+          The output should equal ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: no number on standard input"
+    Describe "When: the highest number is requested"
+      Describe "Then: [T-02-03] - 0 is printed"
+        It "[Edge] T-NL-NPH-03: prints 0 for a non-number"
+          When call _nph_run abc
+          The status should equal 0
+          The output should equal "0"
+        End
+      End
+    End
+  End
+End
+
+Describe "T-NL-ISK: _index_select_kind"
+  # _isk_run - select a kind and print what the caller receives
+  #
+  # @arg $1 string Kind
+  # @stdout file, width, and finder words, joined by a bar
+  # @return status of _index_select_kind
+  _isk_run() {
+    local file width find_highest status
+    _index_select_kind "$1"
+    status=$?
+    ((status == 0)) && printf '%s|%s|%s\n' "$file" "$width" "${find_highest[*]}"
+    return "$status"
+  }
+
+  Describe "Given: a kind whose numbers come from file names"
+    Describe "When: the kind is selected"
+      Describe "Then: [T-03-01] - the finder reads file names with the kind's prefix"
+        It "[Normal] T-NL-ISK-01: finds task-file numbers by the task- prefix"
+          When call _isk_run task-file
+          The status should equal 0
+          The output should equal "tasks.index|2|_filename_get_highest task-"
+        End
+
+        It "[Normal] T-NL-ISK-02: finds n-id numbers by the N- prefix"
+          When call _isk_run n-id
+          The status should equal 0
+          The output should equal "tasks.n-tasklist.index|3|_filename_get_highest N-"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the task-id kind"
+    Describe "When: the kind is selected"
+      Describe "Then: [T-03-02] - the finder reads task headings, not file names"
+        It "[Error] T-NL-ISK-03: keeps _taskid_get_highest for task-id"
+          When call _isk_run task-id
+          The status should equal 0
+          The output should equal "tasks.t-id.index|2|_taskid_get_highest"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an unknown kind"
+    Describe "When: the kind is selected"
+      Describe "Then: [T-03-03] - it fails and names the kind"
+        It "[Edge] T-NL-ISK-04: fails with status 1 for bogus"
+          When call _isk_run bogus
+          The status should equal 1
+          The output should equal ""
+          The error should equal "Error: missing or unknown kind: 'bogus'"
         End
       End
     End
