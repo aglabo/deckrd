@@ -345,7 +345,7 @@ source: specifications-index.md
 - [ ] **T-17-06-02**: Replace other characters
   - Target: `module_normalize`
   - Scenario: Given the name `api.v2`, When `module_normalize` runs
-  - Expected: Then the module name is `api-v`
+  - Expected: Then the module name is `api-v2`
 
 - [ ] **T-17-06-03**: Merge repeated hyphens
   - Target: `module_normalize`

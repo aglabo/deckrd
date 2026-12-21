@@ -1,8 +1,8 @@
 ---
 title: "Implementation Plan: bdd-coder natural-language tasks (deckrd plugin, Issue #416)"
-based-on: specifications-index.md v1.4.0
+based-on: specifications-index.md v1.4.1
 status: Draft
-version: 2.4.0
+version: 3.0.0
 created: "2026-12-17"
 ---
 
@@ -89,17 +89,65 @@ See DR-45.
 - Base it on `_reserve_next` in
   `skills/bdd-coder/skills/bdd-coder/scripts/reserve-n-id.sh`.
 - Provide `get_reserved_id <ns>/<module> <kind>` for the kinds `task-file`, `task-id`, and `n-id`.
+- Check the module argument with two functions before any file is touched (DR-70):
+  - `normalize_module_path` turns `\` into `/` and returns the parts, or only `<module>` for a bare name.
+  - `validate_module_name` accepts a part that matches `^${MODULE_SYMBOL}$`, judged with `LC_ALL=C`.
+- Define `MODULE_SYMBOL` as `[a-z][a-z0-9_-]*` in `bootstrap.lib.sh` of both plugins.
+  The value from the environment does not replace it.
+  The library does not define it.
+- Load `bootstrap.lib.sh` from the library and call `bootstrap` (DR-71).
+- Call `validate_environment` in `get_reserved_id` and `create_index_files` (DR-71).
+  On an invalid `DECKRD_LOCK_WAIT`, fail with status 1 before anything is created or changed.
 - Take exclusive access with a noclobber lock file in the module `temp/`.
   Retry within a bounded wait, then fail with status 2 (`specifications-numbering.md` R-004).
   The wait is at most 3 minutes (DR-56). Make it shorter in tests.
   Do not use `mkdir`.
 - Rewrite the index with `mktemp` and `mv`.
-- Implement `specifications-numbering.md` R-001 to R-008, R-014, and R-015.
+- Implement `specifications-numbering.md` R-001 to R-008, R-014, and R-015 (index-first from Commit 1b).
 - Provide a function that creates a missing index without issuing a number (DR-51).
 - Include the identical bdd-coder copy of the library.
 - Add the library tests.
 - Make index creation leave an existing file unchanged, with status 0 (DR-62).
 - Seed `task-id` only from task headings and Case lines (DR-62).
+
+#### Commit 1b: refactor(deckrd/libs): make numbering index-first (DR-72)
+
+Do this after Commit 1. It changes `get_reserved_id` and renames its private functions.
+
+- On a normal call, read the index and issue its number.
+  Then store the number plus 1. Do not scan the file list.
+- Provide one correction function.
+  It sets the index to the highest existing number plus 1, or 1 when none exists.
+  `get_reserved_id` calls it when the index is missing or broken, and prints a message on stderr.
+  The index creation of `create_index_files` calls it too, without a message.
+- At issue time, check once whether a file with the number to be issued exists.
+  If it does, fail with status 2 and name the number and the file.
+  Leave the index unchanged. Never correct an ID duplicate automatically.
+- Name every private function `_<prefix>_<verb>_<object>`.
+  Use one prefix per responsibility.
+  The prefixes cover file-name IDs, task-heading IDs, the index, the lock and the module.
+  `get_reserved_id` and `create_index_files` keep their names.
+  A function that reads the file list only returns the highest number.
+- Split `reserved-id.lib.unit.spec.sh` by those responsibilities.
+  Keep every test ID.
+  Put what the specs share in one helper file.
+- Keep the bdd-coder copy of the library and its spec identical in content to the deckrd one.
+
+#### Commit 1a: refactor(deckrd/libs): run bootstrap by an explicit call
+
+Do this before the remaining work on the numbering library of Commit 1.
+
+- Make `bootstrap.lib.sh` only define functions when it is sourced.
+- Add `bootstrap [--no-finalize]`, which stops at the first failure.
+  It runs these steps in order:
+  `bootstrap_init`, `validate_environment`, `bootstrap_finalize`.
+- Make a second call of `bootstrap` do nothing, with status 0.
+- Add `validate_environment`. It fails with status 1 and names the variable
+  when `DECKRD_LOCK_WAIT` is invalid (DR-71).
+- A caller overrides a step by redefining the function after sourcing and before calling `bootstrap`.
+  Do not define a function only when it is absent: a function exported from the environment would win.
+- Add the `bootstrap` call to every script that sources the library, in both plugins.
+- Keep the two copies of the library identical, and update the tests that source it.
 
 #### Commit 2: feat(deckrd/scripts): add get-reserved-id.sh wrapper
 
@@ -117,6 +165,9 @@ See DR-45.
 
 #### Commit 4: refactor(deckrd/libs): extract module.lib.sh
 
+- Make the module name check of `/deckrd module` use `MODULE_SYMBOL` (DR-70).
+  `SYMBOL` stays for project names and types.
+  Update `references/commands/module.md` to the same rule.
 - Extract `skills/deckrd/skills/deckrd/scripts/libs/module.lib.sh`.
   The source is `skills/deckrd/skills/deckrd/scripts/module.sh`.
 - Keep the behavior unchanged.
@@ -351,6 +402,8 @@ This section fixes the conventions that the tests rely on. Paths follow Section 
 | Name                      | Call                                                 | Output and effect                                |
 | ------------------------- | ---------------------------------------------------- | ------------------------------------------------ |
 | `get_reserved_id`         | `<ns>/<module> <kind>`                               | Padded number on stdout                          |
+| `normalize_module_path`   | `<path>`                                             | One part per line; status 1 for a malformed path |
+| `validate_module_name`    | `<name>`                                             | Status 0 for a valid name, else 1                |
 | `get-reserved-id.sh`      | Same as the function                                 | Output and status of the library, unchanged      |
 | `generate-doc.sh`         | `@tasks ... --unit <name>` (one per unit), `--retry` | Outputs in the retry directory                   |
 | `create_index_files`      | `<module dir>`                                       | No stdout; keeps an existing file                |
@@ -390,7 +443,9 @@ The frontmatter `summary` then keeps the module name.
 | `check-tasks-md.sh`  | No `tasks.md`, or no active module | `tasks.md` exists                 | Unknown module              |
 
 - Errors of `get_reserved_id` go to stderr. A lock timeout names the index path and the lock path.
-- On a stale index, `get_reserved_id` issues no number and sets the index to the next free number.
+- On an ID duplicate, `get_reserved_id` issues no number and fails with status 2 (DR-72).
+- The index stays unchanged on an ID duplicate.
+- A missing or broken index is corrected first, with a message on stderr (DR-72).
 - A call with an invalid argument creates no directory, index file, or lock file.
 - `check-tasks-md.sh` prints nothing when no module is active.
 
@@ -398,6 +453,7 @@ The frontmatter `summary` then keeps the module name.
 
 - The lock wait is bounded at 180 seconds at most.
 - `DECKRD_LOCK_WAIT` shortens the wait, in seconds. Tests set it.
+  An invalid value is an error (DR-71).
 - A call removes its own lock when it ends, also on failure.
 - A leftover lock is never removed by another call.
 - `DECKRD_DOCS_DIR` selects the docs directory of the wrapper.
@@ -424,26 +480,29 @@ The frontmatter `summary` then keeps the module name.
 
 ## 4. Change History
 
-| Date       | Version | Description                                                             |
-| ---------- | ------- | ----------------------------------------------------------------------- |
-| 2026-12-17 | 1.0.0   | Initial implementation plan                                             |
-| 2026-12-17 | 1.1.0   | Add T-xx numbering flow; drop early detailed lists                      |
-| 2026-12-17 | 1.2.0   | Apply DR-42 to DR-44; name the deletion to remove                       |
-| 2026-12-17 | 1.2.1   | Cite the updated specification rules                                    |
-| 2026-12-17 | 1.3.0   | Add the branch layout and the CI commit (DR-45)                         |
-| 2026-12-17 | 1.4.0   | Make every file change in scripts (DR-46)                               |
-| 2026-12-17 | 1.5.0   | Migrate the session record on rename                                    |
-| 2026-12-17 | 1.5.1   | State how unfinished records are handled on rename                      |
-| 2026-12-17 | 1.6.0   | Apply DR-47 to DR-51 and the remaining findings                         |
-| 2026-12-17 | 1.6.1   | Cite requirements 6.0.0 based specifications                            |
-| 2026-12-17 | 1.7.0   | Add the entry script for the tasks.md check                             |
-| 2026-12-17 | 1.7.1   | Apply the fix review findings                                           |
-| 2026-12-17 | 1.7.2   | Cite the updated specifications and apply DR-55, DR-56                  |
-| 2026-12-17 | 1.7.3   | Cite the updated specifications                                         |
-| 2026-12-17 | 1.8.0   | Apply DR-57                                                             |
-| 2026-12-17 | 1.9.0   | Fail the tasks.md check on an unknown module                            |
-| 2026-12-17 | 2.0.0   | Apply DR-58                                                             |
-| 2026-12-17 | 2.1.0   | Create the files on --force when none exists (DR-59)                    |
-| 2026-12-17 | 2.2.0   | Name the scripts (DR-60) and apply DR-61 to DR-66                       |
-| 2026-12-17 | 2.3.0   | Add the interfaces fixed while writing the tasks                        |
-| 2026-12-18 | 2.4.0   | Apply DR-69: rename of ignored names, generation call and exit statuses |
+| Date       | Version | Description                                                                       |
+| ---------- | ------- | --------------------------------------------------------------------------------- |
+| 2026-12-17 | 1.0.0   | Initial implementation plan                                                       |
+| 2026-12-17 | 1.1.0   | Add T-xx numbering flow; drop early detailed lists                                |
+| 2026-12-17 | 1.2.0   | Apply DR-42 to DR-44; name the deletion to remove                                 |
+| 2026-12-17 | 1.2.1   | Cite the updated specification rules                                              |
+| 2026-12-17 | 1.3.0   | Add the branch layout and the CI commit (DR-45)                                   |
+| 2026-12-17 | 1.4.0   | Make every file change in scripts (DR-46)                                         |
+| 2026-12-17 | 1.5.0   | Migrate the session record on rename                                              |
+| 2026-12-17 | 1.5.1   | State how unfinished records are handled on rename                                |
+| 2026-12-17 | 1.6.0   | Apply DR-47 to DR-51 and the remaining findings                                   |
+| 2026-12-17 | 1.6.1   | Cite requirements 6.0.0 based specifications                                      |
+| 2026-12-17 | 1.7.0   | Add the entry script for the tasks.md check                                       |
+| 2026-12-17 | 1.7.1   | Apply the fix review findings                                                     |
+| 2026-12-17 | 1.7.2   | Cite the updated specifications and apply DR-55, DR-56                            |
+| 2026-12-17 | 1.7.3   | Cite the updated specifications                                                   |
+| 2026-12-17 | 1.8.0   | Apply DR-57                                                                       |
+| 2026-12-17 | 1.9.0   | Fail the tasks.md check on an unknown module                                      |
+| 2026-12-17 | 2.0.0   | Apply DR-58                                                                       |
+| 2026-12-17 | 2.1.0   | Create the files on --force when none exists (DR-59)                              |
+| 2026-12-17 | 2.2.0   | Name the scripts (DR-60) and apply DR-61 to DR-66                                 |
+| 2026-12-17 | 2.3.0   | Add the interfaces fixed while writing the tasks                                  |
+| 2026-12-18 | 2.4.0   | Apply DR-69: rename of ignored names, generation call and exit statuses           |
+| 2026-12-18 | 2.5.0   | Apply DR-70: module name form, argument functions, and `MODULE_SYMBOL`            |
+| 2026-12-18 | 2.6.0   | Apply DR-71: explicit bootstrap call and startup validation                       |
+| 2026-12-21 | 3.0.0   | Make numbering index-first (DR-72): add Commit 1b, change the ID duplicate status |

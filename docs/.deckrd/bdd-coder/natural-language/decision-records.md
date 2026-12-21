@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 5.12.0
+version: 6.0.0
 created: "2026-12-17"
 ---
 
@@ -363,7 +363,7 @@ The adjective and the hash keep the file names of different runs apart.
 ## DR-13: Numbering stops with an error instead of guessing or repairing - 2026-12-17 18:05:05
 
 **Phase**: review-harden
-**Status**: Accepted
+**Status**: Partially superseded by DR-72（Decision 6）
 
 ### Context
 
@@ -3010,6 +3010,288 @@ Each choice follows an existing format or status convention.
 
 ---
 
+## DR-70: Allow digits after the first letter of a module name and reject `.` - 2026-12-18 08:13:52
+
+**Phase**: tasks
+**Status**: Accepted
+
+### Context
+
+The numbering library accepted module names such as `ns/..`, `../..`, and `./mod`.
+It required only two non-empty parts around one `/` that point to an existing directory.
+Files could therefore be created outside the intended folder.
+
+REQ-C-003 limits a module name to lowercase `a-z`, `-`, and `_`.
+Users want to use digits in names.
+
+### Decision
+
+1. Decision 1: Both `<namespace>` and `<module>` match `^[a-z][a-z0-9_-]*$`.
+   A name starts with a lowercase letter.
+   Later characters are lowercase letters, digits, `-`, or `_`.
+   `.` is rejected.
+2. Decision 2: The rule of Decision 1 applies to module names as a whole.
+   Module creation and module name inference use it, as does the numbering library.
+   It revises REQ-C-003.
+3. Decision 3: The numbering library handles a module argument with two separate functions.
+   One function normalizes the argument. It turns `\` into `/`.
+   It returns `<namespace>` and `<module>` separately, or only the module for a bare `<module>`.
+   The other function checks a name against the rule of Decision 1.
+4. Decision 4: `get_reserved_id` accepts only the `<namespace>/<module>` form.
+
+### Scope
+
+- Applies to: every module name, and the module argument of the numbering library.
+- Not decided here:
+  - The exit status and error message for a name that breaks the rule → specifications-numbering.md
+
+### Alternatives Considered
+
+- Allow a leading digit (`^[a-z0-9][a-z0-9_-]*$`).
+  Rejected: it conflicts with the rule that a module name starts with a letter.
+- Allow `.` between characters of a name, such as `a.b.c`, while rejecting `a.` and `.b`.
+  Rejected: names do not need `.`.
+
+### Rationale
+
+The rule lets users use digits and keeps the existing condition that a name starts with a letter.
+That condition is in `specifications-module.md` R-002.
+A name that matches the rule cannot be `.` or `..`, and holds no path separator.
+
+### Consequences
+
+- Positive:
+  - A module name can hold digits after its first letter.
+  - A name such as `..` cannot lead the numbering library outside the intended folder.
+- Negative:
+  - A name cannot start with a digit or hold `.`.
+  - The character rules that exclude digits have to be revised, including the one in REQ-F-021.
+- Revisit Trigger:
+  - A module name needs `.` or a leading digit.
+
+### Related
+
+- requirements/requirements.md: REQ-C-003
+- requirements/requirements.md: REQ-F-003
+- requirements/requirements.md: REQ-F-021
+- specifications/specifications-module.md: R-001, R-002, R-011
+- specifications/specifications-numbering.md: R-001
+- decision-records.md: DR-15
+
+---
+
+## DR-71: Reject an invalid `DECKRD_LOCK_WAIT` value at startup with status 1 - 2026-12-18 08:43:46
+
+**Phase**: tasks
+**Status**: Accepted
+
+### Context
+
+An invalid value of `DECKRD_LOCK_WAIT` is not reported as a wrong setting.
+The variable shortens the wait for the lock, in seconds (DR-68 Decision 5).
+
+The bootstrap library does not check the value.
+The numbering library does not load the bootstrap library.
+It reads the value as an arithmetic expression.
+While another call holds the lock, values such as `abc` or `08` make a numbering call fail at once.
+The call then reports that it cannot lock the index, and does not name the variable.
+A value such as `1+1` is evaluated as a number.
+
+### Decision
+
+An invalid value of `DECKRD_LOCK_WAIT` is an error with status 1.
+It is not ignored, and the default wait is not used in its place.
+
+1. Decision 1: A valid value is `0`, or a string of digits that does not start with `0`.
+   - Examples of invalid values are:
+     - `abc`
+     - `08`
+     - `-1`
+     - `1.5`
+     - `1+1`
+   - An unset or empty variable means the default of 180 seconds.
+   - A valid value above 180 is still capped at 180 (DR-68 Decision 5).
+   - The value is never evaluated as an arithmetic expression.
+2. Decision 2: The bootstrap library of both plugins checks the value at startup.
+   - Its initialization calls the function `validate_environment`.
+   - An invalid value ends the startup with status 1, before anything runs.
+   - Every command that loads the bootstrap library stops, including a command that takes no lock.
+   - `DECKRD_LOCK_WAIT` is the only setting that this DR adds to the check.
+3. Decision 3: The numbering library initializes itself through the bootstrap library.
+   Every script that uses the numbering library therefore gets the startup check.
+4. Decision 4: The public functions of the numbering library call the same `validate_environment`.
+   - The functions are `get_reserved_id` and `create_index_files`.
+   - On an invalid value, they fail with status 1 before anything is created or changed.
+   - They fail whether or not another call holds the lock.
+   - The check has one definition.
+
+An error on standard error names the variable, at startup and in the public functions.
+
+### Scope
+
+- Applies to:
+  - every command that loads the bootstrap library, in both plugins
+  - every script that uses the numbering library
+- Not covered: a script that neither loads the bootstrap library nor uses the numbering library.
+- Not decided here:
+  - The wording of the error message → the implementation
+  - The order of the check in the numbering rules → specifications-numbering.md §Decision Rules
+  - Checks of other settings → a later DR, when one is needed
+
+### Alternatives Considered
+
+- Ignore an invalid value and wait the default of 180 seconds.
+  Rejected: the user would not learn that the setting is wrong.
+- Check the value only in the public functions of the numbering library.
+  Rejected: the error would appear only after a command has started its work.
+- Check the value only at startup.
+  Rejected: the value can change after startup.
+
+### Rationale
+
+A wrong setting has to stop a command before the command does any work.
+The startup check does that.
+The public functions repeat the check because the value can change after startup.
+One definition keeps the two checks equal.
+
+The numbering library initializes itself through the bootstrap library.
+Its users then get the same startup check as other scripts.
+
+Status 1 is already the status of an argument error.
+A lock that is not obtained keeps status 2, so a caller can tell the two failures apart.
+
+### Consequences
+
+- Positive:
+  - The error names the setting to correct.
+  - A command does not start its work with an invalid value.
+- Negative:
+  - A command that takes no lock also stops on an invalid value.
+  - With a free lock, a numbering call with an invalid value now fails instead of issuing a number.
+  - The numbering library depends on the bootstrap library.
+- Revisit Trigger:
+  - A user needs a form of value that Decision 1 rejects.
+  - Users need a command that takes no lock to run despite an invalid value.
+
+### Related
+
+- requirements/requirements.md: REQ-F-033
+- specifications/specifications-numbering.md: R-001
+- specifications/specifications-numbering.md: R-004
+- specifications/specifications-numbering.md: R-029
+- decision-records.md: DR-56
+- decision-records.md: DR-68
+
+---
+
+## DR-72: Make numbering index-first and fail on a duplicate ID without changing the index - 2026-12-21 12:19:18
+
+**Phase**: tasks
+**Status**: Accepted
+**Supersedes**: DR-13（Decision 6）
+
+### Context
+
+The numbering library of both plugins (`reserved-id.lib.sh`) scans the file list on every call.
+It compares the highest existing number with the index.
+When the index is not above that number, the call fails once.
+It also sets the index to the highest number plus 1 (DR-13 Decision 6).
+
+Task lists (`N-`) and tasks (`task-` and `T-`) both use a numeric index.
+The index is therefore the main source of the next number.
+The files are needed only to create or correct the index and to confirm a duplicate.
+
+The scan on every call has two costs.
+It repeats work that the index already answers.
+It also makes one failure part of the normal path.
+That failure changes the index file (DR-13 Consequences).
+
+### Decision
+
+The numbering is index-first.
+
+1. Decision 1: The normal call reads the index and issues that number.
+   It then stores the number plus 1 as the new index.
+   It does not scan the file list.
+2. Decision 2: When the index is missing or broken, a correction creates or corrects it.
+   - The corrected value is the highest existing number of that kind plus 1, or 1 when none exists.
+   - The correction prints a message on standard error.
+   - The call then continues and issues a number from the corrected index.
+3. Decision 3: At issue time, the call checks for an existing file with the number to be issued.
+   - If it exists, the number is an ID duplicate.
+   - The call fails with status 2 and issues no number.
+   - The index stays unchanged.
+4. Decision 4: An ID duplicate is never corrected automatically.
+   The user repairs it, and the call does not guess.
+
+### Scope
+
+- Applies to:
+  - the numbering of all three kinds in both plugins
+  - the correction of a missing or broken index
+- Replaces: DR-13 Decision 6 only.
+  DR-13 Decisions 1 to 5 stay in force.
+- Not decided here:
+  - The function names → the implementation
+  - The split of the library specification by responsibility → specifications-numbering.md
+  - The wording of the standard error messages → the implementation
+
+### Alternatives Considered
+
+- Keep scanning on every call and compare with the index (DR-13 Decision 6).
+  Rejected: the index is already the main source.
+  The scan repeats its work on each call.
+- Correct an ID duplicate automatically (Decision 2).
+  Rejected: it repairs the failure silently.
+  This conflicts with the policy of DR-13.
+  That policy is that numbering stops instead of guessing or repairing.
+- Fail on a duplicate and also correct the index.
+  Rejected: the call would change the index on a failure.
+  The user would not see the duplicate again.
+
+### Rationale
+
+The index holds the next number, so reading it answers the common call.
+The files are consulted at only two points.
+One is when the index must be created or corrected.
+The other is when the number to issue is confirmed.
+
+A duplicate shows that two sources disagree.
+The call stops and leaves the index unchanged.
+The user sees the same failure until it is repaired.
+This keeps the policy of DR-13: the library never guesses a number.
+
+A missing or broken index has no value to trust.
+The files are then the only source, so the correction is safe and is reported on standard error.
+
+### Consequences
+
+- Positive:
+  - A normal call does not scan the file list.
+  - A failed call never changes the index.
+  - A duplicate is reported by every call until the user repairs it.
+- Negative:
+  - A stale index is no longer corrected by a failure of its own.
+    It is noticed when the number to issue already exists as a file.
+  - A stale index that points at a free number is not noticed.
+  - The requirement text for the stale index (REQ-F-018 and AC-030) needs revision.
+- Revisit Trigger:
+  - A stale index that points at a free number leads to a number that the user finds wrong.
+  - Users often meet an ID duplicate that a scan on every call would have prevented.
+
+### Related
+
+- requirements/requirements.md: REQ-F-018
+- requirements/requirements.md: AC-030
+- specifications/specifications-numbering.md: R-005
+- specifications/specifications-numbering.md: R-006
+- specifications/specifications-numbering.md: R-014
+- specifications/specifications-numbering.md: R-028
+- decision-records.md: DR-13
+- decision-records.md: DR-62
+
+---
+
 ## Change History
 
 | Date       | Version | Description                                                                                                                    |
@@ -3043,3 +3325,6 @@ Each choice follows an existing format or status convention.
 | 2026-12-17 | 5.10.1  | Name the manual checks of DR-66 without task IDs                                                                               |
 | 2026-12-17 | 5.11.0  | Add DR-68: Fix the remaining call forms, lock names, and retry storage                                                         |
 | 2026-12-18 | 5.12.0  | Add DR-69: Fix rename of ignored names, generation calls, and record inputs                                                    |
+| 2026-12-18 | 5.13.0  | Add DR-70: Allow digits after the first letter of a module name and reject `.`                                                 |
+| 2026-12-18 | 5.14.0  | Add DR-71: Reject an invalid `DECKRD_LOCK_WAIT` value at startup with status 1                                                 |
+| 2026-12-21 | 6.0.0   | Add DR-72: Make numbering index-first and fail on a duplicate ID without changing the index (supersedes DR-13)                 |
