@@ -19,7 +19,7 @@ owns:
 | `NMP`        | normalize_module_path   |
 | `VMN`        | validate_module_name    |
 | `LWL`        | DECKRD_LOCK_WAIT        |
-| `RDI`        | _index_read             |
+| `RDI`        | _index_get_highest      |
 | `PFN`        | private function naming |
 | `FIH`        | _filename_get_highest   |
 | `NPH`        | _get_max_number         |
