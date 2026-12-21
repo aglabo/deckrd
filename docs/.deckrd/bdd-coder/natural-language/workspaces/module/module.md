@@ -21,5 +21,7 @@ owns:
 | `LWL`        | DECKRD_LOCK_WAIT        |
 | `RDI`        | _index_read             |
 | `PFN`        | private function naming |
-| `FIH`        | _fileid_get_highest     |
+| `FIH`        | _filename_get_highest   |
+| `NPH`        | _number_print_highest   |
+| `ISK`        | _index_select_kind      |
 | `TIH`        | _taskid_get_highest     |
