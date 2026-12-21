@@ -11,12 +11,15 @@ owns:
 
 ## Test target abbreviations
 
-| Abbreviation | Target                |
-| ------------ | --------------------- |
-| `CIW`        | CI workflow triggers  |
-| `RID`        | Reserved ID numbering |
-| `RIC`        | Reserved ID copy      |
-| `NMP`        | normalize_module_path |
-| `VMN`        | validate_module_name  |
-| `LWL`        | DECKRD_LOCK_WAIT      |
-| `RDI`        | _read_index           |
+| Abbreviation | Target                  |
+| ------------ | ----------------------- |
+| `CIW`        | CI workflow triggers    |
+| `RID`        | Reserved ID numbering   |
+| `RIC`        | Reserved ID copy        |
+| `NMP`        | normalize_module_path   |
+| `VMN`        | validate_module_name    |
+| `LWL`        | DECKRD_LOCK_WAIT        |
+| `RDI`        | _index_read             |
+| `PFN`        | private function naming |
+| `FIH`        | _fileid_get_highest     |
+| `TIH`        | _taskid_get_highest     |
