@@ -21,6 +21,8 @@ _SCRIPT_DIR="$(CDPATH='' cd -- "$_SCRIPT_DIR" && pwd)"
 . "${_SCRIPT_DIR}/check-ids/libs/scan-root.lib.sh"
 # shellcheck source=check-ids/libs/wsl-rerun.lib.sh disable=SC1091
 . "${_SCRIPT_DIR}/check-ids/libs/wsl-rerun.lib.sh"
+# shellcheck source=check-ids/libs/progress.lib.sh disable=SC1091
+. "${_SCRIPT_DIR}/check-ids/libs/progress.lib.sh"
 
 # The UTF-8 byte order mark, written by printf so that the locale does not matter
 _BOM="$(printf '\357\273\277')"
@@ -98,12 +100,15 @@ in_fence() {
 # @set holders    The declarations of each abbreviation, each of them once (caller's)
 # @set duplicated The abbreviations that appear twice (caller's)
 # @set failed     1 when the declaration ends inside a fenced code block (caller's)
-# @stderr That the declaration ends inside a fenced code block
+# @stderr That the declaration ends inside a fenced code block, and the progress
+#   lines "[progress] abbrs:lines n/m" (n lines done, m lines of the declaration)
 # @exitcode 0 always
 #
 record_table() {
-  local line abbr heading='' fence=''
+  local line abbr heading='' fence='' done_lines=0
   for line in "${@:2}"; do
+    progress_tick abbrs:lines "$done_lines" "$(($# - 1))"
+    done_lines=$((done_lines + 1))
     line="${line%$'\r'}"
     ! in_fence "$line" || continue
     [[ ! $line =~ $_HEADING_LINE ]] || heading="${line%"${line##*[![:blank:]]}"}"
@@ -163,15 +168,21 @@ deckrd_docs_dir() (
 # @set holders    See record_table (caller's)
 # @set duplicated See record_table (caller's)
 # @set failed     1 when a declaration cannot be read, or see record_table (caller's)
-# @stderr The unreadable declarations, and the errors of record_table
+# @stderr The unreadable declarations, the errors of record_table, and the progress
+#   lines "[progress] abbrs:decls n/m" (n declarations done, m listed)
 # @exitcode 0 always
 #
 read_decls() {
-  local file
+  local file total=0 newlines
   local -a lines
+  if [[ -n $1 ]]; then
+    newlines="${1//[!$'\n']/}"
+    total=$((${#newlines} + 1))
+  fi
   while IFS= read -r file; do
     # An empty listing is one empty line in a here-string
     [[ -n $file ]] || continue
+    progress_tick abbrs:decls "$decls" "$total"
     decls=$((decls + 1))
     if ! mapfile -t lines < "$file"; then
       echo "Error: ${file}: cannot read" >&2

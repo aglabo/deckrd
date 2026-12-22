@@ -29,6 +29,8 @@ _SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
 . "${_SCRIPT_DIR}/check-ids/languages.sh"
 # shellcheck source=check-ids/libs/wsl-rerun.lib.sh disable=SC1091
 . "${_SCRIPT_DIR}/check-ids/libs/wsl-rerun.lib.sh"
+# shellcheck source=check-ids/libs/progress.lib.sh disable=SC1091
+. "${_SCRIPT_DIR}/check-ids/libs/progress.lib.sh"
 
 # LANG_PLUGIN of languages.sh names the plugin of a language:
 # check-ids/plugins/<id>-id-checker.plugin.sh
@@ -113,7 +115,8 @@ load_plugins() {
 # @arg $1 string The scan root
 # @arg $2 string The language
 # @set _COUNTS The counts of files, group IDs, case IDs and errors
-# @stderr The errors of the listing, of the files and of the language
+# @stderr The errors of the listing, of the files and of the language, and the progress
+#   lines of the step ids:<language> (one per file, as progress.lib.sh decides)
 #
 check_language() {
   local listing file
@@ -128,9 +131,16 @@ check_language() {
     return 0
   fi
 
+  # The number of lines of the listing, counted without a subshell
+  local without_newlines=${listing//$'\n'/} done_files=0
+  local total_files=$((${#listing} - ${#without_newlines} + 1))
+  [[ -n $listing ]] || total_files=0
+
   while IFS= read -r file; do
     # An empty listing is one empty line in a here-string
     [[ -n $file ]] || continue
+    progress_tick "ids:$2" "$done_files" "$total_files"
+    done_files=$((done_files + 1))
     counts_add files
     read_file_lines "$1" "$file" "${LANG_HANDLER[$2]}"
   done <<< "$listing"

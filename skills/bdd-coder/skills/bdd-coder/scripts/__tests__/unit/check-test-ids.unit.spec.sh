@@ -69,7 +69,7 @@ _ZZ_PLUGIN=(
 # Also clears git environment variables so the repository of the caller is neither read nor initialized
 _setup_fixture() {
   _FIXTURE="$(mktemp -d)"
-  unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE DECKRD_NO_WSL
+  unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE DECKRD_NO_WSL DECKRD_PROGRESS_INTERVAL
   export DECKRD_IN_WSL=1 # never reach the real wsl.exe
 }
 
@@ -94,6 +94,14 @@ _write_spec() {
 # Creates a.spec.sh with group 1 and case 1
 _write_one_each() {
   _write_spec "$_GROUP_LINE" "$_CASE_LINE"
+}
+
+# Creates a.spec.sh, b.spec.sh and c.spec.sh with the group IDs T-ABC-AA, T-ABC-BB and T-ABC-CC and one case each
+_write_three_files() {
+  local id
+  for id in A B C; do
+    _write_file "${id,,}.spec.sh" "Describe 'T-ABC-${id}${id}: x'" "It 'T-ABC-${id}${id}-01: x'"
+  done
 }
 
 # Creates an a.spec.sh that reports "no case ID" if the check runs. Input for cases where the check must not run
@@ -148,6 +156,19 @@ _run_check() {
 # Puts the fake commands in .bin/ at the front of PATH and runs the checker. $@: checker arguments
 _run_check_with_fakes() {
   PATH="${_FIXTURE}/.bin:${PATH}" _run_check "$@"
+}
+
+# Runs the checker with a progress line at every tick and prints the stderr lines of one step.
+# $1: step, $2 and later: checker arguments
+_progress_lines_of() {
+  local step="$1"
+  shift
+  DECKRD_PROGRESS_INTERVAL=0 _run_check "$@" 2>&1 >/dev/null | grep -F "[progress] ${step} " || true
+}
+
+# Succeeds when the subject (SHELLSPEC_SUBJECT) is not empty and every line of it is an ids progress line
+_only_progress_lines() {
+  [[ -n $SHELLSPEC_SUBJECT ]] && ! grep -qvE '^\[progress\] ids:(sh|lines) [0-9]+/[0-9]+$' <<< "$SHELLSPEC_SUBJECT"
 }
 
 # Runs the checker with a PATH that has no rg or git, so the find enumeration is used.
@@ -792,6 +813,65 @@ Describe 'T-RUN-PLG: check-test-ids.sh language plugins'
       The status should be success
       The output should equal "$_ONE_EACH"
       The stderr should equal ''
+    End
+  End
+End
+
+# Progress lines of check-test-ids.sh on stderr while it scans
+Describe 'T-RUN-PRI: check-test-ids.sh progress'
+  BeforeEach '_setup_fixture'
+  AfterEach '_teardown_fixture'
+
+  Describe 'Given: three test files and a progress line at every tick'
+    BeforeEach '_write_three_files'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-PRI-01: prints ids:sh n/m for each file, from 0'
+        When run _progress_lines_of ids:sh --lang sh
+        The output should equal "$(printf '%s\n' '[progress] ids:sh 0/3' '[progress] ids:sh 1/3' '[progress] ids:sh 2/3')"
+      End
+    End
+  End
+
+  Describe 'Given: a two-line test file and a progress line at every tick'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-PRI-02: prints ids:lines n/m for each line, from 0'
+        When run _progress_lines_of ids:lines --lang sh
+        The output should equal "$(printf '%s\n' '[progress] ids:lines 0/2' '[progress] ids:lines 1/2')"
+      End
+
+      It 'Then: [Normal] T-RUN-PRI-03: keeps the result line on stdout and writes only progress lines on stderr'
+        export DECKRD_PROGRESS_INTERVAL=0
+        When run _run_check --lang sh
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The output should not include '[progress]'
+        The stderr should satisfy _only_progress_lines
+      End
+
+      It 'Then: [Edge] T-RUN-PRI-04: prints nothing on stderr in a scan shorter than the default interval'
+        When run _run_check --lang sh
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+      End
+    End
+  End
+
+  Describe 'Given: a one-file scan whose listing takes longer than the interval'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [State] T-RUN-PRI-05: prints the first file tick after a slow listing'
+        export DECKRD_PROGRESS_INTERVAL=1
+        wslfx_write_command sort 'sleep 2' "exec '$(command -v sort)' \"\$@\""
+        When run _run_check_with_fakes --lang sh
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should include '[progress] ids:sh 0/1'
+      End
     End
   End
 End

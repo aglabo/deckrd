@@ -68,7 +68,7 @@ _OUTSIDE_GIT=(
 # Also clears git environment variables so the caller's repository is not read
 _setup_fixture() {
   _FIXTURE="$(mktemp -d)"
-  unset TEST_ID_CHECK_ROOT MODULE_DOCS_SUBDIR DECKRD_DOCS DECKRD_DOCS_DIR GIT_DIR GIT_WORK_TREE DECKRD_NO_WSL
+  unset TEST_ID_CHECK_ROOT MODULE_DOCS_SUBDIR DECKRD_DOCS DECKRD_DOCS_DIR GIT_DIR GIT_WORK_TREE DECKRD_NO_WSL DECKRD_PROGRESS_INTERVAL
   export DECKRD_IN_WSL=1 # never reach the real wsl.exe
 }
 
@@ -139,6 +139,22 @@ _run_check_after() {
 # shellcheck disable=SC2120
 _run_check() {
   cd "$_FIXTURE" && bash "$_SCRIPT" "$@"
+}
+
+# Runs the checker with a progress line at every tick and prints the stderr lines of one step.
+# $1: step
+_progress_lines_of() {
+  DECKRD_PROGRESS_INTERVAL=0 _run_check 2>&1 >/dev/null | grep -F "[progress] $1 " || true
+}
+
+# Succeeds when the subject (SHELLSPEC_SUBJECT) is not empty and every line of it is an abbrs progress line
+_only_progress_lines() {
+  [[ -n $SHELLSPEC_SUBJECT ]] && ! grep -qvE '^\[progress\] abbrs:(decls|lines) [0-9]+/[0-9]+$' <<< "$SHELLSPEC_SUBJECT"
+}
+
+# Runs the checker with the fakes in .bin first on PATH
+_run_check_with_fakes() {
+  PATH="${_FIXTURE}/.bin:${PATH}" _run_check "$@"
 }
 
 # Creates an empty subdirectory in the fixture and runs the checker with it as cwd
@@ -844,6 +860,65 @@ Describe 'T-ABR-ABMN: main()'
         The status should equal 1
         The output should equal ''
         The stderr should equal "Error: cannot find the git toplevel: $4"
+      End
+    End
+  End
+End
+
+# Progress lines of check-test-abbrs.sh on stderr while it scans
+Describe 'T-ABR-PRA: check-test-abbrs.sh progress'
+  BeforeEach '_setup_fixture'
+  AfterEach '_teardown_fixture'
+
+  Describe 'Given: three declarations and a progress line at every tick'
+    BeforeEach '_write_decls AA BB CC'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Normal] T-ABR-PRA-01: prints abbrs:decls n/m for each declaration, from 0'
+        When run _progress_lines_of abbrs:decls
+        The output should equal "$(printf '%s\n' '[progress] abbrs:decls 0/3' '[progress] abbrs:decls 1/3' '[progress] abbrs:decls 2/3')"
+      End
+    End
+  End
+
+  Describe 'Given: one declaration of two lines and a progress line at every tick'
+    BeforeEach '_write_decl "$_P1" AA'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Normal] T-ABR-PRA-02: prints abbrs:lines n/m for each line, from 0'
+        When run _progress_lines_of abbrs:lines
+        The output should equal "$(printf '%s\n' '[progress] abbrs:lines 0/2' '[progress] abbrs:lines 1/2')"
+      End
+
+      It 'Then: [Normal] T-ABR-PRA-03: keeps the result line on stdout and writes only progress lines on stderr'
+        export DECKRD_PROGRESS_INTERVAL=0
+        When run _run_check
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The output should not include '[progress]'
+        The stderr should satisfy _only_progress_lines
+      End
+
+      It 'Then: [Edge] T-ABR-PRA-04: prints nothing on stderr in a scan shorter than the default interval'
+        When run _run_check
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+      End
+    End
+  End
+
+  Describe 'Given: a one-declaration scan whose listing takes longer than the interval'
+    BeforeEach '_write_decl "$_P1" AA'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [State] T-ABR-PRA-05: prints the first declaration tick after a slow listing'
+        export DECKRD_PROGRESS_INTERVAL=1
+        wslfx_write_command sort 'sleep 2' "exec '$(command -v sort)' \"\$@\""
+        When run _run_check_with_fakes
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should include '[progress] abbrs:decls 0/1'
       End
     End
   End
