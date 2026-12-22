@@ -92,7 +92,7 @@ Never write to `$HOME` or project root in tests. Use `mktemp -d`, clean up in `A
 
 ```bash
 BeforeEach
-  TEST_DIR="$(mktemp -d)"
+  TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/deckrd-tmp.XXXXXX")"
 End
 
 AfterEach
