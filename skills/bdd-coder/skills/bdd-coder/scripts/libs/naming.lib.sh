@@ -126,11 +126,12 @@ adjective_random() {
 #
 # @arg $1 int (optional) Number of hex characters, default 4
 # @stdout The first $1 hex characters of the sha256
+# @stderr On a rejected length, one error line; the rejected value is printed with %q, so a newline stays on one line
 # @return 0 on success, 1 when the length is empty or not an integer from 1 to 64
 generate_hash() {
   local length="${1-4}"
   if [[ ! $length =~ ^[1-9][0-9]?$ ]] || ((length > 64)); then
-    echo "Error: generate_hash: length must be an integer from 1 to 64: ${length}" >&2
+    printf 'Error: generate_hash: length must be an integer from 1 to 64: %q\n' "${length}" >&2
     return 1
   fi
   printf '%s-%s-%s' "$$" "$RANDOM" "$(date +%N)" | sha256sum | cut -c"1-${length}"

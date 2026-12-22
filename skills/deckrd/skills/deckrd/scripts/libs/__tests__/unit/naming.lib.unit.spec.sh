@@ -100,6 +100,35 @@ _ngh_is_hex() {
   [[ $1 =~ ^[0-9a-f]{$2}$ ]]
 }
 
+# _ngh_hash_ok - call generate_hash and check its status and the length of its hash
+#
+# @arg $1 string The length argument, or "default" to call with no argument
+# @arg $2 int    The expected length of the printed hash
+# @return 0 when generate_hash returns 0 and prints $2 lowercase hex characters, 1 otherwise
+_ngh_hash_ok() {
+  local out
+  if [[ $1 == default ]]; then
+    out=$(generate_hash) || return 1
+  else
+    out=$(generate_hash "$1") || return 1
+  fi
+  _ngh_is_hex "$out" "$2"
+}
+
+# _ngh_value - map a Parameters row name to the length value it stands for
+#
+# A Parameters row cannot carry a raw newline, so the name "newline" stands for 4<LF>5.
+#
+# @arg $1 string The row name or value
+# @stdout The value to pass to generate_hash (no trailing newline is added)
+_ngh_value() {
+  if [[ $1 == newline ]]; then
+    printf '4\n5'
+  else
+    printf '%s' "$1"
+  fi
+}
+
 Describe "naming.lib.sh"
 
   Describe "T-LIB-NHR: hacker_random"
@@ -342,12 +371,17 @@ Describe "naming.lib.sh"
 
   Describe "T-LIB-NGH: generate_hash"
     Describe "Given: generate_hash is sourced"
-      Describe "When: generate_hash is called with no arguments"
-        Describe "Then: [T-01-01-01] - prints 4 hex characters"
-          It "[Normal] T-LIB-NGH-01: prints 4 hex characters and returns 0"
-            When call generate_hash
+      Describe "When: generate_hash is called with a valid length"
+        Describe "Then: [T-01-01-01] - prints a hash of that length and returns 0"
+          Parameters
+            default 4
+            1 1
+            64 64
+          End
+
+          It "[Normal] T-LIB-NGH-01: length argument $1 prints $2 hex characters and returns 0"
+            When call _ngh_hash_ok "$1" "$2"
             The status should equal 0
-            The output should match pattern "[0-9a-f][0-9a-f][0-9a-f][0-9a-f]"
           End
         End
       End
@@ -385,90 +419,28 @@ Describe "naming.lib.sh"
     End
 
     Describe "Given: an invalid length is given"
-      Describe "When: generate_hash is called with length 0"
-        Describe "Then: [T-01-02-01] - prints an error and returns 1"
-          It "[Error] T-LIB-NGH-05: returns 1, prints an error on stderr and nothing on stdout"
-            When call generate_hash 0
+      Describe "When: generate_hash is called with a rejected length"
+        Describe "Then: [T-01-02-01] - prints one error line with the length in %q form and returns 1"
+          Parameters
+            0 0
+            abc abc
+            65 65
+            "" "''"
+            9223372036854775809 9223372036854775809
+            18446744073709551617 18446744073709551617
+            newline "\$'4\\n5'"
+            "4 5" '4\ 5'
+            04 04
+            +4 +4
+          End
+
+          It "[Error] T-LIB-NGH-05: length $1 is rejected with 'length must be an integer from 1 to 64: $2'"
+            When call generate_hash "$(_ngh_value "$1")"
             The status should equal 1
             The output should equal ""
+            The lines of error should equal 1
             The error should include "generate_hash"
-          End
-        End
-      End
-
-      Describe "When: generate_hash is called with length abc"
-        Describe "Then: [T-01-02-02] - prints an error and returns 1"
-          It "[Error] T-LIB-NGH-06: a non-numeric length is rejected"
-            When call generate_hash abc
-            The status should equal 1
-            The output should equal ""
-            The error should include "generate_hash"
-          End
-        End
-      End
-
-      Describe "When: generate_hash is called with length 65"
-        Describe "Then: [T-01-02-03] - prints an error and returns 1"
-          It "[Error] T-LIB-NGH-07: a length above 64 is rejected"
-            When call generate_hash 65
-            The status should equal 1
-            The output should equal ""
-            The error should include "generate_hash"
-          End
-        End
-      End
-
-      Describe "When: generate_hash is called with an empty length"
-        Describe "Then: [T-01-02-04] - prints an error and returns 1"
-          It "[Error] T-LIB-NGH-08: an empty string length is rejected"
-            When call generate_hash ""
-            The status should equal 1
-            The output should equal ""
-            The error should include "generate_hash"
-          End
-        End
-      End
-
-      Describe "When: generate_hash is called with length 9223372036854775809 (2^63+1)"
-        Describe "Then: [T-01-01-01] - prints an error and returns 1"
-          It "[Error] T-LIB-NGH-12: a wrap-around length 2^63+1 is rejected"
-            When call generate_hash 9223372036854775809
-            The status should equal 1
-            The output should equal ""
-            The error should include "generate_hash"
-          End
-        End
-      End
-
-      Describe "When: generate_hash is called with length 18446744073709551617 (2^64+1)"
-        Describe "Then: [T-01-01-02] - prints an error and returns 1"
-          It "[Error] T-LIB-NGH-13: a wrap-around length 2^64+1 is rejected"
-            When call generate_hash 18446744073709551617
-            The status should equal 1
-            The output should equal ""
-            The error should include "generate_hash"
-          End
-        End
-      End
-    End
-
-    Describe "Given: a length at the boundary of the valid range"
-      Describe "When: generate_hash is called with length 1"
-        Describe "Then: [T-01-03-01] - prints 1 hex character"
-          It "[Edge] T-LIB-NGH-09: the output is 1 lowercase hex character"
-            result=$(generate_hash 1)
-            When call _ngh_is_hex "$result" 1
-            The status should equal 0
-          End
-        End
-      End
-
-      Describe "When: generate_hash is called with length 64"
-        Describe "Then: [T-01-03-02] - prints the full sha256"
-          It "[Edge] T-LIB-NGH-10: the output is 64 lowercase hex characters"
-            result=$(generate_hash 64)
-            When call _ngh_is_hex "$result" 64
-            The status should equal 0
+            The error should include "length must be an integer from 1 to 64: $2"
           End
         End
       End
