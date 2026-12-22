@@ -44,3 +44,5 @@ owns:
 | `RFL`  | `read_file_lines` (file-reader.lib.sh)                           |
 | `TIP`  | `parse_title_id` (test-id.lib.sh)                                |
 | `TLB`  | `track_loop_block` (test-id.lib.sh)                              |
+| `WRL`  | `wsl_rerun` (wsl-rerun.lib.sh)                                   |
+| `WSI`  | check-test-ids.sh WSL re-run                                     |
