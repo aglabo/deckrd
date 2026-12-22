@@ -27,6 +27,8 @@ _SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
 . "${_SCRIPT_DIR}/check-ids/libs/scan-root.lib.sh"
 # shellcheck source=check-ids/languages.sh disable=SC1091
 . "${_SCRIPT_DIR}/check-ids/languages.sh"
+# shellcheck source=check-ids/libs/wsl-rerun.lib.sh disable=SC1091
+. "${_SCRIPT_DIR}/check-ids/libs/wsl-rerun.lib.sh"
 
 # LANG_PLUGIN of languages.sh names the plugin of a language:
 # check-ids/plugins/<id>-id-checker.plugin.sh
@@ -194,6 +196,12 @@ main() {
   check_ids "${langs[@]}"
 }
 
+# The commands that this script needs in WSL
+# shellcheck disable=SC2034 # read by wsl_rerun
+WSL_REQUIRED_COMMANDS=(bash git sort sed)
+
 if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
+  # shellcheck disable=SC2154 # WSL_RERUN_STATUS is set by wsl_rerun
+  if wsl_rerun "${BASH_SOURCE[0]}" "$@"; then exit "$WSL_RERUN_STATUS"; fi
   main "$@"
 fi

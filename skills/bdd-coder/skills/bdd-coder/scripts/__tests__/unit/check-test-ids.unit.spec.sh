@@ -65,7 +65,8 @@ _ZZ_PLUGIN=(
 # Also clears git environment variables so the repository of the caller is neither read nor initialized
 _setup_fixture() {
   _FIXTURE="$(mktemp -d)"
-  unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE
+  unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE DECKRD_NO_WSL
+  export DECKRD_IN_WSL=1 # never reach the real wsl.exe
 }
 
 # Removes the fixture directory
@@ -240,6 +241,123 @@ _run_tool_check() {
 _run_tool_in_own_dir() {
   export TEST_ID_CHECK_ROOT="$_FIXTURE"
   cd "$_TOOL" && bash check-test-ids.sh
+}
+
+# Creates the fixture of a run through a fake wsl.exe: fakes in .bin, a private TMPDIR, and the marker
+# DECKRD_IN_WSL removed so that the run reaches the WSL re-run (the only place that removes it).
+# $_ORIG_TMPDIR keeps the caller TMPDIR for _teardown_wsi_fixture
+_setup_wsi_fixture() {
+  _ORIG_TMPDIR="${TMPDIR-}"
+  _setup_fixture
+  unset DECKRD_IN_WSL DECKRD_NO_WSL
+  mkdir -p "${_FIXTURE}/tmp"
+  export TMPDIR="${_FIXTURE}/tmp" FAKE_DIR="$_FIXTURE"
+  export FAKE_UNAME=MINGW64_NT-10.0-26300 FAKE_WSL_STATUS=0 FAKE_WSL_OUT='' FAKE_WSL_ERR=''
+  _write_wsl_fakes
+}
+
+# Removes the fixture directory and restores TMPDIR
+_teardown_wsi_fixture() {
+  _teardown_fixture
+  if [[ -n $_ORIG_TMPDIR ]]; then export TMPDIR="$_ORIG_TMPDIR"; else unset TMPDIR; fi
+}
+
+# Writes the fake uname, cygpath and wsl.exe in .bin/. The fake wsl.exe that works creates the sentinel,
+# logs the elements of the call from the sentinel on to wsl.log (one per line, the sentinel as <sentinel>,
+# the call ends with a -- line), prints FAKE_WSL_OUT and FAKE_WSL_ERR and exits with FAKE_WSL_STATUS
+_write_wsl_fakes() {
+  _write_command uname 'if [[ ${1:-} == -s ]]; then echo "$FAKE_UNAME"; else exec "$FAKE_REAL_UNAME" "$@"; fi'
+  FAKE_REAL_UNAME="$(command -v uname)"
+  export FAKE_REAL_UNAME
+  _write_command cygpath 'case "$1" in -w) echo "WIN-W:$2" ;; -m) echo "WIN-M:$2" ;; esac'
+  _write_command wsl.exe \
+    'args=("$@")' \
+    'for i in "${!args[@]}"; do' \
+    '  if [[ ${args[i]} == -c ]]; then' \
+    '    : >"${args[i + 3]#WIN-M:}"' \
+    '    { printf "%s\n" "<sentinel>" "${args[@]:i + 4}"; echo --; } >>"$FAKE_DIR/wsl.log"' \
+    '    break' \
+    '  fi' \
+    'done' \
+    '[[ -z $FAKE_WSL_OUT ]] || printf "%s\n" "$FAKE_WSL_OUT"' \
+    '[[ -z $FAKE_WSL_ERR ]] || printf "%s\n" "$FAKE_WSL_ERR" >&2' \
+    'exit "$FAKE_WSL_STATUS"'
+}
+
+# Creates two spec files that declare the same group, so the check really fails with a duplicate ID
+_write_dup_ids() {
+  _write_file a.spec.sh "$_GROUP_LINE"
+  _write_file b.spec.sh "$_GROUP_LINE"
+}
+
+# Replaces the fake wsl.exe with one that runs the command after -e like WSL does (the real wrapper and
+# the real script, with the marker from the argv), and writes a fake wslpath that drops the WIN-M: prefix.
+# It logs one -- line per call and stops with status 99 without running anything after the 3rd call,
+# so a broken marker gives a failing example and never an endless recursion
+_write_wsl_runner() {
+  _write_command wslpath '[[ $1 == -u ]] && echo "${2#WIN-M:}"'
+  _write_command wsl.exe \
+    'echo -- >>"$FAKE_DIR/wsl.log"' \
+    '(($(grep -c "^--$" "$FAKE_DIR/wsl.log") <= 3)) || exit 99' \
+    'args=("$@")' \
+    'for i in "${!args[@]}"; do' \
+    '  if [[ ${args[i]} == -e ]]; then' \
+    '    exec "${args[@]:i + 1}"' \
+    '  fi' \
+    'done' \
+    'exit 98'
+}
+
+# Runs the checker with the fakes of _write_wsl_fakes first on PATH. $@: checker arguments
+_run_check_wsi() {
+  PATH="${_FIXTURE}/.bin:${PATH}" _run_check "$@"
+}
+
+# Prints a PATH without wsl.exe: the fixture .bin (fake uname and cygpath only) first, then every entry
+# of the current PATH that holds no wsl.exe. A real wsl.exe is on PATH under Git Bash and under WSL interop
+_path_without_wsl() {
+  local dir path="${_FIXTURE}/.bin"
+  rm -f "${_FIXTURE}/.bin/wsl.exe"
+  while IFS= read -r -d: dir || [[ -n $dir ]]; do
+    [[ -e ${dir}/wsl.exe ]] || path+=":${dir}"
+  done <<<"${PATH}"
+  printf '%s' "$path"
+}
+
+# Runs the checker with a PATH that has no wsl.exe. $@: checker arguments
+_run_check_without_wsl() {
+  PATH="$(_path_without_wsl)" _run_check "$@"
+}
+
+# Runs the checker with the marker DECKRD_IN_WSL set (no WSL re-run) on the same PATH. $@: checker arguments
+_run_check_with_marker() {
+  DECKRD_IN_WSL=1 PATH="$(_path_without_wsl)" _run_check "$@"
+}
+
+# Prints what command -v wsl.exe finds on the PATH of _path_without_wsl (nothing when none)
+_wsl_found_without_wsl() {
+  PATH="$(_path_without_wsl)" command -v wsl.exe || true
+}
+
+# Prints the number of wsl.exe calls that the fake recorded (0 when it was never called)
+_wsl_calls() {
+  [[ -f ${_FIXTURE}/wsl.log ]] || { echo 0 && return 0; }
+  grep -c '^--$' "${_FIXTURE}/wsl.log"
+}
+
+# Prints the script path and the script arguments of the first recorded call. The elements are
+# <sentinel>, the script, N, the N commands, the arguments, and the closing --
+_wsl_script_and_args() {
+  local -a argv
+  mapfile -t argv <"${_FIXTURE}/wsl.log"
+  printf '%s\n' "${argv[1]}" "${argv[@]:$((3 + argv[2])):$((${#argv[@]} - 4 - argv[2]))}"
+}
+
+# Prints the number N and the N commands of the first recorded call, one per line
+_wsl_commands() {
+  local -a argv
+  mapfile -t argv <"${_FIXTURE}/wsl.log"
+  printf '%s\n' "${argv[@]:2:$((1 + argv[2]))}"
 }
 
 # --- Tests ---
@@ -755,6 +873,122 @@ Describe 'T-RUN-PLG: check-test-ids.sh language plugins'
       The status should be success
       The output should equal "$_ONE_EACH"
       The stderr should equal ''
+    End
+  End
+End
+
+# check-test-ids.sh runs itself inside WSL on a Windows host (fake uname, cygpath and wsl.exe, no real WSL)
+Describe 'T-RUN-WSI: check-test-ids.sh runs in WSL on Windows'
+  BeforeEach '_setup_wsi_fixture'
+  AfterEach '_teardown_wsi_fixture'
+
+  Describe 'Given: a Windows uname and a working wsl.exe'
+    Describe 'When: check-test-ids.sh --lang sh,dart is run'
+      It 'Then: [Normal] T-RUN-WSI-01: calls wsl.exe once with its own arguments and returns its status and output'
+        FAKE_WSL_STATUS=2
+        FAKE_WSL_OUT='OK: 3 files, 4 group IDs, 5 case IDs'
+        When run _run_check_wsi --lang sh,dart
+        The status should equal 2
+        The output should equal 'OK: 3 files, 4 group IDs, 5 case IDs'
+        The result of function _wsl_calls should equal 1
+        The result of function _wsl_script_and_args should equal "$(printf '%s\n' "WIN-M:${_SCRIPT}" --lang sh,dart)"
+      End
+    End
+
+    Describe 'When: the commands that the script needs are passed'
+      It 'Then: [Normal] T-RUN-WSI-02: asks for bash, git, sort and sed in this order'
+        When run _run_check_wsi
+        The status should be success
+        The result of function _wsl_commands should equal "$(printf '%s\n' 4 bash git sort sed)"
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname and no wsl.exe on PATH'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-WSI-03: runs the check in the current shell with one notice on stderr'
+        When run _run_check_without_wsl
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal "$(_run_check_with_marker 2>/dev/null)"
+        The stderr should equal '[progress] wsl: WSL is unavailable (wsl.exe not found on PATH), running in the current shell'
+        The result of function _wsl_found_without_wsl should equal ''
+        The result of function _wsl_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a working wsl.exe and DECKRD_NO_WSL=1'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-WSI-04: runs in the current shell, never calls wsl.exe and prints no notice'
+        export DECKRD_NO_WSL=1
+        When run _run_check_wsi
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal "$(_run_check_with_marker 2>/dev/null)"
+        The stderr should equal ''
+        The result of function _wsl_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a working wsl.exe and DECKRD_IN_WSL set'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-WSI-05: does not try WSL again and runs in the current shell without a notice'
+        export DECKRD_IN_WSL=1
+        When run _run_check_wsi
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+        The result of function _wsl_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a wsl.exe that exits 1 after the check started and a real problem in the fixture'
+    BeforeEach '_write_dup_ids'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Error] T-RUN-WSI-06: returns status 1 without a re-run in the current shell and without a notice'
+        FAKE_WSL_STATUS=1
+        When run _run_check_wsi
+        The status should equal 1
+        The output should equal ''
+        The stderr should equal ''
+        The result of function _wsl_calls should equal 1
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname and a wsl.exe that runs the check like WSL'
+    BeforeEach '_write_one_each' '_write_wsl_runner'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-WSI-07: the run inside WSL does not call WSL again and returns 0 with its output'
+        When run _run_check_wsi
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+        The result of function _wsl_calls should equal 1
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a wsl.exe that runs the check like WSL and a real problem in the fixture'
+    BeforeEach '_write_dup_ids' '_write_wsl_runner'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Error] T-RUN-WSI-08: passes the exit code 1 and the error of the run inside WSL through once'
+        When run _run_check_wsi
+        The status should equal 1
+        The output should equal ''
+        The stderr should equal 'Error: b.spec.sh:1: duplicate ID: T-ABC-AA'
+        The result of function _wsl_calls should equal 1
+      End
     End
   End
 End

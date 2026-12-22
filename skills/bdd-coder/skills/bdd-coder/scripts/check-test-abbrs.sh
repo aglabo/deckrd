@@ -19,6 +19,8 @@ _SCRIPT_DIR="$(CDPATH='' cd -- "$_SCRIPT_DIR" && pwd)"
 . "${_SCRIPT_DIR}/libs/doc.lib.sh"
 # shellcheck source=check-ids/libs/scan-root.lib.sh disable=SC1091
 . "${_SCRIPT_DIR}/check-ids/libs/scan-root.lib.sh"
+# shellcheck source=check-ids/libs/wsl-rerun.lib.sh disable=SC1091
+. "${_SCRIPT_DIR}/check-ids/libs/wsl-rerun.lib.sh"
 
 # The UTF-8 byte order mark, written by printf so that the locale does not matter
 _BOM="$(printf '\357\273\277')"
@@ -256,6 +258,12 @@ main() {
   check_abbrs
 }
 
+# The commands that this script needs in WSL
+# shellcheck disable=SC2034 # read by wsl_rerun
+WSL_REQUIRED_COMMANDS=(bash git find sort awk)
+
 if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
+  # shellcheck disable=SC2154 # WSL_RERUN_STATUS is set by wsl_rerun
+  if wsl_rerun "${BASH_SOURCE[0]}" "$@"; then exit "$WSL_RERUN_STATUS"; fi
   main "$@"
 fi
