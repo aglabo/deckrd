@@ -37,6 +37,8 @@ owns:
 | `PDA`  | `check_dart_line` (dart plugin)                                  |
 | `PGO`  | `check_go_line` (go plugin)                                      |
 | `PLG`  | check-test-ids.sh language plugins                               |
+| `PRG`  | `progress_tick` (progress.lib.sh)                                |
+| `PRI`  | check-test-ids.sh progress                                       |
 | `PSH`  | `check_sh_line` (sh plugin)                                      |
 | `PTS`  | `check_tsjs_line` (tsjs plugin)                                  |
 | `RDC`  | `read_declaration` (declaration.lib.sh)                          |
