@@ -14,6 +14,17 @@ _LIBRARY_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/script
 _LIBRARY="${_LIBRARY_DIR}/wsl-rerun.lib.sh"
 Include "$_LIBRARY"
 
+# Shared fake WSL commands (wslfx_*). A missing file stops the whole spec
+# shellcheck source=/dev/null
+. "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/support/wsl-fakes.support.sh" || exit 1
+
+# The shared WSL fakes (support file) and the functions its contract promises
+_SUPPORT_FILE="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/support/wsl-fakes.support.sh"
+_SUPPORT_FUNCTIONS=(
+  wslfx_write_command wslfx_write_wsl_fakes wslfx_write_wsl_runner wslfx_path_without_wsl
+  wslfx_found_without_wsl wslfx_calls wslfx_read_argv wslfx_script_and_args wslfx_commands
+)
+
 # --- Internal helpers ---
 
 # Functions
@@ -39,26 +50,19 @@ _teardown_fixture() {
   if [[ -n $_ORIG_TMPDIR ]]; then export TMPDIR="$_ORIG_TMPDIR"; else unset TMPDIR; fi
 }
 
-# Create an executable fake command in .bin. $1: name, $2 onward: lines of the body
-_write_command() {
-  local name="$1"
-  shift
-  printf '%s\n' "#!${BASH}" "$@" >"${_FIXTURE}/.bin/${name}"
-  chmod +x "${_FIXTURE}/.bin/${name}"
-}
-
-# Write the fake uname, cygpath, wslpath and wsl.exe
+# Write the fake uname, cygpath, wslpath and wsl.exe.
+# Not the shared wslfx_write_wsl_fakes: this model also writes uname.log, wslpath, wsl.env and wsl.argv.N
 _write_fakes() {
-  _write_command uname \
+  wslfx_write_command uname \
     'echo "$*" >>"$FAKE_DIR/uname.log"' \
     'if [[ ${1:-} == -s ]]; then echo "$FAKE_UNAME"; else exec "$FAKE_REAL_UNAME" "$@"; fi'
   FAKE_REAL_UNAME="$(command -v uname)"
   export FAKE_REAL_UNAME
-  _write_command cygpath \
+  wslfx_write_command cygpath \
     'case "$1" in -w) echo "WIN-W:$2" ;; -m) echo "WIN-M:$2" ;; esac'
-  _write_command wslpath \
+  wslfx_write_command wslpath \
     '[[ $1 == -u ]] && echo "${2#WIN-M:}"'
-  _write_command wsl.exe \
+  wslfx_write_command wsl.exe \
     'shopt -s nullglob; calls=("$FAKE_DIR"/wsl.argv.*)' \
     'printf "%s\0" "$@" >"$FAKE_DIR/wsl.argv.$((${#calls[@]} + 1))"' \
     'echo "MSYS2_ARG_CONV_EXCL=${MSYS2_ARG_CONV_EXCL-unset}" >>"$FAKE_DIR/wsl.env"' \
@@ -83,9 +87,29 @@ _run_wrl_without_wsl() {
   local name
   rm -f "${_FIXTURE}/.bin/wsl.exe"
   for name in mktemp rm; do
-    _write_command "$name" "exec '$(command -v "$name")' \"\$@\""
+    wslfx_write_command "$name" "exec '$(command -v "$name")' \"\$@\""
   done
   PATH="${_FIXTURE}/.bin" wsl_rerun "$@"
+}
+
+# Load the support file in a subshell and print one line for every problem. Returns 1 on a problem
+_check_support_file() {
+  local out
+  [[ -f $_SUPPORT_FILE ]] || { echo "support file is missing: ${_SUPPORT_FILE}" && return 1; }
+  out="$(
+    # shellcheck disable=SC1090
+    . "$_SUPPORT_FILE" || { echo "support file does not load" && exit 0; }
+    local name
+    ((${#WSLFX_FUNCTIONS[@]} > 0)) || echo "WSLFX_FUNCTIONS is empty"
+    for name in "${_SUPPORT_FUNCTIONS[@]}" "${WSLFX_FUNCTIONS[@]}"; do
+      declare -F "$name" >/dev/null || echo "function is not defined: ${name}"
+    done
+    wslfx_calls() { echo redefined; }
+    # shellcheck disable=SC1090
+    . "$_SUPPORT_FILE"
+    [[ $(wslfx_calls) == redefined ]] || echo "second load redefined wslfx_calls"
+  )"
+  [[ -z $out ]] || { echo "$out" && return 1; }
 }
 
 # Print the entries of TMPDIR, one per line
@@ -145,6 +169,10 @@ _run_wrapper() {
 
 # --- Tests ---
 
+# Retired IDs (never reused). Their examples became rows of a Parameters table:
+#   T-RUN-WRL-02, T-RUN-WRL-03 -> rows MSYS_NT and CYGWIN_NT of T-RUN-WRL-01
+#   T-RUN-WRL-25               -> row 111 of T-RUN-WRL-24
+
 # wsl_rerun in wsl-rerun.lib.sh: re-runs a check script inside WSL with one wsl.exe call
 Describe 'T-RUN-WRL: wsl_rerun'
   BeforeEach '_setup_fixture'
@@ -152,24 +180,15 @@ Describe 'T-RUN-WRL: wsl_rerun'
 
   Describe 'Given: a Windows host and a working wsl.exe'
     Describe 'When: the uname is a Windows one'
-      It 'Then: [Normal] T-RUN-WRL-01: uname MINGW64_NT-10.0-26300 runs the script in WSL'
-        FAKE_UNAME=MINGW64_NT-10.0-26300
-        When call _run_wrl /s/x.sh
-        The status should be success
-        The variable WSL_RERUN_STATUS should equal 0
-        The result of function _wsl_calls should equal 1
+      # Windows uname (MSYS and CYGWIN rows replace the retired T-RUN-WRL-02 and -03)
+      Parameters
+        MINGW64_NT-10.0-26300
+        MSYS_NT-10.0-19045
+        CYGWIN_NT-10.0-19045
       End
 
-      It 'Then: [Normal] T-RUN-WRL-02: uname MSYS_NT-10.0-19045 runs the script in WSL'
-        FAKE_UNAME=MSYS_NT-10.0-19045
-        When call _run_wrl /s/x.sh
-        The status should be success
-        The variable WSL_RERUN_STATUS should equal 0
-        The result of function _wsl_calls should equal 1
-      End
-
-      It 'Then: [Normal] T-RUN-WRL-03: uname CYGWIN_NT-10.0-19045 runs the script in WSL'
-        FAKE_UNAME=CYGWIN_NT-10.0-19045
+      It "Then: [Normal] T-RUN-WRL-01: uname $1 runs the script in WSL"
+        FAKE_UNAME=$1
         When call _run_wrl /s/x.sh
         The status should be success
         The variable WSL_RERUN_STATUS should equal 0
@@ -337,31 +356,34 @@ Describe 'T-RUN-WRL: wsl_rerun'
     End
 
     Describe 'When: wsl.exe exits non-zero and the wrapper never ran'
-      It 'Then: [Error] T-RUN-WRL-24: prints one notice line with the status 127'
+      # Status of wsl.exe (111: a missing command in WSL; replaces the retired T-RUN-WRL-25)
+      Parameters
+        127
+        111
+      End
+
+      It "Then: [Error] T-RUN-WRL-24: prints one notice line with the status $1"
         FAKE_WSL_STARTED=0
-        FAKE_WSL_STATUS=127
+        FAKE_WSL_STATUS=$1
         When call _run_wrl /s/x.sh
         The status should equal 1
         The output should equal ''
-        The stderr should equal '[progress] wsl: WSL is unavailable (wsl.exe did not run the check, status 127), running in the current shell'
+        The stderr should equal "[progress] wsl: WSL is unavailable (wsl.exe did not run the check, status $1), running in the current shell"
         The variable WSL_RERUN_STATUS should equal ''
         The result of function _tmp_entries should equal ''
         The result of function _wsl_calls should equal 1
       End
-
-      It 'Then: [Error] T-RUN-WRL-25: prints one notice line with the status 111 of a missing command in WSL'
-        FAKE_WSL_STARTED=0
-        FAKE_WSL_STATUS=111
-        When call _run_wrl /s/x.sh
-        The status should equal 1
-        The output should equal ''
-        The stderr should equal '[progress] wsl: WSL is unavailable (wsl.exe did not run the check, status 111), running in the current shell'
-      End
     End
 
     Describe 'When: the host is not a Windows one'
-      It 'Then: [Edge] T-RUN-WRL-26: prints no notice on a non-Windows host'
-        FAKE_UNAME=Linux
+      # Host uname (Linux is also a host that is itself WSL)
+      Parameters
+        Linux
+        Darwin
+      End
+
+      It "Then: [Edge] T-RUN-WRL-26: prints no notice and makes no call on a non-Windows host ($1)"
+        FAKE_UNAME=$1
         When call _run_wrl /s/x.sh
         The status should equal 1
         The output should equal ''
@@ -458,6 +480,16 @@ Describe 'T-RUN-WRL: wsl_rerun'
         The stderr should equal ''
         The result of function _wsl_calls should equal 0
         The result of function _tmp_entries should equal ''
+      End
+    End
+  End
+
+  Describe 'Given: the shared WSL fakes support file'
+    Describe 'When: it is loaded in a subshell'
+      It 'Then: [Error] T-RUN-WRL-33: the file exists, declares every function of its contract and loads once'
+        When call _check_support_file
+        The status should be success
+        The output should equal ''
       End
     End
   End
