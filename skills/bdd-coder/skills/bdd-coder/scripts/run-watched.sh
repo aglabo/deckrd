@@ -23,8 +23,8 @@
 #   Every file it creates (FIFOs, one chunk-counter marker and one dd scratch file per stream) lives in
 #   ${TMPDIR:-/tmp}/run-watched.<hash>, a per-process directory (mode 700, made under umask 077) named with
 #   generate_hash 8 from libs/naming.lib.sh. The output is never copied: the directory stays a few KB for any amount
-#   of output. The directory is removed on a normal exit, an idle kill, INT and TERM; the command's process group
-#   or tree is stopped first (TERM, 5 s, then KILL). It needs dd, mkfifo and ps besides bash (checked first; a missing one gives exit 1).
+#   of output. The directory is removed on a normal exit, an idle kill, INT and TERM; before that the command's process tree
+#   is stopped by pid on every host (TERM, 5 s, then KILL). It needs dd, mkfifo and ps besides bash (checked first; a missing one gives exit 1).
 #   The idle time is measured on output that was delivered: the marker moves after a chunk was written to the wrapper's
 #   own stdout. A stalled consumer that does not read for the whole idle time looks like silence, so the command is
 #   killed and the wrapper exits 124. This is intended.
@@ -38,17 +38,16 @@
 #   that still holds the pipes writes; the drain also ends when nothing was delivered for --idle seconds (both in whole
 #   seconds, counted the same way), so the drain is bounded by 3 to about 4 s of real time. The drain idle time counts from
 #   the start of the drain, so the total silence can reach --idle plus the drain time.
-#   Then the remaining descendants are stopped and the wrapper exits with the command's own status. With setsid only the
-#   process group is signalled, and only while it has members. Without setsid the descendants collected once a second
-#   while the command was alive are used (a pid of the command itself is never walked after it was reaped, because it may
-#   have been reused), each only if it is still a child of a collected parent, and every process holding the FIFOs is
-#   found through /proc. Before KILL the scan is made again and only its result is signalled, and after the stop the
-#   FIFOs are scanned once more.
-#   Limits: on the path without setsid a process that outlives the command, whose parent has exited, and that holds none of
-#   the wrapper's FIFOs is not signalled (it cannot be told from a reused pid); this includes children that would die on
-#   TERM. The walk of the command's tree starts only while the command is still a child of this shell. Without setsid
-#   anything forked in the last second before the command exits may be missed. With setsid every member of the process group is stopped, which
-#   excludes descendants that left the group themselves (a new session or group).
+#   Then the remaining descendants are stopped and the wrapper exits with the command's own status. The stop is by pid on
+#   every host (Git Bash, Linux and WSL): the descendants collected once a second while the command was alive are used
+#   (a pid of the command itself is never walked after it was reaped, because it may have been reused), each only if it is
+#   still a child of a collected parent, and every process holding the FIFOs is found through /proc, also when its parent
+#   has exited. Before KILL the scan is made again and only its result is signalled, and after the stop the FIFOs are
+#   scanned once more.
+#   Limits: a process that outlives the command, whose parent has exited, and that holds none of the wrapper's
+#   FIFOs is not signalled (it cannot be told from a reused pid); this includes children that would die on
+#   TERM. The walk of the command's tree starts only while the command is still a child of this shell. A process forked
+#   in the last second before the command exits may be missed.
 #
 # @example
 #   bash run-watched.sh --idle 2 -- echo hello   # -> hello
@@ -86,7 +85,6 @@ CHILD_PID=''
 CHILD_REAPED=0
 SNAP_PIDS=()
 SNAP_TICK=0
-KILL_TARGET=''
 RELAY_PIDS=()
 CLEANED=0
 START_SEC=0
@@ -234,7 +232,6 @@ relay() {
 #   The marker, scratch and FIFO files are created under umask 077, so they are private even where chmod does nothing
 # @set WATCH_DIR Per-process directory (made by make_watch_dir) holding the FIFOs and the markers
 # @set CHILD_PID Process id of the command
-# @set KILL_TARGET Argument for kill: the command's process group when setsid exists, else its pid
 # @set RELAY_PIDS Process ids of the two relays
 # @exitcode 0 always
 #
@@ -251,12 +248,8 @@ start_command() {
   RELAY_PIDS=("$!")
   relay "${WATCH_DIR}/err.fifo" "${WATCH_DIR}/err.mark" "${WATCH_DIR}/err.dd" >&2 &
   RELAY_PIDS+=("$!")
-  local launcher=()
-  command -v setsid > /dev/null 2>&1 && launcher=(setsid --)
-  "${launcher[@]+"${launcher[@]}"}" "${CMD[@]}" > "${WATCH_DIR}/out.fifo" 2> "${WATCH_DIR}/err.fifo" &
+  "${CMD[@]}" > "${WATCH_DIR}/out.fifo" 2> "${WATCH_DIR}/err.fifo" &
   CHILD_PID=$!
-  KILL_TARGET=$CHILD_PID
-  [[ ${#launcher[@]} -gt 0 ]] && KILL_TARGET="-${CHILD_PID}"
 }
 
 #
@@ -401,17 +394,13 @@ collect_descendants() {
 }
 
 #
-# @description Choose what to signal: the process group when setsid exists, else the process tree and the holders of the FIFOs
+# @description Choose what to signal: the process tree and the holders of the FIFOs
 # @set TARGET_PIDS Arguments for kill
 # @exitcode 0 always
 #
 collect_targets() {
-  if [[ $KILL_TARGET == -* ]]; then
-    TARGET_PIDS=("$KILL_TARGET")
-  else
-    collect_descendants
-    add_pipe_holders
-  fi
+  collect_descendants
+  add_pipe_holders
 }
 
 #
@@ -430,7 +419,7 @@ any_alive() {
 #
 # @description Scan once more and send KILL only to what that scan finds
 #   The pids of the first scan stay out of it: one of them may have ended during the grace period and its number may belong
-#   to an unrelated process by now. Only the descendants of the command (or its process group) and the holders of this
+#   to an unrelated process by now. Only the descendants of the command and the holders of this
 #   wrapper's own FIFOs are signalled
 # @exitcode 0 always
 #
@@ -530,14 +519,12 @@ still_idle() {
 }
 
 #
-# @description Without setsid, once per second, remember the descendants of the command while it is alive
-#   After the command has ended its pid may be reused, so stop_command works from this list and never walks that pid again.
-#   With setsid the process group covers the descendants and nothing is collected
+# @description Once per second, remember the descendants of the command while it is alive
+#   After the command has ended its pid may be reused, so stop_command works from this list and never walks that pid again
 # @set SNAP_PIDS The descendants found at the last snapshot, without the command itself
 # @exitcode 0 always
 #
 snapshot_tick() {
-  [[ $KILL_TARGET == -* ]] && return 0
   ((SNAP_TICK++ % TICKS_PER_SEC)) && return 0
   walk_command
   ((${#TARGET_PIDS[@]})) || return 0
@@ -619,11 +606,10 @@ make_watch_dir() {
 
 #
 # @description Scan the holders of this wrapper's FIFOs once more and send KILL to each one found
-#   A holder that an earlier find missed is caught here; with the process group only the group is signalled, so nothing is scanned
+#   A holder that an earlier find missed is caught here
 # @exitcode 0 always
 #
 sweep_holders() {
-  [[ $KILL_TARGET == -* ]] && return 0
   TARGET_PIDS=()
   add_pipe_holders
   ((${#TARGET_PIDS[@]})) || return 0
@@ -631,7 +617,7 @@ sweep_holders() {
 }
 
 #
-# @description Stop the command's process group or tree if anything of it is still alive, then sweep the FIFO holders
+# @description Stop the command's tree if anything of it is still alive, then sweep the FIFO holders
 #   After the command has ended on its own only the descendants collected while it was alive are signalled (see snapshot_tick)
 # @exitcode 0 always
 #

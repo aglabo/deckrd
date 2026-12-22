@@ -30,7 +30,6 @@ D=$(< "$PIDDIR/late")
 command sleep 0 &
 CHILD_PID=$!
 wait "$CHILD_PID"
-KILL_TARGET=$CHILD_PID
 CHILD_REAPED=1
 SNAP_PIDS=("$P" "$D")'
 
@@ -39,7 +38,6 @@ _READY_DECOY='command sleep 60 > /dev/null 2>&1 &
 D=$!
 echo "$D" > "$PIDDIR/decoy"
 CHILD_PID=$D
-KILL_TARGET=$D
 CHILD_REAPED=1
 SNAP_PIDS=()'
 
@@ -50,17 +48,9 @@ command sleep 0.2
 X=$(< "$PIDDIR/decoy")
 SNAP_PIDS+=("$X")'
 
-# READY scene for run_stop_case: the command ran under setsid (kill target is its process group) and the group has no member left
-_READY_EMPTY_GROUP='command sleep 0 &
-CHILD_PID=$!
-wait "$CHILD_PID"
-KILL_TARGET=-$CHILD_PID
-CHILD_REAPED=1'
-
 # READY scene for run_stop_case: a live command C, and a live holder H of a FIFO that find reports only after kill_command has ended
 _READY_LATE_HOLDER='command sleep 60 > /dev/null 2>&1 &
 CHILD_PID=$!
-KILL_TARGET=$CHILD_PID
 command sleep 60 > /dev/null 2>&1 &
 H=$!
 echo "$H" > "$PIDDIR/late"
@@ -72,13 +62,11 @@ find() { ((KC_DONE)) && printf "/proc/%s/fd/1\n" "$H"; return 0; }'
 # READY scene for run_stop_case: a live command C and no find on PATH (command -v find fails)
 _READY_NO_FIND='command sleep 60 > /dev/null 2>&1 &
 CHILD_PID=$!
-KILL_TARGET=$CHILD_PID
 command() { [[ $1 == -v && $2 == find ]] && return 1; builtin command "$@"; }'
 
 # READY scene for run_stop_case: a live command C, a find that only logs its calls and finds nothing, kill_command that logs its end
 _READY_FIND_LOG='command sleep 60 > /dev/null 2>&1 &
 CHILD_PID=$!
-KILL_TARGET=$CHILD_PID
 eval "$(declare -f kill_command | sed "1s/^kill_command/real_kill_command/")"
 kill_command() { real_kill_command; printf "KC-END\n" >> "$LOG"; }
 find() { printf "find\n" >> "$LOG"; }'
@@ -97,15 +85,11 @@ for _ in $(seq 100); do [[ -s $PIDDIR/dd1 && -s $PIDDIR/dd2 ]] && break; command
 _READY_STUB_PS='command sleep 60 > /dev/null 2>&1 &
 CHILD_PID=$!
 echo "$CHILD_PID" > "$PIDDIR/decoy"
-KILL_TARGET=$CHILD_PID
 ps() { printf "UID PID PPID\nu %s %s\n" "$CHILD_PID" "$([[ $PS_PARENT == self ]] && echo $$ || echo "$PS_PARENT")"; }'
 
 # --- Internal helpers ---
 
 # Functions
-
-# no_setsid - succeed when setsid is not on PATH (the condition of `Skip if` for the examples that need the process group kill)
-no_setsid() { ! command -v setsid > /dev/null; }
 
 # setup_tmpbase - create the per-example temp base handed to the wrapper through TMPDIR
 setup_tmpbase() { TMPBASE=$(mktemp -d); }
@@ -113,7 +97,7 @@ setup_tmpbase() { TMPBASE=$(mktemp -d); }
 # cleanup_tmpbase - remove the per-example temp base
 cleanup_tmpbase() { rm -rf "$TMPBASE"; }
 
-# link_tools - link the tools the wrapper and the examples need (no setsid) into the directory "$1"
+# link_tools - link the tools the wrapper and the examples need into the directory "$1"
 #
 # @arg $1 string The directory that becomes PATH
 # @arg $2 string (optional) A tool to leave out
@@ -147,12 +131,10 @@ wait_pidfiles() {
 # The command is $WATCHED_CMD when set, else _TREE_CMD.
 #
 # @arg $1 string Signal name (TERM or INT)
-# @arg $2 string (optional) PATH for the wrapper; default is the current PATH
-# @return exit status of the wrapper; 95 if the pid files are not ready after the wait, 96 if setsid is still found on the given PATH, 97 if it ran 8 s or more, 98 if a process is left, 99 if the directory is left
+# @return exit status of the wrapper; 95 if the pid files are not ready after the wait, 97 if it ran 8 s or more, 98 if a process is left, 99 if the directory is left
 signal_watched() {
   local pid start guard=0
-  [[ $# -lt 2 ]] || { (PATH=$2; ! command -v setsid > /dev/null) || return 96; }
-  PATH=${2:-$PATH} TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 30 -- sh -c "${WATCHED_CMD:-$_TREE_CMD}" sh "$PIDDIR" > /dev/null 2>&1 &
+  TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 30 -- sh -c "${WATCHED_CMD:-$_TREE_CMD}" sh "$PIDDIR" > /dev/null 2>&1 &
   pid=$!
   wait_pidfiles || guard=95
   kill "-$1" "$pid"
@@ -168,17 +150,18 @@ signal_watched() {
   return "$status"
 }
 
-# term_during_grace - let the command exit leaving a TERM-ignoring grandchild, send TERM to the wrapper during the KILL grace, then check
+# term_during_grace - let the command exit leaving a TERM-ignoring grandchild that holds its stdout pipe, send TERM to the wrapper during the KILL grace, then check
 #
-# The command exits at once, so the wrapper's normal-exit cleanup runs the 5 s TERM-then-KILL wait on the grandchild.
+# The command exits at once. The grandchild holds the pipe, so the 3 s drain runs first and then the normal-exit cleanup runs the 5 s
+# TERM-then-KILL wait on the grandchild; TERM is sent 4 s after the pid files exist, which is inside that wait.
 #
 # @return exit status of the wrapper; 97 if it ran 9 s or more, 98 if a process is left, 99 if the directory is left
 term_during_grace() {
   local pid start status
-  TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 30 -- sh -c 'trap "" TERM; echo $$ > "$1/child"; sleep 60 > /dev/null 2>&1 & echo $! > "$1/grandchild"' sh "$PIDDIR" > /dev/null 2>&1 &
+  TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 30 -- sh -c 'trap "" TERM; echo $$ > "$1/child"; sleep 60 & echo $! > "$1/grandchild"' sh "$PIDDIR" > /dev/null 2>&1 &
   pid=$!
   wait_pidfiles || :
-  sleep 1
+  sleep 4
   start=$SECONDS
   kill -TERM "$pid"
   wait "$pid"
@@ -244,6 +227,15 @@ mode_bit_ignored() {
   rc=$?
   rm -f "$f"
   return "$rc"
+}
+
+# noexec_mode_ignored - succeed when the path name "$1" is noexec and the mode bit is ignored here (the condition of `Skip if` for the row of the error-path table)
+#
+# Only the noexec row needs the mode bit; every other path name makes the condition fail, so its row runs.
+#
+# @arg $1 string The path name of the row (badopt, nocmd, notfound, noexec, idle, int or term)
+noexec_mode_ignored() {
+  [[ $1 == noexec ]] && mode_bit_ignored
 }
 
 # run_noexec_failure - run_start_failure over a file without the execute right made under TMPBASE
@@ -666,7 +658,6 @@ kill() { printf '%s\n' "$*" >> "$LOG"; [[ $1 == -TERM ]] && eval "${ON_TERM:-:}"
 sleep() { SLEEPS=$((SLEEPS + 1)); eval "${SLEEP_BODY:-command sleep 0.01}"; }
 eval "$CHILD_CMD" &
 CHILD_PID=$!
-KILL_TARGET=$CHILD_PID
 eval "${READY:-:}"
 kill_command
 printf 'KILL_SENT=%s' "$(grep -c -e '-KILL' "$LOG")"
@@ -786,7 +777,6 @@ HARNESS
 source "$COPYDIR/run-watched.sh"
 sh -c 'sleep 60 & echo $! > "$1/late"; wait' sh "$PIDDIR" > /dev/null 2>&1 &
 CHILD_PID=$!
-KILL_TARGET=$CHILD_PID
 for _ in $(seq 100); do [[ -s $PIDDIR/late ]] && break; command sleep 0.02; done
 D=$(< "$PIDDIR/late")
 SNAP_TICK=0
@@ -799,6 +789,15 @@ snapshot_tick
 [[ ${SNAP_PIDS[*]} == "${FIRST_PIDS[*]}" ]] && printf '|SECOND=unchanged' || printf '|SECOND=changed:%s' "${SNAP_PIDS[*]-}"
 builtin kill -KILL "$CHILD_PID" "$D" 2> /dev/null
 exit 0
+HARNESS
+  cat > "$COPYDIR/throttle-harness.sh" << 'HARNESS'
+source "$COPYDIR/run-watched.sh"
+WALKS=0
+walk_command() { WALKS=$((WALKS + 1)); TARGET_PIDS=(); }
+TICKS_PER_SEC=5
+SNAP_TICK=0
+for _ in 1 2 3 4 5 6; do snapshot_tick; done
+printf 'WALKS=%s' "$WALKS"
 HARNESS
   cat > "$COPYDIR/walk-harness.sh" << 'HARNESS'
 source "$COPYDIR/run-watched.sh"
@@ -829,26 +828,7 @@ kill() { printf '%s\n' "$*" >> "$KILLLOG"; return 1; }
 find() { return 0; }
 sleep() { :; }
 killed_pids() { grep -o '[0-9]\{4,\}' "$KILLLOG" | sort -u | paste -sd' '; }
-case ${MODE:-count} in
-  count)
-    KILL_TARGET=-5
-    kill_command
-    KC=$READS
-    READS=0
-    kill_relay_tree 4242
-    KR=$READS
-    READS=0
-    RELAY_PIDS=()
-    add_pipe_holders
-    printf 'KC=%s|KR=%s|APH=%s' "$KC" "$KR" "$READS"
-    ;;
-  kc)
-    KILL_TARGET=-5
-    FRESH_PIDS=(4242 99991) FRESH_PPIDS=(-5 4242)
-    PS_PIDS=(4242 77777) PS_PPIDS=(-5 4242)
-    kill_command
-    printf 'KILLED=%s' "$(killed_pids)"
-    ;;
+case $MODE in
   kr)
     FRESH_PIDS=(4242 99991) FRESH_PPIDS=(1 4242)
     PS_PIDS=(4242 77777) PS_PPIDS=(1 4242)
@@ -985,24 +965,161 @@ run_keep_case() { env COPYDIR="$COPYDIR" bash "$COPYDIR/keep-harness.sh" 2> /dev
 #   then "|SECOND=unchanged" when the second call left SNAP_PIDS as it was, "|SECOND=changed:<SNAP_PIDS>" otherwise
 run_tick_case() { env COPYDIR="$COPYDIR" PIDDIR="$PIDDIR" bash "$COPYDIR/tick-harness.sh" 2> /dev/null; }
 
-# run_dash_command - run the wrapper over the command `-x` with a stub setsid that records its arguments and then behaves like the real one
+# make_stub_bindir - make a PATH directory that holds the linked tools and the stub setsid of make_stub_setsid
 #
-# The stub reads a leading `--` as the end of its options and fails on any other leading `-...`. `-x` is a stub executable that
-# prints ran-x and exits 5. PATH holds only the linked tools, the stub setsid and `-x`.
-#
-# @stdout "RC=<status>|OUT=<stdout>|ARGV=<arguments the stub setsid got>|ERR=<stderr>"
-run_dash_command() {
-  local bindir out rc
+# @stdout The directory (the caller removes it)
+make_stub_bindir() {
+  local bindir
   bindir=$(mktemp -d)
   link_tools "$bindir"
-  printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$*" > "$TMPDIR/setsid.argv"' 'case $1 in --) shift ;; -*) echo "setsid: invalid option -- $1" >&2; exit 1 ;; esac' '"$@"' 'exit $?' > "$bindir/setsid"
-  printf '%s\n' '#!/bin/sh' 'echo ran-x' 'exit 5' > "$bindir/-x"
-  chmod +x "$bindir/setsid" "$bindir/-x"
+  make_stub_setsid "$bindir"
+  printf '%s' "$bindir"
+}
+
+# read_setsid_calls - print the arguments the stub setsid recorded in this example
+#
+# @stdout The recorded calls, or none when the stub was never called
+read_setsid_calls() {
+  if [[ -s $TMPBASE/setsid.calls ]]; then
+    printf '%s' "$(< "$TMPBASE/setsid.calls")"
+  else
+    printf 'none'
+  fi
+}
+
+# make_dash_bindir - make a PATH directory for the command `-x`
+#
+# `-x` is a stub executable that runs the body line "$1" and exits 5. The directory holds the linked tools and `-x`; with "stub" as
+# "$2" it also holds the stub setsid of make_stub_setsid. The caller removes it.
+#
+# @arg $1 string The body line of `-x`
+# @arg $2 string (optional) stub: add the stub setsid
+# @stdout The directory
+make_dash_bindir() {
+  local bindir
+  if [[ ${2:-} == stub ]]; then
+    bindir=$(make_stub_bindir)
+  else
+    bindir=$(mktemp -d)
+    link_tools "$bindir"
+  fi
+  printf '%s\n' '#!/bin/sh' "$1" 'exit 5' > "$bindir/-x"
+  chmod +x "$bindir/-x"
+  printf '%s' "$bindir"
+}
+
+# run_dash_case - run the wrapper over the command `-x`
+#
+# `-x` is a stub executable that prints ran-x and exits 5. PATH holds only the linked tools and `-x`.
+#
+# @stdout "RC=<status>|OUT=<stdout>|ERR=<stderr>"
+run_dash_case() {
+  local bindir out rc
+  bindir=$(make_dash_bindir 'echo ran-x')
   out=$(PATH=$bindir TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- -x 2> "$TMPBASE/dash.err")
   rc=$?
-  printf 'RC=%s|OUT=%s|ARGV=%s|ERR=%s' "$rc" "$out" "$(< "$TMPBASE/setsid.argv")" "$(< "$TMPBASE/dash.err")"
+  printf 'RC=%s|OUT=%s|ERR=%s' "$rc" "$out" "$(< "$TMPBASE/dash.err")"
   rm -rf "$bindir"
 }
+
+# make_stub_setsid - write a stub setsid into the directory "$1" that records every call and then runs the command like the real one
+#
+# The stub appends its arguments to $TMPDIR/setsid.calls. It records only the calls that run it: a probe such as `command -v setsid` is not seen.
+#
+# @arg $1 string The directory that becomes PATH (link_tools has filled it)
+make_stub_setsid() {
+  printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$*" >> "$TMPDIR/setsid.calls"' 'case $1 in --) shift ;; esac' '"$@"' 'exit $?' > "$1/setsid"
+  chmod +x "$1/setsid"
+}
+
+# run_dash_args_case - run the wrapper over `-x a b` with a stub setsid first on PATH that records every call
+#
+# `-x` is a stub executable that writes its arguments to $TMPDIR/x.args and exits 5. PATH holds only the linked tools, `-x` and the
+# stub of make_stub_setsid. ARGS is empty when -x was never run.
+#
+# @stdout "RC=<status>|ARGS=<arguments -x got>|CALLS=<arguments the stub setsid got, or none when it was never called>"
+run_dash_args_case() {
+  local bindir rc args='' calls
+  bindir=$(make_dash_bindir 'printf "%s" "$*" > "$TMPDIR/x.args"' stub)
+  PATH=$bindir TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- -x a b > /dev/null 2>&1
+  rc=$?
+  [[ -f $TMPBASE/x.args ]] && args=$(< "$TMPBASE/x.args")
+  calls=$(read_setsid_calls)
+  printf 'RC=%s|ARGS=%s|CALLS=%s' "$rc" "$args" "$calls"
+  rm -rf "$bindir"
+}
+
+# run_stub_setsid_case - run the wrapper over `sh -c 'echo hi; exit 3'` with a stub setsid first on PATH that records every call
+#
+# The stub appends its arguments to $TMPDIR/setsid.calls and then runs the command like the real one. PATH holds only the linked
+# tools and the stub.
+#
+# @stdout "RC=<status>|OUT=<stdout>|CALLS=<arguments the stub got, or none when it was never called>"
+run_stub_setsid_case() {
+  local bindir out rc calls
+  bindir=$(make_stub_bindir)
+  out=$(PATH=$bindir TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- sh -c 'echo hi; exit 3' 2> /dev/null)
+  rc=$?
+  calls=$(read_setsid_calls)
+  printf 'RC=%s|OUT=%s|CALLS=%s' "$rc" "$out" "$calls"
+  rm -rf "$bindir"
+}
+
+# run_stub_setsid_error_case - run the wrapper on one error path with a stub setsid first on PATH that records every call, then print a report
+#
+# The stub is the one of run_stub_setsid_case. The int and term paths start the wrapper in the background, wait for the pid files of the
+# tree command (_TREE_CMD) and signal the wrapper the way signal_watched does. DIRS counts the run-watched directories left in TMPBASE.
+# ALIVE lists the pids of the pid files in PIDDIR that still answer kill -0 (a comma follows each; none for the paths that start no command).
+# Prints "unknown path" and returns 64 for any other name, and RC=95 when the pid files of int and term are not ready.
+#
+# @arg $1 string The path: badopt, nocmd (exit 2), notfound (127), noexec (126), idle (124), int (130) or term (143)
+# @stdout "RC=<status>|CALLS=<arguments the stub got, or none>|DIRS=<directories left>|ALIVE=<live pids, or none>"
+run_stub_setsid_error_case() {
+  local bindir pid rc calls dirs alive=none sig='' guard=0 args=()
+  bindir=$(make_stub_bindir)
+  case $1 in
+    badopt) args=(--bogus -- sh -c 'echo hi') ;;
+    nocmd) args=(--idle 5 --) ;;
+    notfound) args=(--idle 60 -- deckrd-no-such-cmd-86) ;;
+    noexec)
+      make_noexec_file "$TMPBASE/noexec.sh"
+      args=(--idle 60 -- "$TMPBASE/noexec.sh")
+      ;;
+    idle) args=(--idle 2 -- sh -c "$_TREE_CMD" sh "$PIDDIR") ;;
+    int | term)
+      args=(--idle 30 -- sh -c "$_TREE_CMD" sh "$PIDDIR")
+      sig=${1^^}
+      ;;
+    *)
+      printf 'unknown path: %s' "$1"
+      rm -rf "$bindir"
+      return 64
+      ;;
+  esac
+  PATH=$bindir TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" "${args[@]}" > /dev/null 2>&1 &
+  pid=$!
+  if [[ -n $sig ]]; then
+    wait_pidfiles || guard=95
+    kill "-$sig" "$pid"
+  fi
+  wait "$pid"
+  rc=$?
+  ((guard)) && rc=$guard
+  calls=$(read_setsid_calls)
+  dirs=$(list_watch_dirs | wc -l)
+  for pid in $(cat "$PIDDIR/child" "$PIDDIR/grandchild" 2> /dev/null); do
+    ! kill -0 "$pid" 2> /dev/null || alive=${alive/none/}$pid,
+  done
+  printf 'RC=%s|CALLS=%s|DIRS=%s|ALIVE=%s' "$rc" "$calls" "$dirs" "$alive"
+  rm -rf "$bindir"
+}
+
+# run_throttle_case - run snapshot_tick of the script copy six times in a row with walk_command stubbed to count its calls
+#
+# The counter starts at 0 and is not reset between the calls; TICKS_PER_SEC is 5, so only calls 1 and 6 may walk.
+#
+# @stdout "WALKS=<walk_command calls>"
+run_throttle_case() { env COPYDIR="$COPYDIR" bash "$COPYDIR/throttle-harness.sh" 2> /dev/null; }
 
 # run_walk_case - run walk_command of the script copy with a stubbed read_ps: the first read lists the command (a child of this shell) with one descendant, every later read lists the command alone
 #
@@ -1013,11 +1130,10 @@ run_walk_case() { env COPYDIR="$COPYDIR" bash "$COPYDIR/walk-harness.sh" 2> /dev
 #
 # kill (it records its arguments), find and sleep are stubs; read_ps replaces the process table with the fresh one.
 #
-# @arg $1 string (optional) count: only the read_ps calls of each function are counted (empty table); kc, kr or aph: that function
-#   runs over a stale table pre-seeded in PS_PIDS and PS_PPIDS, and the fresh table differs from it; init: collect_tree runs once
-#   right after the script was sourced
+# @arg $1 string kr or aph: that function runs over a stale table pre-seeded in PS_PIDS and PS_PPIDS, and the fresh table differs
+#   from it; init: collect_tree runs once right after the script was sourced
 # @arg $2 string (optional) The PS_REUSE of the caller: unset (not in the environment), empty (exported as ''), default 1
-# @stdout init: "PS_REUSE=[<value after sourcing, UNSET if not set>]|READS=<reads of collect_tree>"; count: "KC=<reads of kill_command>|KR=<reads of kill_relay_tree>|APH=<reads of add_pipe_holders>"; kc and kr:
+# @stdout init: "PS_REUSE=[<value after sourcing, UNSET if not set>]|READS=<reads of collect_tree>"; kr:
 #   "KILLED=<pids of 4 or more digits that kill got, sorted>"; aph: "TARGET=<TARGET_PIDS>"
 run_reuse_case() {
   local caller=(PS_REUSE=1)
@@ -1025,7 +1141,7 @@ run_reuse_case() {
     unset) caller=(-u PS_REUSE) ;;
     empty) caller=(PS_REUSE=) ;;
   esac
-  env "${caller[@]}" MODE="${1:-count}" COPYDIR="$COPYDIR" bash "$COPYDIR/reuse-harness.sh" 2> /dev/null
+  env "${caller[@]}" MODE="$1" COPYDIR="$COPYDIR" bash "$COPYDIR/reuse-harness.sh" 2> /dev/null
 }
 
 # header_text - print the header comment of the script (up to `set -uo`) as one line, without the comment marks
@@ -1163,30 +1279,26 @@ run_both_dead() {
   printf '%s' "$?"
 }
 
-# setup_orphan - create the pid directory, the temp base and a PATH directory without setsid for the orphan examples
+# setup_orphan - create the pid directory and the temp base for the orphan examples
 setup_orphan() {
   PIDDIR=$(mktemp -d)
   TMPBASE=$(mktemp -d)
-  BINDIR=$(mktemp -d)
-  link_tools "$BINDIR"
 }
 
 # cleanup_orphan - kill what the pid files name, then remove the directories of the orphan examples
 cleanup_orphan() {
   cleanup_pids
-  rm -rf "$TMPBASE" "$BINDIR"
+  rm -rf "$TMPBASE"
 }
 
 # run_orphan - run the wrapper over a command that prints hi, leaves `sleep 60` holding the pipes and exits 7
 #
 # The pid of the sleep goes to the pid file late. The run is limited to 20 s by `timeout -s KILL`.
 #
-# @arg $1 string (optional) PATH for the wrapper; it must not contain setsid. Default is the current PATH
 # @stdout "<exit status>|<stdout>|<fast or slow>"; fast means it ended in under 8 s
 run_orphan() {
   local out status start=$SECONDS
-  [[ $# -eq 0 ]] || { (PATH=$1; ! command -v setsid > /dev/null) || return 99; }
-  out=$(PATH=${1:-$PATH} TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- sh -c 'echo hi; sleep 60 & echo $! > "$1/late"; exit 7' sh "$PIDDIR" 2> /dev/null)
+  out=$(TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- sh -c 'echo hi; sleep 60 & echo $! > "$1/late"; exit 7' sh "$PIDDIR" 2> /dev/null)
   status=$?
   printf '%s|%s|%s' "$status" "$out" "$([[ $((SECONDS - start)) -lt 8 ]] && echo fast || echo slow)"
 }
@@ -1206,7 +1318,6 @@ pid_state() {
 #
 # The pid of the unrelated sleep goes to the pid file decoy, so cleanup_pids removes it by its own pid.
 #
-# @arg $1 string (optional) PATH for the wrapper, as for run_orphan
 # @stdout "<exit status>|late=<alive or dead>|decoy=<alive or dead>"
 run_orphan_with_decoy() {
   local decoy result
@@ -1214,11 +1325,11 @@ run_orphan_with_decoy() {
   decoy=$!
   disown "$decoy"
   printf '%s\n' "$decoy" > "$PIDDIR/decoy"
-  result=$(run_orphan "$@")
+  result=$(run_orphan)
   printf '%s|late=%s|decoy=%s' "${result%%|*}" "$(pid_state "$(cat "$PIDDIR/late" 2> /dev/null)")" "$(pid_state "$decoy")"
 }
 
-# run_snapshot_case - run the wrapper without setsid over a command that leaves a grandchild which does not hold the pipes
+# run_snapshot_case - run the wrapper over a command that leaves a grandchild which does not hold the pipes
 #
 # The command starts a shell (stdin, stdout and stderr closed to /dev/null) that runs `sleep 60`, stays 1.5 s so that the
 # watch loop can take a snapshot, and exits 3. The pid of the `sleep 60` goes to the pid file late.
@@ -1228,14 +1339,13 @@ run_orphan_with_decoy() {
 # @stdout "<exit status>|late=<alive or dead>", plus "|decoy=<alive or dead>" with the argument decoy
 run_snapshot_case() {
   local decoy='' status out
-  (PATH=$BINDIR; ! command -v setsid > /dev/null) || return 99
   if [[ ${1:-} == decoy ]]; then
     sleep 60 > /dev/null 2>&1 &
     decoy=$!
     disown "$decoy"
     printf '%s\n' "$decoy" > "$PIDDIR/decoy"
   fi
-  PATH=$BINDIR TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 5 -- sh -c 'sh -c "sleep 60 & echo \$! > \"\$1/late\"; wait" sh "$1" > /dev/null 2>&1 < /dev/null & sleep 1.5; exit 3' sh "$PIDDIR" > /dev/null 2>&1
+  TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 5 -- sh -c 'sh -c "sleep 60 & echo \$! > \"\$1/late\"; wait" sh "$1" > /dev/null 2>&1 < /dev/null & sleep 1.5; exit 3' sh "$PIDDIR" > /dev/null 2>&1
   status=$?
   out="${status}|late=$(pid_state "$(cat "$PIDDIR/late" 2> /dev/null)")"
   [[ -z $decoy ]] || out+="|decoy=$(pid_state "$decoy")"
@@ -1247,36 +1357,25 @@ run_snapshot_case() {
 # The run is limited to 20 s by `timeout -s KILL`. The pid of the subshell goes to the pid file late.
 #
 # @arg $1 string Shell command to run; it gets the pid directory as $1 and must write the pid file late
-# @arg $2 string (optional) PATH for the wrapper; it must not contain setsid. Default is the current PATH
 # @stdout "<exit status>|<stdout, newlines turned into spaces>|<fast or slow>|late=<alive or dead>"; fast means it ended in under 8 s
 run_holder_case() {
   local out status start=$SECONDS
-  [[ $# -lt 2 ]] || { (PATH=$2; ! command -v setsid > /dev/null) || return 99; }
-  out=$(PATH=${2:-$PATH} TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 5 -- sh -c "$1" sh "$PIDDIR" 2> /dev/null)
+  out=$(TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 5 -- sh -c "$1" sh "$PIDDIR" 2> /dev/null)
   status=$?
   printf '%s|%s|%s|late=%s' "$status" "$(printf '%s' "$out" | tr '\n' ' ')" "$([[ $((SECONDS - start)) -lt 8 ]] && echo fast || echo slow)" "$(pid_state "$(cat "$PIDDIR/late" 2> /dev/null)")"
 }
 
-# run_detached_case - run the wrapper over a command that starts a sleep in its own session with all its streams closed to /dev/null, then exits
+# run_detached_case - run the wrapper over a command that starts an orphaned sleep with all its streams closed to /dev/null, then exits
 #
-# The sleep holds none of the wrapper's FIFOs and is outside the process group, so the wrapper cannot tie it to the command.
+# A subshell starts the sleep and exits at once, so the sleep holds none of the wrapper's FIFOs and the wrapper cannot tie it to the command.
 # The pid of the sleep goes to the pid file late; the test removes it by that pid.
 #
 # @stdout "<exit status>|late=<alive or dead>|<number of run-watched directories left>"
 run_detached_case() {
   local status
-  TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 5 -- sh -c 'setsid sleep 60 > /dev/null 2>&1 < /dev/null & echo $! > "$1/late"' sh "$PIDDIR" > /dev/null 2>&1
+  TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 5 -- sh -c '( sleep 60 > /dev/null 2>&1 < /dev/null & echo $! > "$1/late" )' sh "$PIDDIR" > /dev/null 2>&1
   status=$?
   printf '%s|late=%s|%s' "$status" "$(pid_state "$(cat "$PIDDIR/late" 2> /dev/null)")" "$(list_watch_dirs | wc -l)"
-}
-
-# orphan_late_state - run run_orphan, then report whether the `sleep 60` it left is still alive (a 1 s grace for the signal)
-#
-# @arg $1 string (optional) PATH for the wrapper, as for run_orphan
-# @stdout alive, dead or no-pid
-orphan_late_state() {
-  run_orphan "$@" > /dev/null
-  pid_state "$(cat "$PIDDIR/late" 2> /dev/null)"
 }
 
 # run_echo_timed - run echo hello under run-watched.sh with --idle 2 and time it
@@ -1702,48 +1801,28 @@ line5"
     End
   End
 
-  Describe "Given: a command that starts a background grandchild and writes nothing"
-    Describe "When: it runs under run-watched.sh with --idle 2"
-      Describe "Then: [T-01-04-01] - neither the child nor the grandchild is left"
-        run_with_grandchild() {
-          timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- sh -c 'echo $$ > "$1/child"; sleep 60 & echo $! > "$1/grandchild"; wait' sh "$PIDDIR" > /dev/null 2>&1
-          local status=$?
-          both_dead || return 1
-          return "$status"
-        }
-        BeforeEach setup_pids
-        AfterEach cleanup_pids
-        It "[State] T-NL-RWD-10: exits 124 and both processes are dead"
-          Skip if "setsid is not on PATH" no_setsid
-          When call run_with_grandchild
-          The status should equal 124
-        End
-      End
-    End
-  End
-
-  Describe "Given: setsid is hidden from PATH"
-    setup_nosetsid() {
+  Describe "Given: a pid directory and a directory of linked tools"
+    setup_bindir() {
       PIDDIR=$(mktemp -d)
       BINDIR=$(mktemp -d)
       link_tools "$BINDIR"
     }
-    cleanup_nosetsid() {
+    cleanup_bindir() {
       cleanup_pids
       rm -rf "$BINDIR"
     }
-    run_hidden() {
-      (PATH=$BINDIR; ! command -v setsid > /dev/null) || return 99
-      PATH=$BINDIR timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- sh -c "$1" sh "$PIDDIR" > /dev/null 2>&1
+    # run_watched_cmd - run the wrapper with --idle 2 over the shell command "$1" (pid directory as its $1), output discarded
+    run_watched_cmd() {
+      timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- sh -c "$1" sh "$PIDDIR" > /dev/null 2>&1
     }
-    BeforeEach setup_nosetsid
-    AfterEach cleanup_nosetsid
+    BeforeEach setup_bindir
+    AfterEach cleanup_bindir
 
     Describe "Given: the command has a background grandchild"
       Describe "When: it runs under run-watched.sh with --idle 2 and writes nothing"
         Describe "Then: [T-01-01-01] - neither the child nor the grandchild is left"
           run_tree() {
-            run_hidden "$_TREE_CMD"
+            run_watched_cmd "$_TREE_CMD"
             local status=$?
             both_dead || return 1
             return "$status"
@@ -1761,7 +1840,7 @@ line5"
         Describe "Then: [T-01-02-01] - the wrapper returns in bounded time"
           run_detached() {
             local start=$SECONDS
-            run_hidden 'echo $$ > "$1/child"; (sleep 60 & echo $! > "$1/grandchild"); sleep 60'
+            run_watched_cmd 'echo $$ > "$1/child"; (sleep 60 & echo $! > "$1/grandchild"); sleep 60'
             local status=$?
             [[ $((SECONDS - start)) -lt 20 ]] || return 1
             return "$status"
@@ -1779,7 +1858,7 @@ line5"
         Describe "Then: [T-01-02-01] - the stdout pipe is closed in bounded time, no relay helper holds it"
           run_detached_piped() {
             local start=$SECONDS out
-            out=$(PATH=$BINDIR timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- sh -c 'echo $$ > "$1/child"; (sleep 60 & echo $! > "$1/grandchild"); sleep 60' sh "$PIDDIR" 2> /dev/null)
+            out=$(timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- sh -c 'echo $$ > "$1/child"; (sleep 60 & echo $! > "$1/grandchild"); sleep 60' sh "$PIDDIR" 2> /dev/null)
             [[ $((SECONDS - start)) -lt 10 ]]
           }
           It "[Error] T-NL-RWD-53: the capture of stdout ends in less than 10 s"
@@ -1795,7 +1874,7 @@ line5"
         Describe "Then: [T-01-03-01] - both are killed after the grace period"
           run_ignoring_term() {
             local start=$SECONDS elapsed status
-            run_hidden "trap '' TERM; $_TREE_CMD"
+            run_watched_cmd "trap '' TERM; $_TREE_CMD"
             status=$?
             elapsed=$((SECONDS - start))
             both_dead || return 1
@@ -1815,7 +1894,7 @@ line5"
         Describe "Then: [T-01-04-01] - only the pids the wrapper started are killed"
           run_with_decoy() {
             (sleep 60 > /dev/null 2>&1 & echo $! > "$PIDDIR/decoy")
-            run_hidden "$_TREE_CMD"
+            run_watched_cmd "$_TREE_CMD"
             local status=$?
             kill -0 "$(cat "$PIDDIR/decoy")" 2> /dev/null || return 1
             return "$status"
@@ -1841,37 +1920,6 @@ line5"
             The output should equal "hi"
             The error should equal ""
             The status should equal 0
-          End
-        End
-      End
-    End
-
-    Describe "Given: setsid is on PATH and the command has a background grandchild"
-      Describe "When: it runs under run-watched.sh with --idle 2 and writes nothing"
-        Describe "Then: [T-01-05-01] - the process group kill leaves neither process"
-          run_visible() {
-            timeout -s KILL 20 bash "$_SCRIPT" --idle 2 -- sh -c "$_TREE_CMD" sh "$PIDDIR" > /dev/null 2>&1
-            local status=$?
-            both_dead || return 1
-            return "$status"
-          }
-          It "[State] T-NL-RWD-15: exits 124 and both processes are dead"
-            Skip if "setsid is not on PATH" no_setsid
-            When call run_visible
-            The status should equal 124
-          End
-        End
-      End
-    End
-
-    Describe "Given: setsid is hidden and a silent command with a background grandchild is running"
-      Describe "When: TERM is sent to the wrapper"
-        Describe "Then: [T-02-02-01] - the process tree is stopped and the directory is gone"
-          BeforeEach setup_tmpbase
-          AfterEach cleanup_tmpbase
-          It "[Normal] T-NL-RWD-22: exits 143 within 8 s, both processes are dead and the directory is gone"
-            When call signal_watched TERM "$BINDIR"
-            The status should equal 143
           End
         End
       End
@@ -2619,14 +2667,37 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
   End
 
   Describe "Given: the header of run-watched.sh"
-    Describe "When: it is read for the limits of the stop without setsid"
-      Describe "Then: [T-01-03-01] - it states what is not signalled, what may be missed and what setsid stops"
-        It "[Normal] T-NL-RWD-98-06: the header has the sentence on the limits"
+    Describe "When: it is read for how the command's tree is stopped"
+      Describe "Then: [T-01-01-01] - it states that the tree is stopped by pid on every host"
+        It "[Normal] T-NL-RWD-88-01: the header says the process tree is stopped by pid on every host"
           When call header_text
-          The output should include "on the path without setsid a process that outlives the command, whose parent has exited, and that holds none of the wrapper's FIFOs is not signalled"
+          The output should include "the command's process tree is stopped by pid on every host"
+        End
+      End
+    End
+
+    Describe "When: it is read for the limits of the stop by pid"
+      Describe "Then: [T-01-03-01] - it states what is not signalled and what may be missed"
+        It "[Normal] T-NL-RWD-88-03: the header says a process that outlives the command, has no parent and holds no pipe is not signalled"
+          When call header_text
+          The output should include "a process that outlives the command, whose parent has exited, and that holds none of the wrapper's FIFOs is not signalled"
+          The output should not include "on the path without setsid"
           The output should include "it cannot be told from a reused pid"
           The output should include "this includes children that would die on TERM"
-          The output should include "anything forked in the last second before the command exits may be missed"
+        End
+        It "[Normal] T-NL-RWD-88-02: the header says a process forked in the last second before the command exits may be missed"
+          When call header_text
+          The output should include "A process forked in the last second before the command exits may be missed"
+          The output should not include "Without setsid anything forked"
+        End
+      End
+    End
+
+    Describe "When: it is read for the removed word"
+      Describe "Then: [T-01-02-01] - the word setsid is not in the header"
+        It "[Error] T-NL-RWD-88-04: the header does not contain setsid"
+          When call header_text
+          The output should not include "setsid"
         End
       End
     End
@@ -2752,33 +2823,16 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
     BeforeEach setup_orphan
     AfterEach cleanup_orphan
 
-    Describe "When: it runs under run-watched.sh with --idle 2 and setsid is on PATH"
-      Describe "Then: [T-01-01-01] - the wrapper ends within the drain time with status 7 and the line on stdout"
-        It "[Normal] T-NL-RWD-79: prints 7|hi|fast"
-          Skip if "setsid is not on PATH" no_setsid
-          When call run_orphan
-          The output should equal "7|hi|fast"
-        End
-      End
-
-      Describe "Then: [T-01-01-02] - the descendant sleep 60 is not alive afterwards"
-        It "[State] T-NL-RWD-80: the sleep of the pid file is dead"
-          Skip if "setsid is not on PATH" no_setsid
-          When call orphan_late_state
-          The output should equal "dead"
-        End
-      End
-
+    Describe "When: it runs under run-watched.sh with --idle 2 and an unrelated sleep runs beside it"
       Describe "Then: [T-01-02-02] - the own descendant is stopped and an unrelated sleep started by the test survives"
         It "[Error] T-NL-RWD-90: prints 7|late=dead|decoy=alive (the test removes the unrelated sleep by its own pid)"
-          Skip if "setsid is not on PATH" no_setsid
           When call run_orphan_with_decoy
           The output should equal "7|late=dead|decoy=alive"
         End
       End
     End
 
-    Describe "When: it runs without setsid and the grandchild of the command does not hold the pipes"
+    Describe "When: it runs and the grandchild of the command does not hold the pipes"
       Describe "Then: [T-01-02-03] - the grandchild collected while the command was alive is stopped after it exited"
         It "[Edge] T-NL-RWD-91: prints 3|late=dead"
           When call run_snapshot_case
@@ -2794,18 +2848,11 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
       End
     End
 
-    Describe "When: it runs under run-watched.sh with --idle 2 and setsid is not on PATH"
+    Describe "When: it runs under run-watched.sh with --idle 2 and the descendant holds the pipes"
       Describe "Then: [T-01-02-01] - the wrapper ends within the drain time with status 7 and the line on stdout"
         It "[Normal] T-NL-RWD-81: prints 7|hi|fast"
-          When call run_orphan "$BINDIR"
+          When call run_orphan
           The output should equal "7|hi|fast"
-        End
-      End
-
-      Describe "Then: [T-01-02-02] - the descendant sleep 60 is not alive afterwards"
-        It "[State] T-NL-RWD-82: the sleep of the pid file is dead"
-          When call orphan_late_state "$BINDIR"
-          The output should equal "dead"
         End
       End
     End
@@ -2825,34 +2872,23 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
       End
     End
 
-    Describe "When: it runs under run-watched.sh with --idle 5 and setsid is not on PATH"
-      Describe "Then: [T-01-07-04] - the status is still 5 and the printing subshell is stopped through the FIFO scan"
-        It "[State] T-NL-RWD-99-07: prints 5|<x lines>|fast|late=dead"
-          When call run_holder_case '(while :; do echo x; sleep 0.5; done) & echo $! > "$1/late"; exit 5' "$BINDIR"
-          The output should start with "5|x x x"
-          The output should end with "|fast|late=dead"
-        End
-      End
-    End
-
-    Describe "When: the holder prints for the first time 4 s after the command exited"
+    Describe "When: the holder prints for the first time 6 s after the command exited"
       Describe "Then: [T-01-07-03] - the late line is cut at the end of the drain and the wrapper does not wait for it"
         It "[Edge] T-NL-RWD-99-08: prints 0|first|fast|late=dead"
-          When call run_holder_case 'echo first; (sleep 4; echo late) & echo $! > "$1/late"'
+          When call run_holder_case 'echo first; (sleep 6; echo late) & echo $! > "$1/late"'
           The output should equal "0|first|fast|late=dead"
         End
       End
     End
   End
 
-  Describe "Given: a command that starts a detached sleep (own session, no FIFO held) and exits 0"
+  Describe "Given: a command that starts an orphaned sleep (its parent subshell has exited, no FIFO held) and exits 0"
     BeforeEach setup_orphan
     AfterEach cleanup_orphan
 
     Describe "When: it runs under run-watched.sh with --idle 5"
-      Describe "Then: [T-01-08-01] - the detached sleep survives by design, the wrapper ends with the command status and no directory is left"
+      Describe "Then: [T-01-08-01] - the orphaned sleep survives by design, the wrapper ends with the command status and no directory is left"
         It "[Normal] T-NL-RWD-99-09: the detached sleep survives by design (the test kills it by its pid): prints 0|late=alive|0"
-          Skip if "setsid is not on PATH" no_setsid
           When call run_detached_case
           The output should equal "0|late=alive|0"
         End
@@ -2869,6 +2905,29 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
         It "[Normal] T-NL-RWD-83: prints 0|hello|fast"
           When call run_echo_timed
           The output should equal "0|hello|fast"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a command whose name starts with a dash"
+    BeforeEach setup_tmpbase
+    AfterEach cleanup_tmpbase
+
+    Describe "When: the executable -x (prints ran-x, exits 5) runs under run-watched.sh with --idle 2"
+      Describe "Then: [T-01-05-01] - the command runs and its status is returned"
+        It "[Edge] T-NL-RWD-87-01: prints RC=5|OUT=ran-x|ERR="
+          When call run_dash_case
+          The output should equal "RC=5|OUT=ran-x|ERR="
+        End
+      End
+    End
+
+    Describe "When: -x a b runs under run-watched.sh with --idle 2 and a stub setsid is first on PATH"
+      Describe "Then: [T-01-05-02] - the command gets its arguments as they are and no setsid is run"
+        It "[Edge] T-NL-RWD-86-09: prints RC=5|ARGS=a b|CALLS=none"
+          When call run_dash_args_case
+          The output should equal "RC=5|ARGS=a b|CALLS=none"
         End
       End
     End
@@ -2925,13 +2984,6 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
         It "[State] T-NL-RWD-89: unit example of the guard: the child of the collected parent is dead, the orphan X was never signalled"
           When call run_stop_case "$_READY_SNAP_STRAY" 'printf "|D=%s|X=%s|X_SIGNALS=%s" "$(state_of "$D")" "$(builtin kill -0 "$X" 2> /dev/null && echo alive || echo dead)" "$(grep -E "^kill -(TERM|KILL)" "$LOG" | grep -cw -- "$X")"'
           The output should equal "RC=0|WALKS=0|SIGNALS=1|D=dead|X=alive|X_SIGNALS=0"
-        End
-      End
-
-      Describe "Then: [T-01-03-02] - a process group with no member left is not signalled"
-        It "[Error] T-NL-RWD-93: unit example of the guard: nothing is walked and no TERM or KILL is sent to the empty group"
-          When call run_stop_case "$_READY_EMPTY_GROUP"
-          The output should equal "RC=0|WALKS=0|SIGNALS=0"
         End
       End
 
@@ -3071,14 +3123,53 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
     End
   End
 
-  Describe "Given: a command whose name starts with a dash (-x) and a setsid on PATH that reads a leading dash as its own option"
+  Describe "Given: a copy of the script with walk_command stubbed to count its calls"
+    BeforeEach setup_script_copy
+    AfterEach cleanup_stub_copy
+    Describe "When: snapshot_tick is called six times in a row from a fresh counter with TICKS_PER_SEC at 5"
+      Describe "Then: [T-01-12-01] - the descendant walk runs once a second, on calls 1 and 6 only"
+        It "[Edge] T-NL-RWD-86-01: walks twice, not on every call"
+          When call run_throttle_case
+          The output should equal "WALKS=2"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a stub setsid first on PATH that records every call"
     BeforeEach setup_tmpbase
     AfterEach cleanup_tmpbase
-    Describe "When: it runs under run-watched.sh as '-- -x'"
-      Describe "Then: [T-01-03-01] - setsid gets '-- -x', so the command runs and its status is returned"
-        It "[Edge] T-NL-RWD-91-06: prints RC=5 and ran-x, the stub setsid got '-- -x', no invalid option error"
-          When call run_dash_command
-          The output should equal "RC=5|OUT=ran-x|ARGV=-- -x|ERR="
+    Describe "When: the wrapper runs 'sh -c 'echo hi; exit 3''"
+      Describe "Then: [T-01-01-01] - the stub is never run, hi passes through and the exit status is 3"
+        It "[Normal] T-NL-RWD-89-01: prints RC=3 and OUT=hi, the stub setsid was never called"
+          When call run_stub_setsid_case
+          The output should equal "RC=3|OUT=hi|CALLS=none"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a stub setsid first on PATH that records every call, and the wrapper ends on an error path"
+    BeforeEach setup_tmpbase
+    BeforeEach setup_pids
+    AfterEach cleanup_pids
+    AfterEach cleanup_tmpbase
+    Describe "When: the wrapper ends on the error path <path> (bad option, no command, not found, not executable, idle kill, INT, TERM)"
+      Describe "Then: [T-01-01-01] - the stub setsid is never called and the status is the one of the path, with no directory and no process left"
+        Parameters
+          badopt 2
+          nocmd 2
+          notfound 127
+          noexec 126
+          idle 124
+          int 130
+          term 143
+        End
+        It "[Error] T-NL-RWD-86-02: path $1: prints RC=$2, CALLS=none, DIRS=0 and ALIVE=none"
+          Skip if "the file system ignores the mode bit" noexec_mode_ignored "$1"
+          When call run_stub_setsid_error_case "$1"
+          The output should start with "RC=$2|CALLS=none|"
+          The output should end with "|DIRS=0|ALIVE=none"
         End
       End
     End
@@ -3142,18 +3233,6 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
     BeforeEach setup_script_copy
     AfterEach cleanup_stub_copy
     Describe "When: kill_command, kill_relay_tree and add_pipe_holders are called with a counting read_ps"
-      Describe "Then: [T-01-01-01] - each caller reads a fresh process table (the exported value does not reach collect_tree)"
-        It "[Normal] T-NL-RWD-90-01: kill_command reads once, kill_relay_tree twice (collect_tree and keep_tied), add_pipe_holders once"
-          When call run_reuse_case
-          The output should equal "KC=1|KR=2|APH=1"
-        End
-      End
-      Describe "Then: [T-01-01-01] - kill_command uses the fresh process table, not the stale one pre-seeded in the table"
-        It "[State] T-NL-RWD-90-02: kill_command signals the pids of the fresh table (99991), not those of the stale one (77777)"
-          When call run_reuse_case kc
-          The output should equal "KILLED=4242 99991"
-        End
-      End
       Describe "Then: [T-01-01-02] - kill_relay_tree uses the fresh process table, not the stale one pre-seeded in the table"
         It "[State] T-NL-RWD-90-03: kill_relay_tree signals the pids of the fresh table (99991), not those of the stale one (77777)"
           When call run_reuse_case kr
@@ -3180,17 +3259,17 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
   End
 
   Describe "Given: the header of run-watched.sh (the sentences added after the reviews)"
-    Describe "When: it is read for the process group, the drain, the idle limit, the clock and the = form"
-      Describe "Then: [T-01-06-01] - it states the five sentences and no longer the old process group sentence"
-        It "[Normal] T-NL-RWD-91-12: the header has the five sentences and not 'where setsid exists the whole process group is stopped'"
+    Describe "When: it is read for the drain, the idle limit, the clock and the = form"
+      Describe "Then: [T-01-06-01] - it states the four sentences and no process group sentence"
+        It "[Edge] T-NL-RWD-88-05: the header has the four sentences and no process group stop"
           When call header_text
-          The output should include "every member of the process group is stopped, which excludes descendants that left the group"
           The output should include "the drain is bounded by 3 to about 4 s"
           The output should include "killed when more than --idle seconds"
           The output should include "SECONDS follows the wall clock"
           The output should include "a forward step of the clock can make a quiet command look idle"
           The output should include "the = form (--idle=5) is not supported"
-          The output should not include "where setsid exists the whole process group is stopped"
+          The output should not include "every member of the process group is stopped"
+          The output should not include "process group"
         End
       End
     End
