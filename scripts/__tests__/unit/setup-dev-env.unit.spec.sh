@@ -20,7 +20,7 @@ _clear_ci() {
 }
 
 _setup_tools() {
-  _TOOLS="$(mktemp -d)"
+  _TOOLS="$(make_spec_tmpdir)"
 }
 
 _teardown_tools() {
