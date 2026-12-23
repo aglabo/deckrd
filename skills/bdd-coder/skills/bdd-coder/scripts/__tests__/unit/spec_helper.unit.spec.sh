@@ -43,12 +43,24 @@ _restore_tmpdir() {
 }
 
 # _without_tmpdir - Call make_spec_tmpdir with TMPDIR unset, print the path and remove it
-# TEMP holds a drive-letter path, which would not start with "/" if it were used.
-# @stdout The created directory
+# TEMP is a drive-letter path that does not exist, so it has to be skipped.
+# @stdout The created directory (only if the call succeeds)
 _without_tmpdir() {
   (
     unset TMPDIR
     export TEMP='X:/deckrd-no-such-temp'
+    dir="$(make_spec_tmpdir)" || exit
+    printf '%s\n' "$dir"
+    rmdir "$dir"
+  )
+}
+
+# _with_nonexistent_tmpdir - Call make_spec_tmpdir with a nonexistent TMPDIR, print the path and remove it
+# TEMP is a good directory, so it has to be taken.
+# @stdout The created directory (only if the call succeeds)
+_with_nonexistent_tmpdir() {
+  (
+    export TMPDIR="${SHELLSPEC_TMPBASE}/deckrd-no-such-temp" TEMP="$SHELLSPEC_TMPBASE"
     dir="$(make_spec_tmpdir)" || exit
     printf '%s\n' "$dir"
     rmdir "$dir"
@@ -85,11 +97,12 @@ Describe 'T-SHR-BSMT: spec_helper.sh: make_spec_tmpdir'
 
   Describe 'Given: TMPDIR is unset and TEMP is a drive-letter path'
     Describe 'When: make_spec_tmpdir is called'
-      Describe 'Then: [T-01-01] - creates the directory under /tmp'
-        It '[Edge] T-SHR-BSMT-04: ignores TEMP, as a plain mktemp -d does'
+      Describe 'Then: [T-01-01] - falls back to /tmp'
+        It '[Edge] T-SHR-BSMT-04: nonexistent TEMP -> deckrd-temp.XXXXXX under /tmp'
           When call _without_tmpdir
           The status should be success
           The output should match pattern '/tmp/deckrd-temp.??????'
+          The stderr should equal ''
         End
       End
     End
@@ -103,6 +116,19 @@ Describe 'T-SHR-BSMT: spec_helper.sh: make_spec_tmpdir'
           The status should equal 1
           The output should equal ''
           The stderr should equal 'Error: invalid prefix: bad.prefix'
+        End
+      End
+    End
+  End
+
+  Describe 'Given: TMPDIR is nonexistent and TEMP is a fixture directory'
+    Describe 'When: make_spec_tmpdir is called'
+      Describe 'Then: [T-01-01] - creates the directory under TEMP'
+        It '[Edge] T-SHR-BSMT-05: nonexistent TMPDIR -> deckrd-temp.XXXXXX under TEMP'
+          When call _with_nonexistent_tmpdir
+          The status should be success
+          The output should match pattern "${SHELLSPEC_TMPBASE}/deckrd-temp.??????"
+          The stderr should equal ''
         End
       End
     End

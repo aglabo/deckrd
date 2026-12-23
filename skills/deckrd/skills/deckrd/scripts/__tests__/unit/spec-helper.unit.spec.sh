@@ -296,13 +296,26 @@ _mst_fixture_entries() {
 }
 
 # _mst_without_tmpdir - Call make_spec_tmpdir with TMPDIR unset, print the path and remove it
-# TEMP holds a drive-letter path, which would not start with "/" if it were used.
-# @stdout The created directory
+# TEMP is a drive-letter path that does not exist, so it has to be skipped.
+# @stdout The created directory (only if the call succeeds)
 # shellcheck disable=SC2329
 _mst_without_tmpdir() {
   (
     unset TMPDIR
     export TEMP='X:/deckrd-no-such-temp'
+    dir="$(make_spec_tmpdir)" || exit
+    printf '%s\n' "$dir"
+    rmdir "$dir"
+  )
+}
+
+# _mst_with_nonexistent_tmpdir - Call make_spec_tmpdir with a nonexistent TMPDIR, print the path and remove it
+# TEMP is a good directory, so it has to be taken.
+# @stdout The created directory (only if the call succeeds)
+# shellcheck disable=SC2329
+_mst_with_nonexistent_tmpdir() {
+  (
+    export TMPDIR="${_MST_FIXTURE}/deckrd-no-such-temp" TEMP="$_MST_FIXTURE"
     dir="$(make_spec_tmpdir)" || exit
     printf '%s\n' "$dir"
     rmdir "$dir"
@@ -482,21 +495,7 @@ Describe "T-CLI-SHMT: spec_helper.sh: make_spec_tmpdir"
         End
       End
     End
-  End
 
-  Describe "Given: TMPDIR is unset and TEMP is a drive-letter path"
-    Describe "When: make_spec_tmpdir is called"
-      Describe "Then: [T-01-01] - creates the directory under /tmp"
-        It "[Edge] T-CLI-SHMT-04: ignores TEMP, as a plain mktemp -d does"
-          When call _mst_without_tmpdir
-          The status should be success
-          The output should match pattern "/tmp/deckrd-temp.??????"
-        End
-      End
-    End
-  End
-
-  Describe "Given: TMPDIR is a fixture directory"
     Describe "When: make_spec_tmpdir is called with a disallowed prefix"
       Describe "Then: [T-01-02] - returns the status of make_temp"
         It "[Error] T-CLI-SHMT-03: prefix a/b -> status 1, no path, nothing created"
@@ -505,6 +504,32 @@ Describe "T-CLI-SHMT: spec_helper.sh: make_spec_tmpdir"
           The output should eq ""
           The stderr should eq "Error: invalid prefix: a/b"
           The result of function _mst_fixture_entries should eq ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is unset and TEMP is a drive-letter path"
+    Describe "When: make_spec_tmpdir is called"
+      Describe "Then: [T-01-01] - falls back to /tmp"
+        It "[Edge] T-CLI-SHMT-04: nonexistent TEMP -> deckrd-temp.XXXXXX under /tmp"
+          When call _mst_without_tmpdir
+          The status should be success
+          The output should match pattern "/tmp/deckrd-temp.??????"
+          The stderr should eq ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is nonexistent and TEMP is a fixture directory"
+    Describe "When: make_spec_tmpdir is called"
+      Describe "Then: [T-01-01] - creates the directory under TEMP"
+        It "[Edge] T-CLI-SHMT-05: nonexistent TMPDIR -> deckrd-temp.XXXXXX under TEMP"
+          When call _mst_with_nonexistent_tmpdir
+          The status should be success
+          The output should match pattern "${_MST_FIXTURE}/deckrd-temp.??????"
+          The stderr should equal ""
         End
       End
     End

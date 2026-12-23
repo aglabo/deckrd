@@ -43,19 +43,26 @@ unset_sandbox_local_dirs() {
 # The only way specs and support files create temp directories. Wraps `make_temp -d` of
 # libs/tempfile.lib.sh, which is sourced in a subshell so that specs see no function of it.
 #
-# The parent is TMPDIR, else /tmp, as with a plain `mktemp -d`. make_temp alone would fall
-# back to TEMP, which on Windows Git Bash can be a `W:/...` form that splits PATH at ":"
-# and that path_outside_repo does not accept.
+# The parent is TMPDIR, else TEMP, else /tmp. An unset, empty, nonexistent, unwritable or
+# relative value is skipped. A drive letter is converted to the bash form
+# ("X:/..." -> "/x/..."), so the path holds no ":" that splits PATH and
+# is accepted by path_outside_repo.
 #
 # @arg $1 string Name prefix (optional; deckrd when omitted or empty)
 # @stdout The created directory, "<parent>/<prefix>-temp.XXXXXX"
-# @stderr The message of make_temp on failure
-# @return The status of make_temp
+# @stderr "Error: invalid prefix: <prefix>" for a disallowed prefix, else the message of
+#         make_temp when /tmp fails too. Messages of skipped parents are not printed
+# @return 1 for a disallowed prefix, else the status of the last make_temp
 make_spec_tmpdir() {
   (
     # shellcheck disable=SC1091
     . "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/tempfile.lib.sh" \
-      && TMPDIR="${TMPDIR:-/tmp}" make_temp -d "${1-}"
+      || exit
+    # Checked here so that a bad prefix is reported once, not once per attempt
+    _check_prefix "${1-}" || exit
+    make_temp -d "${1-}" 2> /dev/null && exit
+    TMPDIR='' make_temp -d "${1-}" 2> /dev/null && exit
+    TMPDIR=/tmp make_temp -d "${1-}"
   )
 }
 
