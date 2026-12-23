@@ -1,7 +1,7 @@
 ---
 title: "Role: implementer"
 description: "Procedure for strict BDD implementation of a single task: Red-Green-Refactor per assertion, append-first test grouping, quality gates. Canonical steps for the bdd-coder agent"
-version: 1.2.2
+version: 1.3.0
 ---
 
 ## Role: implementer
@@ -38,6 +38,17 @@ Progress:
   - `<temp_dir>/checklist/<scope>/<ID>.checklist.md`
   - a Target checklist `<ID>.<Target ID>.checklist.md`
 - Never write to a checklist that another task uses. bdd-coder instances may run in parallel.
+
+### Several checklists
+
+In a [multi-task run](../phases/multi-task-run.md#groups) the caller passes the checklists of several tasks of
+one Target, in task order, instead of one `checklist_path`.
+
+- Work through them in that order. Record each Case's progress in the checklist that holds it.
+- Read the setup (role file, ENV PROFILE, target files) once for all of them.
+- A Case already covered by an earlier checklist follows [Already Implemented Behavior](#already-implemented-behavior).
+- During the Cases, run only the affected test files; the caller runs the full suite.
+- Report one status report, with `TASK` listing every task ID.
 
 ## Core Principles
 
