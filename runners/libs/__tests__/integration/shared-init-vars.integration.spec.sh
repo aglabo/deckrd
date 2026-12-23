@@ -9,8 +9,9 @@
 
 # shellcheck shell=bash
 
-# init-vars.lib.sh has no behavior spec of its own. This spec keeps the copy identical to it, and checks that
-# the copy loads scripts/libs/path.lib.sh and puts a relative path under the project root.
+# The behavior of init-vars.lib.sh is tested by ../unit/init-vars.lib.unit.spec.sh. This spec keeps the copy
+# identical to it, and checks that the copy loads scripts/libs/path.lib.sh and puts a relative path under the
+# project root.
 
 # Prints a library without its "# src:" line, the only line allowed to differ
 _body_of() {

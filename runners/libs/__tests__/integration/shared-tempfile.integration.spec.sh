@@ -9,7 +9,8 @@
 
 # shellcheck shell=bash
 
-# The behavior of the library is tested on the runners side; this spec only keeps the copy identical to it.
+# The behavior of the library is tested on the runners side; this spec keeps the copy identical to it
+# and checks that the copy loads the libraries of its own directory.
 
 # Prints a library without its "# src:" line, the only line allowed to differ
 _body_of() {
@@ -24,6 +25,25 @@ Describe "T-SCR-TMP: scripts/libs/tempfile.lib.sh"
           When call _body_of scripts/libs/tempfile.lib.sh
           The status should be success
           The output should eq "$(_body_of runners/libs/tempfile.lib.sh)"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a fresh shell"
+    # Source the scripts copy and print the directory its libraries are sourced from
+    _lib_dir_of_copy() {
+      bash -c '. "$1" && printf "%s\n" "${_AGLA_LIB_DIR:-}"' _ \
+        "${SHELLSPEC_PROJECT_ROOT}/scripts/libs/tempfile.lib.sh"
+    }
+
+    Describe "When: the copy is sourced"
+      Describe "Then: [T-01-04] - loads the libraries of scripts/libs"
+        It "[Normal] T-SCR-TMP-02: sets the library directory to scripts/libs"
+          When call _lib_dir_of_copy
+          The status should be success
+          The lines of output should eq 1
+          The output should end with "/scripts/libs"
         End
       End
     End

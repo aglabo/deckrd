@@ -27,7 +27,7 @@ clear_path_environ() {
 
 Describe "T-RUN-PTH: path.lib.sh"
   # path.lib.sh is loaded through init-vars.lib.sh, which it requires
-  Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/init-vars.lib.sh"
+  Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/init-vars.lib.sh" --no-finalize
 
   BeforeEach 'setup_path_environ'
 
@@ -195,6 +195,63 @@ Describe "T-RUN-PTH: path.lib.sh"
           The status should be failure
           The output should eq ""
           The stderr should eq "Error: path not accessible: /c/projX"
+        End
+      End
+
+      Describe 'Then: [T-01-09] - accepts a Windows short name with "~" in the middle of a name'
+        It '[Normal] T-RUN-PTH-28: accepts a short directory name in a Windows path'
+          When call normalize_path 'W:\temp\ATSUSH~1\x'
+          The status should be success
+          The output should eq "/w/temp/ATSUSH~1/x"
+          The stderr should eq ""
+        End
+
+        It '[Normal] T-RUN-PTH-29: accepts a short file name with an extension'
+          When call normalize_path 'ABCDEF~1.TXT'
+          The status should be success
+          The output should eq "/c/proj/ABCDEF~1.TXT"
+          The stderr should eq ""
+        End
+      End
+
+      Describe 'Then: [T-01-10] - accepts "~" as the last character of a name'
+        It '[Edge] T-RUN-PTH-30: accepts a name ending with "~"'
+          When call normalize_path 'backup~'
+          The status should be success
+          The output should eq "/c/proj/backup~"
+          The stderr should eq ""
+        End
+      End
+
+      Describe 'Then: [T-01-11] - rejects a name starting with "~"'
+        It '[Error] T-RUN-PTH-31: rejects "~" alone'
+          When call normalize_path '~'
+          The status should be failure
+          The output should eq ""
+          The stderr should eq 'Error: invalid path: ~'
+        End
+
+        It '[Error] T-RUN-PTH-32: rejects "~user" as a directory name'
+          When call normalize_path '~user/x'
+          The status should be failure
+          The output should eq ""
+          The stderr should eq 'Error: invalid path: ~user/x'
+        End
+
+        It '[Error] T-RUN-PTH-33: rejects "~" at the start of a later name'
+          When call normalize_path 'a/~b'
+          The status should be failure
+          The output should eq ""
+          The stderr should eq 'Error: invalid path: a/~b'
+        End
+      End
+
+      Describe 'Then: [T-01-12] - rejects a non-ASCII name holding "~"'
+        It '[Edge] T-RUN-PTH-34: rejects a non-ASCII letter before "~"'
+          When call normalize_path $'a/\xc3\xa9~1'
+          The status should be failure
+          The output should eq ""
+          The stderr should eq $'Error: invalid path: a/\xc3\xa9~1'
         End
       End
     End

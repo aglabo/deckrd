@@ -32,8 +32,9 @@ fi
 readonly _LIB_PATH_LOADED=1
 
 # Allowed directory or file name: letters, digits, "_" and "-", optionally starting with ".",
-# with single spaces or "." between them
-readonly _PATH_NAME_REGEX='^\.?[A-Za-z0-9_-]+([ .][A-Za-z0-9_-]+)*$'
+# with single spaces or "." between them. "~" (Windows short names) is allowed too, except
+# as the first character of a name or right after its leading "."
+readonly _PATH_NAME_REGEX='^\.?[A-Za-z0-9_-][A-Za-z0-9_~-]*([ .][A-Za-z0-9_~-]+)*$'
 
 # Path starting with ${NAME}: NAME, then the rest beginning with "/"
 readonly _PATH_ENVIRON_REGEX='^\$\{([A-Za-z_][A-Za-z0-9_]*)\}(/.*)?$'
