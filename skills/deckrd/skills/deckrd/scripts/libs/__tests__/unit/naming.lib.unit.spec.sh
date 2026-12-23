@@ -466,6 +466,22 @@ Describe "naming.lib.sh"
       End
     End
 
+    Describe "Given: sha256sum succeeds but prints no sha256"
+      Describe "When: generate_hash is called with no argument"
+        Describe "Then: [T-01-06-01] - prints one error line and returns 1"
+          It "[Error] T-LIB-NGH-15: an empty sha256sum output returns 1 with one error line and no output"
+            # shellcheck disable=SC2329
+            sha256sum() { cat > /dev/null; }
+            When call generate_hash
+            The status should equal 1
+            The output should equal ""
+            The lines of error should equal 1
+            The error should equal "Error: generate_hash: sha256sum failed"
+          End
+        End
+      End
+    End
+
     Describe "Given: _generate_filename builds its hash part"
       Describe "When: generate_hash is replaced by a stub that prints its argument count"
         Describe "Then: [T-01-04-01] - _generate_filename uses the stub output, called with no argument"
@@ -475,6 +491,36 @@ Describe "naming.lib.sh"
             When call _generate_filename myfile doc
             The status should equal 0
             The output should match pattern "myfile-*-??????-??????-h0-doc"
+          End
+        End
+      End
+
+      Describe "When: only the date +%N call of generate_hash fails"
+        Describe "Then: [T-01-02-01] - still prints a full name and returns 0"
+          It "[Edge] T-LIB-NGH-14: a date +%N failure returns 0 with a full name and no error"
+            # shellcheck disable=SC2329
+            date() {
+              case "${1}" in
+                +%N) return 1 ;;
+                *) printf '%s' '260101-000000' ;;
+              esac
+            }
+            When call _generate_filename myfile doc
+            The status should equal 0
+            The output should match pattern "myfile-*-260101-000000-????-doc"
+            The error should equal ""
+          End
+        End
+      End
+
+      Describe "When: generate_hash fails"
+        Describe "Then: [T-01-01-01] - _generate_filename returns 1 and prints no name"
+          It "[Error] T-LIB-NGH-13: a generate_hash failure returns 1 with no output"
+            # shellcheck disable=SC2329
+            generate_hash() { return 1; }
+            When call _generate_filename myfile doc
+            The status should equal 1
+            The output should equal ""
           End
         End
       End
@@ -646,6 +692,48 @@ Describe "naming.lib.sh"
         When call generate_filename "" ""
         The status should equal 0
         The output should match pattern "-*-??????-??????-????-"
+      End
+    End
+
+    Describe "Given: the timestamp date call fails"
+      Describe "When: _generate_filename is called"
+        Describe "Then: [T-01-01-01] - prints one error line and returns 1"
+          It "[Error] T-LIB-NGF-18: a timestamp date failure returns 1 with one error line and no output"
+            # shellcheck disable=SC2329
+            date() {
+              case "${1}" in
+                +%N) command date +%N ;;
+                *)
+                  echo "date: stub failure" >&2
+                  return 1
+                  ;;
+              esac
+            }
+            When call _generate_filename myfile doc
+            The status should equal 1
+            The output should equal ""
+            The lines of error should equal 1
+            The error should equal "Error: _generate_filename: date failed"
+          End
+        End
+      End
+    End
+
+    Describe "Given: generate_hash fails"
+      Before "setup_naming_cache"
+      After "teardown_naming_cache"
+
+      Describe "When: generate_filename is called"
+        Describe "Then: [T-02-01-01] - returns 1 and prints no name"
+          It "[Error] T-LIB-NGF-17: a generate_hash failure returns 1 with no output and no retry"
+            # shellcheck disable=SC2329
+            generate_hash() { return 1; }
+            When call generate_filename "myfile" "doc"
+            The status should equal 1
+            The output should equal ""
+            The error should equal ""
+          End
+        End
       End
     End
   End

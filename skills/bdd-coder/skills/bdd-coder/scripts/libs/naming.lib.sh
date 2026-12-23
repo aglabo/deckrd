@@ -150,7 +150,8 @@ generate_hash() {
 # @arg $1 string slug    Base identifier for the filename
 # @arg $2 string postfix File type/category suffix (e.g. "doc", "spec")
 # @stdout Filename in format: <slug>-<token>-<timestamp>-<hash>-<postfix>
-# @return 0 on success, 1 if hacker_random or generate_hash fails
+# @stderr When the timestamp date fails, one error line; date's own stderr is discarded
+# @return 0 on success, 1 if hacker_random, the timestamp date or generate_hash fails
 _generate_filename() {
   local slug="${1}"
   local postfix="${2}"
@@ -159,7 +160,10 @@ _generate_filename() {
   token=$(hacker_random) || return 1
 
   local timestamp
-  timestamp=$(date +%y%m%d-%H%M%S)
+  if ! timestamp=$(date +%y%m%d-%H%M%S 2> /dev/null); then
+    echo "Error: _generate_filename: date failed" >&2
+    return 1
+  fi
 
   # Uniqueness comes from noclobber and the retry of generate_filename
   local hash
