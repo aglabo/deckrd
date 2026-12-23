@@ -134,7 +134,9 @@ Use the same order and the same arguments.
 ## Invariants
 
 - Only the orchestrator (this skill) spawns agents in this flow. Roles never spawn each other.
-- One task per delegation. Several tasks in one invocation run sequentially, one delegation each.
+- One task per delegation. The exception is a [multi-task run](references/phases/multi-task-run.md).
+  It delegates the tasks of one Target together to one bdd-coder agent, with one checklist per task.
+  It reviews once, at the end.
 - The dispatch unit is one Target; each Case keeps its own RED → GREEN → REFACTOR cycle.
 - All tests MUST pass at Phase 4. No exceptions.
 - Never commit or push. The user commits manually.
