@@ -55,7 +55,7 @@ _run_with() {
 
 # @description creates <tmp>/proj and <tmp>/outside, with the symlink proj/link -> outside/sub
 _setup_link_fixture() {
-  _FIXTURE="$(mktemp -d)"
+  _FIXTURE="$(make_spec_tmpdir)"
   mkdir -p "${_FIXTURE}/proj" "${_FIXTURE}/outside/sub"
   ln -s "${_FIXTURE}/outside/sub" "${_FIXTURE}/proj/link"
 }
@@ -68,7 +68,7 @@ _teardown_fixture() {
 # @description runs the script without PROJECT_ROOT from a new directory outside any git repository
 _run_outside_git() {
   local dir status=0
-  dir="$(mktemp -d)"
+  dir="$(make_spec_tmpdir)"
   (cd "$dir" && _run_with GIT_CEILING_DIRECTORIES="${dir%/*}") || status=$?
   rmdir "$dir"
   return "$status"

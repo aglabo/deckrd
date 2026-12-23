@@ -11,6 +11,8 @@
 
 _LIB="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/path.lib.sh"
 
+Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
+
 Describe "T-LIB-NPTH: normalize_path"
   Include "${_LIB}"
 
@@ -101,7 +103,7 @@ Describe "T-LIB-NPTH: normalize_path"
   Describe "Given: a symlink under allowed_dir that points outside it"
     # Make <fixture>/dir/link -> <fixture>/outside
     setup_link() {
-      FIXTURE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/deckrd-tmp.XXXXXX")
+      FIXTURE_DIR=$(make_spec_tmpdir)
       mkdir "${FIXTURE_DIR}/dir" "${FIXTURE_DIR}/outside"
       ln -s "${FIXTURE_DIR}/outside" "${FIXTURE_DIR}/dir/link" 2>/dev/null || true
     }

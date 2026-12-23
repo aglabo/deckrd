@@ -10,6 +10,8 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2016
 
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
+
 # --- Internal helpers ---
 
 # Constants
@@ -23,7 +25,7 @@ _DECKRD_ONLY_LIB='path.lib.sh'
 # Functions
 # Creates an empty fixture directory and sets the two paths to compare. Does not create those directories
 _setup_fixture() {
-  _FIXTURE="$(mktemp -d)"
+  _FIXTURE="$(make_spec_tmpdir)"
   _SRC="${_FIXTURE}/src"
   _DST="${_FIXTURE}/dst"
 }

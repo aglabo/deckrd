@@ -25,7 +25,7 @@ SCRIPT="${DECKRD_LIB_DIR}/utils.lib.sh"
 
 # Create an isolated directory to hold fake jq engines
 _utils_spec_setup() {
-  _UTILS_SPEC_TMPDIR="$(mktemp -d)"
+  _UTILS_SPEC_TMPDIR="$(make_spec_tmpdir)"
 }
 
 _utils_spec_teardown() {
@@ -95,7 +95,7 @@ _utils_spec_dir_entries() {
 #   (MSYS may silently copy instead of linking, so the result is checked with -L)
 _utils_spec_cannot_symlink() {
   local probe rc=0
-  probe="$(mktemp -d)"
+  probe="$(make_spec_tmpdir)"
   ln -s "$probe" "${probe}/link" 2>/dev/null
   [[ -L "${probe}/link" ]] && rc=1
   rm -rf "$probe"

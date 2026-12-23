@@ -15,6 +15,7 @@
 # The script under test. Included for the function, and run as a subprocess
 _SCRIPT="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/reserve-n-id.sh"
 Include "$_SCRIPT"
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
 
 # --- Internal helpers ---
 
@@ -22,7 +23,7 @@ Include "$_SCRIPT"
 # Creates an empty fixture directory, used as the deckrd local data directory.
 # Sets _D to its absolute path
 _setup_fixture() {
-  _D="$(mktemp -d)"
+  _D="$(make_spec_tmpdir)"
 }
 
 # Removes the fixture directory

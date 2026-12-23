@@ -58,7 +58,7 @@ _glpm_match_empty_twice() {
 
 # _flls_setup - create an empty scan root for each example
 _flls_setup() {
-  _FLLS_ROOT="$(mktemp -d)"
+  _FLLS_ROOT="$(make_spec_tmpdir)"
 }
 
 _flls_teardown() {

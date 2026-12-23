@@ -1487,7 +1487,7 @@ Describe "kv-store.lib.sh (store)"
       #   (on Git Bash the link is real, but native jq.exe reads the link file itself, not its target)
       _symlink_unsupported() {
         local probe rc=1
-        probe="$(mktemp -d)" || return 0
+        probe="$(make_spec_tmpdir)" || return 0
         { printf '%s' '{}' > "${probe}/target" \
           && MSYS=winsymlinks:nativestrict ln -s "${probe}/target" "${probe}/link" 2> /dev/null \
           && [[ -L "${probe}/link" ]] \
@@ -2026,7 +2026,7 @@ Describe "kv-store.lib.sh (store)"
       # _symlink_unsupported - Succeed when this host cannot create a real symlink
       _symlink_unsupported() {
         local probe rc=1
-        probe="$(mktemp -d)" || return 0
+        probe="$(make_spec_tmpdir)" || return 0
         { : > "${probe}/target" \
           && MSYS=winsymlinks:nativestrict ln -s "${probe}/target" "${probe}/link" 2> /dev/null \
           && [[ -L "${probe}/link" ]]; } || rc=0

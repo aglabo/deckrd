@@ -28,7 +28,7 @@ _MDL_SUFFIX='workspaces/module/module.md'
 #   (the docs root itself is not created)
 # @return 0 on success
 _mdl_setup() {
-  _MDL_TMPDIR="$(mktemp -d)"
+  _MDL_TMPDIR="$(make_spec_tmpdir)"
   _MDL_DOCS="${_MDL_TMPDIR}/docs"
 }
 

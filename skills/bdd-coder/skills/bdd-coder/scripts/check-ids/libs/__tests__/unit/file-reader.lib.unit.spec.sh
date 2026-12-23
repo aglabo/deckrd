@@ -15,6 +15,7 @@ _LIBRARY="${_LIBRARY_DIR}/file-reader.lib.sh"
 Include "${_LIBRARY_DIR}/report.lib.sh"
 Include "${_LIBRARY_DIR}/test-id.lib.sh"
 Include "$_LIBRARY"
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
 
 # --- Internal helpers ---
 
@@ -25,7 +26,7 @@ _UTF8_BOM=$'\xEF\xBB\xBF'
 # Functions
 # Create an empty fixture directory
 _setup_fixture() {
-  _FIXTURE="$(mktemp -d)"
+  _FIXTURE="$(make_spec_tmpdir)"
 }
 
 # Remove the fixture directory

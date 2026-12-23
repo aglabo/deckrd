@@ -54,7 +54,7 @@ _nhr_fresh_hacker_random() {
 # @return 0 real links cannot be created (Skip), 1 they can
 _nhr_symlink_unsupported() {
   local probe_dir
-  probe_dir="$(mktemp -d)"
+  probe_dir="$(make_spec_tmpdir)"
   MSYS=winsymlinks:nativestrict ln -s "$probe_dir" "${probe_dir}/link" 2>/dev/null
   local status=0
   [[ -L "${probe_dir}/link" ]] && status=1

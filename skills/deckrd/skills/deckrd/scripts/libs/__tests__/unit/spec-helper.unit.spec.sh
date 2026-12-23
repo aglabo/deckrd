@@ -98,7 +98,7 @@ _tmpscript_outside_fixed_dir() {
 # Record the created paths before calling teardown. Teardown clears _CODER_TMPSCRIPT,
 # so afterwards there is no way to know what to check.
 #
-# Check all three levels. Setup creates the root from mktemp -d, `plugins` under it,
+# Check all three levels. Setup creates the root with make_spec_tmpdir, `plugins` under it,
 # and `bdd-coder` below that; if any one remains, one directory per example
 # accumulates in /tmp. The root is two levels above `bdd-coder` and is reachable
 # from the public contract _CODER_TMPSCRIPT. Internal variables are not read.
@@ -139,20 +139,25 @@ _second_setup_uses_new_dir() {
 # _count_inline_tmp_writes - Report how many places in the libs module specs
 #     write directly to the fixed temp directory
 #
+# Counts `mkdir -p` and `mktemp` on the fixed directory, and make_temp or make_spec_tmpdir
+# run with a TMPDIR under it, quoted or not. A TMPDIR elsewhere is not a violation.
+#
 # Hard-coding the fixed path instead of using the helpers (setup_coder_tmpscript /
 # run_coder_tmpscript) limits cleanup to files, leaving directories in /tmp.
 #
 # Do not use grep's exit code as the verdict. It returns 1 on zero hits, so
 # "no violations" and "the check itself failed" become indistinguishable. Count and compare in the caller.
 #
+# @arg $1 string Directory to scan (optional; default _LIBS_SPEC_DIR)
 # @stdout Number of violations
 # @return 0 always
 # shellcheck disable=SC2329
 _count_inline_tmp_writes() {
   local -a patterns=("${_INLINE_TMP_WRITE_COMMANDS[@]/%/ ${_FIXED_PLUGINS_DIR}}")
+  patterns+=("TMPDIR=\"?${_FIXED_PLUGINS_DIR}[^ ]* make_(spec_tmpdir|temp)")
   local IFS='|'
 
-  grep -rhoE "${patterns[*]}" --include="$_SPEC_FILE_GLOB" "$_LIBS_SPEC_DIR" | wc -l
+  grep -rhoE "${patterns[*]}" --include="$_SPEC_FILE_GLOB" "${1:-$_LIBS_SPEC_DIR}" | wc -l
 }
 
 # _scans_at_least_one_spec_file - Report whether the static check scans at least one spec file
@@ -220,6 +225,30 @@ _naming_overrides_real_local_dirs() {
   path_outside_repo "$DECKRD_LOCAL_TEMP" && path_outside_repo "$DECKRD_LOCAL_WORKSPACES"
 }
 
+# _setup_inline_fixture - Make an empty scan directory for _count_inline_tmp_writes
+# @set _INLINE_FIXTURE The directory
+# shellcheck disable=SC2329
+_setup_inline_fixture() {
+  _INLINE_FIXTURE="$(make_spec_tmpdir)"
+}
+
+# _teardown_inline_fixture - Remove the directory made by _setup_inline_fixture
+# shellcheck disable=SC2329
+_teardown_inline_fixture() {
+  rm -rf "$_INLINE_FIXTURE"
+}
+
+# _write_inline_fixture - Write one line to a spec file in the scan directory
+#
+# The lines are built from _FIXED_PLUGINS_DIR at runtime, so that this spec does not
+# count itself as a violation.
+#
+# @arg $1 string The line
+# shellcheck disable=SC2329
+_write_inline_fixture() {
+  printf '%s\n' "$1" >"${_INLINE_FIXTURE}/fixture.spec.sh"
+}
+
 # ============================================================================
 # Test body
 # ============================================================================
@@ -272,6 +301,45 @@ Describe "spec_helper.sh"
       It '[Normal] T-LIB-SHCT-06: the static check scans at least one spec file of the libs module'
         When call _scans_at_least_one_spec_file
         The status should be success
+      End
+
+      It '[Normal] T-LIB-SHCT-08: makes the script as a regular file coder-temp.XXXXXX in plugins/bdd-coder'
+        The variable _CODER_TMPSCRIPT should match pattern "*${_CODER_PATH_SEGMENT}coder-temp.??????"
+        The path "$_CODER_TMPSCRIPT" should be file
+      End
+    End
+
+    # One spec line per case is written to a scan directory of its own
+    Describe "When: a scanned spec creates temps with the new creators"
+      Before "_setup_inline_fixture"
+      After "_teardown_inline_fixture"
+
+      It '[Normal] T-LIB-SHCT-09: counts the make_temp form'
+        _write_inline_fixture "TMPDIR=${_FIXED_PLUGINS_DIR}/bdd-coder make_temp x"
+        When call _count_inline_tmp_writes "$_INLINE_FIXTURE"
+        The output should equal "1"
+        The stderr should be blank
+      End
+
+      It '[Normal] T-LIB-SHCT-10: counts the make_spec_tmpdir form'
+        _write_inline_fixture "TMPDIR=${_FIXED_PLUGINS_DIR} make_spec_tmpdir x"
+        When call _count_inline_tmp_writes "$_INLINE_FIXTURE"
+        The output should equal "1"
+        The stderr should be blank
+      End
+
+      It '[Edge] T-LIB-SHCT-11: counts a quoted fixed parent'
+        _write_inline_fixture "TMPDIR=\"${_FIXED_PLUGINS_DIR}/bdd-coder\" make_temp x"
+        When call _count_inline_tmp_writes "$_INLINE_FIXTURE"
+        The output should equal "1"
+        The stderr should be blank
+      End
+
+      It '[Edge] T-LIB-SHCT-12: does not count a sandbox parent'
+        _write_inline_fixture 'TMPDIR="$_CODER_TMPDIR" make_temp x'
+        When call _count_inline_tmp_writes "$_INLINE_FIXTURE"
+        The output should equal "0"
+        The stderr should be blank
       End
     End
 

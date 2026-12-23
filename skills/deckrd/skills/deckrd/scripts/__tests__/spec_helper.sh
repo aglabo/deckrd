@@ -38,6 +38,36 @@ unset_sandbox_local_dirs() {
   unset DECKRD_LOCAL_DATA DECKRD_LOCAL_TEMP DECKRD_LOCAL_WORKSPACES
 }
 
+# make_spec_tmpdir - Create a temp directory for a spec and print its path
+#
+# The only way specs and support files create temp directories. Wraps `make_temp -d` of
+# libs/tempfile.lib.sh, which is sourced in a subshell so that specs see no function of it.
+#
+# The parent is TMPDIR, else /tmp, as with a plain `mktemp -d`. make_temp alone would fall
+# back to TEMP, which on Windows Git Bash can be a `W:/...` form that splits PATH at ":"
+# and that path_outside_repo does not accept.
+#
+# @arg $1 string Name prefix (optional; deckrd when omitted or empty)
+# @stdout The created directory, "<parent>/<prefix>-temp.XXXXXX"
+# @stderr The message of make_temp on failure
+# @return The status of make_temp
+make_spec_tmpdir() {
+  (
+    # shellcheck disable=SC1091
+    . "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/tempfile.lib.sh" \
+      && TMPDIR="${TMPDIR:-/tmp}" make_temp -d "${1-}"
+  )
+}
+
+# output_kind - Print "directory" when the captured stdout names an existing directory
+#
+# For `The result of function output_kind should equal directory`.
+#
+# @arg $1 string Captured stdout, with its trailing newline
+output_kind() {
+  [[ -d ${1%$'\n'} ]] && printf 'directory\n'
+}
+
 # Helper: create an isolated temp directory and set DECKRD_TMPDIR / DECKRD_DOCS_DIR / DECKRD_LOCAL /
 #         DECKRD_LOCAL_DATA / DECKRD_LOCAL_TEMP / DECKRD_LOCAL_WORKSPACES /
 #         CLAUDE_RULES_DIR / CLAUDE_RULES_INDEX_DIR / PROJECT_ROOT
@@ -52,7 +82,7 @@ unset_sandbox_local_dirs() {
 # Call this helper only from specs that sourced bootstrap.lib.sh with `--no-finalize`.
 # Once finalized, readonly makes the assignments fail.
 setup_deckrd_tmpdir() {
-  DECKRD_TMPDIR="$(mktemp -d)"
+  DECKRD_TMPDIR="$(make_spec_tmpdir)"
   _SAVED_PROJECT_ROOT="${PROJECT_ROOT:-}"
   export PROJECT_ROOT="$DECKRD_TMPDIR"
   export DECKRD_DOCS_DIR="${DECKRD_TMPDIR}/docs/.deckrd"
