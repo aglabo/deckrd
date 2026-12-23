@@ -403,6 +403,12 @@ Describe "T-RUN-MT: make_temp"
     [ -d "${is_directory_then_remove:?}" ] && rmdir "${is_directory_then_remove}"
   }
 
+  # Set the variable $1 (TMPDIR or TEMP) to the directory $2 and create it.
+  setup_dir_var() {
+    printf -v "$1" '%s' "$2"
+    mkdir "$2"
+  }
+
   # Redefine temp_name to print the marker path in the fixture directory.
   stub_temp_name() {
     temp_name() {
@@ -432,6 +438,121 @@ Describe "T-RUN-MT: make_temp"
         End
       End
     End
+
+    Describe "When: make_temp is called with a prefix"
+      Describe "Then: [T-01-01] - creates the file or directory named with the prefix"
+        It "[Normal] T-RUN-MT-12: creates a file with the given prefix"
+          When call make_temp deckrd
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/deckrd-temp.??????"
+          The output should satisfy is_regular_file
+        End
+
+        It "[Normal] T-RUN-MT-30: accepts every allowed character class"
+          When call make_temp Az09_-
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/Az09_--temp.??????"
+          The output should satisfy is_regular_file
+        End
+
+        It "[Edge] T-RUN-MT-41: uses agla for an empty prefix and creates a file"
+          When call make_temp ""
+          The status should be success
+          The stderr should eq ""
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/agla-temp.??????"
+          The output should not end with "XXXXXX"
+          The output should satisfy is_regular_file
+        End
+
+        It "[Edge] T-RUN-MT-42: uses agla for an empty prefix and creates a directory with -d"
+          When call make_temp -d ""
+          The status should be success
+          The stderr should eq ""
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/agla-temp.??????"
+          The output should not end with "XXXXXX"
+          The output should satisfy is_directory
+        End
+
+        It "[Normal] T-RUN-MT-13: creates a directory with -d and the given prefix"
+          When call make_temp -d deckrd
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/deckrd-temp.??????"
+          The output should satisfy is_directory
+        End
+      End
+    End
+
+    Describe "When: make_temp is called with a mktemp option"
+      Describe "Then: [T-01-03] - passes no mktemp option other than -d"
+        It "[Edge] T-RUN-MT-14: takes -u as the prefix, not as the dry-run option"
+          When call make_temp -u
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/-u-temp.??????"
+          The output should satisfy is_regular_file
+        End
+
+        It "[Edge] T-RUN-MT-15: ignores -u after the prefix"
+          When call make_temp deckrd -u
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/deckrd-temp.??????"
+          The output should satisfy is_regular_file
+        End
+      End
+    End
+
+    Describe "When: make_temp is called with a disallowed prefix"
+      Describe "Then: [T-01-01] - rejects the prefix and creates nothing"
+        It "[Error] T-RUN-MT-25: rejects a path separator and creates nothing"
+          When call make_temp a/b
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid prefix: a/b"
+          The path "${FIXTURE_DIR}" should be empty directory
+        End
+
+        It "[Error] T-RUN-MT-26: rejects a path separator with -d"
+          When call make_temp -d a/b
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid prefix: a/b"
+          The path "${FIXTURE_DIR}" should be empty directory
+        End
+
+        It "[Error] T-RUN-MT-27: rejects a symbol and creates nothing"
+          When call make_temp 'a$b'
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq 'Error: invalid prefix: a$b'
+          The path "${FIXTURE_DIR}" should be empty directory
+        End
+
+        It "[Error] T-RUN-MT-28: rejects a symbol with -d and creates nothing"
+          When call make_temp -d 'a$b'
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq 'Error: invalid prefix: a$b'
+          The path "${FIXTURE_DIR}" should be empty directory
+        End
+      End
+
+      Describe "Then: [T-01-02] - allows only ASCII letters and digits in every locale"
+        It "[Edge] T-RUN-MT-29: rejects a non-ASCII letter in a UTF-8 locale"
+          LC_ALL=C.UTF-8
+          When call make_temp $'a\xc3\xa9'
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq $'Error: invalid prefix: a\xc3\xa9'
+          The path "${FIXTURE_DIR}" should be empty directory
+        End
+      End
+    End
   End
 
   Describe "Given: temp_name is redefined to print a marker path"
@@ -445,6 +566,27 @@ Describe "T-RUN-MT: make_temp"
           The output should not eq "${FIXTURE_DIR}/marker"
           The output should match pattern "${FIXTURE_DIR}/agla-temp.??????"
           The output should satisfy is_regular_file
+        End
+      End
+    End
+
+    Describe "When: make_temp is called with a prefix and mktemp calls are recorded"
+      # Redefine mktemp to append its arguments to mktemp.log, then run the real one.
+      record_mktemp() {
+        mktemp() {
+          printf '%s\n' "$*" >>"${FIXTURE_DIR}/mktemp.log"
+          command mktemp "$@"
+        }
+      }
+      BeforeEach 'record_mktemp'
+
+      Describe "Then: [T-01-04] - names and creates in one mktemp call without temp_name"
+        It "[Normal] T-RUN-MT-16: calls mktemp once, without -u"
+          When call make_temp deckrd
+          The status should be success
+          The output should not eq "${FIXTURE_DIR}/marker"
+          The output should match pattern "${FIXTURE_DIR}/deckrd-temp.??????"
+          The contents of file "${FIXTURE_DIR}/mktemp.log" should eq "${FIXTURE_DIR}/deckrd-temp.XXXXXX"
         End
       End
     End
@@ -480,8 +622,8 @@ Describe "T-RUN-MT: make_temp"
     End
   End
 
-  Describe "Given: TMPDIR is unset"
-    BeforeEach 'unset TMPDIR'
+  Describe "Given: TMPDIR and TEMP are unset"
+    BeforeEach 'unset TMPDIR TEMP'
 
     Describe "When: make_temp is called"
       Describe "Then: [T-02-03] - falls back to /tmp"
@@ -504,8 +646,8 @@ Describe "T-RUN-MT: make_temp"
     End
   End
 
-  Describe "Given: TMPDIR is empty"
-    BeforeEach 'TMPDIR=""'
+  Describe "Given: TMPDIR is empty and TEMP is unset"
+    BeforeEach 'TMPDIR=""' 'unset TEMP'
 
     Describe "When: make_temp is called"
       Describe "Then: [T-02-03] - falls back to /tmp"
@@ -529,11 +671,7 @@ Describe "T-RUN-MT: make_temp"
   End
 
   Describe "Given: TMPDIR contains a space"
-    setup_spaced_tmpdir() {
-      TMPDIR="${FIXTURE_DIR}/with space"
-      mkdir "${TMPDIR}"
-    }
-    BeforeEach 'setup_spaced_tmpdir'
+    BeforeEach 'setup_dir_var TMPDIR "${FIXTURE_DIR}/with space"'
 
     Describe "When: make_temp is called"
       Describe "Then: [T-02-03] - creates the file under that directory"
@@ -543,6 +681,341 @@ Describe "T-RUN-MT: make_temp"
           The lines of output should eq 1
           The output should match pattern "${FIXTURE_DIR}/with space/agla-temp.??????"
           The output should satisfy is_regular_file
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is unset and TEMP is a fixture directory"
+    BeforeEach 'unset TMPDIR' 'setup_dir_var TEMP "${FIXTURE_DIR}/temp"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-01] - creates under TEMP"
+        It "[Normal] T-RUN-MT-17: creates a file under TEMP"
+          When call make_temp
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/temp/agla-temp.??????"
+          The output should satisfy is_regular_file
+        End
+
+        It "[Normal] T-RUN-MT-18: creates a directory under TEMP with -d"
+          When call make_temp -d
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/temp/agla-temp.??????"
+          The output should satisfy is_directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR and TEMP are both fixture directories"
+    BeforeEach 'setup_dir_var TMPDIR "${FIXTURE_DIR}/tmpdir"' 'setup_dir_var TEMP "${FIXTURE_DIR}/temp"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-02] - prefers TMPDIR over TEMP"
+        It "[Normal] T-RUN-MT-19: creates a file under TMPDIR"
+          When call make_temp
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/tmpdir/agla-temp.??????"
+          The output should satisfy is_regular_file
+        End
+
+        It "[Normal] T-RUN-MT-20: creates a directory under TMPDIR with -d"
+          When call make_temp -d
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/tmpdir/agla-temp.??????"
+          The output should satisfy is_directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is unset and TEMP is the fixture directory in the backslash form"
+    BeforeEach 'unset TMPDIR' 'TEMP="${FIXTURE_DIR//\//\\}"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-01] - creates under the bash form of the directory"
+        It "[Normal] T-RUN-MT-21: creates a file under the converted TEMP"
+          When call make_temp
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/agla-temp.??????"
+          The output should satisfy is_regular_file
+        End
+
+        It "[Normal] T-RUN-MT-22: creates a directory under the converted TEMP with -d"
+          When call make_temp -d
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/agla-temp.??????"
+          The output should satisfy is_directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is unset and TEMP is a drive-letter path"
+    # Redefine mktemp to print its arguments; the directory does not exist.
+    print_mktemp_args() {
+      mktemp() {
+        printf '%s\n' "$*"
+      }
+    }
+    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'print_mktemp_args'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-01] - passes the bash form to mktemp"
+        It "[Normal] T-RUN-MT-23: gives mktemp the /w form of TEMP"
+          When call make_temp
+          The status should be success
+          The output should eq "/w/deckrd-tmp/temp/agla-temp.XXXXXX"
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is unset and TEMP is in the backslash form with a trailing backslash"
+    setup_trailing_backslash_temp() {
+      unset TMPDIR
+      TEMP="${FIXTURE_DIR//\//\\}\\"
+    }
+    BeforeEach 'setup_trailing_backslash_temp'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-02] - leaves no extra separator before the name"
+        It "[Edge] T-RUN-MT-24: prints a single separator before the name"
+          When call make_temp
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/agla-temp.??????"
+          The output should satisfy is_regular_file
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is an existing directory with a name that is not allowed"
+    BeforeEach 'TMPDIR="${BAD_DIR}"' 'mkdir "${BAD_DIR}"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-01] - fails and creates nothing"
+        It "[Error] T-RUN-MT-31: rejects TMPDIR, prints no path and creates nothing"
+          When call make_temp
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The path "${BAD_DIR}" should be empty directory
+        End
+
+        It "[Error] T-RUN-MT-32: rejects TMPDIR with -d and creates nothing"
+          When call make_temp -d
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The path "${BAD_DIR}" should be empty directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is unset and TEMP is an existing directory with a name that is not allowed"
+    BeforeEach 'unset TMPDIR' 'TEMP="${BAD_DIR}"' 'mkdir "${BAD_DIR}"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-01] - fails and creates nothing"
+        It "[Error] T-RUN-MT-33: rejects TEMP, prints no path and creates nothing"
+          When call make_temp
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The path "${BAD_DIR}" should be empty directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is an existing relative directory"
+    setup_relative_tmpdir() {
+      cd "${FIXTURE_DIR}" || return 1
+      mkdir rel
+      TMPDIR=rel
+    }
+    leave_fixture_dir() {
+      cd "${SHELLSPEC_PROJECT_ROOT}" || return 1
+    }
+    BeforeEach 'setup_relative_tmpdir'
+    AfterEach 'leave_fixture_dir'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-01] - fails and creates nothing"
+        It "[Error] T-RUN-MT-34: rejects a relative TMPDIR, prints no path and creates nothing"
+          When call make_temp
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: path not accessible: rel"
+          The path "${FIXTURE_DIR}/rel" should be empty directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR holds a name that is not allowed and TEMP is usable"
+    BeforeEach 'TMPDIR="${BAD_DIR}"' 'TEMP="${FIXTURE_DIR}"' 'mkdir "${BAD_DIR}"'
+
+    # Print the names in the fixture directory.
+    list_fixture_dir() {
+      ls -A "${FIXTURE_DIR}"
+    }
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-02] - does not fall back to TEMP"
+        It "[Edge] T-RUN-MT-35: rejects TMPDIR and creates nothing under TEMP"
+          When call make_temp
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The path "${BAD_DIR}" should be empty directory
+          The result of function list_fixture_dir should eq "bad(name)"
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is an existing directory with a name starting with "~""
+    BeforeEach 'setup_dir_var TMPDIR "${FIXTURE_DIR}/~bad"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-02] - fails and creates nothing"
+        It "[Edge] T-RUN-MT-36: rejects a leading ~ and creates nothing"
+          When call make_temp
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: path not accessible: ${FIXTURE_DIR}/~bad"
+          The path "${FIXTURE_DIR}/~bad" should be empty directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR does not exist and TEMP is a fixture directory"
+    BeforeEach 'TMPDIR="${FIXTURE_DIR}/missing"' 'TEMP="${FIXTURE_DIR}"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-01] - does not fall back to TEMP"
+        It "[Error] T-RUN-MT-37: fails with the mktemp message and creates nothing under TEMP"
+          When call make_temp
+          The status should be failure
+          The output should be blank
+          The stderr should include "mktemp:"
+          The path "${FIXTURE_DIR}" should be empty directory
+        End
+
+        It "[Error] T-RUN-MT-38: fails with -d and creates nothing under TEMP"
+          When call make_temp -d
+          The status should be failure
+          The output should be blank
+          The stderr should include "mktemp:"
+          The path "${FIXTURE_DIR}" should be empty directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is unset and TEMP does not exist"
+    BeforeEach 'unset TMPDIR' 'TEMP="${FIXTURE_DIR}/missing"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-02] - does not fall back to /tmp"
+        It "[Edge] T-RUN-MT-39: fails with the mktemp message and creates no file"
+          When call make_temp
+          The status should be failure
+          The output should be blank
+          The stderr should include "mktemp:"
+          The path "${FIXTURE_DIR}" should be empty directory
+        End
+
+        It "[Edge] T-RUN-MT-40: fails with -d and creates no directory"
+          When call make_temp -d
+          The status should be failure
+          The output should be blank
+          The stderr should include "mktemp:"
+          The path "${FIXTURE_DIR}" should be empty directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is empty and TEMP is a fixture directory"
+    BeforeEach 'TMPDIR=""' 'setup_dir_var TEMP "${FIXTURE_DIR}/temp"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-01] - skips the empty TMPDIR"
+        It "[Edge] T-RUN-MT-43: creates a file under TEMP when TMPDIR is empty"
+          When call make_temp
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/temp/agla-temp.??????"
+          The output should satisfy is_regular_file
+        End
+
+        It "[Edge] T-RUN-MT-44: creates a directory under TEMP with -d when TMPDIR is empty"
+          When call make_temp -d
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/temp/agla-temp.??????"
+          The output should satisfy is_directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR and TEMP are both empty"
+    BeforeEach 'TMPDIR=""' 'TEMP=""'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-02] - falls back to /tmp"
+        It "[Edge] T-RUN-MT-45: creates a file under /tmp when TMPDIR and TEMP are empty"
+          When call make_temp
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/tmp/agla-temp.??????"
+          The output should satisfy is_regular_file_then_remove
+        End
+
+        It "[Edge] T-RUN-MT-46: creates a directory under /tmp with -d when TMPDIR and TEMP are empty"
+          When call make_temp -d
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/tmp/agla-temp.??????"
+          The output should satisfy is_directory_then_remove
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is unset and TEMP is empty"
+    BeforeEach 'unset TMPDIR' 'TEMP=""'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-02] - falls back to /tmp"
+        It "[Edge] T-RUN-MT-47: creates a file under /tmp when TMPDIR is unset and TEMP is empty"
+          When call make_temp
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/tmp/agla-temp.??????"
+          The output should satisfy is_regular_file_then_remove
+        End
+
+        It "[Edge] T-RUN-MT-48: creates a directory under /tmp with -d when TMPDIR is unset and TEMP is empty"
+          When call make_temp -d
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/tmp/agla-temp.??????"
+          The output should satisfy is_directory_then_remove
         End
       End
     End
