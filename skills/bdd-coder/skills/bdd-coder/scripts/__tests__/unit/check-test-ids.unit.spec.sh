@@ -12,6 +12,10 @@
 
 Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
 
+# Shared fake WSL commands (wslfx_*). A missing file stops the whole spec
+# shellcheck source=/dev/null
+. "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/support/wsl-fakes.support.sh" || exit 1
+
 # --- Internal helpers ---
 
 # Constants
@@ -67,7 +71,8 @@ _ZZ_PLUGIN=(
 # Also clears git environment variables so the repository of the caller is neither read nor initialized
 _setup_fixture() {
   _FIXTURE="$(make_spec_tmpdir)"
-  unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE
+  unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE DECKRD_NO_WSL DECKRD_PROGRESS_INTERVAL
+  export DECKRD_IN_WSL=1 # never reach the real wsl.exe
 }
 
 # Removes the fixture directory
