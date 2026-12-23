@@ -466,6 +466,48 @@ Describe "naming.lib.sh"
       End
     End
 
+    Describe "Given: sha256sum fails without reading stdin and the caller ignores SIGPIPE"
+      _ngh_setup_marker() { _NGH_MARKER_DIR=$(make_spec_tmpdir deckrd-ngh); }
+      _ngh_teardown_marker() { rm -rf "${_NGH_MARKER_DIR}"; }
+      Before "_ngh_setup_marker"
+      After "_ngh_teardown_marker"
+
+      Describe "When: generate_hash is called with no argument"
+        Describe "Then: [T-01-07-01] - prints one error line and returns 1"
+          Parameters
+            off +o
+            on -o
+          End
+
+          It "[Error] T-LIB-NGH-16: with pipefail $1, returns 1 with one error line and no output"
+            trap '' PIPE
+            set "$2" pipefail
+            # shellcheck disable=SC2329
+            sha256sum() {
+              exec 0<&-
+              : >"${_NGH_MARKER_DIR}/stdin-closed"
+              return 1
+            }
+            # Holds the writer back until stdin is closed (bounded to about 5 s)
+            # shellcheck disable=SC2329
+            date() {
+              local i
+              for ((i = 0; i < 100; i++)); do
+                [[ -e "${_NGH_MARKER_DIR}/stdin-closed" ]] && break
+                sleep 0.05
+              done
+              printf '%s' '000000000'
+            }
+            When call generate_hash
+            The status should equal 1
+            The output should equal ""
+            The lines of error should equal 1
+            The error should equal "Error: generate_hash: sha256sum failed"
+          End
+        End
+      End
+    End
+
     Describe "Given: sha256sum succeeds but prints no sha256"
       Describe "When: generate_hash is called with no argument"
         Describe "Then: [T-01-06-01] - prints one error line and returns 1"

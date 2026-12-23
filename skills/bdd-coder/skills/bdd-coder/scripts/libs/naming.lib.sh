@@ -124,6 +124,8 @@ adjective_random() {
 # Mixes in the PID, $RANDOM and nanoseconds, so parallel runs differ.
 # Uniqueness is not guaranteed: callers retry on collision.
 # A failing date is not an error. A sha256sum failure is detected with or without pipefail.
+# The stderr of printf is discarded: with SIGPIPE ignored, a sha256sum that exits
+# without reading would otherwise add a "Broken pipe" line.
 #
 # @arg $1 int (optional) Number of hex characters, default 4
 # @stdout The first $1 hex characters of the sha256
@@ -137,7 +139,7 @@ generate_hash() {
     return 1
   fi
   local digest
-  if ! digest=$(printf '%s-%s-%s' "$$" "$RANDOM" "$(date +%N)" | sha256sum 2> /dev/null) \
+  if ! digest=$(printf '%s-%s-%s' "$$" "$RANDOM" "$(date +%N)" 2> /dev/null | sha256sum 2> /dev/null) \
     || [[ ! $digest =~ ^[0-9a-f]{64} ]]; then
     echo "Error: generate_hash: sha256sum failed" >&2
     return 1
