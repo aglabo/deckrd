@@ -308,8 +308,8 @@ Describe 'Shared copies of bdd-coder'
         The stderr should equal ''
       End
 
-      It '[Normal] T-SHR-SCS-06: run-watched.sh --idle 2 -- echo hi -> status 0, prints hi'
-        When run _run_copy_script run-watched.sh --idle 2 -- echo hi
+      It '[Normal] T-SHR-SCS-06: run-watched.sh --timeout 2 -- echo hi -> status 0, prints hi'
+        When run _run_copy_script run-watched.sh --timeout 2 -- echo hi
         The status should equal 0
         The output should equal 'hi'
         The stderr should equal ''
