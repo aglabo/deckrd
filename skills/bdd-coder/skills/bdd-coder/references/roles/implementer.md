@@ -41,8 +41,8 @@ Progress:
 
 ### Several checklists
 
-In a [multi-task run](../phases/multi-task-run.md#groups) the caller passes the checklists of several tasks of
-one Target, in task order, instead of one `checklist_path`.
+In a [multi-task run](../phases/multi-task-run.md#groups) the caller passes several checklists
+instead of one `checklist_path`. They belong to tasks of one Target and come in task order.
 
 - Work through them in that order. Record each Case's progress in the checklist that holds it.
 - Read the setup (role file, ENV PROFILE, target files) once for all of them.
