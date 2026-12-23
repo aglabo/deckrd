@@ -17,13 +17,39 @@ if [[ -n ${_TEMPFILE_LOADED:-} ]]; then
 fi
 readonly _TEMPFILE_LOADED=1
 
+# _to_bash_drive - Convert the drive letter of a path to the bash form
+#
+# Turns "X:/dir" and "/X/dir" into "/x/dir", and "X:" and "/X" into "/x". Only the
+# drive letter is lowercased; the rest is printed unchanged. Any other path is
+# printed as is. String conversion only.
+# Lowercases by table lookup, not by ",,", which bash 3.2 does not have.
+#
+# @arg $1 path with "/" separators
+# @stdout the path
+_to_bash_drive() {
+  local LC_ALL=C
+  local __path="$1" __upper=ABCDEFGHIJKLMNOPQRSTUVWXYZ __lower=abcdefghijklmnopqrstuvwxyz
+  local __drive __rest __before
+  if [[ $__path =~ ^([A-Za-z]):(/.*)?$ || $__path =~ ^/([A-Za-z])(/.*)?$ ]]; then
+    __drive="${BASH_REMATCH[1]}" __rest="${BASH_REMATCH[2]}"
+    __before="${__upper%%"$__drive"*}"
+    # A lowercase letter is not in __upper, so __before is all of it
+    ((${#__before} == ${#__upper})) || __drive="${__lower:${#__before}:1}"
+    __path="/${__drive}${__rest}"
+  fi
+  printf '%s\n' "$__path"
+}
+
 # _temp_dir - Print the directory for temp files
 #
 # Picks TMPDIR, else TEMP, else /tmp; an unset or empty variable is skipped.
-# Turns "\" into "/" and prints it without one trailing "/", so that "/" is printed
+# Turns "\" into "/", converts a drive letter to the bash form (see
+# _to_bash_drive()) and prints it without one trailing "/", so that "/" is printed
 # as an empty line. The directory need not exist. No other library is used.
 #
-# @note Absolute means "/...", "X:/..." or "X:". A drive letter is kept as is.
+# @note Absolute means "/...", "X:/..." or "X:".
+# @note "." and ".." segments are accepted and kept: they are neither rejected nor
+#       resolved.
 # @noargs
 # @stdout the directory
 # @stderr "Error: relative temp directory: <dir>" when <dir> is not absolute
@@ -35,6 +61,7 @@ _temp_dir() {
     printf 'Error: relative temp directory: %s\n' "$__dir" >&2
     return 1
   fi
+  __dir="$(_to_bash_drive "$__dir")"
   printf '%s\n' "${__dir%/}"
 }
 

@@ -26,6 +26,13 @@ is_regular_file() {
   [ -f "${is_regular_file:?}" ]
 }
 
+# Redefine mktemp to print its arguments only, so that nothing is created.
+print_mktemp_args() {
+  mktemp() {
+    printf '%s\n' "$*"
+  }
+}
+
 Describe "T-LIB-TNM: temp_name"
   Include "${_LIB}"
 
@@ -120,21 +127,6 @@ Describe "T-LIB-TNM: temp_name"
     End
   End
 
-  Describe "Given: TMPDIR is in the Windows form with a trailing backslash"
-    BeforeEach "TMPDIR='W:\\deckrd-tmp\\dir\\'"
-
-    Describe "When: temp_name is called"
-      Describe "Then: [T-01-02] - turns backslashes into / and drops the trailing separator"
-        It "[Edge] T-LIB-TNM-05: prints a path with / separators only"
-          When call temp_name
-          The status should be success
-          The lines of output should eq 1
-          The output should match pattern "W:/deckrd-tmp/dir/deckrd-temp.??????"
-        End
-      End
-    End
-  End
-
   Describe "Given: TMPDIR is the root directory"
     BeforeEach 'TMPDIR="/"'
 
@@ -151,15 +143,139 @@ Describe "T-LIB-TNM: temp_name"
   End
 
   Describe "Given: TMPDIR is a relative path"
-    BeforeEach 'TMPDIR="rel"'
-
     Describe "When: temp_name is called"
       Describe "Then: [T-01-03] - rejects the directory"
         It "[Error] T-LIB-TNM-10: prints the relative directory error and no path"
+          TMPDIR="rel"
           When call temp_name
           The status should eq 1
           The output should eq ""
           The stderr should eq "Error: relative temp directory: rel"
+        End
+
+        It "[Error] T-LIB-TNM-50: rejects the drive-relative C:rel as a relative directory"
+          TMPDIR="C:rel"
+          When call temp_name
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: relative temp directory: C:rel"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the temp directory starts with a drive letter, or looks like it"
+    Describe "When: temp_name is called"
+      Describe "Then: [T-01-01] - lowercases the drive letter only and prints the bash form"
+        It "[Edge] T-LIB-TNM-05: prints a path with / separators only"
+          TMPDIR='W:\deckrd-tmp\dir\'
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/deckrd-tmp/dir/deckrd-temp.??????"
+        End
+
+        It "[Normal] T-LIB-TNM-11: converts the drive letter and drops the trailing /"
+          TMPDIR="W:/temp/"
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/temp/deckrd-temp.??????"
+        End
+
+        It "[Edge] T-LIB-TNM-12: keeps the case of the rest of the path"
+          TMPDIR='W:\Deckrd-Tmp\Dir'
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/Deckrd-Tmp/Dir/deckrd-temp.??????"
+        End
+
+        It "[Edge] T-LIB-TNM-13: prints a path in the bash form under TEMP"
+          TMPDIR=""
+          TEMP='W:\temp'
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/temp/deckrd-temp.??????"
+        End
+
+        It "[Edge] T-LIB-TNM-14: keeps a lowercase drive letter of a Windows-form path"
+          TMPDIR='w:\temp'
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/temp/deckrd-temp.??????"
+        End
+
+        It "[Edge] T-LIB-TNM-15: keeps a lowercase drive letter of a bash-form path"
+          TMPDIR="/w/temp"
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/temp/deckrd-temp.??????"
+        End
+
+        It "[Edge] T-LIB-TNM-20: converts C: to /c"
+          TMPDIR="C:"
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/c/deckrd-temp.??????"
+        End
+
+        It "[Normal] T-LIB-TNM-30: prints a path under the lowercased drive"
+          TMPDIR="/W/Temp"
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/Temp/deckrd-temp.??????"
+        End
+
+        It "[Edge] T-LIB-TNM-32: prints a path under /w"
+          TMPDIR="/W"
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/deckrd-temp.??????"
+        End
+
+        It "[Edge] T-LIB-TNM-33: keeps the path unchanged"
+          TMPDIR="/Work/Temp"
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/Work/Temp/deckrd-temp.??????"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the temp directory holds . or .. segments"
+    Describe "When: temp_name is called"
+      Describe "Then: [T-01-02] - accepts the segments and prints them unchanged"
+        It "[Normal] T-LIB-TNM-40: keeps a .. segment"
+          TMPDIR="W:/a/../b"
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/a/../b/deckrd-temp.??????"
+        End
+
+        It "[Normal] T-LIB-TNM-41: keeps a . segment"
+          TMPDIR="W:/a/./b"
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/a/./b/deckrd-temp.??????"
+        End
+
+        It "[Edge] T-LIB-TNM-42: keeps dot segments at both ends"
+          TMPDIR="W:/./a/.."
+          When call temp_name
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "/w/./a/../deckrd-temp.??????"
         End
       End
     End
@@ -229,6 +345,22 @@ Describe "T-LIB-MKT: make_temp"
     End
   End
 
+  Describe "Given: TMPDIR is a Windows-form drive path"
+    BeforeEach "TMPDIR='W:\\deckrd-tmp'"
+
+    Describe "When: make_temp is called and mktemp only prints its arguments"
+      BeforeEach 'print_mktemp_args'
+
+      Describe "Then: [T-01-01] - passes the bash form to mktemp"
+        It "[Normal] T-LIB-MKT-05: passes a template under the converted directory"
+          When call make_temp
+          The status should be success
+          The output should eq "/w/deckrd-tmp/deckrd-temp.XXXXXX"
+        End
+      End
+    End
+  End
+
   Describe "Given: TMPDIR is an existing relative directory"
     setup_relative_tmpdir() {
       cd "${FIXTURE_DIR}" || return 1
@@ -249,6 +381,20 @@ Describe "T-LIB-MKT: make_temp"
           The output should eq ""
           The stderr should eq "Error: relative temp directory: rel"
           The path "${FIXTURE_DIR}/rel" should be empty directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is /W/Temp and mktemp only prints its arguments"
+    BeforeEach 'TMPDIR="/W/Temp"' 'print_mktemp_args'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-01-01] - passes the lowercased drive to mktemp"
+        It "[Normal] T-LIB-MKT-06: passes a template under /w/Temp"
+          When call make_temp
+          The status should be success
+          The output should eq "/w/Temp/deckrd-temp.XXXXXX"
         End
       End
     End
@@ -277,6 +423,20 @@ Describe "T-LIB-MTB: make_temp_beside"
           The output should match pattern "${FIXTURE_DIR}/data.json.tmp.[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]"
           The output should satisfy is_regular_file
           The contents of file "${FIXTURE_DIR}/data.json" should eq '{"a":1}'
+        End
+      End
+    End
+  End
+
+  Describe "Given: a target path with an upper-case drive letter and mktemp only prints its arguments"
+    BeforeEach 'print_mktemp_args'
+
+    Describe "When: make_temp_beside is called with the target"
+      Describe "Then: [T-01-02] - does not convert the target path"
+        It "[Edge] T-LIB-MTB-02: keeps the target path as given"
+          When call make_temp_beside /W/Temp/data.json
+          The status should be success
+          The output should eq "/W/Temp/data.json.tmp.XXXXXX"
         End
       End
     End
