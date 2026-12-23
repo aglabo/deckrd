@@ -17,6 +17,7 @@ _PLUGIN_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts
 declare -gA LANG_FILES=() LANG_HANDLER=()
 Include "${_PLUGIN_DIR}/dart-id-checker.plugin.sh"
 Include "${_PLUGIN_DIR}/../libs/file-reader.lib.sh"
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
 
 # --- Test data ---
 # Group declaration line placed at the top of the file
@@ -29,7 +30,7 @@ _LOOP_GROUP_LINE="group('T-A-B: x', () {"
 # Functions
 # Creates and removes the temporary directory the files are written to
 _setup_tmpdir() {
-  _TMPDIR="$(mktemp -d)"
+  _TMPDIR="$(make_spec_tmpdir)"
 }
 
 _cleanup_tmpdir() {

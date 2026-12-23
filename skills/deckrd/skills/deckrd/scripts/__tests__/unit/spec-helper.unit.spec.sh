@@ -270,6 +270,58 @@ _docs_override_after_include() {
   DECKRD_DOCS='/deckrd-sentinel/inherited-docs' SHELLSPEC_PROJECT_ROOT="$SHELLSPEC_PROJECT_ROOT"     bash -c '. "$1" && printf "%s" "${DECKRD_DOCS-<unset>}"' _ "${_SPEC_HELPER_SCAN_DIR}/__tests__/spec_helper.sh"
 }
 
+# _setup_mst_fixture - Point TMPDIR at a fresh empty fixture directory, saving the old TMPDIR
+# @set _MST_FIXTURE The fixture directory
+# shellcheck disable=SC2329
+_setup_mst_fixture() {
+  _MST_FIXTURE="${SHELLSPEC_TMPBASE}/make-spec-tmpdir.${BASHPID}.${RANDOM}"
+  mkdir -p "$_MST_FIXTURE"
+  _MST_SAVED_TMPDIR="${TMPDIR-}"
+  _MST_HAD_TMPDIR="${TMPDIR+yes}"
+  export TMPDIR="$_MST_FIXTURE"
+}
+
+# _teardown_mst_fixture - Restore TMPDIR and remove the fixture directory
+# shellcheck disable=SC2329
+_teardown_mst_fixture() {
+  if [[ -n $_MST_HAD_TMPDIR ]]; then export TMPDIR="$_MST_SAVED_TMPDIR"; else unset TMPDIR; fi
+  rm -rf "$_MST_FIXTURE"
+  unset _MST_FIXTURE _MST_SAVED_TMPDIR _MST_HAD_TMPDIR
+}
+
+# _mst_fixture_entries - List the entries of the fixture directory
+# shellcheck disable=SC2329
+_mst_fixture_entries() {
+  ls -A "$_MST_FIXTURE"
+}
+
+# _mst_without_tmpdir - Call make_spec_tmpdir with TMPDIR unset, print the path and remove it
+# TEMP is a drive-letter path that does not exist, so it has to be skipped.
+# @stdout The created directory (only if the call succeeds)
+# shellcheck disable=SC2329
+_mst_without_tmpdir() {
+  (
+    unset TMPDIR
+    export TEMP='X:/deckrd-no-such-temp'
+    dir="$(make_spec_tmpdir)" || exit
+    printf '%s\n' "$dir"
+    rmdir "$dir"
+  )
+}
+
+# _mst_with_nonexistent_tmpdir - Call make_spec_tmpdir with a nonexistent TMPDIR, print the path and remove it
+# TEMP is a good directory, so it has to be taken.
+# @stdout The created directory (only if the call succeeds)
+# shellcheck disable=SC2329
+_mst_with_nonexistent_tmpdir() {
+  (
+    export TMPDIR="${_MST_FIXTURE}/deckrd-no-such-temp" TEMP="$_MST_FIXTURE"
+    dir="$(make_spec_tmpdir)" || exit
+    printf '%s\n' "$dir"
+    rmdir "$dir"
+  )
+}
+
 # ============================================================================
 # Test body
 # ============================================================================
@@ -418,5 +470,68 @@ Describe "T-CLI-SHPO: spec_helper.sh: path_outside_repo"
   It '[Edge] T-CLI-SHPO-06: Should: report a path with leading whitespace as not outside'
     When call path_outside_repo " /nonexistent"
     The status should be failure
+  End
+End
+
+Describe "T-CLI-SHMT: spec_helper.sh: make_spec_tmpdir"
+  Before "_setup_mst_fixture"
+  After "_teardown_mst_fixture"
+
+  Describe "Given: TMPDIR is a fixture directory"
+    Describe "When: make_spec_tmpdir is called"
+      Describe "Then: [T-01-01] - creates a temp directory and prints its path"
+        It "[Normal] T-CLI-SHMT-01: with a prefix -> <prefix>-temp.XXXXXX under TMPDIR"
+          When call make_spec_tmpdir myspec
+          The status should be success
+          The output should match pattern "${_MST_FIXTURE}/myspec-temp.??????"
+          The result of function output_kind should equal directory
+        End
+
+        It "[Normal] T-CLI-SHMT-02: without a prefix -> deckrd-temp.XXXXXX under TMPDIR"
+          When call make_spec_tmpdir
+          The status should be success
+          The output should match pattern "${_MST_FIXTURE}/deckrd-temp.??????"
+          The result of function output_kind should equal directory
+        End
+      End
+    End
+
+    Describe "When: make_spec_tmpdir is called with a disallowed prefix"
+      Describe "Then: [T-01-02] - returns the status of make_temp"
+        It "[Error] T-CLI-SHMT-03: prefix a/b -> status 1, no path, nothing created"
+          When call make_spec_tmpdir a/b
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid prefix: a/b"
+          The result of function _mst_fixture_entries should eq ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is unset and TEMP is a drive-letter path"
+    Describe "When: make_spec_tmpdir is called"
+      Describe "Then: [T-01-01] - falls back to /tmp"
+        It "[Edge] T-CLI-SHMT-04: nonexistent TEMP -> deckrd-temp.XXXXXX under /tmp"
+          When call _mst_without_tmpdir
+          The status should be success
+          The output should match pattern "/tmp/deckrd-temp.??????"
+          The stderr should eq ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR is nonexistent and TEMP is a fixture directory"
+    Describe "When: make_spec_tmpdir is called"
+      Describe "Then: [T-01-01] - creates the directory under TEMP"
+        It "[Edge] T-CLI-SHMT-05: nonexistent TMPDIR -> deckrd-temp.XXXXXX under TEMP"
+          When call _mst_with_nonexistent_tmpdir
+          The status should be success
+          The output should match pattern "${_MST_FIXTURE}/deckrd-temp.??????"
+          The stderr should equal ""
+        End
+      End
+    End
   End
 End

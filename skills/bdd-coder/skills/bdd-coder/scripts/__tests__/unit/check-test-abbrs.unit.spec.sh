@@ -10,9 +10,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2016
 
-# Shared fake WSL commands (wslfx_*). A missing file stops the whole spec
-# shellcheck source=/dev/null
-. "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/support/wsl-fakes.support.sh" || exit 1
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
 
 # --- Internal helpers ---
 
@@ -67,9 +65,8 @@ _OUTSIDE_GIT=(
 # Creates an empty fixture directory outside git and clears the scan root and declaration location variables.
 # Also clears git environment variables so the caller's repository is not read
 _setup_fixture() {
-  _FIXTURE="$(mktemp -d)"
-  unset TEST_ID_CHECK_ROOT MODULE_DOCS_SUBDIR DECKRD_DOCS DECKRD_DOCS_DIR GIT_DIR GIT_WORK_TREE DECKRD_NO_WSL DECKRD_PROGRESS_INTERVAL
-  export DECKRD_IN_WSL=1 # never reach the real wsl.exe
+  _FIXTURE="$(make_spec_tmpdir)"
+  unset TEST_ID_CHECK_ROOT MODULE_DOCS_SUBDIR DECKRD_DOCS DECKRD_DOCS_DIR GIT_DIR GIT_WORK_TREE
 }
 
 # Removes the fixture directory

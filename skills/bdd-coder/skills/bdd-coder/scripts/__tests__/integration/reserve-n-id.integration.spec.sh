@@ -9,6 +9,8 @@
 
 # shellcheck shell=bash
 
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
+
 # --- Internal helpers ---
 
 # Constants
@@ -18,7 +20,7 @@ _SCRIPT="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/res
 # Functions
 # Creates an empty fixture directory, used as the deckrd local data directory
 _setup_fixture() {
-  _D="$(mktemp -d)"
+  _D="$(make_spec_tmpdir)"
 }
 
 # Removes the fixture directory

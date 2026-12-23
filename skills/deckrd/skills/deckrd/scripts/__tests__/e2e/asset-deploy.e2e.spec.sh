@@ -89,7 +89,7 @@ _DECOY_OVERRIDES=(
 # @set PROJECT_ROOT Exported as E2E_PROJECT_DIR
 # @set _E2E_SAVED_PROJECT_ROOT The PROJECT_ROOT value before the call
 _setup_e2e_project() {
-  E2E_PROJECT_DIR="$(mktemp -d)"
+  E2E_PROJECT_DIR="$(make_spec_tmpdir)"
   unset "${_E2E_OVERRIDE_VARS[@]}"
   _E2E_SAVED_PROJECT_ROOT="${PROJECT_ROOT:-}"
   export PROJECT_ROOT="$E2E_PROJECT_DIR"
@@ -209,7 +209,7 @@ _fingerprint_skill_copy() {
 # @set _E2E_SKILL_COPY_SNAPSHOT The file holding the _fingerprint_skill_copy output
 # @return 0 on success, non-zero when the copy or the snapshot cannot be made
 _create_skill_copy() {
-  _E2E_SKILL_COPY_TMP="$(mktemp -d)" &&
+  _E2E_SKILL_COPY_TMP="$(make_spec_tmpdir)" &&
     _E2E_SKILL_COPY_ROOT="${_E2E_SKILL_COPY_TMP}/root" &&
     _E2E_SKILL_COPY="${_E2E_SKILL_COPY_ROOT}/skills/deckrd/skills/deckrd" &&
     _E2E_SKILL_COPY_SNAPSHOT="${_E2E_SKILL_COPY_TMP}/snapshot" &&
@@ -254,7 +254,7 @@ _skill_copy_unchanged_after_rewrite() {
 # @return 0 if a directory symlink cannot be created, 1 if it can
 _e2e_symlink_unsupported() {
   local probe_dir rc=1
-  probe_dir="$(mktemp -d)" || return 0
+  probe_dir="$(make_spec_tmpdir)" || return 0
   { mkdir "${probe_dir}/target" &&
     MSYS=winsymlinks:nativestrict ln -s "${probe_dir}/target" "${probe_dir}/link" 2>/dev/null &&
     [[ -L "${probe_dir}/link" ]]; } || rc=0
@@ -274,7 +274,7 @@ _e2e_symlink_unsupported() {
 # @return 0 on success, non-zero when the copy or the link cannot be created
 _link_rules_to_asset_copy() {
   local link="${PROJECT_ROOT}/docs/.deckrd/rules"
-  _E2E_ASSET_COPY_DIR="$(mktemp -d)" &&
+  _E2E_ASSET_COPY_DIR="$(make_spec_tmpdir)" &&
     cp -R "${ASSETS_DIR}/inits" "${_E2E_ASSET_COPY_DIR}/" &&
     export INITS_DIR="${_E2E_ASSET_COPY_DIR}/inits" &&
     mkdir -p "${link%/*}" &&

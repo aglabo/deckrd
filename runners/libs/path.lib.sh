@@ -11,12 +11,13 @@
 # Those starting with "_" are internal. Call order:
 #
 #   normalize_path
-#     1. _resolve_environ     -> _is_allowed_environ, _expand_environ
-#     2. _anchor_path         -> _resolve_environ
-#     3. _resolve_dots, _to_bash_path
-#     4. _list_allowed_dirs   -> _resolve_environ, _to_bash_path, _is_safe_path
-#     5. _is_under_dirs
-#     6. _is_safe_path
+#     1. _parse_allow_options
+#     2. _resolve_environ     -> _is_allowed_environ, _expand_environ
+#     3. _anchor_path         -> _resolve_environ
+#     4. _resolve_dots, _to_bash_path
+#     5. _list_allowed_dirs   -> _resolve_environ, _to_bash_path, _is_safe_path
+#     6. _is_under_dirs
+#     7. _is_safe_path
 #   init_path_environ         -> _to_bash_path
 
 # Refuse to load before init-vars.lib.sh. Checked before the guard below, so that
@@ -31,8 +32,9 @@ fi
 readonly _LIB_PATH_LOADED=1
 
 # Allowed directory or file name: letters, digits, "_" and "-", optionally starting with ".",
-# with single spaces or "." between them
-readonly _PATH_NAME_REGEX='^\.?[A-Za-z0-9_-]+([ .][A-Za-z0-9_-]+)*$'
+# with single spaces or "." between them. "~" (Windows short names) is allowed too, except
+# as the first character of a name or right after its leading "."
+readonly _PATH_NAME_REGEX='^\.?[A-Za-z0-9_-][A-Za-z0-9_~-]*([ .][A-Za-z0-9_~-]+)*$'
 
 # Path starting with ${NAME}: NAME, then the rest beginning with "/"
 readonly _PATH_ENVIRON_REGEX='^\$\{([A-Za-z_][A-Za-z0-9_]*)\}(/.*)?$'
@@ -263,9 +265,29 @@ _anchor_path() {
 }
 
 #
+# @description Collect the directories of the --allow options of normalize_path() into the
+#              caller's array __allow_list, which the caller declares empty
+# @arg $@ string Arguments after the path: "--allow <dir>" pairs
+# @set __allow_list The <dir> values in the given order
+# @stderr "Error: invalid argument: <arg>" for --allow without a value or any other argument
+# @exitcode 0 All arguments are pairs, or none given
+# @exitcode 1 Invalid argument
+#
+_parse_allow_options() {
+  while (($#)); do
+    if [[ $1 != --allow ]] || (($# < 2)); then
+      echo "Error: invalid argument: $1" >&2
+      return 1
+    fi
+    __allow_list+=("$2")
+    shift 2
+  done
+}
+
+#
 # @description List the directories normalize_path() accepts paths under
 # @arg $@ string Directories, may start with ${NAME}; the directories in PATH_ENVIRON when omitted
-#             (only the .config directory for HOME)
+#             (only the .config directory for HOME). An empty string counts as given
 # @stdout Absolute bash paths, one per line. A directory that holds a variable that is not
 #         allowed, is relative, or is rejected by _to_bash_path() or _is_safe_path() is left out
 # @exitcode 0 Always
@@ -300,10 +322,14 @@ _list_allowed_dirs() {
 #
 # @description Expand a leading ${NAME} from PATH_ENVIRON, make the path absolute in the bash
 #              form with "." and ".." resolved, and accept it only when it is one of the allowed
-#              directories or under one of them, and every name of it is allow-listed
+#              directories or under one of them, and every name of it is allow-listed.
+#              The allowed directories are those given by --allow, which replace the default ones
+#              of _list_allowed_dirs(); an empty --allow value allows nothing and does not bring
+#              the default ones back. The arguments are checked before the path
 # @arg $1 string Path; a relative path is relative to ProjectRoot
-# @arg $@ string Allowed directories, see _list_allowed_dirs()
+# @option --allow <dir> Allowed directory, may start with ${NAME}; may be repeated
 # @stdout Absolute bash path ("C:/dir" as "/c/dir"); nothing on error
+# @stderr "Error: invalid argument: <arg>" for --allow without a value or any other extra argument
 # @stderr "Error: invalid environ: <NAME>" when NAME is not in PATH_ENVIRON
 # @stderr "Error: invalid path: <path>" when the path is rejected
 # @stderr "Error: path not accessible: <path>" when the path is outside the accessible directories
@@ -315,7 +341,9 @@ normalize_path() {
   local __input="$1"
   shift
   local __path
-  local -a __dir_list=()
+  local -a __allow_list=() __dir_list=()
+
+  _parse_allow_options "$@" || return 1
 
   # Checked first, so that an empty path does not become ProjectRoot
   if [[ -z $__input ]]; then
@@ -337,7 +365,7 @@ normalize_path() {
     return 1
   fi
 
-  mapfile -t __dir_list < <(_list_allowed_dirs "$@")
+  mapfile -t __dir_list < <(_list_allowed_dirs ${__allow_list[@]+"${__allow_list[@]}"})
   if ! _is_under_dirs "$__path" ${__dir_list[@]+"${__dir_list[@]}"}; then
     echo "Error: path not accessible: ${__input}" >&2
     return 1

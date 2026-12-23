@@ -20,6 +20,9 @@
 #   Pass free text this way, with a quoted heredoc (<<'EOF'), so the shell never
 #   expands backticks, $(...) or $VAR in it.
 #
+#   --output is resolved by normalize_path (libs/path.lib.sh); a path that is not strictly under
+#   DECKRD_BASE is an error before the AI runs.
+#
 #   An existing --output file is overwritten, except for tasks, which needs --force, and rev.
 #   rev only creates a missing document: it fails before the AI runs when the --output path
 #   exists, or when the TARGET document (<name>/<name>*.md, .rev.md drafts aside) exists.
@@ -38,7 +41,7 @@
 #   generate-doc.sh @specifications @docs/input.md --ai-model claude-sonnet-4-5 --lang en
 #
 # @exitcode 0 Success
-# @exitcode 1 Error during execution; for rev, also when the --output path or the TARGET document
+# @exitcode 1 Error during execution, including an --output path outside DECKRD_BASE; for rev, also when the --output path or the TARGET document
 #   already exists (even with --force). For tasks, also when the --output file exists without --force
 #   (checked before the AI runs) or the AI result is empty or whitespace only (even with --force),
 #   or the old bdd-coder progress cannot be cleared (tasks.md is already written)
@@ -77,6 +80,7 @@ validate_env || exit 1
 . "${DECKRD_LIB_DIR}/ai-runner.lib.sh"
 . "${DECKRD_LIB_DIR}/doc.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
+. "${DECKRD_LIB_DIR}/path.lib.sh"
 
 # ============================================================================
 # deckrd Path Initialization
@@ -150,7 +154,8 @@ Options:
                       github/ github-copilot/ copilot/ opencode/
   --lang <lang>       Document language (default: loaded from session, or system)
                       Values: system, en, ja, or any language name
-  --output <file>     Output file path relative to DECKRD_BASE (default: stdout)
+  --output <file>     Output file path, relative to DECKRD_BASE or absolute (default: stdout)
+                      The resolved path must be under DECKRD_BASE
                       Example: --output requirements/requirements.md
                       → writes to \${DECKRD_BASE}/requirements/requirements.md
   --force             Overwrite an existing --output file (needed for tasks only)
@@ -587,19 +592,6 @@ is_progress_path() {
 }
 
 ##
-# @description Tell whether a module name is ns/mod, so it names one module's progress directories
-#   Either / or \ separates the two segments.
-# @arg $1 string Module name (session .active)
-# @return 0 if safe; 1 if not exactly two non-empty segments, absolute, or holding a `.` or `..` segment
-is_safe_module() {
-  case "$1" in
-    '' | /* | \\* | [A-Za-z]:*) return 1 ;;
-  esac
-  local path="/${1//\\//}/"
-  [[ $path == /?*/?*/ && $path != /*/*/*/ && $path != */./* && $path != */../* ]]
-}
-
-##
 # @description Remove the bdd_coder session entry when it records progress of the module
 #   Other session keys are kept. The session is not rewritten when the entry is not removed.
 # @arg $1 string Temporary directory (absolute)
@@ -651,7 +643,7 @@ reset_tasks_progress() {
 ##
 # @description Output result to stdout or file
 # @arg $1 string Result
-# @arg $2 string Output file (relative to DECKRD_BASE)
+# @arg $2 string Output file path, resolved (may be empty)
 output_result() {
   local result="$1"
   local output_file="$2"
@@ -659,10 +651,9 @@ output_result() {
   if [[ -z $output_file ]]; then
     echo "$result"
   else
-    local full_path="${DECKRD_BASE}/${output_file}"
-    mkdir -p "$(dirname "$full_path")"
-    echo "$result" > "$full_path"
-    echo "Output written to: $full_path" >&2
+    mkdir -p "$(dirname "$output_file")"
+    echo "$result" > "$output_file"
+    echo "Output written to: $output_file" >&2
   fi
 }
 
@@ -830,16 +821,16 @@ is_forced() {
 
 ##
 # @description Stop before the AI runs when tasks would overwrite a file without --force
-# @arg $1 string Output file relative to DECKRD_BASE (may be empty)
+# @arg $1 string Output file path, resolved (may be empty)
 # @stderr `Error:` line naming the existing file
 # @exitcode 1 The output file exists (exits the shell)
 # @return 0 when the run may go on
 guard_tasks_overwrite() {
   is_tasks_doc || return 0
   ! is_forced || return 0
-  [[ -n $1 && -e ${DECKRD_BASE}/$1 ]] || return 0
+  [[ -n $1 && -e $1 ]] || return 0
 
-  echo "Error: output file already exists: ${DECKRD_BASE}/$1 (use --force to overwrite)" >&2
+  echo "Error: output file already exists: $1 (use --force to overwrite)" >&2
   exit 1
 }
 
@@ -858,7 +849,7 @@ reject_existing_document() {
 #   Rejects an existing --output path, then any file <name>/<name>*.md under DECKRD_BASE
 #   except .rev.md drafts. <name> is the TARGET's long name, taken from the rev template.
 #   Does nothing for other doc types.
-# @arg $1 string Output file relative to DECKRD_BASE (may be empty)
+# @arg $1 string Output file path, resolved (may be empty)
 # @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
 # @stderr `Error:` line naming the existing file
 # @exitcode 1 The output path or the TARGET document exists (exits the shell)
@@ -866,7 +857,7 @@ reject_existing_document() {
 guard_rev_existing() {
   [[ $ASSET_TYPE == rev ]] || return 0
 
-  [[ -z $1 || ! -e ${DECKRD_BASE}/$1 ]] || reject_existing_document "${DECKRD_BASE}/$1"
+  [[ -z $1 || ! -e $1 ]] || reject_existing_document "$1"
 
   local name match
   name=$(config_get "template_path")
@@ -895,7 +886,7 @@ check_tasks_result() {
 
 ##
 # @description After a forced tasks write to a file, discard the old bdd-coder progress
-# @arg $1 string Output file relative to DECKRD_BASE (may be empty)
+# @arg $1 string Output file path, resolved (may be empty)
 # @stderr Messages of reset_tasks_progress, and an `Error:` line when it fails
 # @exitcode 1 The progress was not fully cleared (exits the shell)
 # @return 0 on success or when there is nothing to reset
@@ -916,7 +907,7 @@ reset_progress_if_forced() {
 # @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
 # @stdout AI result, without --output
 # @stderr `Error:` lines and the messages of writing and resetting
-# @exitcode 1 Existing tasks output, existing rev output or TARGET document, empty tasks result, or progress not cleared (exits the shell)
+# @exitcode 1 --output not under DECKRD_BASE, existing tasks output, existing rev output or TARGET document, empty tasks result, or progress not cleared (exits the shell)
 # @return 0 on success
 execute_generation() {
   local prompt_path template_path lang context
@@ -927,6 +918,9 @@ execute_generation() {
 
   local output_file
   output_file=$(config_get "output_file")
+  if [[ -n $output_file ]]; then
+    output_file=$(normalize_path "$output_file" "$DECKRD_BASE") || exit 1
+  fi
   guard_tasks_overwrite "$output_file"
   guard_rev_existing "$output_file"
 

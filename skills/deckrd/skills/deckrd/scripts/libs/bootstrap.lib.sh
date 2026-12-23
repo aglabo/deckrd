@@ -194,16 +194,17 @@ _init_deckrd_dirs() {
 # Sets: PROJECT_ROOT, SKILL_ROOT, DECKRD_ROOT, DECKRD_SCRIPTS_DIR,
 #       DECKRD_ASSETS_DIR, DECKRD_LIB_DIR, DECKRD_DATA_DIR, DECKRD_LOCAL_DATA,
 #       DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR, SYMBOL
-# All variables except SKILL_ROOT and DECKRD_LOCAL_WORKSPACES respect pre-existing
-# values (env var > computed default; DECKRD_DOCS_DIR has the exception below); SKILL_ROOT is always computed, and
-# DECKRD_LOCAL_WORKSPACES is always ${DECKRD_LOCAL_DATA}/workspaces.
+# All variables except SKILL_ROOT, DECKRD_LOCAL_WORKSPACES and SYMBOL respect pre-existing
+# values (env var > computed default; DECKRD_DOCS_DIR has the exception below); SKILL_ROOT is always computed,
+# DECKRD_LOCAL_WORKSPACES is always ${DECKRD_LOCAL_DATA}/workspaces, and SYMBOL is
+# always the fixed pattern '[a-z][a-z_-]*' for names, namespaces, and domains.
 # A relative PROJECT_ROOT is made absolute (see _init_project_root).
 # DECKRD_DOCS_DIR takes the value of resolve_deckrd_docs_dir (see there for the
 # order and the handling of relative paths). DECKRD_DOCS is only read.
 # Exported: PROJECT_ROOT, DECKRD_DATA_DIR, DECKRD_LOCAL_DATA,
-#   DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR, SYMBOL
+#   DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR
 #   (project-dependent).
-# Not exported: SKILL_ROOT, and computed values of DECKRD_ROOT,
+# Not exported: SYMBOL (an inherited export is dropped), SKILL_ROOT, and computed values of DECKRD_ROOT,
 #   DECKRD_SCRIPTS_DIR, DECKRD_ASSETS_DIR, DECKRD_LIB_DIR (skill-dependent);
 #   a non-empty value of these four exported by the caller keeps its export.
 # Does NOT call readonly; call bootstrap_finalize() after to lock variables.
@@ -243,17 +244,14 @@ bootstrap_init() {
 
   # SYMBOL: valid character pattern for project names, namespaces, and domains
   # Usage: [[ "$value" =~ ^${SYMBOL}$ ]]  or  [[ "$path" =~ ^${SYMBOL}/${SYMBOL}$ ]]
-  # Mock support: define SYMBOL before sourcing this file to override.
-  if [[ -z ${SYMBOL:-} ]]; then
-    SYMBOL='[a-z][a-z_-]*'
-  fi
-  export SYMBOL
+  SYMBOL='[a-z][a-z_-]*'
+  export -n SYMBOL
 }
 
 # bootstrap_finalize - Lock all runtime variables as readonly
 #
 # Must be called after bootstrap_init().
-# SYMBOL is locked too, even when pre-set; it stays mutable only with --no-finalize.
+# SYMBOL is locked too; it stays mutable only with --no-finalize.
 #
 # @return 0 always
 bootstrap_finalize() {

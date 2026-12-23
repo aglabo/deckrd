@@ -46,7 +46,7 @@ Describe "asset-diff.lib.sh"
   # @return 0 if a dangling symlink cannot be created, 1 if it can
   dangling_symlink_unsupported() {
     local probe_dir rc=1
-    probe_dir="$(mktemp -d)" || return 0
+    probe_dir="$(make_spec_tmpdir)" || return 0
     { MSYS=winsymlinks:nativestrict ln -s "${probe_dir}/missing" "${probe_dir}/link" 2>/dev/null &&
       [[ -L "${probe_dir}/link" ]]; } || rc=0
     rm -rf "$probe_dir"
@@ -58,7 +58,7 @@ Describe "asset-diff.lib.sh"
   # @return 0 if a symlink to a regular file cannot be created, 1 if it can
   symlink_unsupported() {
     local probe_dir rc=1
-    probe_dir="$(mktemp -d)" || return 0
+    probe_dir="$(make_spec_tmpdir)" || return 0
     { : >"${probe_dir}/target" &&
       MSYS=winsymlinks:nativestrict ln -s "${probe_dir}/target" "${probe_dir}/link" 2>/dev/null &&
       [[ -L "${probe_dir}/link" ]]; } || rc=0
@@ -72,7 +72,7 @@ Describe "asset-diff.lib.sh"
   case_variant_symlink_unsupported() {
     local probe_dir rc=1
     symlink_unsupported && return 0
-    probe_dir="$(mktemp -d)" || return 0
+    probe_dir="$(make_spec_tmpdir)" || return 0
     mkdir "${probe_dir}/case"
     [[ -d "${probe_dir}/CASE" ]] || rc=0
     rm -rf "$probe_dir"

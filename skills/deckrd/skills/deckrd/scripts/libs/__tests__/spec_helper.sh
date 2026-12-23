@@ -19,7 +19,7 @@ unset _HELPER_DIR
 
 # Helper: create an isolated temp directory
 setup_tmpdir() {
-  NAMING_TMPDIR="$(mktemp -d)"
+  NAMING_TMPDIR="$(make_spec_tmpdir)"
   export NAMING_TMPDIR
 }
 
@@ -37,8 +37,7 @@ teardown_tmpdir() {
 # DECKRD_LOCAL_DATA points at NAMING_TMPDIR itself. naming.lib.sh derives
 # _FILENAME_CACHE_DIR from it, so no intermediate level may be inserted.
 setup_naming_cache() {
-  NAMING_TMPDIR="$(mktemp -d)"
-  export NAMING_TMPDIR
+  setup_tmpdir
   export_sandbox_local_dirs "$NAMING_TMPDIR"
   export _FILENAME_CACHE_DIR="${NAMING_TMPDIR}/cache/filenames"
 }
@@ -47,9 +46,9 @@ setup_naming_cache() {
 #
 # Mirrors the variables overridden by setup_naming_cache and clears all of them.
 teardown_naming_cache() {
-  [[ -n ${NAMING_TMPDIR:-} && -d $NAMING_TMPDIR ]] && rm -rf "$NAMING_TMPDIR"
+  teardown_tmpdir
   unset_sandbox_local_dirs
-  unset NAMING_TMPDIR _FILENAME_CACHE_DIR
+  unset _FILENAME_CACHE_DIR
 }
 
 # ---- integration test helpers ----
@@ -73,7 +72,7 @@ teardown_no_git_path() {
 
 # Helper: create a temp directory outside any git repository
 setup_nongit_tmpdir() {
-  _NONGIT_TMPDIR="$(mktemp -d)"
+  _NONGIT_TMPDIR="$(make_spec_tmpdir)"
   export _NONGIT_TMPDIR
 }
 
@@ -86,18 +85,25 @@ teardown_nongit_tmpdir() {
 
 # Before: create a temp script file under a bdd-coder path
 #
-# The parent is created per example with mktemp -d. No fixed path is shared, so jobs
+# The parent is created per example with make_spec_tmpdir. No fixed path is shared, so jobs
 # under `--jobs 4` do not collide with each other or with other users on shared hosts.
 #
 # Keeps `plugins/bdd-coder` as a single path segment. This helper simulates sourcing
 # bootstrap from a bdd-coder path, and the intent of
 # T-LIB-BSRC-02 / T-LIB-BSRCF-02 is encoded in the path name.
 # Do not break the segment with a suffix such as `bdd-coder-XXXXXX`.
+#
+# The script is made by make_temp of libs/tempfile.lib.sh as `coder-temp.XXXXXX`, without
+# a suffix; run_coder_tmpscript passes it to bash, which needs none.
 setup_coder_tmpscript() {
-  _CODER_TMPROOT="$(mktemp -d)"
+  _CODER_TMPROOT="$(make_spec_tmpdir)"
   _CODER_TMPDIR="${_CODER_TMPROOT}/plugins/bdd-coder"
   mkdir -p "$_CODER_TMPDIR"
-  _CODER_TMPSCRIPT="$(mktemp "${_CODER_TMPDIR}/XXXXXX.sh")"
+  _CODER_TMPSCRIPT="$(
+    # shellcheck disable=SC1091
+    . "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/tempfile.lib.sh" \
+      && TMPDIR="$_CODER_TMPDIR" make_temp coder
+  )"
   export _CODER_TMPSCRIPT
 }
 

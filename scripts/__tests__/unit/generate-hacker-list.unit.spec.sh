@@ -9,6 +9,7 @@
 
 # shellcheck disable=SC1090,SC1091
 
+Include "${SHELLSPEC_PROJECT_ROOT}/scripts/__tests__/spec_helper.sh"
 # Sourcing skips main (BASH_SOURCE guard)
 Include "${SHELLSPEC_PROJECT_ROOT}/scripts/generate-hacker-list.sh"
 
@@ -19,7 +20,7 @@ yq() {
 }
 
 _setup_input() {
-  _DIR="$(mktemp -d)"
+  _DIR="$(make_spec_tmpdir)"
   printf 'beta\n\n   \nalpha\nbeta\n' >"${_DIR}/in.yaml"
   : >"${_DIR}/empty.yaml"
 }

@@ -22,7 +22,7 @@ Include "${SHELLSPEC_PROJECT_ROOT}/scripts/prepare-commit-msg.sh"
 # ============================================================================
 
 _setup_msg() {
-  _DIR="$(mktemp -d)"
+  _DIR="$(make_spec_tmpdir)"
   _MSG="${_DIR}/msg"
 }
 
