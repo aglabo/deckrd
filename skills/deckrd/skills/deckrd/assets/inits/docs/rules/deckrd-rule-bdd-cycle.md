@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: BDD Development Cycle (RGR Cycle)"
 description: "Triggers, exemptions, and phase gates of the BDD RGR cycle, and delegation to the bdd-coder skill"
-version: 1.2.0
+version: 1.3.0
 ---
 
 ## Deckrd Rule: BDD Development Cycle (RGR Cycle)
@@ -104,7 +104,20 @@ Run one of those IDs to implement it. Include in the instruction:
 
 **Delegate one task, verify it, then delegate the next.**
 
-- Do not pass material containing other tasks.
+Exception, several tasks in one run (`N-007-*`, `T01-01..03`): keep quality and cut the overhead.
+
+| Step        | Rule                                                              |
+| ----------- | ----------------------------------------------------------------- |
+| Delegation  | One bdd-coder agent for the consecutive tasks of the same Target  |
+| Checklist   | One checklist-builder call per task; pass them all to that agent  |
+| RGR         | One Case at a time, RED confirmed. Never batch Cases              |
+| Tests       | Affected test files per Case; full suite once per Target          |
+| Gates       | Lint, type check, test ID and abbreviation checks once per Target |
+| Code review | Once, after the last Target, over the whole diff                  |
+
+Procedure: `references/phases/multi-task-run.md` of the bdd-coder skill.
+
+- Do not pass material containing other tasks (in the exception above: other Targets).
   - A passed checklist file MUST list only the current task.
   - Otherwise bdd-coder implements them too, even when told "only one".
 - Right after delegation, verify the actual change scope.
