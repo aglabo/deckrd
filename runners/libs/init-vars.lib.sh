@@ -16,7 +16,7 @@ readonly _LIB_INIT_VARS_LOADED=1
 _AGLA_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # PATH_ENVIRON, init_path_environ()
-# shellcheck source=runners/libs/path.lib.sh
+# shellcheck source=runners/libs/path.lib.sh disable=SC1091 # path.lib.sh is in the same directory as this file
 . "${_AGLA_LIB_DIR}/path.lib.sh"
 
 #
