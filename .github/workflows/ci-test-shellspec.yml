@@ -80,4 +80,15 @@ jobs:
       - name: Run shellspec
         id: shellspec-execute
         if: steps.env-validation.outcome == 'success'
-        run: bash runners/run-shellspec.sh all
+        run: bash runners/run-shellspec.sh all --keep-tmpdir
+
+      # To investigate the intermittent reporter crash ("Broken pipe"): keeps each
+      # spec file's raw output. --keep-tmpdir above leaves it on the runner.
+      - name: Upload shellspec job outputs
+        if: failure() && steps.shellspec-execute.outcome == 'failure'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: shellspec-jobs-${{ github.run_attempt }}
+          path: /tmp/shellspec.*/jobs/
+          if-no-files-found: warn
+          retention-days: 7
