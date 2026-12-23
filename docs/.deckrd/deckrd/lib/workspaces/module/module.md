@@ -30,6 +30,7 @@ owns:
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/normalize-doc-type.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/session.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/spec-helper.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/tempfile.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/utils-language.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/utils.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/validate-env.unit.spec.sh
@@ -125,6 +126,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `MDFL`    | `module_decl_file_of` (doc.lib.sh)                                         |
 | `MDLS`    | `module_decl_list` (doc.lib.sh)                                            |
 | `MDRF`    | `module_decl_ref_of` (doc.lib.sh)                                          |
+| `MKT`     | `make_temp` (tempfile.lib.sh)                                              |
 | `NAR`     | `adjective_random` (naming.lib.sh)                                         |
 | `NDP`     | `normalize_dir_path` (utils.lib.sh)                                        |
 | `NDT`     | `normalize_doc_type` (doc.lib.sh)                                          |
@@ -153,6 +155,8 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `SMIG`    | `session_migrate_lang_to_prog` (session.lib.sh)                            |
 | `SSAVE`   | `session_save` (session.lib.sh)                                            |
 | `SSF`     | `strip_suffix` (utils.lib.sh)                                              |
+| `TLD`     | Loading tempfile.lib.sh                                                    |
+| `TNM`     | `temp_name` (tempfile.lib.sh)                                              |
 | `UJR`     | `jq_read` (utils.lib.sh)                                                   |
 | `ULNG`    | language helpers: `validate_language` etc. (utils.lib.sh)                  |
 | `VENV`    | `validate_env` (utils.lib.sh)                                              |
