@@ -1915,6 +1915,34 @@ Describe "kv-store.lib.sh (store)"
         ls -A "${NAMING_TMPDIR}" | grep -v '^jq.count$'
       }
 
+      Describe "When: kv_save is called and make_temp_beside is shadowed"
+        It "Then: [Normal] T-LIB-KSSV-39: replaces the store file with the temp make_temp_beside printed"
+          # shellcheck disable=SC2329  # shadows make_temp_beside for this example
+          make_temp_beside() {
+            printf '%s\n' "$1" >"${NAMING_TMPDIR}/beside.arg"
+            : >"$1.spy"
+            printf '%s\n' "$1.spy"
+          }
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/keep"
+          The status should equal 0
+          The contents of file "${NAMING_TMPDIR}/beside.arg" should equal "${NAMING_TMPDIR}/keep.kv"
+          The value "$(jq -S -c . "${NAMING_TMPDIR}/keep.kv")" should equal '{"a":"1","b":"2"}'
+          The path "${NAMING_TMPDIR}/keep.kv.spy" should not be exist
+        End
+      End
+
+      Describe "When: kv_save is called while make_temp_beside fails"
+        It "Then: [Error] T-LIB-KSSV-40: returns 1, keeps the existing file, and leaves no temp file"
+          # shellcheck disable=SC2329  # shadows make_temp_beside for this example
+          make_temp_beside() { return 1; }
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/keep"
+          The status should equal 1
+          The stderr should equal ""
+          The contents of file "${NAMING_TMPDIR}/keep.kv" should equal '{"a":"OLD"}'
+          The value "$(_dir_listing)" should equal "keep.kv"
+        End
+      End
+
       Describe "When: kv_save is called while jq fails"
         After "unset jqexe"
 
@@ -2075,6 +2103,18 @@ Describe "kv-store.lib.sh (store)"
             The path "${NAMING_TMPDIR}/links/state.kv" should be symlink
             The path "${NAMING_TMPDIR}/links/mid.kv" should be symlink
             The contents of file "${NAMING_TMPDIR}/data/real.kv" should equal '{"key1":"saved_val"}'
+          End
+
+          It "[Edge] T-LIB-KSSV-41: make_temp_beside receives the link destination, not the link"
+            # shellcheck disable=SC2329  # shadows make_temp_beside for this example
+            make_temp_beside() {
+              printf '%s\n' "$1" >"${NAMING_TMPDIR}/beside.arg"
+              mktemp "$1.tmp.XXXXXX"
+            }
+            _link state "${NAMING_TMPDIR}/data/real.kv"
+            When call kv_save "link_save_store" "${NAMING_TMPDIR}/links/state"
+            The status should equal 0
+            The contents of file "${NAMING_TMPDIR}/beside.arg" should equal "${NAMING_TMPDIR}/data/real.kv"
           End
         End
 

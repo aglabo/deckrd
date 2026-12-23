@@ -26,6 +26,7 @@ _BASH32_FILES=(
   "$_SCRIPT"
   "${_SCRIPT%/*}/libs/bootstrap.lib.sh"
   "${_SCRIPT%/*}/libs/utils.lib.sh"
+  "${_SCRIPT%/*}/libs/tempfile.lib.sh"
 )
 # Syntax bash 3.2 lacks: case modification, negative subscripts, 4.x builtins and options,
 # -v tests, and an array expansion that is not guarded against being empty under set -u

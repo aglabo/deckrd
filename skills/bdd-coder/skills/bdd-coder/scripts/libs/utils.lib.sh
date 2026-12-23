@@ -15,6 +15,10 @@ if [[ -n ${_UTILS_LOADED:-} ]]; then
 fi
 readonly _UTILS_LOADED=1
 
+# Circular with tempfile.lib.sh; the load guards end the cycle.
+# shellcheck source=tempfile.lib.sh disable=SC1091
+. "$(dirname "${BASH_SOURCE[0]}")/tempfile.lib.sh"
+
 # jq_read - Run jq and normalize output line endings to LF
 #
 # Strips CR from jq output for LF-only line endings on all platforms.
@@ -37,7 +41,8 @@ jq_read() {
 
 # write_json_file - Replace a file with jq_read output via a temp file
 #
-# The temp file is `<target>.tmp.XXXXXX` in the same directory, moved with `mv -f`.
+# The temp file comes from make_temp_beside (`<target>.tmp.XXXXXX` in the same directory)
+# and is moved with `mv -f`.
 # The target may also be a jq input file. On failure the target is unchanged and the
 # temp file is removed. A directory target (or symlink to one) is rejected first.
 #
@@ -46,16 +51,16 @@ jq_read() {
 #       filter that yields a value still succeeds over a 0-byte target.
 # @arg $1 Target file path (created if it does not exist)
 # @arg ... Arguments passed to jq_read
-# @stderr jq and mktemp messages, plus `Error: write_json_file: jq produced no output: <target>`
+# @stderr jq and make_temp_beside (mktemp) messages, plus `Error: write_json_file: jq produced no output: <target>`
 #         when jq succeeds but prints nothing. A failing mv prints nothing itself.
 # @return 0 on success, 1 if target is an existing directory (or a symlink to one),
-#         or if mktemp, jq_read or mv fails, or if jq produced no output
+#         or if make_temp_beside, jq_read or mv fails, or if jq produced no output
 write_json_file() {
   local target="$1"
   shift
   [[ -d $target ]] && return 1
   local tmp
-  tmp="$(mktemp "${target}.tmp.XXXXXX")" || return 1
+  tmp="$(make_temp_beside "$target")" || return 1
   if ! {
     jq_read "$@" > "$tmp" \
       && { [[ -s $tmp ]] || {

@@ -106,3 +106,18 @@ make_temp() {
   __dir="$(_temp_dir)" || return 1
   mktemp ${__opt:+-d} "${__dir}/${1:-deckrd}-temp.XXXXXX"
 }
+
+# make_temp_beside - Create a temp file next to a target and print its path
+#
+# Creates "<target>.tmp.XXXXXX" with the X characters replaced, in the directory
+# of <target>, so that moving it onto <target> stays atomic. _temp_dir() is not
+# used and <target> need not exist; it is neither read nor changed. The caller
+# removes or renames the result.
+#
+# @arg $1 target file path
+# @stdout the created path
+# @stderr the mktemp message on failure
+# @return the status of mktemp
+make_temp_beside() {
+  mktemp "${1}.tmp.XXXXXX"
+}

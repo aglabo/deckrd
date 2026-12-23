@@ -256,7 +256,50 @@ Describe "T-LIB-MKT: make_temp"
 End
 
 
+Describe "T-LIB-MTB: make_temp_beside"
+  Include "${_LIB}"
+
+  BeforeEach 'setup_fixture'
+  AfterEach 'cleanup_fixture'
+
+  # Succeed when the subject is a regular file.
+  is_regular_file() {
+    [ -f "${is_regular_file:?}" ]
+  }
+
+  Describe "Given: an existing target file"
+    setup_target() {
+      printf '%s\n' '{"a":1}' >"${FIXTURE_DIR}/data.json"
+    }
+    BeforeEach 'setup_target'
+
+    Describe "When: make_temp_beside is called with the target"
+      Describe "Then: [T-01-01] - creates a sibling temp of the target and prints its path"
+        It "[Normal] T-LIB-MTB-01: creates <target>.tmp.?????? and leaves the target unchanged"
+          When call make_temp_beside "${FIXTURE_DIR}/data.json"
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/data.json.tmp.[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]"
+          The output should satisfy is_regular_file
+          The contents of file "${FIXTURE_DIR}/data.json" should eq '{"a":1}'
+        End
+      End
+    End
+  End
+End
+
+
 Describe "T-LIB-TLD: Loading tempfile.lib.sh"
+  # Source $1 in a new bash, and print each expected function that is not defined.
+  missing_functions_after_source() {
+    bash -c '
+      . "$1" || exit
+      for name in jq_read write_json_file normalize_dir_path make_temp make_temp_beside; do
+        declare -F "$name" >/dev/null || echo "$name"
+      done
+    ' bash "$1"
+  }
+
   # Source the library in a new bash, and print what it changed in that shell.
   source_in_fresh_bash() {
     env -u PROJECT_ROOT -u SCRIPT_ROOT bash -c '
@@ -272,6 +315,30 @@ Describe "T-LIB-TLD: Loading tempfile.lib.sh"
       Describe "Then: [T-03-01] - leaves the caller unchanged"
         It "[Normal] T-LIB-TLD-01: changes no shell option, sets no root variable, prints nothing"
           When run source_in_fresh_bash "${_LIB}"
+          The status should be success
+          The output should eq ""
+          The stderr should eq ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: tempfile.lib.sh and utils.lib.sh source each other"
+    Describe "When: only utils.lib.sh is sourced"
+      Describe "Then: [T-01-02] - defines every function of both libraries"
+        It "[Edge] T-LIB-TLD-02: defines every function and prints no error"
+          When run missing_functions_after_source "${_LIB%/*}/utils.lib.sh"
+          The status should be success
+          The output should eq ""
+          The stderr should eq ""
+        End
+      End
+    End
+
+    Describe "When: only tempfile.lib.sh is sourced"
+      Describe "Then: [T-01-02] - defines every function of both libraries"
+        It "[Edge] T-LIB-TLD-03: defines every function and prints no error"
+          When run missing_functions_after_source "${_LIB}"
           The status should be success
           The output should eq ""
           The stderr should eq ""

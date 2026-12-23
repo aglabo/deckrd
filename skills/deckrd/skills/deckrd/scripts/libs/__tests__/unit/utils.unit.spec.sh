@@ -336,6 +336,22 @@ b"
         The line 3 of contents of file "$mv_args" should equal "$target"
         The contents of file "$target" should equal '{"b":2}'
       End
+
+      It "Then: [Normal] T-LIB-WJF-01-04: the temp printed by make_temp_beside for target replaces target"
+        _utils_spec_make_target '{"a":1}'
+        beside_arg="${_UTILS_SPEC_TMPDIR}/beside.arg"
+        # shellcheck disable=SC2329  # shadows make_temp_beside for this example
+        make_temp_beside() {
+          printf '%s\n' "$1" >"$beside_arg"
+          : >"$1.spy"
+          printf '%s\n' "$1.spy"
+        }
+        When call write_json_file "$target" -c -n '{"b":2}'
+        The status should equal 0
+        The contents of file "$beside_arg" should equal "$target"
+        The contents of file "$target" should equal '{"b":2}'
+        The path "${target}.spy" should not be exist
+      End
     End
 
     Describe "When: error cases"
@@ -381,13 +397,13 @@ b"
         The result of function _utils_spec_tmp_leftovers should equal ""
       End
 
-      It "Then: [Error] T-LIB-WJF-02-05: when mktemp fails, returns 1, does not call jq_read, keeps target, and leaves no tmp"
+      It "Then: [Error] T-LIB-WJF-02-05: when make_temp_beside fails, returns 1, does not call jq_read, keeps target, and leaves no tmp"
         _utils_spec_make_target '{"a":1}'
         called="${_UTILS_SPEC_TMPDIR}/jq.called"
         # spy jq: records the call, then runs the real jq
         jqexe="$(_utils_spec_fake_jq spy ": >'${called}'; exec jq \"\$@\"")"
-        # shellcheck disable=SC2329  # shadows the external mktemp for this example
-        mktemp() { return 1; }
+        # shellcheck disable=SC2329  # shadows make_temp_beside for this example
+        make_temp_beside() { return 1; }
         When call write_json_file "$target" -c -n '{"b":2}'
         The status should equal 1
         The contents of file "$target" should equal '{"a":1}'
