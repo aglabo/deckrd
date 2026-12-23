@@ -327,6 +327,7 @@ _kv_json_to_buff() {
   while IFS= read -r -d '' error && IFS= read -r -d '' k && IFS= read -r -d '' v; do
     if [[ -n $error ]]; then
       echo "Error: _kv_json_to_buff: ${error}" >&2
+      drain_input
       return 1
     fi
     keys+=("$k")

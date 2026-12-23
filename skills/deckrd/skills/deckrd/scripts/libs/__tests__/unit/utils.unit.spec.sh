@@ -507,4 +507,35 @@ b"
     End
   End
 
+  Describe "T-LIB-UDI: drain_input"
+    # _utils_spec_drain_rest - Read one line, drain the rest, then report what is left
+    _utils_spec_drain_rest() {
+      local first rest=''
+      {
+        IFS= read -r first
+        drain_input || return 1
+        IFS= read -r rest || true
+      } < <(printf "$1")
+      printf '%s|%s' "$first" "$rest"
+    }
+
+    Describe "Given: input remains after the first line"
+      Parameters
+        '01' 'newline-terminated lines' 'a\nb\nc\n'
+        '02' 'NUL-delimited fields' 'a\nb\0c\0'
+        '03' 'no final delimiter' 'a\nb'
+        '04' 'nothing more' 'a\n'
+      End
+
+      Describe "When: drain_input is called"
+        It "Then: [Normal] T-LIB-UDI-01-$1: $2 are consumed and it returns 0"
+          When call _utils_spec_drain_rest "$3"
+          The status should equal 0
+          The output should equal "a|"
+          The stderr should equal ""
+        End
+      End
+    End
+  End
+
 End
