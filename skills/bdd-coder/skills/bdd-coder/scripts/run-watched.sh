@@ -15,13 +15,16 @@
 #   SEC is a whole number from 1 to 999999999 without sign or leading zero (^[1-9][0-9]{0,8}$).
 #   A bad option, a flag without its value, a bad value, a missing -- and a missing command are reported on stderr
 #   (run-watched.sh: <message>, then the usage) with status 2, and nothing is run.
-#   Otherwise the shell is replaced by: timeout -k 5 SEC <command> [args...] < /dev/null
+#   Otherwise the shell is replaced by: gnutimeout -k 5 SEC <command> [args...] < /dev/null
+#   gnutimeout is used when it is on PATH, else timeout takes the same arguments.
 #   stdout, stderr and the exit status of the command pass through. When the time limit is reached the command gets
 #   TERM, and KILL 5 s later if it is still running. It runs on Git Bash (Windows) and Linux/WSL.
 #   Limits:
 #   - The limit is on total run time. Silence is not judged.
 #   - stdin cannot be passed to the command; it always reads /dev/null.
-#   - INT and TERM behaviour follows the timeout implementation in use (CI uses uutils timeout).
+#   - INT and TERM behaviour follows the timeout implementation in use (GNU or uutils).
+#   - On a uutils timeout host without gnutimeout, descendants that ignore TERM survive the time limit
+#     (KILL reaches only the command itself).
 #   - If the command exits on TERM but a descendant ignores TERM, that descendant is left running
 #     (timeout sends no KILL once the command has exited).
 #
@@ -36,7 +39,7 @@
 # @exitcode * The exit status of the command
 #
 # @author atsushifx
-# @version 0.2.0
+# @version 0.2.1
 # @license MIT
 
 set -uo pipefail
@@ -133,13 +136,15 @@ parse_args() {
 }
 
 #
-# @description Entry point: parse, then replace this shell with timeout
+# @description Entry point: parse, then replace this shell with gnutimeout when it is on PATH, else timeout
 # @arg $@ string The command line arguments
-# @exitcode * The exit status of timeout
+# @exitcode * The exit status of gnutimeout or timeout
 #
 main() {
   parse_args "$@"
-  exec timeout -k 5 "$TIMEOUT_SEC" "${CMD[@]}" < /dev/null
+  local limiter=timeout
+  command -v gnutimeout > /dev/null && limiter=gnutimeout
+  exec "$limiter" -k 5 "$TIMEOUT_SEC" "${CMD[@]}" < /dev/null
 }
 
 main "$@"

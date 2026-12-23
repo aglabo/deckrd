@@ -68,6 +68,18 @@ run_grandchild() {
   return "$rc"
 }
 
+# run_with_fake_gnutimeout - run_wrapper with a fake gnutimeout, which only prints its arguments, first on PATH
+#
+# @arg $@ string The wrapper arguments
+# @stdout The arguments the fake gnutimeout received
+# @exitcode * The status of the wrapper
+run_with_fake_gnutimeout() {
+  mkdir "$_TMP/bin" || return
+  printf '#!/bin/sh\necho "$*"\n' >"$_TMP/bin/gnutimeout"
+  chmod +x "$_TMP/bin/gnutimeout"
+  PATH="$_TMP/bin:$PATH" run_wrapper "$@"
+}
+
 # mode_bit_ignored - succeed on Git Bash, which runs a file even without the execute right (no 126 there)
 mode_bit_ignored() { [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; }
 
@@ -243,6 +255,19 @@ Describe "T-NL-RWD: run-watched.sh"
           The status should equal "$4"
           The output should equal 'dead'
           The stderr should be defined
+        End
+      End
+    End
+  End
+
+  Describe "Given: a gnutimeout command first on PATH"
+    Describe "When: a command runs under run-watched.sh"
+      Describe "Then: [T-04-01] - gnutimeout is the command that runs the time limit"
+        It "[Normal] T-NL-RWD-12: --timeout 7 -- echo hello -> gnutimeout receives -k 5 7 echo hello, exits 0"
+          When run run_with_fake_gnutimeout --timeout 7 -- echo hello
+          The status should equal 0
+          The output should equal '-k 5 7 echo hello'
+          The stderr should equal ''
         End
       End
     End
