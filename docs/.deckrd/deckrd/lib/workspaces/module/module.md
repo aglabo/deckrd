@@ -28,6 +28,7 @@ owns:
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/module-decl.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/naming.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/normalize-doc-type.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/path.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/session.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/spec-helper.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/tempfile.lib.unit.spec.sh
@@ -94,6 +95,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `CALL`    | `config_all` (config.lib.sh)                                               |
 | `CGS`     | `config_get` / `config_set` (config.lib.sh)                                |
 | `CINI`    | `config_init` (config.lib.sh)                                              |
+| `CISM`    | `is_safe_module` (config.lib.sh)                                           |
 | `CLD`     | Loading config.lib.sh                                                      |
 | `FLLS`    | `file_list_by_globs` (glob.lib.sh)                                         |
 | `FMLL`    | `fm_load_list` (doc.lib.sh)                                                |
@@ -136,6 +138,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `NGH`     | `generate_hash` (naming.lib.sh)                                            |
 | `NHR`     | `hacker_random` (naming.lib.sh)                                            |
 | `NLD`     | Loading naming.lib.sh                                                      |
+| `NPTH`    | `normalize_path` (path.lib.sh)                                             |
 | `NTCC`    | `_try_create_cache_file` (naming.lib.sh)                                   |
 | `PARG`    | `parse_args` (args.lib.sh)                                                 |
 | `RAF`     | `run_ai` (ai-runner.lib.sh, functional)                                    |
