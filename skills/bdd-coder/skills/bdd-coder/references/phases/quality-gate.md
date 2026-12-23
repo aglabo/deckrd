@@ -47,8 +47,8 @@ bash "<skill_dir>/scripts/check-test-abbrs.sh"
 
 After every gate above Review passes, spawn **code-reviewer** **ONCE** ([Role](../roles/code-reviewer.md)).
 It is one aggregate review over every file changed in Phase 3, not one per task.
-In a [multi-task run](multi-task-run.md), run the other gates once per group, and the code review once after the
-last group, over every changed file.
+In a [multi-task run](multi-task-run.md), run the other gates once per group.
+Run the code review once after the last group, over every changed file.
 
 | Input           | Value                                                                     |
 | --------------- | ------------------------------------------------------------------------- |

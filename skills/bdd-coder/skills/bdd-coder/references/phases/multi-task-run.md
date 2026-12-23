@@ -52,8 +52,8 @@ Read the list yourself and spawn no Role.
 
 - Phase 0 runs once. Split the queue into [groups](#groups) and run them in queue order.
 - For each group, run [Phase 1b](tasklist-checklist.md#phase-1b-checklist-build) for **every item** (one
-  checklist per task), spawn **one** bdd-coder agent with all of them, then run the gates of
-  [Phase 4](quality-gate.md) except the code review.
+  checklist per task). Then spawn **one** bdd-coder agent with all the checklists.
+  After that, run the gates of [Phase 4](quality-gate.md) except the code review.
 - After the last group, run the code review **once**, over every file the run changed.
   Then run Phase 5 for all items and end the session (Phase 6).
 - A group is complete when every Case is `DONE` / `DONE_WITH_CONCERNS` and its gates passed.
@@ -67,7 +67,7 @@ Read the list yourself and spawn no Role.
 - On a stop, keep `status: in-progress`, `queue`, and `index`. Report the stopped group and its cause,
   the completed groups, and the items not run. Tell the user to fix the cause and run
   `/bdd-coder:bdd-coder --resume`.
-- `--resume` passes the recorded checklist of the group at `queue[index]` unchanged, so its Progress is kept.
+- `--resume` passes the recorded checklist of the group at `queue[index]` unchanged. This keeps its Progress.
   The other items of the group reuse their recorded checklists. Build only the missing ones.
 - Never commit or push, not even between groups. All changes stay in the working tree.
 
