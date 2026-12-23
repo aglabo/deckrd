@@ -4,7 +4,7 @@ description: "Code quality standards, formatting rules, and quality gates for de
 category: "contributing"
 tags: ["quality", "standards", "formatting", "linting"]
 created: "2026-01-14"
-version: "0.1.2"
+version: "0.1.3"
 authors:
   - atsushifx <https://github.com/atsushifx>
 changes:
@@ -12,6 +12,7 @@ changes:
   - 0.1.0   2026-03-21  Version update
   - 0.1.1   2026-11-10  gitleaks to betterleaks; fix config file references
   - 0.1.2   2026-11-10  Fix textlint config lookup order
+  - 0.1.3   2026-12-20  betterleaks v2 commands; jactionlint to arbitre
 copyright:
   - Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
   - This software is released under the MIT License.
@@ -268,7 +269,12 @@ commitlint --from HEAD~1
 
 ### betterleaks (Secret Detection)
 
-**Configuration**: `configs/betterleaks.toml`
+**Configuration**: `betterleaks.toml`. The runner uses the first file found:
+
+1. `configs/betterleaks.toml`
+2. `betterleaks.toml`
+3. `${XDG_CONFIG_HOME}/global-configs/betterleaks.toml`
+4. `${HOME}/.config/global-configs/betterleaks.toml`
 
 **Purpose**: Detect accidentally committed secrets
 
@@ -283,15 +289,20 @@ commitlint --from HEAD~1
 **Usage**:
 
 ```bash
-# Scan staged files
-betterleaks protect --config ./configs/betterleaks.toml --staged
+# Scan the staged changes (runs all pre-commit hooks)
+lefthook run pre-commit
 
-# Scan entire repo
-betterleaks detect --config ./configs/betterleaks.toml
-
-# Scan specific file
-betterleaks detect --config ./configs/betterleaks.toml --file .env
+# Scan the whole tree (betterleaks and secretlint)
+pnpm run scan:secrets
 ```
+
+The runner `runners/run-betterleaks.sh` calls betterleaks v2:
+
+| Runner option         | Scan target               | betterleaks command |
+| --------------------- | ------------------------- | ------------------- |
+| `--staged`            | Staged changes            | `stdin --git-diff`  |
+| `--outgoing <remote>` | Commits not on the remote | `git`               |
+| none, or paths        | Given paths (default `.`) | `filesystem`        |
 
 ### secretlint
 
@@ -315,6 +326,27 @@ secretlint --config ./configs/secretlint.config.yaml "**/*"
 
 # Scan specific file
 secretlint --config ./configs/secretlint.config.yaml .env
+```
+
+## GitHub Actions Checks
+
+### arbitre (Workflow Linter)
+
+arbitre replaces jactionlint, both locally and in CI.
+
+- Local: `runners/run-actionlint.sh`
+- CI: the reusable workflow `ru-qa-actionlint.yml`, called from `.github/workflows/ci-workflows-qa.yml`
+
+**Configuration**: `arbitre.yaml`, searched in the same order as `betterleaks.toml`.
+
+**Usage**:
+
+```bash
+# arbitre only
+pnpm run lint:gha:actions
+
+# arbitre and ghalint
+pnpm run lint:gha
 ```
 
 ## Quality Gates
@@ -398,7 +430,7 @@ textlint --config ./configs/textlintrc.yaml "**/*.md"
 cspell check "**/*.{sh,md,json,yml,yaml}"
 
 # Check for secrets
-betterleaks protect --config ./configs/betterleaks.toml --staged
+pnpm run scan:secrets
 ```
 
 ### Before Creating PR
@@ -409,7 +441,7 @@ dprint check
 markdownlint-cli2 "**/*.md"
 textlint --config ./configs/textlintrc.yaml "**/*.md"
 cspell check "**/*.{sh,md,json,yml,yaml}"
-betterleaks detect --config ./configs/betterleaks.toml
+pnpm run scan:secrets
 
 # Verify commit messages
 git log --oneline -10  # Check format
@@ -550,7 +582,7 @@ dprint check && \
 markdownlint-cli2 "**/*.md" && \
 textlint --config ./configs/textlintrc.yaml "**/*.md" && \
 cspell check "**/*.{sh,md,json,yml,yaml}" && \
-betterleaks detect --config ./configs/betterleaks.toml && \
+pnpm run scan:secrets && \
 echo "All quality checks passed ✓"
 ```
 

@@ -1582,6 +1582,26 @@ Describe "kv-store.lib.sh (store)"
           End
         End
       End
+
+      Describe "When: _kv_json_to_buff rejects JSON and the caller ignores SIGPIPE"
+        # _json_to_buff_ignoring_pipe - Run _kv_json_to_buff with SIGPIPE ignored, merging stderr into stdout
+        #   (cat also waits for the output of the process substitution)
+        _json_to_buff_ignoring_pipe() {
+          (
+            trap '' PIPE
+            _kv_json_to_buff "$@"
+          ) 2>&1 | cat
+          return "${PIPESTATUS[0]}"
+        }
+
+        Describe "Then: [N-045-03] - only the error line is printed"
+          It "[Error] T-LIB-KSJB-06: a top-level number returns 1 with one error line and no 'Broken pipe'"
+            When call _json_to_buff_ignoring_pipe "json_buff_store" '5'
+            The status should equal 1
+            The output should equal "Error: _kv_json_to_buff: top-level JSON number is not supported"
+          End
+        End
+      End
     End
 
     Describe "Given: a store with no registered schema"

@@ -85,6 +85,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `BPRGI`   | `PROJECT_ROOT`: git auto-detection (integration)                           |
 | `BROOT`   | `DECKRD_ROOT` (bootstrap.lib.sh)                                           |
 | `BROOTF`  | `DECKRD_ROOT`: `BASH_SOURCE` based (functional)                            |
+| `BRUN`    | `bootstrap` (bootstrap.lib.sh)                                             |
 | `BSCR`    | `DECKRD_SCRIPTS_DIR` (bootstrap.lib.sh)                                    |
 | `BSCRF`   | `DECKRD_SCRIPTS_DIR` / `DECKRD_LIB_DIR`: `DECKRD_ROOT` chain (functional)  |
 | `BSIDE`   | Side effects: other variables (bootstrap.lib.sh)                           |
@@ -92,6 +93,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `BSRC`    | `BASH_SOURCE` dependency: bdd-coder path detection (bootstrap.lib.sh)      |
 | `BSRCF`   | bdd-coder path detection (bootstrap.lib.sh, functional)                    |
 | `BSYM`    | `SYMBOL` (bootstrap.lib.sh)                                                |
+| `BVAL`    | `validate_environment` (bootstrap.lib.sh)                                  |
 | `CALL`    | `config_all` (config.lib.sh)                                               |
 | `CGS`     | `config_get` / `config_set` (config.lib.sh)                                |
 | `CINI`    | `config_init` (config.lib.sh)                                              |

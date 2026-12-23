@@ -988,6 +988,45 @@ Describe "T-LIB-ASCP: asset-copy.lib.sh"
     End
   End
 
+  Describe "sync_asset_mtimes with SIGPIPE ignored"
+    BeforeEach "setup_tmpdir"
+    AfterEach "teardown_tmpdir"
+
+    Describe "Given: touch fails while the candidate list is still being written"
+      setup_sync_slow_list() {
+        put_file "${NAMING_TMPDIR}/src" "a.md" "same"
+        put_file "${NAMING_TMPDIR}/dest" "a.md" "same"
+        make_old "${NAMING_TMPDIR}/dest/a.md"
+      }
+      BeforeEach "setup_sync_slow_list"
+
+      # _sync_ignoring_pipe - Run sync_asset_mtimes with SIGPIPE ignored, merging stderr into stdout
+      #   (cat also waits for the output of the process substitution)
+      _sync_ignoring_pipe() {
+        (
+          trap '' PIPE
+          sync_asset_mtimes "$@"
+        ) 2>&1 | cat
+        return "${PIPESTATUS[0]}"
+      }
+
+      Describe "When: sync_asset_mtimes is called"
+        It "Then: [Error] T-LIB-ASCP-72: returns 1 with one error line and no 'Broken pipe'"
+          touch() { return 1; }
+          # The second name is written after the reader has seen the first one
+          _list_candidate_files() {
+            printf '%s\n' a.md
+            sleep 0.3
+            printf '%s\n' b.md
+          }
+          When call _sync_ignoring_pipe "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
+          The status should equal 1
+          The output should equal "Error: failed to update timestamp: ${NAMING_TMPDIR}/dest/a.md"
+        End
+      End
+    End
+  End
+
   Describe "_copy_listed_assets"
     BeforeEach "setup_tmpdir"
     AfterEach "teardown_tmpdir"

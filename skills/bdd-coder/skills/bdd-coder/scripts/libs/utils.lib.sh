@@ -18,6 +18,20 @@ readonly _UTILS_LOADED=1
 # shellcheck source=tempfile.lib.sh disable=SC1091
 . "$(dirname "${BASH_SOURCE[0]}")/tempfile.lib.sh"
 
+# drain_input - Read stdin to EOF and discard it
+#
+# Call it before an early `return` or `break` from a loop that reads `< <(...)` or a pipe.
+# Without it the writer hits a closed pipe, and reports "Broken pipe" on stderr when the caller ignores SIGPIPE.
+#
+# @note It does not return while the writer keeps the input open.
+# @stdin  Consumed up to EOF
+# @return 0 always
+drain_input() {
+  local _rest
+  while IFS= read -r -d '' _rest; do :; done
+  return 0
+}
+
 # jq_read - Run jq and normalize output line endings to LF
 #
 # Strips CR from jq output for LF-only line endings on all platforms.
