@@ -127,6 +127,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `MDLS`    | `module_decl_list` (doc.lib.sh)                                            |
 | `MDRF`    | `module_decl_ref_of` (doc.lib.sh)                                          |
 | `MKT`     | `make_temp` (tempfile.lib.sh)                                              |
+| `MTB`     | `make_temp_beside` (tempfile.lib.sh)                                       |
 | `NAR`     | `adjective_random` (naming.lib.sh)                                         |
 | `NDP`     | `normalize_dir_path` (utils.lib.sh)                                        |
 | `NDT`     | `normalize_doc_type` (doc.lib.sh)                                          |
