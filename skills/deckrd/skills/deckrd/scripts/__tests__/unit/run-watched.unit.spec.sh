@@ -124,9 +124,37 @@ wait_pidfiles() {
   return 95
 }
 
+# start_wrapper - start the wrapper in the background so that a signal sent to its pid reaches it
+#
+# Job control (set -m) keeps INT from being ignored in the background job. Nothing is put in front of bash: the
+# uutils `timeout` (Ubuntu 26.04) does not pass INT on and replaces the status after TERM. A watchdog kills it after 20 s.
+#
+# @arg $@ The wrapper arguments
+# @set SIGNALABLE_PID The pid of the wrapper
+# @set WATCHDOG_PID The pid of the watchdog, for wait_wrapper
+start_wrapper() {
+  set -m
+  PATH=${WRAPPER_PATH:-$PATH} TMPDIR=$TMPBASE bash "$_SCRIPT" "$@" > /dev/null 2>&1 &
+  SIGNALABLE_PID=$!
+  (sleep 20 && kill -KILL "$SIGNALABLE_PID") > /dev/null 2>&1 &
+  WATCHDOG_PID=$!
+  set +m
+}
+
+# wait_wrapper - wait for the wrapper of start_wrapper and stop its watchdog
+#
+# @return exit status of the wrapper
+wait_wrapper() {
+  local status=0
+  wait "$SIGNALABLE_PID" || status=$?
+  kill -KILL -- "-$WATCHDOG_PID" 2> /dev/null
+  wait "$WATCHDOG_PID" 2> /dev/null
+  return "$status"
+}
+
 # signal_watched - run the wrapper over a silent command with a background grandchild, send it a signal, then check the cleanup
 #
-# Starts the wrapper behind `timeout -s KILL 20`, waits until both pid files exist, sends the signal
+# Starts the wrapper with start_wrapper, waits until both pid files exist, sends the signal
 # to the wrapper and waits for it. The pids come from the pid files the command wrote.
 # The command is $WATCHED_CMD when set, else _TREE_CMD.
 #
@@ -134,12 +162,11 @@ wait_pidfiles() {
 # @return exit status of the wrapper; 95 if the pid files are not ready after the wait, 97 if it ran 8 s or more, 98 if a process is left, 99 if the directory is left
 signal_watched() {
   local pid start guard=0
-  TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 30 -- sh -c "${WATCHED_CMD:-$_TREE_CMD}" sh "$PIDDIR" > /dev/null 2>&1 &
-  pid=$!
+  start_wrapper --idle 30 -- sh -c "${WATCHED_CMD:-$_TREE_CMD}" sh "$PIDDIR"
   wait_pidfiles || guard=95
-  kill "-$1" "$pid"
+  kill "-$1" "$SIGNALABLE_PID"
   start=$SECONDS
-  wait "$pid"
+  wait_wrapper
   local status=$?
   [[ $guard -eq 0 ]] || return "$guard"
   [[ $((SECONDS - start)) -lt 8 ]] || return 97
@@ -158,13 +185,12 @@ signal_watched() {
 # @return exit status of the wrapper; 97 if it ran 9 s or more, 98 if a process is left, 99 if the directory is left
 term_during_grace() {
   local pid start status
-  TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" --idle 30 -- sh -c 'trap "" TERM; echo $$ > "$1/child"; sleep 60 & echo $! > "$1/grandchild"' sh "$PIDDIR" > /dev/null 2>&1 &
-  pid=$!
+  start_wrapper --idle 30 -- sh -c 'trap "" TERM; echo $$ > "$1/child"; sleep 60 & echo $! > "$1/grandchild"' sh "$PIDDIR"
   wait_pidfiles || :
   sleep 4
   start=$SECONDS
-  kill -TERM "$pid"
-  wait "$pid"
+  kill -TERM "$SIGNALABLE_PID"
+  wait_wrapper
   status=$?
   [[ $((SECONDS - start)) -lt 9 ]] || return 97
   for pid in $(cat "$PIDDIR/child" "$PIDDIR/grandchild"); do
@@ -1096,13 +1122,12 @@ run_stub_setsid_error_case() {
       return 64
       ;;
   esac
-  PATH=$bindir TMPDIR=$TMPBASE timeout -s KILL 20 bash "$_SCRIPT" "${args[@]}" > /dev/null 2>&1 &
-  pid=$!
+  WRAPPER_PATH=$bindir start_wrapper "${args[@]}"
   if [[ -n $sig ]]; then
     wait_pidfiles || guard=95
-    kill "-$sig" "$pid"
+    kill "-$sig" "$SIGNALABLE_PID"
   fi
-  wait "$pid"
+  wait_wrapper
   rc=$?
   ((guard)) && rc=$guard
   calls=$(read_setsid_calls)
@@ -1478,7 +1503,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: it runs under run-watched.sh"
       Describe "Then: [T-01-01-01] - stdout passes through unchanged"
         It "[Normal] T-NL-RWD-01: prints hello on stdout and nothing on stderr"
-          When run script "$_SCRIPT" --idle 2 -- echo hello
+          When run command bash "$_SCRIPT" --idle 2 -- echo hello
           The output should equal "hello"
           The error should equal ""
         End
@@ -1490,7 +1515,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: it runs under run-watched.sh"
       Describe "Then: [T-01-02-01] - stderr passes through on stderr only"
         It "[Normal] T-NL-RWD-02: prints oops on stderr and nothing on stdout"
-          When run script "$_SCRIPT" --idle 2 -- sh -c 'echo oops >&2'
+          When run command bash "$_SCRIPT" --idle 2 -- sh -c 'echo oops >&2'
           The output should equal ""
           The error should equal "oops"
         End
@@ -1502,7 +1527,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: it runs under run-watched.sh"
       Describe "Then: [T-01-03-01] - exits 0"
         It "[Normal] T-NL-RWD-03: exits with status 0"
-          When run script "$_SCRIPT" --idle 2 -- echo ok
+          When run command bash "$_SCRIPT" --idle 2 -- echo ok
           The output should equal "ok"
           The status should equal 0
         End
@@ -1514,7 +1539,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: it runs under run-watched.sh"
       Describe "Then: [T-01-04-01] - exits with the same non-zero status"
         It "[Error] T-NL-RWD-04: exits with status 3"
-          When run script "$_SCRIPT" --idle 2 -- sh -c 'exit 3'
+          When run command bash "$_SCRIPT" --idle 2 -- sh -c 'exit 3'
           The status should equal 3
         End
       End
@@ -1525,7 +1550,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: it runs under run-watched.sh with --idle 3"
       Describe "Then: [T-01-01-01] - it is not killed"
         It "[Normal] T-NL-RWD-05: exits 0 with all five lines and no killed message"
-          When run script "$_SCRIPT" --idle 3 -- sh -c 'for i in 1 2 3 4 5; do echo line$i; sleep 1; done'
+          When run command bash "$_SCRIPT" --idle 3 -- sh -c 'for i in 1 2 3 4 5; do echo line$i; sleep 1; done'
           The status should equal 0
           The output should equal "line1
 line2
@@ -1569,7 +1594,7 @@ line5"
     Describe "When: it runs under run-watched.sh with --idle 2"
       Describe "Then: [T-01-02-02] - the kill message names the label"
         It "[Error] T-NL-RWD-08: prints the message with the label on stderr"
-          When run script "$_SCRIPT" --idle 2 --label build -- sleep 30
+          When run command bash "$_SCRIPT" --idle 2 --label build -- sleep 30
           The error should include "[watch] build: no output for 2s, killed"
           The output should equal ""
           The status should equal 124
@@ -2243,7 +2268,7 @@ line5"
     Describe "When: it runs under run-watched.sh with --idle 2"
       Describe "Then: [T-01-02-01] - the watch loop sees the stdout marker change and does not kill it"
         It "[Normal] T-NL-RWD-41: exits 0 with six lines on stdout and no killed message"
-          When run script "$_SCRIPT" --idle 2 -- sh -c 'for i in 1 2 3 4 5 6; do echo x; sleep 1; done'
+          When run command bash "$_SCRIPT" --idle 2 -- sh -c 'for i in 1 2 3 4 5 6; do echo x; sleep 1; done'
           The status should equal 0
           The output should equal "x
 x
@@ -2261,7 +2286,7 @@ x"
     Describe "When: it runs under run-watched.sh with --idle 2"
       Describe "Then: [T-01-02-02] - the watch loop sees the stderr marker change and does not kill it"
         It "[Normal] T-NL-RWD-42: exits 0 with six lines on stderr and no killed message"
-          When run script "$_SCRIPT" --idle 2 -- sh -c 'for i in 1 2 3 4 5 6; do echo x >&2; sleep 1; done'
+          When run command bash "$_SCRIPT" --idle 2 -- sh -c 'for i in 1 2 3 4 5 6; do echo x >&2; sleep 1; done'
           The status should equal 0
           The output should equal ""
           The error should equal "x
@@ -2402,7 +2427,7 @@ x"
     Describe "When: it runs under run-watched.sh with --idle 3"
       Describe "Then: [T-01-01-01] - it exits 0 and is not reported as killed"
         It "[Normal] T-NL-RWD-54: exits 0 with hi on stdout and no killed message"
-          When run script "$_SCRIPT" --idle 3 -- sh -c 'echo hi; sleep 2'
+          When run command bash "$_SCRIPT" --idle 3 -- sh -c 'echo hi; sleep 2'
           The status should equal 0
           The output should equal "hi"
           The error should not include "killed"
@@ -3068,7 +3093,7 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
     Describe "When: it exits with 3 right after printing hi"
       Describe "Then: [T-01-01-01] - hi passes through, no status line or other output is added and the exit status is its own"
         It "[Edge] T-NL-RWD-91-01: prints only hi, writes nothing on stderr and exits 3"
-          When run script "$_SCRIPT" --idle 2 -- sh -c 'echo hi; exit 3'
+          When run command bash "$_SCRIPT" --idle 2 -- sh -c 'echo hi; exit 3'
           The output should equal "hi"
           The error should equal ""
           The status should equal 3
@@ -3079,7 +3104,7 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
     Describe "When: it writes only to stderr, never to stdout, for longer than --idle"
       Describe "Then: [T-01-01-02] - stderr output counts as activity, so it is not killed"
         It "[Edge] T-NL-RWD-91-02: exits 0, stdout is empty and stderr has no killed message"
-          When run script "$_SCRIPT" --idle 2 -- sh -c 'for i in 1 2 3 4; do echo x >&2; sleep 1; done'
+          When run command bash "$_SCRIPT" --idle 2 -- sh -c 'for i in 1 2 3 4; do echo x >&2; sleep 1; done'
           The status should equal 0
           The output should equal ""
           The error should not include "killed"
@@ -3090,7 +3115,7 @@ RELAY_PIDS=("$(< "$PIDDIR/decoy")")' 'printf "|DECOY=%s" "$(builtin kill -0 "$(<
     Describe "When: it writes x without a newline every second for longer than --idle"
       Describe "Then: [T-01-01-03] - output without a trailing newline counts as activity, so it is not killed"
         It "[Edge] T-NL-RWD-91-03: exits 0, stdout is xxxx and stderr has no killed message"
-          When run script "$_SCRIPT" --idle 2 -- sh -c 'for i in 1 2 3 4; do printf x; sleep 1; done'
+          When run command bash "$_SCRIPT" --idle 2 -- sh -c 'for i in 1 2 3 4; do printf x; sleep 1; done'
           The status should equal 0
           The output should equal "xxxx"
           The error should not include "killed"
