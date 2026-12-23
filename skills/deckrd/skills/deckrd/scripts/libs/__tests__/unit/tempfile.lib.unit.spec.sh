@@ -21,6 +21,11 @@ cleanup_fixture() {
   rm -rf "${FIXTURE_DIR}"
 }
 
+# Succeed when the subject is a regular file.
+is_regular_file() {
+  [ -f "${is_regular_file:?}" ]
+}
+
 Describe "T-LIB-TNM: temp_name"
   Include "${_LIB}"
 
@@ -119,7 +124,7 @@ Describe "T-LIB-TNM: temp_name"
     BeforeEach "TMPDIR='W:\\deckrd-tmp\\dir\\'"
 
     Describe "When: temp_name is called"
-      Describe "Then: [T-01-02] - normalizes the directory with normalize_dir_path"
+      Describe "Then: [T-01-02] - turns backslashes into / and drops the trailing separator"
         It "[Edge] T-LIB-TNM-05: prints a path with / separators only"
           When call temp_name
           The status should be success
@@ -167,11 +172,6 @@ Describe "T-LIB-MKT: make_temp"
 
   BeforeEach 'setup_fixture'
   AfterEach 'cleanup_fixture'
-
-  # Succeed when the subject is a regular file.
-  is_regular_file() {
-    [ -f "${is_regular_file:?}" ]
-  }
 
   # Succeed when the subject is a directory.
   is_directory() {
@@ -262,11 +262,6 @@ Describe "T-LIB-MTB: make_temp_beside"
   BeforeEach 'setup_fixture'
   AfterEach 'cleanup_fixture'
 
-  # Succeed when the subject is a regular file.
-  is_regular_file() {
-    [ -f "${is_regular_file:?}" ]
-  }
-
   Describe "Given: an existing target file"
     setup_target() {
       printf '%s\n' '{"a":1}' >"${FIXTURE_DIR}/data.json"
@@ -323,7 +318,7 @@ Describe "T-LIB-TLD: Loading tempfile.lib.sh"
     End
   End
 
-  Describe "Given: tempfile.lib.sh and utils.lib.sh source each other"
+  Describe "Given: utils.lib.sh sources tempfile.lib.sh"
     Describe "When: only utils.lib.sh is sourced"
       Describe "Then: [T-01-02] - defines every function of both libraries"
         It "[Edge] T-LIB-TLD-02: defines every function and prints no error"
@@ -334,11 +329,28 @@ Describe "T-LIB-TLD: Loading tempfile.lib.sh"
         End
       End
     End
+  End
+
+  Describe "Given: no other library is loaded"
+    BeforeEach 'setup_fixture'
+    AfterEach 'cleanup_fixture'
+
+    # Source the library alone in a new bash, call every public function, and print
+    # each utils.lib.sh function that is defined.
+    use_alone_in_fresh_bash() {
+      TMPDIR="${FIXTURE_DIR}" bash -c '
+        . "$1" || exit
+        temp_name >/dev/null && file="$(make_temp)" && make_temp_beside "$file" >/dev/null || exit
+        for name in jq_read write_json_file normalize_dir_path; do
+          ! declare -F "$name" || exit 1
+        done
+      ' bash "${_LIB}"
+    }
 
     Describe "When: only tempfile.lib.sh is sourced"
-      Describe "Then: [T-01-02] - defines every function of both libraries"
-        It "[Edge] T-LIB-TLD-03: defines every function and prints no error"
-          When run missing_functions_after_source "${_LIB}"
+      Describe "Then: [T-01-02] - works without any other library"
+        It "[Edge] T-LIB-TLD-03: every temp function succeeds and no utils function is defined"
+          When run use_alone_in_fresh_bash
           The status should be success
           The output should eq ""
           The stderr should eq ""

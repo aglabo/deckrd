@@ -15,7 +15,6 @@ if [[ -n ${_UTILS_LOADED:-} ]]; then
 fi
 readonly _UTILS_LOADED=1
 
-# Circular with tempfile.lib.sh; the load guards end the cycle.
 # shellcheck source=tempfile.lib.sh disable=SC1091
 . "$(dirname "${BASH_SOURCE[0]}")/tempfile.lib.sh"
 

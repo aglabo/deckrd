@@ -17,14 +17,11 @@ if [[ -n ${_TEMPFILE_LOADED:-} ]]; then
 fi
 readonly _TEMPFILE_LOADED=1
 
-# shellcheck source=utils.lib.sh disable=SC1091
-. "$(dirname "${BASH_SOURCE[0]}")/utils.lib.sh"
-
 # _temp_dir - Print the directory for temp files
 #
 # Picks TMPDIR, else TEMP, else /tmp; an unset or empty variable is skipped.
-# Normalizes it with normalize_dir_path() and prints it without a trailing "/",
-# so that "/" is printed as an empty line. The directory need not exist.
+# Turns "\" into "/" and prints it without one trailing "/", so that "/" is printed
+# as an empty line. The directory need not exist. No other library is used.
 #
 # @note Absolute means "/...", "X:/..." or "X:". A drive letter is kept as is.
 # @noargs
@@ -32,8 +29,8 @@ readonly _TEMPFILE_LOADED=1
 # @stderr "Error: relative temp directory: <dir>" when <dir> is not absolute
 # @return 1 when the directory is relative, else 0
 _temp_dir() {
-  local __dir
-  __dir="$(normalize_dir_path "${TMPDIR:-${TEMP:-/tmp}}")"
+  local __dir="${TMPDIR:-${TEMP:-/tmp}}"
+  __dir="${__dir//\\//}"
   if [[ $__dir != /* && $__dir != [A-Za-z]:/* && $__dir != [A-Za-z]: ]]; then
     printf 'Error: relative temp directory: %s\n' "$__dir" >&2
     return 1
