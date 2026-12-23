@@ -119,12 +119,41 @@ adjective_random() {
   printf '%s\n' "${_ADJECTIVES[$RANDOM % ${#_ADJECTIVES[@]}]}"
 }
 
+# generate_hash - Print a short random hex hash
+#
+# Mixes in the PID, $RANDOM and nanoseconds, so parallel runs differ.
+# Uniqueness is not guaranteed: callers retry on collision.
+# A failing date is not an error. A sha256sum failure is detected with or without pipefail.
+# The stderr of printf is discarded: with SIGPIPE ignored, a sha256sum that exits
+# without reading would otherwise add a "Broken pipe" line.
+#
+# @arg $1 int (optional) Number of hex characters, default 4
+# @stdout The first $1 hex characters of the sha256
+# @stderr On a failure, one error line; a rejected length is printed with %q, so a newline stays on one line
+# @return 0 on success, 1 when the length is empty or not an integer from 1 to 64,
+#         or when sha256sum fails or prints no sha256
+generate_hash() {
+  local length="${1-4}"
+  if [[ ! $length =~ ^[1-9][0-9]?$ ]] || ((length > 64)); then
+    printf 'Error: generate_hash: length must be an integer from 1 to 64: %q\n' "${length}" >&2
+    return 1
+  fi
+  local digest
+  if ! digest=$(printf '%s-%s-%s' "$$" "$RANDOM" "$(date +%N)" 2> /dev/null | sha256sum 2> /dev/null) \
+    || [[ ! $digest =~ ^[0-9a-f]{64} ]]; then
+    echo "Error: generate_hash: sha256sum failed" >&2
+    return 1
+  fi
+  printf '%s\n' "${digest:0:length}"
+}
+
 # _generate_filename - Internal: generate a filename candidate (no collision check)
 #
 # @arg $1 string slug    Base identifier for the filename
 # @arg $2 string postfix File type/category suffix (e.g. "doc", "spec")
 # @stdout Filename in format: <slug>-<token>-<timestamp>-<hash>-<postfix>
-# @return 0 on success, 1 if hacker_random fails
+# @stderr When the timestamp date fails, one error line; date's own stderr is discarded
+# @return 0 on success, 1 if hacker_random, the timestamp date or generate_hash fails
 _generate_filename() {
   local slug="${1}"
   local postfix="${2}"
@@ -133,14 +162,14 @@ _generate_filename() {
   token=$(hacker_random) || return 1
 
   local timestamp
-  timestamp=$(date +%y%m%d-%H%M%S)
+  if ! timestamp=$(date +%y%m%d-%H%M%S 2> /dev/null); then
+    echo "Error: _generate_filename: date failed" >&2
+    return 1
+  fi
 
-  local base="${slug}-${token}-${timestamp}"
-
-  # Mix in values not derivable from $base (PID, $RANDOM, nanoseconds), so parallel
-  # runs differ. Uniqueness comes from noclobber and the retry of generate_filename
+  # Uniqueness comes from noclobber and the retry of generate_filename
   local hash
-  hash=$(printf '%s-%s-%s-%s' "$base" "$$" "$RANDOM" "$(date +%N)" | sha256sum | cut -c1-4)
+  hash=$(generate_hash) || return 1
 
   printf '%s' "${slug}-${token}-${timestamp}-${hash}-${postfix}"
 }

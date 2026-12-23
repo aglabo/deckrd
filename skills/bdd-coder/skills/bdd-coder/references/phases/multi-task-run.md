@@ -1,6 +1,8 @@
 # Multi-task run
 
-Run several Scenarios sequentially in one invocation. Each Scenario is one task and one delegation.
+Run several Scenarios sequentially in one invocation.
+Each Scenario is one task. Consecutive tasks of the same Target share one delegation
+([Groups](#groups)).
 
 | Form               | Pattern                              | Selects                                                                            |
 | ------------------ | ------------------------------------ | ---------------------------------------------------------------------------------- |
@@ -48,23 +50,35 @@ Read the list yourself and spawn no Role.
 3. Check the items from `queue[index]` on.
    If one is now `needs-split` or `removed`, report it and end the session (Phase 6).
 
-- Phase 0 runs once. For each item, run Phase 1b to Phase 5 as a full pass, with that item's `Handoff` only.
-  Exception, `--resume`: see the stop rule below.
-  Quality gate, code review, and write-backs belong to the item.
-- An item is complete when every Case is `DONE` / `DONE_WITH_CONCERNS` and Phase 4 passed.
-  A resumed item that [skipped Phase 3](../session-resume.md#resume) has no status report.
-  It is complete when Phase 4 passed ([write-back.md](write-back.md#step-1-completion-per-case)).
-  Then advance `index` and `item`, and set `checklist` to `null` in the same write.
-  After the last item, set `status: done` and end the session (Phase 6).
-- **Fail-fast.** Stop at the first item that does not complete.
-  That means a `BLOCKED` report, a failed quality gate, or an unfinished Case. Do not run the remaining items, and
+- Phase 0 runs once. Split the queue into [groups](#groups) and run them in queue order.
+- For each group, run [Phase 1b](tasklist-checklist.md#phase-1b-checklist-build) for **every item** (one
+  checklist per task). Then spawn **one** bdd-coder agent with all the checklists.
+  After that, run the gates of [Phase 4](quality-gate.md) except the code review.
+- After the last group, run the code review **once**, over every file the run changed.
+  Then run Phase 5 for all items and end the session (Phase 6).
+- A group is complete when every Case is `DONE` / `DONE_WITH_CONCERNS` and its gates passed.
+  Then advance `index` and `item` past the group, and set `checklist` to `null` in the same write.
+  Items are marked `done` in Phase 5, after the code review passes.
+- **Fail-fast.** Stop at the first group that does not complete, or at a `BLOCKED` code review.
+  That means a `BLOCKED` report, a failed quality gate, or an unfinished Case. Do not run the remaining groups, and
   do not offer "skip".
 - Also check `git status --short` / `git diff --stat`.
-  Stop before the next item if they show files this item should not touch.
-- On a stop, keep `status: in-progress`, `queue`, and `index`. Report the stopped item and its cause,
-  the completed items, and the items not run. Tell the user to fix the cause and run
+  Stop before the next group if they show files this group should not touch.
+- On a stop, keep `status: in-progress`, `queue`, and `index`. Report the stopped group and its cause,
+  the completed groups, and the items not run. Tell the user to fix the cause and run
   `/bdd-coder:bdd-coder --resume`.
-- `--resume` reuses `queue[index]`'s recorded checklist unchanged. It skips Phase 1b for that item and keeps its
-  Progress. Phase 1b builds the checklists of later items only.
-  If `queue[index]` has no recorded checklist (`checklist` is `null`), build it in Phase 1b as usual.
-- Never commit or push, not even between items. All changes stay in the working tree.
+- `--resume` passes the recorded checklist of the group at `queue[index]` unchanged. This keeps its Progress.
+  The other items of the group reuse their recorded checklists. Build only the missing ones.
+- Never commit or push, not even between groups. All changes stay in the working tree.
+
+## Groups
+
+A group is a run of consecutive queue items with the same `Target`. It is one delegation.
+
+- Run one checklist-builder per item, each with that item's `Handoff` only. They may run in parallel.
+  Name the sibling tasks of the group to each builder, so that the checklists do not repeat Cases.
+- Pass the agent all checklists of the group, in queue order, and nothing of other groups.
+  Record the checklist of the group's first item in the session entry before the spawn.
+- Every Case keeps its own RED → GREEN → REFACTOR cycle. Grouping never merges Cases.
+- Per Case the agent runs the affected test files only. The orchestrator runs the full suite once per group.
+- Split a group of 30 or more Cases as in [dispatch.md](dispatch.md#splitting-a-large-target).

@@ -467,17 +467,17 @@ _kv_resolve_link() {
 
 # kv_save - Save store contents to file
 #
-# The JSON is built in a temp file next to the target (`<target>.tmp.XXXXXX`; the target is the link target
+# The JSON is built in a temp file from make_temp_beside (`<target>.tmp.XXXXXX`; the target is the link target
 # for a symlink, otherwise the file itself) and moved over it with `mv -f` only when every jq call succeeded. On any failure an existing file stays unchanged and the temp file is removed.
 # A path that exists but is not a regular file (e.g. a directory) is an error; a symlink to a regular file counts as a regular file.
 # A symlink to a regular file is written through: every link of the chain is kept and the file at its end is replaced.
 # A relative link target is resolved against the directory of its link.
-# The saved file gets the mode mktemp gives the temp file, not the mode of the file it replaces.
+# The saved file gets the mode make_temp_beside (mktemp) gives the temp file, not the mode of the file it replaces.
 #
 # @arg $1 string Store name
 # @arg $2 string Path (directory + basename; .kv extension applied automatically)
-# @stderr Error message on failure (jq and mktemp messages included)
-# @return 0 on success, 1 on unresolvable path, schema error, a path that exists but is not a regular file, or a failure of readlink, mktemp, any jq call (missing jq and argument list too long included) or mv
+# @stderr Error message on failure (jq and make_temp_beside (mktemp) messages included)
+# @return 0 on success, 1 on unresolvable path, schema error, a path that exists but is not a regular file, or a failure of readlink, make_temp_beside, any jq call (missing jq and argument list too long included) or mv
 kv_save() {
   local store="$1"
   local path="$2"
@@ -500,7 +500,7 @@ kv_save() {
     echo "Error: kv_save: cannot resolve symlink '${file}'" >&2
     return 1
   fi
-  tmp="$(mktemp "${dest}.tmp.XXXXXX")" || return 1
+  tmp="$(make_temp_beside "$dest")" || return 1
   if ! {
     _kv_buff_to_json "$store" > "$tmp" && mv -f "$tmp" "$dest"
   }; then

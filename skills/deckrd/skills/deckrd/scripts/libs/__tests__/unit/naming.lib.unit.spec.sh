@@ -54,7 +54,7 @@ _nhr_fresh_hacker_random() {
 # @return 0 real links cannot be created (Skip), 1 they can
 _nhr_symlink_unsupported() {
   local probe_dir
-  probe_dir="$(mktemp -d)"
+  probe_dir="$(make_spec_tmpdir)"
   MSYS=winsymlinks:nativestrict ln -s "$probe_dir" "${probe_dir}/link" 2>/dev/null
   local status=0
   [[ -L "${probe_dir}/link" ]] && status=1
@@ -89,6 +89,44 @@ _nhr_write_dic() {
   shift
   printf '%s\n' "$@" >"$dic"
   printf '%s' "$dic"
+}
+
+# _ngh_is_hex - check that a string is exactly N lowercase hex characters
+#
+# @arg $1 string The string to check
+# @arg $2 int    The expected length
+# @return 0 when it matches, 1 otherwise
+_ngh_is_hex() {
+  [[ $1 =~ ^[0-9a-f]{$2}$ ]]
+}
+
+# _ngh_hash_ok - call generate_hash and check its status and the length of its hash
+#
+# @arg $1 string The length argument, or "default" to call with no argument
+# @arg $2 int    The expected length of the printed hash
+# @return 0 when generate_hash returns 0 and prints $2 lowercase hex characters, 1 otherwise
+_ngh_hash_ok() {
+  local out
+  if [[ $1 == default ]]; then
+    out=$(generate_hash) || return 1
+  else
+    out=$(generate_hash "$1") || return 1
+  fi
+  _ngh_is_hex "$out" "$2"
+}
+
+# _ngh_value - map a Parameters row name to the length value it stands for
+#
+# A Parameters row cannot carry a raw newline, so the name "newline" stands for 4<LF>5.
+#
+# @arg $1 string The row name or value
+# @stdout The value to pass to generate_hash (no trailing newline is added)
+_ngh_value() {
+  if [[ $1 == newline ]]; then
+    printf '4\n5'
+  else
+    printf '%s' "$1"
+  fi
 }
 
 Describe "naming.lib.sh"
@@ -331,6 +369,206 @@ Describe "naming.lib.sh"
     End
   End
 
+  Describe "T-LIB-NGH: generate_hash"
+    Describe "Given: generate_hash is sourced"
+      Describe "When: generate_hash is called with a valid length"
+        Describe "Then: [T-01-01-01] - prints a hash of that length and returns 0"
+          Parameters
+            default 4
+            1 1
+            64 64
+          End
+
+          It "[Normal] T-LIB-NGH-01: length argument $1 prints $2 hex characters and returns 0"
+            When call _ngh_hash_ok "$1" "$2"
+            The status should equal 0
+          End
+        End
+      End
+
+      Describe "When: generate_hash is called with length 8"
+        Describe "Then: [T-01-01-02] - prints 8 characters"
+          It "[Normal] T-LIB-NGH-02: prints 8 characters and returns 0"
+            When call generate_hash 8
+            The status should equal 0
+            The length of output should equal 8
+          End
+        End
+      End
+
+      Describe "When: generate_hash is called with length 16"
+        Describe "Then: [T-01-01-03] - prints hex characters only"
+          It "[Normal] T-LIB-NGH-03: the output is 16 lowercase hex characters"
+            result=$(generate_hash 16)
+            When call _ngh_is_hex "$result" 16
+            The status should equal 0
+          End
+        End
+      End
+
+      Describe "When: generate_hash 16 is called twice"
+        Describe "Then: [T-01-01-04] - the two outputs differ"
+          It "[Normal] T-LIB-NGH-04: the second output differs from the first"
+            first=$(generate_hash 16)
+            second=$(generate_hash 16)
+            When call test "$first" != "$second"
+            The status should equal 0
+          End
+        End
+      End
+    End
+
+    Describe "Given: an invalid length is given"
+      Describe "When: generate_hash is called with a rejected length"
+        Describe "Then: [T-01-02-01] - prints one error line with the length in %q form and returns 1"
+          Parameters
+            0 0
+            abc abc
+            65 65
+            "" "''"
+            9223372036854775809 9223372036854775809
+            18446744073709551617 18446744073709551617
+            newline "\$'4\\n5'"
+            "4 5" '4\ 5'
+            04 04
+            +4 +4
+          End
+
+          It "[Error] T-LIB-NGH-05: length $1 is rejected with 'length must be an integer from 1 to 64: $2'"
+            When call generate_hash "$(_ngh_value "$1")"
+            The status should equal 1
+            The output should equal ""
+            The lines of error should equal 1
+            The error should include "generate_hash"
+            The error should include "length must be an integer from 1 to 64: $2"
+          End
+        End
+      End
+    End
+
+    Describe "Given: sha256sum fails and the caller has pipefail off"
+      Describe "When: generate_hash is called with no argument"
+        Describe "Then: [T-01-05-01] - prints one error line and returns 1"
+          It "[Error] T-LIB-NGH-12: a sha256sum failure returns 1 with one error line and no output"
+            set +o pipefail
+            # shellcheck disable=SC2329
+            sha256sum() {
+              echo "sha256sum: stub failure" >&2
+              return 1
+            }
+            When call generate_hash
+            The status should equal 1
+            The output should equal ""
+            The lines of error should equal 1
+            The error should equal "Error: generate_hash: sha256sum failed"
+          End
+        End
+      End
+    End
+
+    Describe "Given: sha256sum fails without reading stdin and the caller ignores SIGPIPE"
+      _ngh_setup_marker() { _NGH_MARKER_DIR=$(make_spec_tmpdir deckrd-ngh); }
+      _ngh_teardown_marker() { rm -rf "${_NGH_MARKER_DIR}"; }
+      Before "_ngh_setup_marker"
+      After "_ngh_teardown_marker"
+
+      Describe "When: generate_hash is called with no argument"
+        Describe "Then: [T-01-07-01] - prints one error line and returns 1"
+          Parameters
+            off +o
+            on -o
+          End
+
+          It "[Error] T-LIB-NGH-16: with pipefail $1, returns 1 with one error line and no output"
+            trap '' PIPE
+            set "$2" pipefail
+            # shellcheck disable=SC2329
+            sha256sum() {
+              exec 0<&-
+              : >"${_NGH_MARKER_DIR}/stdin-closed"
+              return 1
+            }
+            # Holds the writer back until stdin is closed (bounded to about 5 s)
+            # shellcheck disable=SC2329
+            date() {
+              local i
+              for ((i = 0; i < 100; i++)); do
+                [[ -e "${_NGH_MARKER_DIR}/stdin-closed" ]] && break
+                sleep 0.05
+              done
+              printf '%s' '000000000'
+            }
+            When call generate_hash
+            The status should equal 1
+            The output should equal ""
+            The lines of error should equal 1
+            The error should equal "Error: generate_hash: sha256sum failed"
+          End
+        End
+      End
+    End
+
+    Describe "Given: sha256sum succeeds but prints no sha256"
+      Describe "When: generate_hash is called with no argument"
+        Describe "Then: [T-01-06-01] - prints one error line and returns 1"
+          It "[Error] T-LIB-NGH-15: an empty sha256sum output returns 1 with one error line and no output"
+            # shellcheck disable=SC2329
+            sha256sum() { cat > /dev/null; }
+            When call generate_hash
+            The status should equal 1
+            The output should equal ""
+            The lines of error should equal 1
+            The error should equal "Error: generate_hash: sha256sum failed"
+          End
+        End
+      End
+    End
+
+    Describe "Given: _generate_filename builds its hash part"
+      Describe "When: generate_hash is replaced by a stub that prints its argument count"
+        Describe "Then: [T-01-04-01] - _generate_filename uses the stub output, called with no argument"
+          It "[Normal] T-LIB-NGH-11: the hash part of the name is the stub output h0"
+            # shellcheck disable=SC2329
+            generate_hash() { printf 'h%d' "$#"; }
+            When call _generate_filename myfile doc
+            The status should equal 0
+            The output should match pattern "myfile-*-??????-??????-h0-doc"
+          End
+        End
+      End
+
+      Describe "When: only the date +%N call of generate_hash fails"
+        Describe "Then: [T-01-02-01] - still prints a full name and returns 0"
+          It "[Edge] T-LIB-NGH-14: a date +%N failure returns 0 with a full name and no error"
+            # shellcheck disable=SC2329
+            date() {
+              case "${1}" in
+                +%N) return 1 ;;
+                *) printf '%s' '260101-000000' ;;
+              esac
+            }
+            When call _generate_filename myfile doc
+            The status should equal 0
+            The output should match pattern "myfile-*-260101-000000-????-doc"
+            The error should equal ""
+          End
+        End
+      End
+
+      Describe "When: generate_hash fails"
+        Describe "Then: [T-01-01-01] - _generate_filename returns 1 and prints no name"
+          It "[Error] T-LIB-NGH-13: a generate_hash failure returns 1 with no output"
+            # shellcheck disable=SC2329
+            generate_hash() { return 1; }
+            When call _generate_filename myfile doc
+            The status should equal 1
+            The output should equal ""
+          End
+        End
+      End
+    End
+  End
+
   Describe "T-LIB-NGF: generate_filename"
     Describe "Given: PROJECT_ROOT is set and hackers.dic exists"
       Before "PROJECT_ROOT=${SHELLSPEC_PROJECT_ROOT}"
@@ -496,6 +734,48 @@ Describe "naming.lib.sh"
         When call generate_filename "" ""
         The status should equal 0
         The output should match pattern "-*-??????-??????-????-"
+      End
+    End
+
+    Describe "Given: the timestamp date call fails"
+      Describe "When: _generate_filename is called"
+        Describe "Then: [T-01-01-01] - prints one error line and returns 1"
+          It "[Error] T-LIB-NGF-18: a timestamp date failure returns 1 with one error line and no output"
+            # shellcheck disable=SC2329
+            date() {
+              case "${1}" in
+                +%N) command date +%N ;;
+                *)
+                  echo "date: stub failure" >&2
+                  return 1
+                  ;;
+              esac
+            }
+            When call _generate_filename myfile doc
+            The status should equal 1
+            The output should equal ""
+            The lines of error should equal 1
+            The error should equal "Error: _generate_filename: date failed"
+          End
+        End
+      End
+    End
+
+    Describe "Given: generate_hash fails"
+      Before "setup_naming_cache"
+      After "teardown_naming_cache"
+
+      Describe "When: generate_filename is called"
+        Describe "Then: [T-02-01-01] - returns 1 and prints no name"
+          It "[Error] T-LIB-NGF-17: a generate_hash failure returns 1 with no output and no retry"
+            # shellcheck disable=SC2329
+            generate_hash() { return 1; }
+            When call generate_filename "myfile" "doc"
+            The status should equal 1
+            The output should equal ""
+            The error should equal ""
+          End
+        End
       End
     End
   End

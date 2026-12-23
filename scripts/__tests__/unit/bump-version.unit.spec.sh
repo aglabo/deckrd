@@ -9,9 +9,8 @@
 
 # shellcheck disable=SC1090,SC1091
 
-# Sourcing skips main (BASH_SOURCE guard)
 Include "${SHELLSPEC_PROJECT_ROOT}/scripts/__tests__/spec_helper.sh"
-
+# Sourcing skips main (BASH_SOURCE guard)
 Include "${SHELLSPEC_PROJECT_ROOT}/scripts/bump-version.sh"
 
 Describe "T-BV-SR: source guard"
@@ -35,7 +34,7 @@ _make_dirs() {
 }
 
 _setup_tree() {
-  _TREE="$(mktemp -d)"
+  _TREE="$(make_spec_tmpdir)"
   _make_dirs "$_TREE" a
   printf '{\n  "version": "0.1.0",\n  "dep": { "version": "9.9.9" }\n}\n' >"${_TREE}/package.json"
   printf '{ "metadata": { "version": "0.2.0" } }\n' >"${_TREE}/.claude-plugin/marketplace.json"
@@ -261,9 +260,9 @@ _rt_make_repo() {
 }
 
 _rt_setup() {
-  FIX="$(mktemp -d)"
-  OTHER="$(mktemp -d)"
-  PLAIN="$(mktemp -d)"
+  FIX="$(make_spec_tmpdir)"
+  OTHER="$(make_spec_tmpdir)"
+  PLAIN="$(make_spec_tmpdir)"
   _rt_make_repo "$FIX" a
   _rt_make_repo "$OTHER" o
   mkdir -p "${FIX}/scripts/libs"

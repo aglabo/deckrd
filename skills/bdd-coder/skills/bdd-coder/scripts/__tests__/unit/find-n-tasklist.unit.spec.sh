@@ -15,6 +15,7 @@
 # The script under test. Included for the function, and run as a subprocess
 _SCRIPT="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/find-n-tasklist.sh"
 Include "$_SCRIPT"
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
 
 # --- Internal helpers ---
 
@@ -22,7 +23,7 @@ Include "$_SCRIPT"
 # Creates an empty fixture directory, used as the temp directory.
 # Sets _D to its absolute path
 _setup_fixture() {
-  _D="$(mktemp -d)"
+  _D="$(make_spec_tmpdir)"
 }
 
 # Removes the fixture directory, restoring the permissions a test took away
@@ -65,7 +66,7 @@ _stub_failing_grep() {
 # Succeeds when chmod 000 does not stop this user (root, Git Bash)
 _cannot_lock() {
   local probe locked=0
-  probe="$(mktemp -d)"
+  probe="$(make_spec_tmpdir)"
   chmod 000 "$probe"
   [[ -x $probe ]] || locked=1
   chmod u+rwx "$probe"
@@ -82,7 +83,7 @@ _no_wide_digit_locale() {
 # Succeeds when ln -s does not make a symlink (Git Bash copies, or fails)
 _no_symlinks() {
   local probe made=0
-  probe="$(mktemp -d)"
+  probe="$(make_spec_tmpdir)"
   : >"${probe}/target"
   ln -s "${probe}/target" "${probe}/link" 2>/dev/null && [[ -L ${probe}/link ]] || made=1
   rm -rf "$probe"

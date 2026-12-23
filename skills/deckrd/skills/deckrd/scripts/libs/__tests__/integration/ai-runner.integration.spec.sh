@@ -22,7 +22,7 @@ Describe "ai-runner.sh"
     # Common mock helper
     setup_mock_cli() {
       local name="$1"
-      MOCK_BIN=$(mktemp -d)
+      MOCK_BIN=$(make_spec_tmpdir)
       printf '#!/usr/bin/env bash\necho "MOCK_%s:$*"\n' "${name^^}" >"$MOCK_BIN/$name"
       chmod +x "$MOCK_BIN/$name"
       PATH="$MOCK_BIN:$PATH"
@@ -35,7 +35,7 @@ Describe "ai-runner.sh"
     setup_mock_cli_sleep() {
       local name="$1"
       local secs="${2:-10}"
-      MOCK_BIN=$(mktemp -d)
+      MOCK_BIN=$(make_spec_tmpdir)
       printf '#!/usr/bin/env bash\nsleep %s\n' "$secs" >"$MOCK_BIN/$name"
       chmod +x "$MOCK_BIN/$name"
       PATH="$MOCK_BIN:$PATH"
@@ -45,7 +45,7 @@ Describe "ai-runner.sh"
     # Reproduces how codex-cli 0.157 refuses to start: exit 0 with empty stdout
     setup_mock_cli_silent() {
       local name="$1"
-      MOCK_BIN=$(mktemp -d)
+      MOCK_BIN=$(make_spec_tmpdir)
       printf '#!/usr/bin/env bash\nexit 0\n' >"$MOCK_BIN/$name"
       chmod +x "$MOCK_BIN/$name"
       PATH="$MOCK_BIN:$PATH"
