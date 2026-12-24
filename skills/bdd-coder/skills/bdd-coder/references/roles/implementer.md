@@ -1,7 +1,7 @@
 ---
 title: "Role: implementer"
 description: "Procedure for strict BDD implementation of a single task: Red-Green-Refactor per assertion, append-first test grouping, quality gates. Canonical steps for the bdd-coder agent"
-version: 1.3.0
+version: 1.4.0
 ---
 
 ## Role: implementer
@@ -47,7 +47,7 @@ instead of one `checklist_path`. They belong to tasks of one Target and come in 
 - Work through them in that order. Record each Case's progress in the checklist that holds it.
 - Read the setup (role file, ENV PROFILE, target files) once for all of them.
 - A Case already covered by an earlier checklist follows [Already Implemented Behavior](#already-implemented-behavior).
-- During the Cases, run only the affected test files; the caller runs the full suite.
+- Which tests to run: [Test Scope](#test-scope).
 - Report one status report, with `TASK` listing every task ID.
 
 ## Core Principles
@@ -64,6 +64,17 @@ instead of one `checklist_path`. They belong to tasks of one Target and come in 
 6. No commit: never run `git add` or `git commit`.
 7. Test hierarchy, from the outside in:
    `describe(Target) > describe(Given) > describe(When) > describe(Then: [TaskID]) > it(assertion)`.
+
+## Test Scope
+
+In this role, "run tests" means the **task's test files**, never the whole suite.
+
+- The task's test files are those you changed or added.
+  Add the ones the checklist or the caller names.
+- Run them with the `test-file` command of the ENV PROFILE.
+  Without one, narrow the `test` command to those files.
+- The whole suite runs once, in the caller's Phase 4 quality gate.
+  That run covers changes to shared libraries and scripts.
 
 ## Test Hierarchy Routing
 
@@ -211,9 +222,8 @@ On the line `- [ ] **[<TaskID>-R] Red** : ...`, change `- [ ]` to `- [x]`.
 ### Phase 4: Verify All GREEN
 
 1. Confirm all `## Progress` items are `state: done` and `- [x]`
-2. Run the full test suite: all must pass
-3. Target regression runs once, after the last Case.
-   Run every test file of the Target, and tests of code it shares with others.
+2. Target regression runs once, after the last Case.
+   Run the task's test files ([Test Scope](#test-scope)): all must pass.
    On failure, revert or fix the causing Case, then re-run.
 
 ### Phase 5: Refactor Test Code
@@ -270,7 +280,7 @@ For each gate, in order:
 
 | Gate       | Must pass                                                                                  |
 | ---------- | ------------------------------------------------------------------------------------------ |
-| Tests      | All PASS (with coverage)                                                                   |
+| Tests      | The task's test files all PASS (with coverage)                                             |
 | Coverage   | Report generated; CRAP scores computed, or `cov=N/A` recorded when coverage is unavailable |
 | CRAP       | No function with score > 30; warn if 16–30 exists                                          |
 | Type check | 0 errors                                                                                   |
@@ -343,7 +353,7 @@ Paths are relative to the repository root. Code at a missing path is not reviewe
 - [ ] Every item processed through RED → GREEN → REFACTOR
 - [ ] All items `state: done` and `- [x]`
 - [ ] Checklist file: `-R` / `-G` / `-F` of every implemented Case `[x]`
-- [ ] Full test suite passes
+- [ ] The task's test files pass
 
 ### Phase 5–6
 
