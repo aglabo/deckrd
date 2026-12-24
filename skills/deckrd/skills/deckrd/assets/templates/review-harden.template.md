@@ -18,7 +18,7 @@ status: draft
 - Promotions: {{PROMOTION_COUNT}}
 - WHEN Extractions: {{WHEN_COUNT}}
 - Gap Fills: {{GAP_FILL_COUNT}}
-- Decision Records Generated: {{DR_COUNT}}
+- DR Proposals: {{DR_COUNT}}
 
 ## 2. SHOULD to MUST Promotions
 
@@ -30,7 +30,7 @@ Requirements promoted from SHOULD to MUST with justification.
 - Promoted: MUST {{PROMOTED_TEXT}}
 - Justification: {{JUSTIFICATION}}
 - Evidence: {{EVIDENCE}}
-- DR Reference: DR-{{DR_NUMBER}}
+- DR Reference: DR proposal "{{DECISION_TITLE}}"
 
 {{ADDITIONAL_PROMOTIONS}}
 
@@ -57,13 +57,13 @@ New requirements added to fill identified gaps.
 - New requirement: {{NEW_REQUIREMENT_ID}}: {{MODAL}} {{REQUIREMENT_TEXT}}
 - Category: {{CATEGORY}}
 - Rationale: {{RATIONALE}}
-- DR Reference: DR-{{DR_NUMBER}}
+- DR Reference: DR proposal "{{DECISION_TITLE}}"
 
 {{ADDITIONAL_GAP_FILLS}}
 
 ## 5. Decision Records
 
-### DR-XX: {{DECISION_TITLE}}
+### DR proposal: {{DECISION_TITLE}}
 
 **Phase**: review-harden
 **Status**: Accepted
@@ -102,4 +102,4 @@ New requirements added to fill identified gaps.
 - Review Phase: harden
 - Review Date: {{DATE}}
 - Document Version Reviewed: {{DOCUMENT_VERSION}}
-- Total DRs Generated: {{DR_COUNT}}
+- Total DR Proposals: {{DR_COUNT}}
