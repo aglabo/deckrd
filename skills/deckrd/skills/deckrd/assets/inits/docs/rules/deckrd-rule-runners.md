@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: Test and Lint Execution Path"
 description: "Run tests, lint, and formatting through project-defined scripts"
-version: 2.0.1
+version: 2.1.0
 ---
 
 ## Deckrd Rule: Test and Lint Execution Path
@@ -11,6 +11,12 @@ version: 2.0.1
 Direct runs drop script settings and differ from CI.
 
 To run one file, narrow it via script arguments.
+
+## Which tests to run
+
+- While implementing (Red, Green, Refactor), run only the changed or added test files.
+- Run the whole suite once per run, in the Phase 4 quality gate of bdd-coder.
+  That run covers changes to shared libraries and scripts.
 
 ## Project commands
 

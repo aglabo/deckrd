@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: BDD Development Cycle (RGR Cycle)"
 description: "Triggers, exemptions, and phase gates of the BDD RGR cycle, and delegation to the bdd-coder skill"
-version: 1.3.0
+version: 1.4.0
 ---
 
 ## Deckrd Rule: BDD Development Cycle (RGR Cycle)
@@ -30,13 +30,15 @@ Outside the RGR cycle:
 For a pure move with no content change, these steps may replace the full cycle.
 
 1. Move the file and fix import paths.
-2. Run all unit tests and confirm there is no regression.
+2. Run the tests of the moved file and of its importers. Confirm there is no regression.
 
 **Apply the normal RGR cycle to any logic changed during the move.**
 
 ## RGR cycle steps
 
 Run tests at the end of each phase and confirm the condition to advance.
+In these steps, run only the changed or added test files.
+The whole suite runs once per run, in the Phase 4 quality gate of bdd-coder.
 Never advance across multiple phases without running tests.
 
 | Phase    | Action                           | Condition to advance      |
@@ -57,7 +59,7 @@ Never advance across multiple phases without running tests.
 1. Write the minimum code that passes the test.
    - Passing beats correct design here.
    - Remove temporary hardcoding and the like in the next phase.
-2. Confirm all tests pass.
+2. Confirm the changed tests pass.
 
 ### Phase 3: Refactor (clean up)
 
@@ -66,7 +68,7 @@ Never advance across multiple phases without running tests.
    - Replace hardcoded values with types and constants.
    - Extract duplicated logic.
 2. Check and fix formatting.
-3. Confirm all tests still pass.
+3. Confirm the changed tests still pass.
 
 Run tests and formatting per [Runners](deckrd-rule-runners.md).
 
@@ -111,7 +113,7 @@ Exception, several tasks in one run (`N-007-*`, `T01-01..03`): keep quality and 
 | Delegation  | One bdd-coder agent for the consecutive tasks of the same Target  |
 | Checklist   | One checklist-builder call per task; pass them all to that agent  |
 | RGR         | One Case at a time, RED confirmed. Never batch Cases              |
-| Tests       | Affected test files per Case; full suite once per Target          |
+| Tests       | Changed test files per Case; whole suite once after the last one  |
 | Gates       | Lint, type check, test ID and abbreviation checks once per Target |
 | Code review | Once, after the last Target, over the whole diff                  |
 
