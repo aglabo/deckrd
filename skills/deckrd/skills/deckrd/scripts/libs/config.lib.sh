@@ -97,13 +97,15 @@ _config_check_session_file() {
 # Such a name keeps a directory built from it on one module below the parent.
 # Either / or \ separates the two segments.
 #
-# Two checks apply. The path shape is fixed, so SYMBOL cannot widen what stays below
-# the parent. Both segments must also match SYMBOL, which bootstrap.lib.sh sets; there
-# is no default here, so an unset or empty SYMBOL rejects every name.
+# Two checks apply. The path shape is fixed, so MODULE_SYMBOL cannot widen what stays
+# below the parent. Both segments must also match MODULE_SYMBOL, the module name pattern
+# module.sh creates with, which bootstrap.lib.sh sets; there is no default here, so an
+# unset or empty MODULE_SYMBOL rejects every name. The match is judged under a
+# function-local LC_ALL=C, so no locale widens the ranges to non-ASCII letters.
 #
 # @arg $1 string Module name (session .active)
 # @return 0 if safe; 1 if not exactly two non-empty segments, absolute, holding a `.` or `..`
-#         segment, or holding a segment that does not match SYMBOL, or SYMBOL unset or empty
+#         segment, or holding a segment that does not match MODULE_SYMBOL, or MODULE_SYMBOL unset or empty
 is_safe_module() {
   case "$1" in
     '' | /* | \\* | [A-Za-z]:*) return 1 ;;
@@ -111,8 +113,9 @@ is_safe_module() {
   local path="/${1//\\//}/"
   [[ $path == /?*/?*/ && $path != /*/*/*/ && $path != */./* && $path != */../* ]] || return 1
 
-  [[ -v SYMBOL && -n $SYMBOL ]] || return 1
-  local pattern="^(${SYMBOL})[/\\](${SYMBOL})\$"
+  [[ -v MODULE_SYMBOL && -n $MODULE_SYMBOL ]] || return 1
+  local LC_ALL=C
+  local pattern="^(${MODULE_SYMBOL})[/\\](${MODULE_SYMBOL})\$"
   [[ $1 =~ $pattern ]]
 }
 

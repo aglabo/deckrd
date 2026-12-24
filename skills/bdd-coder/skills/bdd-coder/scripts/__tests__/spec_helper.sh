@@ -20,8 +20,8 @@
 # The only way specs and support files create temp directories. Wraps `make_temp -d` of
 # libs/tempfile.lib.sh, which is sourced in a subshell so that specs see no function of it.
 #
-# The parent is TMPDIR, else TEMP, else /tmp. An unset, empty, nonexistent, unwritable or
-# relative value is skipped. A drive letter is converted to the bash form
+# The parent is TMPDIR, else TEMP, else /tmp. A value that is unset, empty, nonexistent, not writable or
+# relative is skipped. A drive letter is converted to the bash form
 # ("X:/..." -> "/x/..."), so the path holds no ":" that splits PATH.
 #
 # @arg $1 string Name prefix (optional; deckrd when omitted or empty)

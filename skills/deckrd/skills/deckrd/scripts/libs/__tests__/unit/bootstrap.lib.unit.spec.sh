@@ -106,7 +106,7 @@ Describe "bootstrap.lib.sh"
     Describe "Given: the library is already sourced in the shell"
       Describe "When: it is sourced a second time"
         Describe "Then: [T-01-03] - the second sourcing does nothing"
-          It "[Edge] T-LIB-BLOAD-08: a function redefined between the sourcings keeps its new body"
+          It "[Edge] T-LIB-BLOAD-08: a function redefined between two source calls keeps its new body"
             When run env -u _BOOTSTRAP_LOADED bash -c '. "$1" || exit 1; bootstrap_init() { echo redefined; }; . "$1" || exit 1; bootstrap_init' _ "$SCRIPT"
             The status should equal 0
             The output should equal "redefined"

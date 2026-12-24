@@ -267,24 +267,69 @@ Describe "config.sh"
   End
 
   Describe "T-LIB-CISM: is_safe_module"
-    Describe "Given: SYMBOL is unset or empty (no default pattern)"
+    Describe "Given: MODULE_SYMBOL is unset or empty (no default pattern)"
       Describe "When: a valid-looking name is checked"
-        It "Then: [Error] T-LIB-CISM-01: an unset SYMBOL rejects my-ns/my_mod"
-          unset SYMBOL
+        It "Then: [Error] T-LIB-CISM-01: an unset MODULE_SYMBOL rejects my-ns/my_mod"
+          unset MODULE_SYMBOL
+          SYMBOL='.*'
           When call is_safe_module "my-ns/my_mod"
           The status should equal 1
         End
 
-        It "Then: [Error] T-LIB-CISM-03: an empty SYMBOL rejects my-ns/my_mod"
-          SYMBOL=''
+        It "Then: [Error] T-LIB-CISM-03: an empty MODULE_SYMBOL rejects my-ns/my_mod"
+          MODULE_SYMBOL=''
+          SYMBOL='.*'
           When call is_safe_module "my-ns/my_mod"
           The status should equal 1
         End
       End
     End
 
-    Describe "Given: SYMBOL matches anything"
-      Before "SYMBOL='.*'"
+    Describe "Given: a segment holding a digit"
+      Describe "When: the name is checked"
+        Parameters
+          "01" 'deckrd/oauth2'
+          "02" 'oauth2\v2-api'
+        End
+
+        It "Then: [Normal] T-LIB-CISM-04-$1: '$2' is accepted"
+          When call is_safe_module "$2"
+          The status should equal 0
+        End
+      End
+    End
+
+    Describe "Given: a segment that does not match MODULE_SYMBOL"
+      Describe "When: the name is checked"
+        Parameters
+          "01" 'deckrd/2oauth'
+          "02" 'ns/Mod'
+        End
+
+        It "Then: [Error] T-LIB-CISM-06-$1: '$2' is rejected"
+          When call is_safe_module "$2"
+          The status should equal 1
+        End
+      End
+    End
+
+    Describe "Given: a segment holding a non-ASCII letter in a UTF-8 locale"
+      Describe "When: the name is checked"
+        Parameters
+          "01" 'deckrd/café'
+          "02" 'my-nsé/my_mod'
+        End
+
+        It "Then: [Error] T-LIB-CISM-05-$1: '$2' is rejected"
+          export LC_ALL=en_US.UTF-8
+          When call is_safe_module "$2"
+          The status should equal 1
+        End
+      End
+    End
+
+    Describe "Given: MODULE_SYMBOL matches anything"
+      Before "MODULE_SYMBOL='.*'"
 
       Describe "When: error cases (path shape)"
         Parameters
@@ -386,6 +431,14 @@ Describe "config.sh"
           When call config_get "deckrd_base"
           The status should equal 0
           The output should equal "${DECKRD_DOCS_DIR}/my-ns/my-mod"
+        End
+
+        It "Then: [Normal] T-LIB-CINI-28: an active module holding a digit sets deckrd_base"
+          _write_session_json <<<'{"active": "deckrd/oauth2"}'
+          config_init "${DECKRD_LOCAL}/session.json"
+          When call config_get "deckrd_base"
+          The status should equal 0
+          The output should equal "${DECKRD_DOCS_DIR}/deckrd/oauth2"
         End
       End
     End
