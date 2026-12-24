@@ -24,7 +24,7 @@ on:
       - main
       - master
       - releases
-      - feat-415/**
+      - epic-415/**
 
   workflow_dispatch:
     inputs:

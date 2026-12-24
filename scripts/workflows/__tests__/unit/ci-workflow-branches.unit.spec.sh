@@ -106,24 +106,24 @@ Describe "T-NL-CIW: CI workflow triggers"
   Describe "Given: the CI workflow files"
     Describe "When: pull_request.branches is read"
       Describe "Then: [T-01-01] - lists the integration branch"
-        It "[Normal] T-NL-CIW-01: ci-test-shellspec.yml lists feat-415/**"
+        It "[Normal] T-NL-CIW-01: ci-test-shellspec.yml lists epic-415/**"
           When call _pull_request_branches "${_WORKFLOW_DIR}/ci-test-shellspec.yml"
-          The output should include "feat-415/**"
+          The output should include "epic-415/**"
         End
 
-        It "[Normal] T-NL-CIW-02: ci-docs-qa.yml lists feat-415/**"
+        It "[Normal] T-NL-CIW-02: ci-docs-qa.yml lists epic-415/**"
           When call _pull_request_branches "${_WORKFLOW_DIR}/ci-docs-qa.yml"
-          The output should include "feat-415/**"
+          The output should include "epic-415/**"
         End
 
-        It "[Normal] T-NL-CIW-03: ci-workflows-qa.yml lists feat-415/**"
+        It "[Normal] T-NL-CIW-03: ci-workflows-qa.yml lists epic-415/**"
           When call _pull_request_branches "${_WORKFLOW_DIR}/ci-workflows-qa.yml"
-          The output should include "feat-415/**"
+          The output should include "epic-415/**"
         End
 
-        It "[Normal] T-NL-CIW-04: ci-scan-secrets.yml lists feat-415/**"
+        It "[Normal] T-NL-CIW-04: ci-scan-secrets.yml lists epic-415/**"
           When call _pull_request_branches "${_WORKFLOW_DIR}/ci-scan-secrets.yml"
-          The output should include "feat-415/**"
+          The output should include "epic-415/**"
         End
       End
 
@@ -137,8 +137,8 @@ Describe "T-NL-CIW: CI workflow triggers"
     End
 
     Describe "When: the lines outside pull_request.branches are searched"
-      Describe "Then: [T-01-02] - leaves other triggers unwidened"
-        It "[Error] T-NL-CIW-05: no line outside pull_request.branches mentions feat-415"
+      Describe "Then: [T-01-02] - does not widen other triggers"
+        It "[Error] T-NL-CIW-05: no line outside pull_request.branches mentions epic-415"
           When call _lines_outside_pull_request_branches "${_WORKFLOWS[@]}"
           The status should be success
           # each header line proves that its file was read
@@ -146,20 +146,20 @@ Describe "T-NL-CIW: CI workflow triggers"
           The output should include "# src: .github/workflows/ci-docs-qa.yml"
           The output should include "# src: .github/workflows/ci-workflows-qa.yml"
           The output should include "# src: .github/workflows/ci-scan-secrets.yml"
-          The output should not include "feat-415"
+          The output should not include "epic-415"
         End
       End
     End
   End
 
-  Describe "Given: a fixture listing feat-415/** only under push.branches"
+  Describe "Given: a fixture listing epic-415/** only under push.branches"
     create_fixture() {
       _FIXTURE="$(mktemp)"
       cat >"$_FIXTURE" <<'YAML'
 on:
   push:
     branches:
-      - "feat-415/**"
+      - "epic-415/**"
   pull_request:
     branches:
       - main
