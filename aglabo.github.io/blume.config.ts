@@ -15,6 +15,16 @@ export default defineConfig({
     site: 'https://aglabo.github.io/deckrd',
     base: '/deckrd',
   },
+  seo: {
+    og: {
+      // Takumi's built-in font covers only Latin; Japanese titles need their own.
+      // Geist comes first so that Latin text is not drawn with Noto Sans JP.
+      fonts: [
+        { name: 'Geist', weight: [400, 600] },
+        { name: 'Noto Sans JP', weight: [400, 600] },
+      ],
+    },
+  },
   i18n: {
     defaultLocale: 'en',
     locales: [
@@ -22,4 +32,15 @@ export default defineConfig({
       { code: 'ja', label: '日本語' },
     ],
   },
+  integrations: [
+    {
+      name: 'deckrd-chunk-size-limit',
+      hooks: {
+        'astro:config:setup': ({ updateConfig }) => {
+          // Mermaid's lazy-loaded parser chunk is about 661 kB and cannot be split here.
+          updateConfig({ vite: { build: { chunkSizeWarningLimit: 700 } } });
+        },
+      },
+    },
+  ],
 });
