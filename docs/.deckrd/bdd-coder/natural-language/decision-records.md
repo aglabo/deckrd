@@ -2,7 +2,7 @@
 title: "Decision Records: bdd-coder/natural-language"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 6.0.0
+version: 7.1.0
 created: "2026-12-17"
 ---
 
@@ -3292,39 +3292,232 @@ The files are then the only source, so the correction is safe and is reported on
 
 ---
 
+## DR-73: Require WSL on Windows for shell tests, check scripts, and changed-script verification - 2026-12-25 08:40:35
+
+**Phase**: tasks
+**Status**: Partially superseded by DR-74（Decision 4: `SHELLSPEC_NO_WSL` ban, `runners/`）
+
+### Context
+
+Before this decision, the two plugin test check scripts can run in Git Bash on Windows.
+The scripts are `check-test-ids.sh` and `check-test-abbrs.sh`.
+Git Bash is slower than WSL and leaves more processes behind.
+
+The check scripts try WSL first.
+When WSL cannot run them, they print one notice line and run in Git Bash.
+Setting `DECKRD_NO_WSL=1` runs them in Git Bash without a notice.
+
+The shell test runner already stops with an error when WSL cannot run.
+It still accepts `SHELLSPEC_NO_WSL=1`, which runs the tests outside WSL.
+
+BDD implementation also runs modified or added scripts directly to verify their behavior.
+
+### Decision
+
+On Windows, the scripts run for BDD implementation and verification require WSL.
+They are the following three:
+
+- shell tests
+- the two plugin test check scripts
+- modified or added shell scripts, when they are run to verify their behavior
+
+1. Decision 1: When WSL cannot run shell tests or check scripts, they fail with an error.
+   The error tells how to fix the problem.
+   They never fall back to Git Bash.
+2. Decision 2: No setting runs the check scripts in Git Bash on Windows, so `DECKRD_NO_WSL` is removed.
+   A check script that already runs inside WSL does not enter WSL again.
+3. Decision 3: The command watcher `run-watched.sh` does not forward commands to WSL by itself.
+   Shell tests enter WSL through the test runner, and each check script re-runs itself in WSL.
+4. Decision 4: The shared test runner directory `runners/` is not changed.
+   Agents and documents must not use `SHELLSPEC_NO_WSL`.
+5. Decision 5: Code does not enforce the verification-run requirement for modified or added scripts.
+   It is a written rule in the rule documents.
+6. Decision 6: WSL rules distributed with the plugins cover only the three kinds of runs listed above.
+7. Decision 7: AI calls do not require WSL.
+   They include `codex exec` and AI runs through `generate-doc.sh`.
+   A modified script that calls an AI is verified by tests with a fake AI run in WSL.
+   Real AI calls may run outside WSL.
+
+### Scope
+
+- Applies to, on Windows:
+  - shell tests
+  - `check-test-ids.sh`
+  - `check-test-abbrs.sh`
+  - modified or added shell scripts, when they are run to verify their behavior
+- Unchanged: behavior on Linux, macOS, and inside WSL.
+- Not decided here:
+  - The wording of the error messages → decided in implementation.
+  - The wording of the written rule for verification runs → the rule documents (Issue #425).
+  - WSL for other script runs, such as `check-dup-ids.sh` → a later DR, when one is needed.
+
+### Alternatives Considered
+
+- Keep Git Bash as a fallback.
+  Rejected: a user can miss the notice and use the slow shell.
+- Change only the documents for shell tests and check scripts.
+  Rejected: an agent can ignore a written rule.
+- Require WSL for everything, including AI calls.
+  Rejected: AI command line tools are not necessarily installed inside WSL.
+
+### Rationale
+
+The main reason is that Git Bash is slower and leaves more processes behind than WSL.
+This record holds no measurement of either difference.
+
+A failure with an error cannot be missed in the way a notice line can.
+
+The command watcher runs any command, and forwarding would break commands such as `pnpm` or `codex`.
+The `runners/` directory is kept identical with other repositories.
+Projects with `node_modules` installed on the Windows side do not run in WSL.
+Distributed rules therefore stay limited to the three kinds of runs.
+
+Tests with a fake AI check the behavior of a script in WSL without an AI command line tool there.
+
+### Consequences
+
+- Positive:
+  - On Windows, the check scripts no longer run in Git Bash without the user knowing.
+  - Linux, macOS, and WSL users see no change.
+- Negative:
+  - This is a breaking change: the check scripts stop working on Windows without WSL.
+  - Windows users have to install WSL with `bash`, `git`, `rg`, and `jq`.
+  - The test runner still accepts `SHELLSPEC_NO_WSL`, so only a written rule forbids its use.
+  - Only a written rule requires WSL for verification runs, so an agent can ignore it.
+  - REQ-NF-003 still requires scripts to run in Git Bash.
+    The prescribed test runs do not cover Git Bash.
+- Revisit Trigger:
+  - Git Bash stops being slower and stops leaving more processes behind than WSL.
+
+### Related
+
+- requirements/requirements.md: REQ-NF-003
+- requirements/requirements.md: REQ-C-001
+- GitHub Issue: #428
+- GitHub Issue: #420
+- GitHub Issue: #421
+- GitHub Issue: #422
+- GitHub Issue: #425
+
+---
+
+## DR-74: Run the listed exception specs also in Git Bash through one project script - 2026-12-25 08:58:56
+
+**Phase**: tasks
+**Status**: Accepted
+**Supersedes**: DR-73 (Decision 4: the ban on `SHELLSPEC_NO_WSL`, `runners/`)
+
+### Context
+
+Some existing test cases run in Git Bash on Windows and are skipped in the normal run.
+The normal run uses WSL (Windows Subsystem for Linux).
+
+- `T-LIB-LAF-50`, `T-LIB-LAF-51`, and `T-SUB-RTP-19` need `cygpath`, which WSL does not provide.
+- `T-LIB-LAF-46` needs a file system that ignores letter case.
+
+DR-73 Decision 4 says that agents and documents must not use `SHELLSPEC_NO_WSL`.
+That setting runs shell tests outside WSL.
+The ban would leave agents unable to run these cases.
+
+### Decision
+
+The exception specs also run in Git Bash on Windows.
+
+1. Decision 1: The project script `test:sh:gitbash` in `package.json` lists the exception specs.
+   It runs only the listed specs, in Git Bash, with the `--gitbash` option of the test runner.
+2. Decision 2: Agents may run tests outside WSL only through `test:sh:gitbash`.
+   They do not set `SHELLSPEC_NO_WSL` themselves.
+3. Decision 3: The rule is written in `.claude/rules/claude-rules/claude-rule-gitbash-tests.md`.
+   It applies to this repository only.
+   It is not part of the rule templates distributed with the plugins.
+4. Decision 4: The Git Bash run is made in addition to the normal WSL run, not instead of it.
+   It is made when a listed spec, or the script it tests, changes.
+5. Decision 5: `--gitbash` sets `SHELLSPEC_NO_WSL=1`.
+   It also puts the temporary directory under `%LOCALAPPDATA%\Temp`.
+   It sets them only for that run, and it is an error on hosts other than Windows.
+6. Decision 6: `runners/run-shellspec.sh` gets the `--gitbash` option.
+   This is the only change to the shared test runner directory `runners/`.
+
+### Scope
+
+- Applies to: shell test runs of the exception specs on Windows, in this repository.
+- Unchanged: the other parts of DR-73.
+- Not decided here:
+  - Which specs are listed later → the `test:sh:gitbash` script, under the rule file of Decision 3.
+  - Git Bash runs for users of the distributed plugins → a later DR, when one is needed.
+
+### Alternatives Considered
+
+- Keep the ban, and have a person run the exception cases by hand.
+  Rejected: agents would miss regressions in those cases.
+- Put the list of exception specs in `docs/.deckrd/rules`.
+  Rejected: that directory links to the templates distributed to plugin users.
+
+### Rationale
+
+The main reason is that agents can run the exception cases and detect regressions in them.
+One script names the exception specs, so agents do not set `SHELLSPEC_NO_WSL` themselves.
+
+The temporary directory is fixed because of a failure of `T-LIB-LAF-54`.
+The case failed with a temporary drive that does not support hard links.
+
+On 2026-12-25, `pnpm run test:sh:gitbash` ran 133 examples with no failures and no skips.
+
+### Consequences
+
+- Positive:
+  - Agents can run the exception cases on Windows.
+- Negative:
+  - A change to a listed spec, or to the script it tests, needs a second test run on Windows.
+  - Only a written rule requires the Git Bash run, so an agent can ignore it.
+  - The list of exception specs is maintained by hand.
+- Revisit Trigger:
+  - The exception cases become able to run in WSL.
+
+### Related
+
+- requirements/requirements.md: REQ-NF-003
+- requirements/requirements.md: REQ-C-001
+- decision-records.md: DR-73
+- GitHub Issue: #428
+
+---
+
 ## Change History
 
-| Date       | Version | Description                                                                                                                    |
-| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 2026-12-17 | 1.0.0   | Initial release with DR-01..DR-11                                                                                              |
-| 2026-12-17 | 2.0.0   | Add DR-12: Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run (supersedes DR-07)             |
-| 2026-12-17 | 3.0.0   | Add DR-13..DR-28 from the spec harden review (DR-17 supersedes DR-03 in part)                                                  |
-| 2026-12-17 | 4.0.0   | Add DR-29..DR-38 (DR-29 supersedes DR-09 and DR-23 in part, DR-34 supersedes DR-05 in part)                                    |
-| 2026-12-17 | 5.0.0   | Add DR-39..DR-41 (DR-39 supersedes DR-29 in part, DR-41 supersedes DR-19 in part)                                              |
-| 2026-12-17 | 5.1.0   | Add DR-42: Assign numbers only after the generated tasks pass every check                                                      |
-| 2026-12-17 | 5.1.0   | Add DR-43: Judge a superseded progress record from the task list content                                                       |
-| 2026-12-17 | 5.1.0   | Add DR-44: Identify task file kinds and task states from the file content                                                      |
-| 2026-12-17 | 5.1.0   | Add DR-45: Bring the changes of both plugins into main at once                                                                 |
-| 2026-12-17 | 5.1.0   | Add DR-46: Rewrite IDs with scripts that can be tested                                                                         |
-| 2026-12-17 | 5.2.0   | Add the branch layout and CI triggers to DR-45                                                                                 |
-| 2026-12-17 | 5.3.0   | Widen DR-46 from ID rewrites to every file change                                                                              |
-| 2026-12-17 | 5.4.0   | Add DR-47: Use one task file form in every command that writes tasks                                                           |
-| 2026-12-17 | 5.4.0   | Add DR-48: Rename all modules at once with `update --update`                                                                   |
-| 2026-12-17 | 5.4.0   | Add DR-49: Check the write-back target before a resumed run implements                                                         |
-| 2026-12-17 | 5.4.0   | Add DR-50: Put the superseded marker directly under the task heading                                                           |
-| 2026-12-17 | 5.4.0   | Add DR-51: Create index files without issuing a number                                                                         |
-| 2026-12-17 | 5.5.0   | Add DR-52: Make no detailed task list in `/deckrd tasks`                                                                       |
-| 2026-12-17 | 5.5.0   | Add DR-53: Build the deckrd task file slug from the module name                                                                |
-| 2026-12-17 | 5.5.0   | Add DR-54: Warn and keep an unfinished record on rename                                                                        |
-| 2026-12-17 | 5.6.0   | Add DR-55: Stop `rev --to tasks --force` on an existing task file                                                              |
-| 2026-12-17 | 5.6.0   | Add DR-56: Bound the lock wait at 3 minutes                                                                                    |
-| 2026-12-17 | 5.7.0   | Add DR-57: Use one form for every slug                                                                                         |
-| 2026-12-17 | 5.8.0   | Add DR-58: Split the deckrd tasks into several task files                                                                      |
-| 2026-12-17 | 5.9.0   | Add DR-59: Create the task files on `--force` when none exists                                                                 |
-| 2026-12-17 | 5.10.0  | Add DR-60: Name the scripts and share the module functions in a library; add DR-61 to DR-67 for the open items (harden review) |
-| 2026-12-17 | 5.10.1  | Name the manual checks of DR-66 without task IDs                                                                               |
-| 2026-12-17 | 5.11.0  | Add DR-68: Fix the remaining call forms, lock names, and retry storage                                                         |
-| 2026-12-18 | 5.12.0  | Add DR-69: Fix rename of ignored names, generation calls, and record inputs                                                    |
-| 2026-12-18 | 5.13.0  | Add DR-70: Allow digits after the first letter of a module name and reject `.`                                                 |
-| 2026-12-18 | 5.14.0  | Add DR-71: Reject an invalid `DECKRD_LOCK_WAIT` value at startup with status 1                                                 |
-| 2026-12-21 | 6.0.0   | Add DR-72: Make numbering index-first and fail on a duplicate ID without changing the index (supersedes DR-13)                 |
+| Date       | Version | Description                                                                                                                                                                                                 |
+| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-17 | 1.0.0   | Initial release with DR-01..DR-11                                                                                                                                                                           |
+| 2026-12-17 | 2.0.0   | Add DR-12: Name detailed task lists `<slug>-<adjective>-<hash>` and make a new one on every run (supersedes DR-07)                                                                                          |
+| 2026-12-17 | 3.0.0   | Add DR-13..DR-28 from the spec harden review (DR-17 supersedes DR-03 in part)                                                                                                                               |
+| 2026-12-17 | 4.0.0   | Add DR-29..DR-38 (DR-29 supersedes DR-09 and DR-23 in part, DR-34 supersedes DR-05 in part)                                                                                                                 |
+| 2026-12-17 | 5.0.0   | Add DR-39..DR-41 (DR-39 supersedes DR-29 in part, DR-41 supersedes DR-19 in part)                                                                                                                           |
+| 2026-12-17 | 5.1.0   | Add DR-42: Assign numbers only after the generated tasks pass every check                                                                                                                                   |
+| 2026-12-17 | 5.1.0   | Add DR-43: Judge a superseded progress record from the task list content                                                                                                                                    |
+| 2026-12-17 | 5.1.0   | Add DR-44: Identify task file kinds and task states from the file content                                                                                                                                   |
+| 2026-12-17 | 5.1.0   | Add DR-45: Bring the changes of both plugins into main at once                                                                                                                                              |
+| 2026-12-17 | 5.1.0   | Add DR-46: Rewrite IDs with scripts that can be tested                                                                                                                                                      |
+| 2026-12-17 | 5.2.0   | Add the branch layout and CI triggers to DR-45                                                                                                                                                              |
+| 2026-12-17 | 5.3.0   | Widen DR-46 from ID rewrites to every file change                                                                                                                                                           |
+| 2026-12-17 | 5.4.0   | Add DR-47: Use one task file form in every command that writes tasks                                                                                                                                        |
+| 2026-12-17 | 5.4.0   | Add DR-48: Rename all modules at once with `update --update`                                                                                                                                                |
+| 2026-12-17 | 5.4.0   | Add DR-49: Check the write-back target before a resumed run implements                                                                                                                                      |
+| 2026-12-17 | 5.4.0   | Add DR-50: Put the superseded marker directly under the task heading                                                                                                                                        |
+| 2026-12-17 | 5.4.0   | Add DR-51: Create index files without issuing a number                                                                                                                                                      |
+| 2026-12-17 | 5.5.0   | Add DR-52: Make no detailed task list in `/deckrd tasks`                                                                                                                                                    |
+| 2026-12-17 | 5.5.0   | Add DR-53: Build the deckrd task file slug from the module name                                                                                                                                             |
+| 2026-12-17 | 5.5.0   | Add DR-54: Warn and keep an unfinished record on rename                                                                                                                                                     |
+| 2026-12-17 | 5.6.0   | Add DR-55: Stop `rev --to tasks --force` on an existing task file                                                                                                                                           |
+| 2026-12-17 | 5.6.0   | Add DR-56: Bound the lock wait at 3 minutes                                                                                                                                                                 |
+| 2026-12-17 | 5.7.0   | Add DR-57: Use one form for every slug                                                                                                                                                                      |
+| 2026-12-17 | 5.8.0   | Add DR-58: Split the deckrd tasks into several task files                                                                                                                                                   |
+| 2026-12-17 | 5.9.0   | Add DR-59: Create the task files on `--force` when none exists                                                                                                                                              |
+| 2026-12-17 | 5.10.0  | Add DR-60: Name the scripts and share the module functions in a library; add DR-61 to DR-67 for the open items (harden review)                                                                              |
+| 2026-12-17 | 5.10.1  | Name the manual checks of DR-66 without task IDs                                                                                                                                                            |
+| 2026-12-17 | 5.11.0  | Add DR-68: Fix the remaining call forms, lock names, and retry storage                                                                                                                                      |
+| 2026-12-18 | 5.12.0  | Add DR-69: Fix rename of ignored names, generation calls, and record inputs                                                                                                                                 |
+| 2026-12-18 | 5.13.0  | Add DR-70: Allow digits after the first letter of a module name and reject `.`                                                                                                                              |
+| 2026-12-18 | 5.14.0  | Add DR-71: Reject an invalid `DECKRD_LOCK_WAIT` value at startup with status 1                                                                                                                              |
+| 2026-12-21 | 6.0.0   | Add DR-72: Make numbering index-first and fail on a duplicate ID without changing the index (supersedes DR-13)                                                                                              |
+| 2026-12-25 | 7.0.0   | Add DR-73: Require WSL on Windows for shell tests, check scripts, and changed-script verification; add DR-74: Run the listed exception specs also in Git Bash through one project script (supersedes DR-73) |
+| 2026-12-25 | 7.1.0   | Change DR-74: the exception specs run through the `--gitbash` option added to the test runner                                                                                                               |

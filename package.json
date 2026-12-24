@@ -26,6 +26,7 @@
     "lint:sh": "cross-env MSYS=NOGLOB bash runners/run-shellcheck.sh ",
     "test:sh": "bash runners/run-shellspec.sh ",
     "test:sh:all": "bash runners/run-shellspec.sh all",
+    "test:sh:gitbash": "bash runners/run-shellspec.sh --gitbash skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.unit.spec.sh skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/functional/generate-doc-reset-progress.functional.spec.sh",
     "lint:gha": "concurrently --raw --group \"pnpm run lint:gha:actions\" \"pnpm run lint:gha:workflows\"",
     "lint:gha:actions": "bash runners/run-actionlint.sh ",
     "lint:gha:workflows": "concurrently --raw --group \"bash runners/run-ghalint.sh run\" \"bash runners/run-ghalint.sh act\"",
