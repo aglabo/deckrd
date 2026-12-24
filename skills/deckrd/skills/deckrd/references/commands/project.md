@@ -42,6 +42,7 @@ Configure project name and programming language.
    A legacy programming-language `lang` is also removed when `prog` is absent.
    Only the languages that `--prog` supports count (`bash` included).
    A document language such as `ja` is kept.
+5. Set `ai_model` in an existing `.local/deckrd/session.json` when `--ai-model` is given.
 
 ## Project Schema
 
@@ -91,8 +92,10 @@ bash "<DECKRD_SKILL_DIR>/scripts/project.sh" --project <name> --prog <lang>
 ## Notes
 
 - Settings: `.local/deckrd/.project.json`, next to `.local/deckrd/session.json`
-- Without `--prog`, session state is not touched, except that an old `language` key moves to `prog`.
-  An unreadable or non-object `session.json` only gives a warning.
+- Without `--prog` or `--ai-model`, the matching session key is not touched.
+  Without `--prog`, an old `language` key still moves to `prog`.
+  Without either option, an unreadable or non-object `session.json` only gives a warning.
+  With either option, the run fails after `.project.json` is written.
   A missing `session.json` is never created
 - Runs before or after `init`
 - `bdd-coder` reads `prog` in Phase 0 to load language rules.

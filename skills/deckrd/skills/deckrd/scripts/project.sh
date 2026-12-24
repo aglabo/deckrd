@@ -193,6 +193,20 @@ sync_session_prog() {
 }
 
 ##
+# @description Copy an explicit --ai-model to an existing session.json
+#   (generate-doc.sh reads `ai_model` from session.json). Without --ai-model,
+#   session.json keeps its own value: neither the default nor the .project.json
+#   value is copied. Nothing happens when session.json does not exist.
+# @var OPTIONS     ai_model
+# @var OPTIONS_SET `true` when --ai-model was given
+# @stderr An `Error:` line when the write fails
+# @return 0 on success or no-op, 1 if session.json is not a JSON object or the write fails
+sync_session_ai_model() {
+  [[ ${OPTIONS_SET[ai_model]:-false} == true ]] || return 0
+  session_set_ai_model "${DECKRD_LOCAL_DATA}/session.json" "${OPTIONS[ai_model]}"
+}
+
+##
 # @description Display result message
 # @var OPTIONS project, project_type, prog, ai_model
 display_result() {
@@ -208,18 +222,18 @@ display_result() {
 ##
 # @description Entry point: validate_env -> option declarations (args_init, args_value) -> parse_args
 #   -> help -> normalize (`--prog bash` becomes `shell`) -> validate (parameters, language,
-#   AI model) -> write the project file
+#   AI model) -> write the project file -> sync prog and ai_model to session.json
 # @description Every exit of the script happens here; the other functions only return.
 #   Validation finishes before the first write, so a rejected argument leaves
 #   .project.json and session.json untouched
 # @arg $@ string Command-line arguments (see show_usage)
 # @var OPTIONS     Parse result (libs/args.lib.sh): project, project_type, prog, ai_model, SHOW_HELP
-# @var OPTIONS_SET `true` for each option given on the command line (ai_model is used by write_project)
+# @var OPTIONS_SET `true` for each option given on the command line (ai_model is used by write_project and sync_session_ai_model)
 # @stdout Usage (on --help or argument errors) and the configured settings
 # @stderr `Error:` lines on failure (`Error: unknown AI model: <value>` comes from validate_ai_model)
 # @exitcode 0 Success, or usage shown by --help
 # @exitcode 1 Missing jq/jaq, parse error, invalid arguments, unsupported language,
-#   unknown AI model, or a failure to write the project file
+#   unknown AI model, or a failure to write the project file or session.json
 main() {
   validate_env || exit 1
 
@@ -250,6 +264,7 @@ main() {
   ensure_deckrd_dir
   write_project || exit 1
   sync_session_prog || exit 1
+  sync_session_ai_model || exit 1
   display_result
 }
 

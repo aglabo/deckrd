@@ -305,3 +305,26 @@ session_set_prog() {
     return 1
   }
 }
+
+# session_set_ai_model - Set `ai_model` in a session.json, keeping other keys
+#
+# The write goes through write_json_file. The content must be a JSON object: jq would
+# turn `null` into an object on assignment, so the type is checked first.
+# Does nothing when the file does not exist.
+#
+# @arg $1 string session.json file path
+# @arg $2 string AI model identifier (stored as given)
+# @stderr An `Error:` line when the file is not a JSON object or the write fails
+# @return 0 on success or when the file is missing, 1 if the file is not a JSON object
+#         or the write fails
+session_set_ai_model() {
+  local file="$1"
+  local model="$2"
+  [[ -f $file ]] || return 0
+  # shellcheck disable=SC2016
+  local filter='if type == "object" then .ai_model = $model else error("not a JSON object") end'
+  write_json_file "$file" --arg model "$model" "$filter" "$file" || {
+    echo "Error: session_set_ai_model: failed to write: ${file}" >&2
+    return 1
+  }
+}

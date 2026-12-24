@@ -276,11 +276,11 @@ Why this option was chosen
 
 ### Prompt
 
-Review derives findings using the shared prompt file:
+Review derives findings using the phase-specific prompt file:
 
 ```text
 deckrd/assets/
-       └── prompts/review.prompt.md
+       └── prompts/review-<phase>.prompt.md
 ```
 
 ### Templates (Phase-Specific)

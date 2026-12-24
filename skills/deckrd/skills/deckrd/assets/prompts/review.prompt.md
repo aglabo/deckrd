@@ -137,7 +137,7 @@ Boundaries:
 - REQUIRED for each requirement promotion
 - REQUIRED for each gap filled
 - REQUIRED for each significant clarification
-- Use standard DR format with DR-XX numbering
+- Use the standard DR format. Do NOT number them (no `DR-XX`)
 
 **DR Granularity Guidelines:**
 
@@ -301,7 +301,7 @@ Use this format:
 ```markdown
 ## Decision Records
 
-### DR-XX: Decision Title
+### DR proposal: Decision Title
 
 **Phase**: review-harden
 **Status**: Accepted
@@ -333,4 +333,4 @@ Why this option was chosen.
 ---
 ```
 
-Note: DR-XX numbering will be resolved by the calling script based on existing DRs.
+Note: These are proposals. The user adds them with `/deckrd dr --add`, which assigns the DR-ID.

@@ -203,9 +203,10 @@ Describe "T-CLI-WPJ: init.sh: write_project"
       The value "$(_list_project_tmp)" should be blank
     End
 
-    It "[Normal] T-CLI-WPJ-02: existing new-format file with explicit --prog -> created_at kept, other values replaced from OPTIONS"
+    It "[Normal] T-CLI-WPJ-02: existing new-format file with explicit --prog and --ai-model -> created_at kept, other values replaced from OPTIONS"
       _write_project_fixture "$_PROJECT_NEW_FORMAT"
       OPTIONS_SET[prog]=true
+      OPTIONS_SET[ai_model]=true
       When call write_project
       The status should equal 0
       The stderr should include "Project written: ${PROJECT_FILE}"
@@ -351,6 +352,79 @@ Describe "T-CLI-WPJ: init.sh: write_project"
           The status should equal 0
           The stderr should not include "Warning:"
           The value "$(_project_query '.prog')" should equal '"typescript"'
+        End
+      End
+    End
+  End
+
+  # Carrying the stored ai_model over (OPTIONS[ai_model] starts at the CLI default)
+  Describe "Given: an existing .project.json and an ai_model option"
+    Describe "When: write_project runs without --ai-model"
+      Describe "Then: [T-02-01] - the stored ai_model is kept"
+        It "[Normal] T-CLI-WPJ-22: stored opus -> opus written and reported, not reset to the default"
+          _write_project_fixture '{"prog":"rust","ai_model":"opus"}'
+          When call write_project
+          The status should equal 0
+          The stderr should include "  ai_model:     opus"
+          The value "$(_project_query '.ai_model')" should equal '"opus"'
+          The variable 'OPTIONS[ai_model]' should equal "opus"
+        End
+      End
+    End
+
+    Describe "When: write_project then init_session run without --ai-model and no session.json"
+      Describe "Then: [T-02-03] - the new session.json gets the stored ai_model"
+        It "[Normal] T-CLI-WPJ-23: stored opus -> new session.json ai_model opus"
+          _write_project_fixture '{"ai_model":"opus"}'
+          SESSION_FILE="${_PROJECT_TMPDIR}/session.json"
+          When call eval 'write_project && init_session'
+          The status should equal 0
+          The stderr should include "Session created: ${SESSION_FILE}"
+          The value "$(jq_read -r '.ai_model' "$SESSION_FILE")" should equal "opus"
+        End
+      End
+    End
+
+    Describe "When: write_project runs without --ai-model and no usable stored ai_model"
+      Describe "Then: [T-02-04] - the default ai_model is written"
+        Describe "Given: a stored ai_model that is missing or unusable"
+          Parameters
+            "01" '{"ai_model":5}' "a non-string ai_model"
+            "02" '{"ai_model":""}' "an empty-string ai_model"
+            "03" '{"project":"old","project_type":"lib","prog":"rust"}' "no ai_model key"
+          End
+
+          It "[Edge] T-CLI-WPJ-25-$1: $3 -> sonnet"
+            _write_project_fixture "$2"
+            When call write_project
+            The status should equal 0
+            The stderr should include "  ai_model:     sonnet"
+            The value "$(_project_query '.ai_model')" should equal '"sonnet"'
+          End
+        End
+
+        It "[Error] T-CLI-WPJ-28: .project.json not valid JSON -> sonnet, no jq error on stderr"
+          _write_project_fixture "$_PROJECT_INVALID_JSON"
+          When call write_project
+          The status should equal 0
+          The stderr should include "Project written: ${PROJECT_FILE}"
+          The stderr should not include "jq:"
+          The stderr should not include "parse error"
+          The value "$(_project_query '.ai_model')" should equal '"sonnet"'
+        End
+      End
+    End
+
+    Describe "When: write_project runs with --ai-model"
+      Describe "Then: [T-02-02] - the given ai_model replaces the stored one"
+        It "[Normal] T-CLI-WPJ-24: stored opus, --ai-model haiku -> haiku"
+          _write_project_fixture '{"ai_model":"opus"}'
+          OPTIONS[ai_model]=haiku
+          OPTIONS_SET[ai_model]=true
+          When call write_project
+          The status should equal 0
+          The stderr should include "  ai_model:     haiku"
+          The value "$(_project_query '.ai_model')" should equal '"haiku"'
         End
       End
     End
