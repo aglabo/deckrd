@@ -1,8 +1,8 @@
 ---
 title: "Implementation Plan: bdd-coder natural-language tasks (bdd-coder plugin, Issue #417)"
-based-on: specifications-index.md v1.4.0
+based-on: specifications-index.md v1.4.1
 status: Draft
-version: 1.10.0
+version: 1.11.0
 created: "2026-12-17"
 ---
 
@@ -353,7 +353,8 @@ The kinds of `get-reserved-id.sh` are `task-file`, `task-id` and `n-id`.
 - merges repeated `-` and trims them at both ends
 - keeps `_`
 
-For example, `api.v2` becomes `api-v`.
+For example, `api.v2` becomes `api-v2`.
+Digits are kept (DR-70).
 
 The test scope is the initials of the words, at most 4, for a name with `-` or `_`.
 Otherwise it is the first 3 characters. It is uppercase.
@@ -486,3 +487,4 @@ The gap checks also require this role sentence to be gone:
 | 2026-12-17 | 1.8.0   | Name the scripts and apply DR-61 to DR-66         |
 | 2026-12-17 | 1.9.0   | Add the interfaces fixed during task planning     |
 | 2026-12-18 | 1.10.0  | Apply DR-69 and the second fix review findings    |
+| 2026-12-18 | 1.11.0  | Apply DR-70: keep digits in module names          |

@@ -2,7 +2,7 @@
 title: "Requirements: bdd-coder natural-language tasks in a deckrd module"
 module: "bdd-coder/natural-language"
 status: Draft
-version: 7.0.0
+version: 8.0.0
 created: "2026-12-17"
 ---
 
@@ -201,6 +201,7 @@ Both changes reach main at once (DR-45).
 | DR-56 | Bound the lock wait at 3 minutes                                                                               | ../decision-records.md |
 | DR-57 | Use one form for every slug                                                                                    | ../decision-records.md |
 | DR-58 | Split the deckrd tasks into several task files                                                                 | ../decision-records.md |
+| DR-72 | Make numbering index-first and fail on a duplicate ID without changing the index                               | ../decision-records.md |
 
 ## 4. Functional Requirements
 
@@ -253,7 +254,8 @@ The names are compared without the namespace (DR-16).
 ```text
 GIVEN the module-builder agent has received a natural-language request
   WHEN the agent infers the module name
-THEN the system SHALL produce a module name that consists only of lowercase a-z, hyphen, and underscore.
+THEN the system SHALL produce a module name that starts with a lowercase letter a-z
+  and consists only of lowercase a-z, digits, hyphen, and underscore.
 ```
 
 **Rationale**: Module-name constraint (REQ-C-003).
@@ -577,10 +579,15 @@ THEN the system SHALL return the number to use in the ID,
   and SHALL add 1 to the value of that index file.
 
   The function SHALL exit with 0 on success, 1 on an invalid argument, and 2 on a failure of the numbering store.
-  A failure of the numbering store is a broken or stale index file, or a path that cannot be read, written, or created.
-  An index is stale when its value is not above the highest existing number.
-  For a stale index, the function SHALL return no number,
-  and SHALL set the index to the highest existing number plus 1.
+  A failure of the numbering store is an ID duplicate, or a path that cannot be read, written, or created.
+  The function SHALL NOT scan the file list on a normal call (DR-72).
+  When the index file is missing or broken, the function SHALL correct it first.
+  The correction sets the index to the highest existing number of that kind plus 1, or 1 when none exists.
+  The correction SHALL print a message on standard error, and the call SHALL then continue.
+  A number is an ID duplicate when a file with that number already exists at issue time.
+  For an ID duplicate, the function SHALL return no number, SHALL exit with 2,
+  and SHALL NOT change the index.
+  The function SHALL NOT correct an ID duplicate automatically.
 
   The wrapper script SHALL pass <module> <kind> to the function.
   The wrapper SHALL return the output and the exit status of the function unchanged.
@@ -602,7 +609,8 @@ The old behavior (a file per reserved ID under `<local_dir>/id-reservations/`) i
 | ------ | --------------------------------------------------------------------- |
 | AC-015 | The numbering function returns a number and adds 1 to the index       |
 | AC-021 | The wrapper script returns the output and exit status of the function |
-| AC-030 | A stale index fails once and is corrected                             |
+| AC-030 | An ID duplicate fails and leaves the index unchanged                  |
+| AC-040 | A missing or broken index is corrected with a message                 |
 
 ### REQ-F-019: Existing natural-language module reused
 
@@ -648,7 +656,7 @@ THEN the system SHALL use the module docs/.deckrd/naturallanguage/<inferred name
 GIVEN module-builder infers a module name
   NOT DO create a module when the name is invalid after normalization
 THEN the system SHALL normalize the name to lowercase,
-  SHALL replace every character other than a-z, hyphen, and underscore with a hyphen,
+  SHALL replace every character other than a-z, 0-9, hyphen, and underscore with a hyphen,
   and SHALL merge repeated hyphens and trim them at both ends.
   The system SHALL report an error and ask the user for a name when it is still invalid.
 ```
@@ -852,7 +860,7 @@ The old template used "-" for natural language.
 GIVEN several numbering calls run at the same time in one working tree
   WHEN they use the same index file
 THEN the system SHALL NOT return the same number twice,
-  and SHALL fail with exit code 2 without changing the file when the index is not one natural number.
+  and SHALL correct the file first when the index is not one natural number (REQ-F-018).
   The system SHALL wait at most 3 minutes for exclusive access, and then fail with exit code 2.
 ```
 
@@ -1029,7 +1037,8 @@ Unit and integration specs exist under `scripts/__tests__/`.
 
 ### REQ-C-003: Module name characters
 
-Module names MUST consist only of lowercase a-z, hyphen, and underscore.
+Each part of a module name, `<namespace>` and `<module>`, MUST start with a lowercase letter a-z.
+The later characters MUST be only lowercase a-z, digits, hyphen, or underscore (DR-70).
 
 ### REQ-C-004: Git tracking
 
@@ -1116,7 +1125,8 @@ Scenario: Existing temp task lists are left unchanged
 Scenario: Inferred name with invalid characters is not used
   Given a natural-language request from which module-builder infers a name with uppercase letters or spaces
   When  module-builder produces the module name
-  Then  the name consists only of lowercase a-z, hyphen, and underscore
+  Then  the name starts with a lowercase letter a-z
+  And   it consists only of lowercase a-z, digits, hyphen, and underscore
   And   no module with an invalid name is created
 
 # AC-007: Basic task lists are recorded as children of a T-xx task
@@ -1319,7 +1329,7 @@ Scenario: Concurrent calls never return the same number
   When  two numbering calls run at the same time
   Then  the calls return 007 and 008
   And   the index file holds 9
-  And   an index file that is not one natural number makes the call fail with exit code 2
+  And   an index file that is not one natural number is corrected first (AC-040)
 
 # AC-029: The Scope of a task list is the module name
 # Requirement: REQ-F-029
@@ -1330,15 +1340,26 @@ Scenario: The Scope of a task list is the module name
   And   the Scope is not "-"
   And   the checklist is created under docs/.deckrd/naturallanguage/beta/temp/
 
-# AC-030: A stale index fails once and is corrected
+# AC-030: An ID duplicate fails and leaves the index unchanged
 # Requirement: REQ-F-018
-Scenario: A stale index fails once and is corrected
-  Given the N-xx index of module "alpha" holds 3
+Scenario: An ID duplicate fails and leaves the index unchanged
+  Given the N-xx index of module "alpha" holds 7
   And   N-007-foo.tasklist.md exists in "alpha"
   When  the numbering function is called for n-id
   Then  the call fails with exit code 2 and returns no number
-  And   the index holds 8
-  And   the next call returns 008
+  And   the index still holds 7
+  And   the error names the duplicate number
+
+# AC-040: A missing or broken index is corrected with a message
+# Requirement: REQ-F-018
+Scenario: A missing or broken index is corrected with a message
+  Given the N-xx index of module "alpha" is missing or holds "abc"
+  And   N-007-foo.tasklist.md exists in "alpha"
+  When  the numbering function is called for n-id
+  Then  the index is first corrected to 8
+  And   a message about the correction is printed on standard error
+  And   the call returns 008
+  And   the index holds 9
 
 # AC-031: A colliding test scope gets a suffix
 # Requirement: REQ-F-034
@@ -1418,53 +1439,53 @@ None.
 
 ## 10. Traceability
 
-| REQ ID     | AC IDs                 | Type           |
-| ---------- | ---------------------- | -------------- |
-| REQ-F-001  | AC-001                 | Functional     |
-| REQ-F-002  | AC-002                 | Functional     |
-| REQ-F-003  | AC-006                 | Functional     |
-| REQ-F-004  | AC-004                 | Functional     |
-| REQ-F-005  | AC-003                 | Functional     |
-| REQ-F-006  | AC-001                 | Functional     |
-| REQ-F-007  | AC-001, AC-003         | Functional     |
-| REQ-F-008  | AC-001, AC-002         | Functional     |
-| REQ-F-009  | AC-007                 | Functional     |
-| REQ-F-010  | AC-005                 | Functional     |
-| REQ-F-011  | AC-004                 | Functional     |
-| REQ-F-012  | AC-008                 | Functional     |
-| REQ-F-013  | AC-009                 | Functional     |
-| REQ-F-014  | AC-010, AC-011         | Functional     |
-| REQ-F-015  | AC-012                 | Functional     |
-| REQ-F-016  | AC-013                 | Functional     |
-| REQ-F-017  | AC-014                 | Functional     |
-| REQ-F-018  | AC-015, AC-021, AC-030 | Functional     |
-| REQ-F-019  | AC-016                 | Functional     |
-| REQ-F-020  | AC-017                 | Functional     |
-| REQ-F-021  | AC-018                 | Functional     |
-| REQ-F-022  | AC-019, AC-024         | Functional     |
-| REQ-F-023  | AC-020                 | Functional     |
-| REQ-F-024  | AC-022                 | Functional     |
-| REQ-F-025  | AC-023                 | Functional     |
-| REQ-F-026  | AC-025                 | Functional     |
-| REQ-F-027  | AC-026                 | Functional     |
-| REQ-F-028  | AC-027                 | Functional     |
-| REQ-F-029  | AC-029                 | Functional     |
-| REQ-F-033  | AC-028                 | Functional     |
-| REQ-F-034  | AC-031                 | Functional     |
-| REQ-F-035  | AC-032                 | Functional     |
-| REQ-F-036  | AC-033, AC-034, AC-039 | Functional     |
-| REQ-F-037  | AC-035                 | Functional     |
-| REQ-F-038  | AC-036                 | Functional     |
-| REQ-F-039  | AC-037                 | Functional     |
-| REQ-NF-002 | shellspec suite        | Non-Functional |
-| REQ-NF-003 | CI on each OS          | Non-Functional |
-| REQ-NF-004 | shellspec suite        | Non-Functional |
-| REQ-C-001  | N/A                    | Constraint     |
-| REQ-C-002  | N/A                    | Constraint     |
-| REQ-C-003  | AC-018                 | Constraint     |
-| REQ-C-004  | AC-007                 | Constraint     |
-| REQ-C-005  | AC-003                 | Constraint     |
-| REQ-C-006  | AC-038                 | Constraint     |
+| REQ ID     | AC IDs                         | Type           |
+| ---------- | ------------------------------ | -------------- |
+| REQ-F-001  | AC-001                         | Functional     |
+| REQ-F-002  | AC-002                         | Functional     |
+| REQ-F-003  | AC-006                         | Functional     |
+| REQ-F-004  | AC-004                         | Functional     |
+| REQ-F-005  | AC-003                         | Functional     |
+| REQ-F-006  | AC-001                         | Functional     |
+| REQ-F-007  | AC-001, AC-003                 | Functional     |
+| REQ-F-008  | AC-001, AC-002                 | Functional     |
+| REQ-F-009  | AC-007                         | Functional     |
+| REQ-F-010  | AC-005                         | Functional     |
+| REQ-F-011  | AC-004                         | Functional     |
+| REQ-F-012  | AC-008                         | Functional     |
+| REQ-F-013  | AC-009                         | Functional     |
+| REQ-F-014  | AC-010, AC-011                 | Functional     |
+| REQ-F-015  | AC-012                         | Functional     |
+| REQ-F-016  | AC-013                         | Functional     |
+| REQ-F-017  | AC-014                         | Functional     |
+| REQ-F-018  | AC-015, AC-021, AC-030, AC-040 | Functional     |
+| REQ-F-019  | AC-016                         | Functional     |
+| REQ-F-020  | AC-017                         | Functional     |
+| REQ-F-021  | AC-018                         | Functional     |
+| REQ-F-022  | AC-019, AC-024                 | Functional     |
+| REQ-F-023  | AC-020                         | Functional     |
+| REQ-F-024  | AC-022                         | Functional     |
+| REQ-F-025  | AC-023                         | Functional     |
+| REQ-F-026  | AC-025                         | Functional     |
+| REQ-F-027  | AC-026                         | Functional     |
+| REQ-F-028  | AC-027                         | Functional     |
+| REQ-F-029  | AC-029                         | Functional     |
+| REQ-F-033  | AC-028                         | Functional     |
+| REQ-F-034  | AC-031                         | Functional     |
+| REQ-F-035  | AC-032                         | Functional     |
+| REQ-F-036  | AC-033, AC-034, AC-039         | Functional     |
+| REQ-F-037  | AC-035                         | Functional     |
+| REQ-F-038  | AC-036                         | Functional     |
+| REQ-F-039  | AC-037                         | Functional     |
+| REQ-NF-002 | shellspec suite                | Non-Functional |
+| REQ-NF-003 | CI on each OS                  | Non-Functional |
+| REQ-NF-004 | shellspec suite                | Non-Functional |
+| REQ-C-001  | N/A                            | Constraint     |
+| REQ-C-002  | N/A                            | Constraint     |
+| REQ-C-003  | AC-018                         | Constraint     |
+| REQ-C-004  | AC-007                         | Constraint     |
+| REQ-C-005  | AC-003                         | Constraint     |
+| REQ-C-006  | AC-038                         | Constraint     |
 
 ## 11. Change History
 
@@ -1485,3 +1506,5 @@ None.
 | 2026-12-17 | 6.1.0   | Apply the fix review findings; add the DR-55 and DR-56 behaviors                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 2026-12-17 | 6.2.0   | Add REQ-C-006, AC-038, and DR-57; state the unit of an N-xx task                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 2026-12-17 | 7.0.0   | Allow several deckrd task files (DR-58); add AC-039                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 2026-12-18 | 7.1.0   | Allow digits after the first letter of a module name (DR-70)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 2026-12-21 | 8.0.0   | Make numbering index-first (DR-72): correct a missing or broken index with a message, fail on an ID duplicate and leave the index unchanged; replace AC-030, add AC-040                                                                                                                                                                                                                                                                                                                                                               |

@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Module Selection and Setup for Natural-Language Requests"
-based-on: requirements.md v7.0.0
+based-on: requirements.md v7.1.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 2.3.0
+version: 2.4.0
 created: "2026-12-17"
 ---
 
@@ -72,7 +72,8 @@ The active module changes only with the user's consent.
 - The active module (UD-CON-003) is read from the session record.
 - The `module-builder` agent infers, normalizes, creates, and returns. It does not invoke other roles.
 - The bdd-coder skill holds every dialogue with the user and calls each role in turn.
-- A module name consists only of lowercase a-z, hyphen, and underscore (REQ-C-003).
+- A module name starts with a lowercase letter a-z (REQ-C-003, DR-70).
+  Each later character is a lowercase letter, a digit, `-`, or `_`.
 - Index files (UD-ART-005) are created on demand and used for numbering.
   `specifications-numbering.md` defines that behavior.
 
@@ -162,6 +163,7 @@ The source REQUIREMENTS define no DD items. Their design decisions are linked De
 | DR-46 | Change files with scripts that can be tested                                             | review-harden | Module setup by scripts                                                          |
 | DR-61 | Fix the contracts of module setup, request records, and slugs                            | review-harden | Setup statuses, output, and activation                                           |
 | DR-62 | Keep index creation and the module library minimal                                       | review-harden | Module library                                                                   |
+| DR-70 | Allow digits after the first letter of a module name and reject `.`                      | tasks         | Permitted characters of a module name                                            |
 
 ### 2.7 DD to DR Promotion Criteria
 
@@ -236,7 +238,7 @@ Evaluation MUST follow this order:
 
 | Rule ID | Step | Class    | Condition                                                                                                                     | Outcome                                                                                                                                                        |
 | ------- | ---: | -------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R-001   |    1 | Contract | A module name is inferred from a natural-language request (UD-CON-001)                                                        | Convert to lowercase. Replace each character other than a-z, hyphen, and underscore with a hyphen. Merge repeated hyphens. Trim hyphens at both ends           |
+| R-001   |    1 | Contract | A module name is inferred from a natural-language request (UD-CON-001)                                                        | Convert to lowercase. Replace each character other than a-z, 0-9, hyphen, and underscore with a hyphen. Merge repeated hyphens. Trim hyphens at both ends      |
 | R-002   |    2 | Contract | The normalized name is empty, does not start with a letter, or yields no test scope of at least 2 characters                  | MUST report an error and ask the user for a name. MUST NOT create a module                                                                                     |
 | R-011   |    3 | Contract | The user supplies a name                                                                                                      | MUST apply R-001 and R-002 to it, and ask again while it is invalid                                                                                            |
 | R-012   |    4 | Contract | No name can be obtained                                                                                                       | MUST end with an error. No module is created, no ID is assigned, and nothing is written                                                                        |
@@ -266,7 +268,7 @@ Those files follow `specifications-numbering.md`.
 | Input                                                                           | Class     | Classification                                                               | REQ                  | Rationale                                                   |
 | ------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------- |
 | Inferred name "My Feature"                                                      | Contract  | Normalized to "my-feature"                                                   | REQ-F-021            | Uppercase letters and spaces are not valid in a name        |
-| Inferred name with no valid letter, such as digits only                         | Contract  | Error, and the user is asked for a name                                      | REQ-F-021            | Nothing valid remains after normalization                   |
+| Inferred name with no valid letter, such as digits only                         | Contract  | Error, and the user is asked for a name                                      | REQ-F-021            | A module name must start with a letter                      |
 | Inferred name that starts with an underscore after normalization                | Contract  | Error, and the user is asked for a name                                      | REQ-F-021            | A module name must start with a letter                      |
 | Inferred name equals the active module (UD-CON-003)                             | Contract  | Active module is the target, with no switch question                         | REQ-F-002, REQ-F-022 | The tasks concern that module                               |
 | No active module                                                                | Contract  | Natural-language module (UD-CON-002) is the target, and the switch is asked  | REQ-F-020, REQ-F-022 | The target differs from the recorded state                  |
@@ -342,3 +344,4 @@ None.
 | 2026-12-17 | 2.2.3   | Cite requirements 6.2.0                                        |
 | 2026-12-17 | 2.2.4   | Cite requirements 7.0.0                                        |
 | 2026-12-17 | 2.3.0   | Name the module library (DR-60); apply DR-61 and DR-62         |
+| 2026-12-18 | 2.4.0   | Allow digits after the first letter of a module name (DR-70)   |

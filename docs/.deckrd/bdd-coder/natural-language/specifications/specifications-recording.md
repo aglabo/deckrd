@@ -1,9 +1,9 @@
 ---
 title: "Design Specification: Natural-Language Task Recording"
-based-on: requirements.md v7.0.0
+based-on: requirements.md v7.1.0
 dictionary: universal-dictionary.md v1.1.0
 status: Draft
-version: 4.5.0
+version: 4.5.1
 created: "2026-12-17"
 ---
 
@@ -384,3 +384,4 @@ None.
 | 2026-12-17 | 4.4.0   | Apply DR-57                                                        |
 | 2026-12-17 | 4.4.1   | Cite requirements 7.0.0                                            |
 | 2026-12-17 | 4.5.0   | Name the scripts (DR-60); add R-027 to R-037 (DR-61, DR-63, DR-64) |
+| 2026-12-18 | 4.5.1   | Cite requirements 7.1.0                                            |
