@@ -385,6 +385,8 @@ Reports spec gaps, and the category gaps of a Scenario ID input, to the caller a
 Never edits `tasks.md`.
 Without `--resume`, it always rebuilds the checklist of the task with every Case unchecked.
 No progress is carried over.
+For a Task ID input, the orchestrator then unchecks the task's Cases in `tasks.md`.
+A `done` Target goes back to `in progress`.
 `--resume` is the only way to continue an interrupted task: it uses the recorded checklist as is.
 Steps live in the Role file `references/roles/checklist-builder.md`.
 
