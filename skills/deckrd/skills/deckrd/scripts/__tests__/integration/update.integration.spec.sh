@@ -12,7 +12,8 @@
 # shellcheck disable=SC1090
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
-. "$_RUNTIME_BOOTSTRAP" "--no-finalize"
+. "$_RUNTIME_BOOTSTRAP"
+bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
@@ -226,7 +227,7 @@ setup_workspaces_readme_dangling_symlink() {
 # @return 0 if a dangling symlink cannot be created, 1 if it can
 dangling_symlink_unsupported() {
   local probe_dir rc=1
-  probe_dir="$(mktemp -d)" || return 0
+  probe_dir="$(make_spec_tmpdir)" || return 0
   { MSYS=winsymlinks:nativestrict ln -s "${probe_dir}/missing" "${probe_dir}/link" 2>/dev/null &&
     [[ -L "${probe_dir}/link" ]]; } || rc=0
   rm -rf "$probe_dir"

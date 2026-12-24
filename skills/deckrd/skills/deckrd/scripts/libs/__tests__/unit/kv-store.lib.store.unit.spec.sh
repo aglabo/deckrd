@@ -13,7 +13,8 @@ _RUNTIME_LIBS_DIR="$(cd "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/s
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
-. "${_RUNTIME_LIBS_DIR}/bootstrap.lib.sh" --no-finalize
+. "${_RUNTIME_LIBS_DIR}/bootstrap.lib.sh"
+bootstrap --no-finalize
 . "${_RUNTIME_LIBS_DIR}/kv-store.lib.sh"
 
 # _round_trip_key1 - Set key1, save the store, reinitialize it and load it back
@@ -1487,7 +1488,7 @@ Describe "kv-store.lib.sh (store)"
       #   (on Git Bash the link is real, but native jq.exe reads the link file itself, not its target)
       _symlink_unsupported() {
         local probe rc=1
-        probe="$(mktemp -d)" || return 0
+        probe="$(make_spec_tmpdir)" || return 0
         { printf '%s' '{}' > "${probe}/target" \
           && MSYS=winsymlinks:nativestrict ln -s "${probe}/target" "${probe}/link" 2> /dev/null \
           && [[ -L "${probe}/link" ]] \
@@ -1579,6 +1580,26 @@ Describe "kv-store.lib.sh (store)"
             The stderr should include "Error: _kv_json_to_buff: $4"
             The value "$(kv_get 'json_buff_store' 'name')" should equal "cur_n"
             The value "$(kv_get 'json_buff_store' 'mode')" should equal "cur_m"
+          End
+        End
+      End
+
+      Describe "When: _kv_json_to_buff rejects JSON and the caller ignores SIGPIPE"
+        # _json_to_buff_ignoring_pipe - Run _kv_json_to_buff with SIGPIPE ignored, merging stderr into stdout
+        #   (cat also waits for the output of the process substitution)
+        _json_to_buff_ignoring_pipe() {
+          (
+            trap '' PIPE
+            _kv_json_to_buff "$@"
+          ) 2>&1 | cat
+          return "${PIPESTATUS[0]}"
+        }
+
+        Describe "Then: [N-045-03] - only the error line is printed"
+          It "[Error] T-LIB-KSJB-06: a top-level number returns 1 with one error line and no 'Broken pipe'"
+            When call _json_to_buff_ignoring_pipe "json_buff_store" '5'
+            The status should equal 1
+            The output should equal "Error: _kv_json_to_buff: top-level JSON number is not supported"
           End
         End
       End
@@ -1915,6 +1936,34 @@ Describe "kv-store.lib.sh (store)"
         ls -A "${NAMING_TMPDIR}" | grep -v '^jq.count$'
       }
 
+      Describe "When: kv_save is called and make_temp_beside is shadowed"
+        It "Then: [Normal] T-LIB-KSSV-39: replaces the store file with the temp make_temp_beside printed"
+          # shellcheck disable=SC2329  # shadows make_temp_beside for this example
+          make_temp_beside() {
+            printf '%s\n' "$1" >"${NAMING_TMPDIR}/beside.arg"
+            : >"$1.spy"
+            printf '%s\n' "$1.spy"
+          }
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/keep"
+          The status should equal 0
+          The contents of file "${NAMING_TMPDIR}/beside.arg" should equal "${NAMING_TMPDIR}/keep.kv"
+          The value "$(jq -S -c . "${NAMING_TMPDIR}/keep.kv")" should equal '{"a":"1","b":"2"}'
+          The path "${NAMING_TMPDIR}/keep.kv.spy" should not be exist
+        End
+      End
+
+      Describe "When: kv_save is called while make_temp_beside fails"
+        It "Then: [Error] T-LIB-KSSV-40: returns 1, keeps the existing file, and leaves no temp file"
+          # shellcheck disable=SC2329  # shadows make_temp_beside for this example
+          make_temp_beside() { return 1; }
+          When call kv_save "fail_store" "${NAMING_TMPDIR}/keep"
+          The status should equal 1
+          The stderr should equal ""
+          The contents of file "${NAMING_TMPDIR}/keep.kv" should equal '{"a":"OLD"}'
+          The value "$(_dir_listing)" should equal "keep.kv"
+        End
+      End
+
       Describe "When: kv_save is called while jq fails"
         After "unset jqexe"
 
@@ -1998,7 +2047,7 @@ Describe "kv-store.lib.sh (store)"
       # _symlink_unsupported - Succeed when this host cannot create a real symlink
       _symlink_unsupported() {
         local probe rc=1
-        probe="$(mktemp -d)" || return 0
+        probe="$(make_spec_tmpdir)" || return 0
         { : > "${probe}/target" \
           && MSYS=winsymlinks:nativestrict ln -s "${probe}/target" "${probe}/link" 2> /dev/null \
           && [[ -L "${probe}/link" ]]; } || rc=0
@@ -2075,6 +2124,18 @@ Describe "kv-store.lib.sh (store)"
             The path "${NAMING_TMPDIR}/links/state.kv" should be symlink
             The path "${NAMING_TMPDIR}/links/mid.kv" should be symlink
             The contents of file "${NAMING_TMPDIR}/data/real.kv" should equal '{"key1":"saved_val"}'
+          End
+
+          It "[Edge] T-LIB-KSSV-41: make_temp_beside receives the link destination, not the link"
+            # shellcheck disable=SC2329  # shadows make_temp_beside for this example
+            make_temp_beside() {
+              printf '%s\n' "$1" >"${NAMING_TMPDIR}/beside.arg"
+              mktemp "$1.tmp.XXXXXX"
+            }
+            _link state "${NAMING_TMPDIR}/data/real.kv"
+            When call kv_save "link_save_store" "${NAMING_TMPDIR}/links/state"
+            The status should equal 0
+            The contents of file "${NAMING_TMPDIR}/beside.arg" should equal "${NAMING_TMPDIR}/data/real.kv"
           End
         End
 

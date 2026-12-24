@@ -10,7 +10,8 @@
 # cspell:words jqexe jaq
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
-. "$_RUNTIME_BOOTSTRAP" "--no-finalize"
+. "$_RUNTIME_BOOTSTRAP"
+bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
@@ -41,7 +42,7 @@ _write_session_json() {
 # _write_session_json_minimal - write a session.json with only the 3 keys deckrd reads
 #
 # Minimal form for checking only that active / ai_model / lang are applied.
-# active is one level (my-project) to keep the deckrd_base result short.
+# active is <namespace>/<module> (my-ns/my-mod), the only form config_init accepts.
 #
 # Precondition: setup_deckrd_tmpdir exports DECKRD_LOCAL
 #
@@ -49,7 +50,7 @@ _write_session_json() {
 _write_session_json_minimal() {
   _write_session_json <<'JSON'
 {
-  "active": "my-project",
+  "active": "my-ns/my-mod",
   "ai_model": "opus",
   "lang": "ja"
 }
@@ -265,6 +266,48 @@ Describe "config.sh"
     End
   End
 
+  Describe "T-LIB-CISM: is_safe_module"
+    Describe "Given: SYMBOL is unset or empty (no default pattern)"
+      Describe "When: a valid-looking name is checked"
+        It "Then: [Error] T-LIB-CISM-01: an unset SYMBOL rejects my-ns/my_mod"
+          unset SYMBOL
+          When call is_safe_module "my-ns/my_mod"
+          The status should equal 1
+        End
+
+        It "Then: [Error] T-LIB-CISM-03: an empty SYMBOL rejects my-ns/my_mod"
+          SYMBOL=''
+          When call is_safe_module "my-ns/my_mod"
+          The status should equal 1
+        End
+      End
+    End
+
+    Describe "Given: SYMBOL matches anything"
+      Before "SYMBOL='.*'"
+
+      Describe "When: error cases (path shape)"
+        Parameters
+          "01" '../mod'
+          "02" 'ns/..'
+          "03" 'ns\..'
+          "04" './mod'
+          "05" 'ns/.'
+          "06" '/ns/mod'
+          "07" '\ns\mod'
+          "08" 'C:/mod'
+          "09" 'a/b/c'
+          "10" 'ns//mod'
+        End
+
+        It "Then: [Error] T-LIB-CISM-02-$1: '$2' is rejected"
+          When call is_safe_module "$2"
+          The status should equal 1
+        End
+      End
+    End
+  End
+
   Describe "T-LIB-CINI: config_init"
     Describe "Given: no session file (argument omitted)"
       Before "CONFIG=()"
@@ -313,6 +356,14 @@ Describe "config.sh"
           The output should equal "${DECKRD_DOCS_DIR}/my-ns/my-mod"
         End
 
+        It "Then: [Normal] T-LIB-CINI-26: active with a backslash separator is accepted"
+          _write_session_json <<<'{"active": "my-ns\\my-mod"}'
+          config_init "${DECKRD_LOCAL}/session.json"
+          When call config_get "deckrd_base"
+          The status should equal 0
+          The output should equal "${DECKRD_DOCS_DIR}/my-ns\my-mod"
+        End
+
         It "Then: [Normal] T-LIB-CINI-05: ai_model of the session is loaded into CONFIG"
           _write_session_json_minimal
           config_init "${DECKRD_LOCAL}/session.json"
@@ -334,7 +385,7 @@ Describe "config.sh"
           config_init "${DECKRD_LOCAL}/session.json"
           When call config_get "deckrd_base"
           The status should equal 0
-          The output should equal "${DECKRD_DOCS_DIR}/my-project"
+          The output should equal "${DECKRD_DOCS_DIR}/my-ns/my-mod"
         End
       End
     End
@@ -349,7 +400,7 @@ Describe "config.sh"
           config_init "${DECKRD_LOCAL}/session.json"
           When call config_get "deckrd_base"
           The status should equal 0
-          The output should equal "${PROJECT_ROOT}/rel/docs/my-project"
+          The output should equal "${PROJECT_ROOT}/rel/docs/my-ns/my-mod"
         End
       End
     End
@@ -518,6 +569,38 @@ Describe "config.sh"
           _mock_jq_read_failing_on ".active // empty"
           When call config_init "${DECKRD_LOCAL}/session.json"
           The status should equal 1
+        End
+      End
+    End
+
+    Describe "Given: a session.json whose active is not a safe <namespace>/<module>"
+      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
+      After "teardown_deckrd_tmpdir"
+
+      Describe "When: error cases"
+        Parameters
+          "01" "/ns/mod"
+          "02" "ns/.."
+          "03" "my-project"
+        End
+
+        It "Then: [Error] T-LIB-CINI-25-$1: active '$2' is rejected and deckrd_base is not set"
+          _write_session_json <<<"{\"active\": \"$2\"}"
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should include "Error: config_init:"
+          The stderr should include "$2"
+          The value "$(config_get "deckrd_base")" should equal ""
+        End
+      End
+
+      Describe "When: error case (non-string active)"
+        It "Then: [Error] T-LIB-CINI-27: a non-string active is rejected and deckrd_base is not set"
+          _write_session_json <<<'{"active": ["a/b"]}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should include "Error: config_init:"
+          The value "$(config_get "deckrd_base")" should equal ""
         End
       End
     End
