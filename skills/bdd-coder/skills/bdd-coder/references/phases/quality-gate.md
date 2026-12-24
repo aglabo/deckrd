@@ -7,12 +7,18 @@ Run each command now and read its full output; remembered or summarized results 
 | ---------- | ---------------------------------------------------- |
 | Lint       | 0 errors                                             |
 | Type check | 0 errors                                             |
-| Tests      | ALL PASS (with coverage)                             |
+| Tests      | Whole suite ALL PASS (with coverage)                 |
 | Test IDs   | No ID violation in this run's test files             |
 | Abbrs      | No abbreviation violation in this run's test files   |
 | Review     | code-reviewer returns `PASS` or `PASS_WITH_WARNINGS` |
 
 On failure, analyze, fix, and re-run. After 3 failures, ask the user instead of continuing.
+
+## Tests
+
+Run the whole suite with the `test` command of the ENV PROFILE.
+No other step of a run runs the whole suite.
+Earlier steps run only the [task's test files](../roles/implementer.md#test-scope).
 
 ## Test ID and abbreviation checks
 
@@ -47,8 +53,9 @@ bash "<skill_dir>/scripts/check-test-abbrs.sh"
 
 After every gate above Review passes, spawn **code-reviewer** **ONCE** ([Role](../roles/code-reviewer.md)).
 It is one aggregate review over every file changed in Phase 3, not one per task.
-In a [multi-task run](multi-task-run.md), run the other gates once per group.
-Run the code review once after the last group, over every changed file.
+In a [multi-task run](multi-task-run.md), some gates run once per group.
+They are lint, type check, and the test ID and abbreviation checks.
+After the last group, run the Tests gate once, then the code review once over every changed file.
 
 | Input           | Value                                                                     |
 | --------------- | ------------------------------------------------------------------------- |
@@ -59,7 +66,7 @@ Run the code review once after the last group, over every changed file.
 | `changed_files` | Implementation files from the session scope                               |
 | `test_files`    | Test files from that scope, split by the ENV PROFILE test-file convention |
 | `env_profile`   | `<temp_dir>/deckrd-work/env-profile.md`                                   |
-| `coverage_cmd`  | Coverage command from ENV PROFILE                                         |
+| `coverage_cmd`  | Coverage command from ENV PROFILE, narrowed to `test_files`               |
 
 The Role defines CRAP thresholds. This aggregate CRAP gate is intentionally separate from the per-task one.
 The per-task gate is in [implementer.md](../roles/implementer.md).

@@ -117,7 +117,7 @@ describe('T-PF-OS: getRawOSPlatform', () => {
 
 - [ ] Review test code: Use it.each effectively
 - [ ] Review implementation code: Minimal and clean
-- [ ] All tests PASS
+- [ ] The task's test files all PASS
 
 ## Phase 5: Refactoring Guidance
 

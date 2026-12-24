@@ -1,7 +1,7 @@
 ---
 title: "Role: code-reviewer"
 description: "Procedure for the post-implementation review: CC / CRAP scores per function, then a Codex CLI second opinion. Canonical steps for the code-reviewer agent"
-version: 1.0.0
+version: 1.0.1
 ---
 
 ## Role: code-reviewer
@@ -62,7 +62,7 @@ Run the coverage command from `env_profile` and capture per-function data:
 | TypeScript | `vitest run --coverage --reporter=json` | `coverage-summary.json`    |
 | Go         | `go test -coverprofile=cover.out ./...` | parse with `go tool cover` |
 | Rust       | `cargo llvm-cov --json`                 | JSON output                |
-| Shell      | `shellspec --format documentation`      | manual count               |
+| Shell      | the `test-file` command of ENV PROFILE  | manual count               |
 
 #### 1.2 Compute Cyclomatic Complexity (CC) per function
 
