@@ -77,7 +77,7 @@ _rid_use_docs_dir() {
 # @return 0 on success
 _rid_setup() {
   unset DECKRD_LOCK_WAIT
-  _rid_use_docs_dir "$(mktemp -d)"
+  _rid_use_docs_dir "$(make_spec_tmpdir)"
   export_sandbox_local_dirs "${DECKRD_DOCS_DIR}/local"
 }
 
@@ -3038,7 +3038,7 @@ Describe "T-NL-FIH: _filename_get_highest"
   _fih_run_with() {
     local fixture="$1" prefix="$2" dir status
     shift 2
-    dir="$(mktemp -d)"
+    dir="$(make_spec_tmpdir)"
     "$fixture" "$dir" "$@"
     _filename_get_highest "$dir" "$prefix"
     status=$?
@@ -3171,7 +3171,7 @@ Describe "T-NL-FIH: _filename_get_highest"
   # @return 0 when the file cannot be created
   _fih_cannot_create() {
     local dir status=0
-    dir="$(mktemp -d)"
+    dir="$(make_spec_tmpdir)"
     : >"${dir}/$1" 2>/dev/null || status=1
     rm -rf "$dir"
     [[ $status -eq 1 ]]
@@ -3238,7 +3238,7 @@ Describe "T-NL-TIH: _taskid_get_highest"
   # @return status of _taskid_get_highest
   _tih_run() {
     local dir status spec
-    dir="$(mktemp -d)"
+    dir="$(make_spec_tmpdir)"
     for spec in "$@"; do
       printf '%b\n' "${spec#*=}" >"${dir}/${spec%%=*}"
     done

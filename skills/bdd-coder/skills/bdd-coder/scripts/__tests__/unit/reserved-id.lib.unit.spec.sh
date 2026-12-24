@@ -15,6 +15,7 @@
 # The caller's DECKRD_LOCK_WAIT must not reach the library: an invalid value makes the load fail
 unset DECKRD_LOCK_WAIT
 
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
 # The bdd-coder copy. The cases of the numbering itself are in the deckrd spec
 Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/libs/bootstrap.lib.sh"
 # The cases assign DECKRD_DOCS_DIR, so keep the runtime variables writable
@@ -30,7 +31,7 @@ _MODULE='ns/mod'
 # Functions
 # Creates an empty docs directory and points the library at it
 _setup_fixture() {
-  DECKRD_DOCS_DIR="$(mktemp -d)"
+  DECKRD_DOCS_DIR="$(make_spec_tmpdir)"
 }
 
 # Removes the docs directory

@@ -31,7 +31,7 @@ Include "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/lock
 # @set DECKRD_LOCAL_TEMP a non-existent subdirectory of the root
 # @return 0 on success
 _lk_setup() {
-  _LK_ROOT="$(mktemp -d)"
+  _LK_ROOT="$(make_spec_tmpdir)"
   DECKRD_LOCAL_TEMP="${_LK_ROOT}/temp"
 }
 

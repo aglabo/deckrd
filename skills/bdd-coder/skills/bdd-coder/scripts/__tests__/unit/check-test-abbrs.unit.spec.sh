@@ -12,6 +12,10 @@
 
 Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
 
+# Shared fake WSL commands (wslfx_*). A missing file stops the whole spec
+# shellcheck source=/dev/null
+. "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/support/wsl-fakes.support.sh" || exit 1
+
 # --- Internal helpers ---
 
 # Constants
@@ -66,7 +70,8 @@ _OUTSIDE_GIT=(
 # Also clears git environment variables so the caller's repository is not read
 _setup_fixture() {
   _FIXTURE="$(make_spec_tmpdir)"
-  unset TEST_ID_CHECK_ROOT MODULE_DOCS_SUBDIR DECKRD_DOCS DECKRD_DOCS_DIR GIT_DIR GIT_WORK_TREE
+  unset TEST_ID_CHECK_ROOT MODULE_DOCS_SUBDIR DECKRD_DOCS DECKRD_DOCS_DIR GIT_DIR GIT_WORK_TREE DECKRD_NO_WSL DECKRD_PROGRESS_INTERVAL
+  export DECKRD_IN_WSL=1 # never reach the real wsl.exe
 }
 
 # Removes the fixture directory
@@ -138,6 +143,22 @@ _run_check() {
   cd "$_FIXTURE" && bash "$_SCRIPT" "$@"
 }
 
+# Runs the checker with a progress line at every tick and prints the stderr lines of one step.
+# $1: step
+_progress_lines_of() {
+  DECKRD_PROGRESS_INTERVAL=0 _run_check 2>&1 >/dev/null | grep -F "[progress] $1 " || true
+}
+
+# Succeeds when the subject (SHELLSPEC_SUBJECT) is not empty and every line of it is an abbrs progress line
+_only_progress_lines() {
+  [[ -n $SHELLSPEC_SUBJECT ]] && ! grep -qvE '^\[progress\] abbrs:(decls|lines) [0-9]+/[0-9]+$' <<< "$SHELLSPEC_SUBJECT"
+}
+
+# Runs the checker with the fakes in .bin first on PATH
+_run_check_with_fakes() {
+  PATH="${_FIXTURE}/.bin:${PATH}" _run_check "$@"
+}
+
 # Creates an empty subdirectory in the fixture and runs the checker with it as cwd
 _run_check_in_subdir() {
   mkdir -p "${_FIXTURE}/sub" && cd "${_FIXTURE}/sub" && bash "$_SCRIPT"
@@ -177,18 +198,10 @@ _run_help_with_tilde_docs() {
   DECKRD_DOCS='~/docs' _run_check --help
 }
 
-# Creates a command in the fixture .bin/. $1: command name, $2 and later: lines of the bash script
-_write_command() {
-  local name="$1"
-  shift
-  _write_file ".bin/${name}" "#!${BASH}" "$@"
-  chmod +x "${_FIXTURE}/.bin/${name}"
-}
-
 # Puts a fake git at the front of PATH and runs the checker from a subdirectory.
 # $@: lines of the fake git bash script
 _run_check_in_subdir_with_git() {
-  _write_command git "$@"
+  wslfx_write_command git "$@"
   PATH="${_FIXTURE}/.bin:${PATH}" _run_check_in_subdir
 }
 
@@ -208,7 +221,7 @@ _run_check_outside_git() {
 _run_check_without_git() {
   local name
   for name in find sort dirname; do
-    _write_command "$name" "exec '$(command -v "$name")' \"\$@\""
+    wslfx_write_command "$name" "exec '$(command -v "$name")' \"\$@\""
   done
   cd "${_FIXTURE}/sub" && PATH="${_FIXTURE}/.bin" "$BASH" "$_SCRIPT"
 }
@@ -227,8 +240,42 @@ _run_check_by_relative_path_with_cdpath() {
 
 # Puts a fake find at the front of PATH and runs the checker. $1: body of the fake find
 _run_check_with_find() {
-  _write_command find "$1"
+  wslfx_write_command find "$1"
   PATH="${_FIXTURE}/.bin:${PATH}" _run_check
+}
+
+# Creates the fixture of a run through a fake wsl.exe: fakes in .bin, a private TMPDIR, and the marker
+# DECKRD_IN_WSL removed so that the run reaches the WSL re-run (the only place that removes it).
+# $_ORIG_TMPDIR keeps the caller TMPDIR for _teardown_wsa_fixture
+_setup_wsa_fixture() {
+  _ORIG_TMPDIR="${TMPDIR-}"
+  _setup_fixture
+  unset DECKRD_IN_WSL DECKRD_NO_WSL
+  mkdir -p "${_FIXTURE}/tmp"
+  export TMPDIR="${_FIXTURE}/tmp" FAKE_DIR="$_FIXTURE"
+  export FAKE_UNAME=MINGW64_NT-10.0-26300 FAKE_WSL_STATUS=0 FAKE_WSL_OUT='' FAKE_WSL_ERR=''
+  wslfx_write_wsl_fakes
+}
+
+# Removes the fixture directory and restores TMPDIR
+_teardown_wsa_fixture() {
+  _teardown_fixture
+  if [[ -n $_ORIG_TMPDIR ]]; then export TMPDIR="$_ORIG_TMPDIR"; else unset TMPDIR; fi
+}
+
+# Runs the checker with the fakes of wslfx_write_wsl_fakes first on PATH. $@: checker arguments
+_run_check_wsa() {
+  PATH="${_FIXTURE}/.bin:${PATH}" _run_check "$@"
+}
+
+# Runs the checker with a PATH that has no wsl.exe. $@: checker arguments
+_run_check_without_wsl() {
+  PATH="$(wslfx_path_without_wsl)" _run_check "$@"
+}
+
+# Runs the checker with the marker DECKRD_IN_WSL set (no WSL re-run) on the same PATH. $@: checker arguments
+_run_check_with_marker() {
+  DECKRD_IN_WSL=1 PATH="$(wslfx_path_without_wsl)" _run_check "$@"
 }
 
 # --- Tests ---
@@ -815,6 +862,249 @@ Describe 'T-ABR-ABMN: main()'
         The status should equal 1
         The output should equal ''
         The stderr should equal "Error: cannot find the git toplevel: $4"
+      End
+    End
+  End
+End
+
+# Progress lines of check-test-abbrs.sh on stderr while it scans
+Describe 'T-ABR-PRA: check-test-abbrs.sh progress'
+  BeforeEach '_setup_fixture'
+  AfterEach '_teardown_fixture'
+
+  Describe 'Given: three declarations and a progress line at every tick'
+    BeforeEach '_write_decls AA BB CC'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Normal] T-ABR-PRA-01: prints abbrs:decls n/m for each declaration, from 0'
+        When run _progress_lines_of abbrs:decls
+        The output should equal "$(printf '%s\n' '[progress] abbrs:decls 0/3' '[progress] abbrs:decls 1/3' '[progress] abbrs:decls 2/3')"
+      End
+    End
+  End
+
+  Describe 'Given: one declaration of two lines and a progress line at every tick'
+    BeforeEach '_write_decl "$_P1" AA'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Normal] T-ABR-PRA-02: prints abbrs:lines n/m for each line, from 0'
+        When run _progress_lines_of abbrs:lines
+        The output should equal "$(printf '%s\n' '[progress] abbrs:lines 0/2' '[progress] abbrs:lines 1/2')"
+      End
+
+      It 'Then: [Normal] T-ABR-PRA-03: keeps the result line on stdout and writes only progress lines on stderr'
+        export DECKRD_PROGRESS_INTERVAL=0
+        When run _run_check
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The output should not include '[progress]'
+        The stderr should satisfy _only_progress_lines
+      End
+
+      It 'Then: [Edge] T-ABR-PRA-04: prints nothing on stderr in a scan shorter than the default interval'
+        When run _run_check
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+      End
+    End
+  End
+
+  Describe 'Given: a one-declaration scan whose listing takes longer than the interval'
+    BeforeEach '_write_decl "$_P1" AA'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [State] T-ABR-PRA-05: prints the first declaration tick after a slow listing'
+        export DECKRD_PROGRESS_INTERVAL=1
+        wslfx_write_command sort 'sleep 2' "exec '$(command -v sort)' \"\$@\""
+        When run _run_check_with_fakes
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should include '[progress] abbrs:decls 0/1'
+      End
+    End
+  End
+End
+
+# check-test-abbrs.sh runs itself inside WSL on a Windows host (fake uname, cygpath and wsl.exe, no real WSL)
+Describe 'T-ABR-WSA: check-test-abbrs.sh runs in WSL on Windows'
+  BeforeEach '_setup_wsa_fixture'
+  AfterEach '_teardown_wsa_fixture'
+
+  Describe 'Given: a Windows uname and a working wsl.exe'
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Normal] T-ABR-WSA-01: calls wsl.exe once with its own arguments and returns its status and output'
+        FAKE_WSL_STATUS=1
+        FAKE_WSL_OUT='OK: 3 abbreviations, 2 declarations'
+        When run _run_check_wsa
+        The status should equal 1
+        The output should equal 'OK: 3 abbreviations, 2 declarations'
+        The result of function wslfx_calls should equal 1
+        The result of function wslfx_script_and_args should equal "WIN-M:${_SCRIPT}"
+      End
+    End
+
+    Describe 'When: the commands that the script needs are passed'
+      It 'Then: [Normal] T-ABR-WSA-02: asks for bash, git, find, sort and awk in this order'
+        When run _run_check_wsa
+        The status should be success
+        The result of function wslfx_commands should equal "$(printf '%s\n' 5 bash git find sort awk)"
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname and no wsl.exe on PATH'
+    BeforeEach '_write_texts "$_AA_TABLE"'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Normal] T-ABR-WSA-03: runs the check in the current shell with one notice on stderr'
+        When run _run_check_without_wsl
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal "$(_run_check_with_marker 2>/dev/null)"
+        The stderr should equal '[progress] wsl: WSL is unavailable (wsl.exe not found on PATH), running in the current shell'
+        The result of function wslfx_found_without_wsl should equal ''
+        The result of function wslfx_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a working wsl.exe and DECKRD_NO_WSL=1'
+    BeforeEach '_write_texts "$_AA_TABLE"'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Normal] T-ABR-WSA-04: runs in the current shell, never calls wsl.exe and prints no notice'
+        export DECKRD_NO_WSL=1
+        When run _run_check_wsa
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal "$(_run_check_with_marker 2>/dev/null)"
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a working wsl.exe and DECKRD_IN_WSL set'
+    BeforeEach '_write_texts "$_AA_TABLE"'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Normal] T-ABR-WSA-05: does not try WSL again and runs in the current shell without a notice'
+        export DECKRD_IN_WSL=1
+        When run _run_check_wsa
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a wsl.exe that exits 1 after the check started and a real problem in the fixture'
+    BeforeEach '_write_texts "$_AA_TABLE" "$_AA_TABLE"'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Error] T-ABR-WSA-06: returns status 1 without a re-run in the current shell and without a notice'
+        FAKE_WSL_STATUS=1
+        When run _run_check_wsa
+        The status should equal 1
+        The output should equal ''
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 1
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname and a wsl.exe that runs the check like WSL'
+    BeforeEach '_write_texts "$_AA_TABLE"' 'wslfx_write_wsl_runner'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Normal] T-ABR-WSA-07: the run inside WSL does not call WSL again and returns 0 with its output'
+        When run _run_check_wsa
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 1
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a wsl.exe that runs the check like WSL and a real problem in the fixture'
+    BeforeEach '_write_texts "$_AA_TABLE" "$_AA_TABLE"' 'wslfx_write_wsl_runner'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      It 'Then: [Error] T-ABR-WSA-08: passes the exit code 1 and the error of the run inside WSL through once'
+        When run _run_check_wsa
+        The status should equal 1
+        The output should equal ''
+        The stderr should equal "$_DUP_P1_P2"
+        The result of function wslfx_calls should equal 1
+      End
+    End
+  End
+
+  Describe 'Given: a non-Windows uname and a working wsl.exe'
+    BeforeEach '_write_texts "$_AA_TABLE"'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      # Host uname (Linux is also a host that is itself WSL)
+      Parameters
+        Linux
+        Darwin
+      End
+
+      It "Then: [Normal] T-ABR-WSA-09: never calls wsl.exe and prints no notice on a non-Windows host ($1)"
+        FAKE_UNAME=$1
+        When run _run_check_wsa
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal "$_ONE_EACH"
+        The output should equal "$(_run_check_with_marker 2>/dev/null)"
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a non-Windows uname and a wsl.exe that would fail if it were called'
+    BeforeEach '_write_texts "$_AA_TABLE"'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      # Host uname (Linux is also a host that is itself WSL)
+      Parameters
+        Linux
+        Darwin
+      End
+
+      It "Then: [Error] T-ABR-WSA-10: never reaches the failing wsl.exe on a non-Windows host ($1)"
+        FAKE_UNAME=$1
+        FAKE_WSL_STATUS=97
+        FAKE_WSL_OUT='FAKE-WSL-OUT'
+        FAKE_WSL_ERR='FAKE-WSL-ERR'
+        When run _run_check_wsa
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a non-Windows uname, a working wsl.exe and a real problem in the fixture'
+    BeforeEach '_write_texts "$_AA_TABLE" "$_AA_TABLE"'
+
+    Describe 'When: check-test-abbrs.sh is run'
+      # Host uname (Linux is also a host that is itself WSL)
+      Parameters
+        Linux
+        Darwin
+      End
+
+      It "Then: [Error] T-ABR-WSA-11: keeps the exit code 1 and the error once without a WSL call on a non-Windows host ($1)"
+        FAKE_UNAME=$1
+        When run _run_check_wsa
+        The status should equal 1
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal ''
+        The stderr should equal "$_DUP_P1_P2"
+        The result of function wslfx_calls should equal 0
       End
     End
   End
