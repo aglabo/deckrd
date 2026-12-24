@@ -24,7 +24,6 @@ on:
       - main
       - master
       - releases
-      - epic-415/**
 
   workflow_dispatch:
     inputs:
