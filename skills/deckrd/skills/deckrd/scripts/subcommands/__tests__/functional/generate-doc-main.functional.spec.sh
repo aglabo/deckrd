@@ -304,11 +304,19 @@ _captured_lang_lines() {
   grep -x 'LANG: .*' "$(_capture_file_path)" 2>/dev/null || true
 }
 
+# _base_path - absolute path of a file under DECKRD_BASE of _VALID_SESSION_JSON
+#
+# @arg $1 string path relative to DECKRD_BASE
+# @stdout absolute path
+_base_path() {
+  printf '%s' "${DECKRD_DOCS_DIR}/deckrd/subcommands/$1"
+}
+
 # _tasks_output_path - return the absolute path --output tasks/tasks.md resolves to
 #
 # @stdout path under the active module directory of _VALID_SESSION_JSON
 _tasks_output_path() {
-  printf '%s' "${DECKRD_DOCS_DIR}/deckrd/subcommands/${_TASKS_RELATIVE_PATH}"
+  _base_path "$_TASKS_RELATIVE_PATH"
 }
 
 # _seed_tasks_output - put an existing file at the tasks output path
@@ -354,7 +362,8 @@ _run_generate_doc_to_output() {
 # @arg $2 string body of the file
 # @return 0 on success
 _seed_context_file() {
-  local _path="${DECKRD_DOCS_DIR}/deckrd/subcommands/$1"
+  local _path
+  _path="$(_base_path "$1")"
   mkdir -p "$(dirname "$_path")"
   printf '%s\n' "$2" >"$_path"
 }
@@ -450,20 +459,12 @@ _rev_context() {
   printf 'EXTRACTION CONTEXT: x\nTARGET: %s' "$1"
 }
 
-# _rev_doc_path - absolute path of a file under DECKRD_BASE of _VALID_SESSION_JSON
-#
-# @arg $1 string path relative to DECKRD_BASE
-# @stdout absolute path
-_rev_doc_path() {
-  printf '%s' "${DECKRD_DOCS_DIR}/deckrd/subcommands/$1"
-}
-
 # _rev_blocked_result - expected "<status>|<stderr>" of a rev run rejected for an existing file
 #
 # @arg $1 string path of the existing file relative to DECKRD_BASE
 # @stdout expected result of _rev_exit_status_and_stderr
 _rev_blocked_result() {
-  printf '1|Error: document already exists: %s (rev only creates missing documents)' "$(_rev_doc_path "$1")"
+  printf '1|Error: document already exists: %s (rev only creates missing documents)' "$(_base_path "$1")"
 }
 
 # _count_md_files - number of .md files under DECKRD_DOCS_DIR (nothing written keeps the seeded count)
@@ -471,6 +472,17 @@ _rev_blocked_result() {
 # @stdout number of files
 _count_md_files() {
   _count_files_named '*.md'
+}
+
+# _run_generate_doc_to_path - start @requirements with the given --output value
+#
+# @arg $1 string value of --output
+# @return exit status of generate-doc.sh
+# @stdout stdout of generate-doc.sh
+# @stderr stderr of generate-doc.sh
+_run_generate_doc_to_path() {
+  _run_generate_doc "$(_write_session 'path-session.json' "$_VALID_SESSION_JSON")" \
+    @requirements "test" --output "$1" </dev/null
 }
 
 # ============================================================================
@@ -1154,7 +1166,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal "$(_rev_blocked_result tasks/tasks.md)"
         The path "$(_capture_file_path)" should not be exist
         The result of function _count_md_files should equal 1
-        The contents of file "$(_rev_doc_path tasks/tasks.md)" should equal 'OLD'
+        The contents of file "$(_base_path tasks/tasks.md)" should equal 'OLD'
       End
 
       It "Then: [Error] T-SUB-MAINF-63: TARGET: impl -> exit 1 naming implementation.md and the AI is not run"
@@ -1163,7 +1175,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal "$(_rev_blocked_result implementation/implementation.md)"
         The path "$(_capture_file_path)" should not be exist
         The result of function _count_md_files should equal 1
-        The contents of file "$(_rev_doc_path implementation/implementation.md)" should equal 'OLD'
+        The contents of file "$(_base_path implementation/implementation.md)" should equal 'OLD'
       End
 
       It "Then: [Error] T-SUB-MAINF-64: TARGET: spec with only a split file -> exit 1 naming it and the AI is not run"
@@ -1172,7 +1184,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal "$(_rev_blocked_result specifications/specifications-auth.md)"
         The path "$(_capture_file_path)" should not be exist
         The result of function _count_md_files should equal 1
-        The contents of file "$(_rev_doc_path specifications/specifications-auth.md)" should equal 'OLD'
+        The contents of file "$(_base_path specifications/specifications-auth.md)" should equal 'OLD'
       End
 
       It "Then: [Error] T-SUB-MAINF-65: TARGET: req -> exit 1 naming requirements.md and the AI is not run"
@@ -1181,7 +1193,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal "$(_rev_blocked_result requirements/requirements.md)"
         The path "$(_capture_file_path)" should not be exist
         The result of function _count_md_files should equal 1
-        The contents of file "$(_rev_doc_path requirements/requirements.md)" should equal 'OLD'
+        The contents of file "$(_base_path requirements/requirements.md)" should equal 'OLD'
       End
 
       It "Then: [Error] T-SUB-MAINF-66: TARGET: implementation (long name) -> exit 1 naming implementation.md and the AI is not run"
@@ -1190,7 +1202,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal "$(_rev_blocked_result implementation/implementation.md)"
         The path "$(_capture_file_path)" should not be exist
         The result of function _count_md_files should equal 1
-        The contents of file "$(_rev_doc_path implementation/implementation.md)" should equal 'OLD'
+        The contents of file "$(_base_path implementation/implementation.md)" should equal 'OLD'
       End
 
       It "Then: [Error] T-SUB-MAINF-67: another new --output -> exit 1 naming the existing document and nothing is created"
@@ -1199,8 +1211,8 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal "$(_rev_blocked_result specifications/specifications.md)"
         The path "$(_capture_file_path)" should not be exist
         The result of function _count_md_files should equal 1
-        The contents of file "$(_rev_doc_path specifications/specifications.md)" should equal 'OLD'
-        The path "$(_rev_doc_path specifications/specifications-new.md)" should not be exist
+        The contents of file "$(_base_path specifications/specifications.md)" should equal 'OLD'
+        The path "$(_base_path specifications/specifications-new.md)" should not be exist
       End
 
       It "Then: [Error] T-SUB-MAINF-68: --force does not overwrite -> exit 1 and the content stays"
@@ -1209,7 +1221,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal "$(_rev_blocked_result tasks/tasks.md)"
         The path "$(_capture_file_path)" should not be exist
         The result of function _count_md_files should equal 1
-        The contents of file "$(_rev_doc_path tasks/tasks.md)" should equal 'OLD'
+        The contents of file "$(_base_path tasks/tasks.md)" should equal 'OLD'
       End
 
       # _rev_force_with_progress - forced @rev tasks while the active module has bdd-coder progress
@@ -1249,7 +1261,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal "$(_rev_blocked_result rev/out.md)"
         The path "$(_capture_file_path)" should not be exist
         The result of function _count_md_files should equal 1
-        The contents of file "$(_rev_doc_path rev/out.md)" should equal 'OLD'
+        The contents of file "$(_base_path rev/out.md)" should equal 'OLD'
       End
 
       It "Then: [Error] T-SUB-MAINF-71: --output names an existing .rev.md -> exit 1 naming it and the AI is not run"
@@ -1258,7 +1270,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal "$(_rev_blocked_result implementation/implementation.rev.md)"
         The path "$(_capture_file_path)" should not be exist
         The result of function _count_md_files should equal 1
-        The contents of file "$(_rev_doc_path implementation/implementation.rev.md)" should equal 'OLD'
+        The contents of file "$(_base_path implementation/implementation.rev.md)" should equal 'OLD'
       End
 
       It "Then: [Error] T-SUB-MAINF-72: existing --output with --force -> exit 1 and the AI is not run"
@@ -1267,7 +1279,7 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The output should equal "$(_rev_blocked_result rev/out.md)"
         The path "$(_capture_file_path)" should not be exist
         The result of function _count_md_files should equal 1
-        The contents of file "$(_rev_doc_path rev/out.md)" should equal 'OLD'
+        The contents of file "$(_base_path rev/out.md)" should equal 'OLD'
       End
     End
   End
@@ -1344,6 +1356,88 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The status should equal 124
         The stderr should include 'timeout'
         The stderr should not include 'Output written to:'
+      End
+    End
+  End
+
+  Describe "Given: a subprocess run with --output resolved against DECKRD_BASE"
+    Describe "When: normal case (under DECKRD_BASE)"
+      Parameters
+        "01" "relative path with .." "requirements/../requirements/requirements.md" "$_OUTPUT_RELATIVE_PATH"
+        "02" "absolute path" "<base>/requirements/abs.md" "requirements/abs.md"
+      End
+
+      It "Then: [Normal] T-SUB-MAINF-85-$1: $2 -> writes and reports the resolved path"
+        # <base> is replaced here: the sandbox does not exist yet when Parameters is read
+        When run _run_generate_doc_to_path "${3/<base>/$(_base_path '')}"
+        The status should equal 0
+        The stderr should equal "Output written to: $(_base_path "$4")"
+        The contents of file "$(_base_path "$4")" should equal 'STUB AI RESPONSE'
+      End
+    End
+
+    Describe "When: normal case (no --output)"
+      It "Then: [Normal] T-SUB-MAINF-87: no --output -> stdout only and no file is written"
+        When run _run_generate_doc_capturing_ai_input "$_VALID_SESSION_JSON"
+        The status should equal 0
+        The output should equal 'STUB AI RESPONSE'
+        The stderr should equal ''
+        The result of "_count_md_files()" should equal 0
+      End
+    End
+
+    Describe "When: error case (outside DECKRD_BASE)"
+      It "Then: [Error] T-SUB-MAINF-88: .. escaping DECKRD_BASE -> exit 1, names the path, writes nothing"
+        When run _run_generate_doc_to_path ../outside.md
+        The status should equal 1
+        The stderr should equal 'Error: path not accessible: ../outside.md'
+        The path "$(_capture_file_path)" should not be exist
+        The path "${DECKRD_DOCS_DIR}/deckrd/outside.md" should not be exist
+      End
+
+      It "Then: [Error] T-SUB-MAINF-89: absolute path outside DECKRD_BASE -> exit 1, names the path, writes nothing"
+        When run _run_generate_doc_to_path "${DECKRD_TMPDIR}/elsewhere/out.md"
+        The status should equal 1
+        The stderr should equal "Error: path not accessible: ${DECKRD_TMPDIR}/elsewhere/out.md"
+        The path "${DECKRD_TMPDIR}/elsewhere" should not be exist
+        The result of "_count_md_files()" should equal 0
+      End
+    End
+
+    Describe "When: edge case (DECKRD_BASE itself)"
+      It "Then: [Edge] T-SUB-MAINF-90: . -> exit 1, DECKRD_BASE itself is rejected and the AI is not run"
+        When run _run_generate_doc_to_path .
+        The status should equal 1
+        The stderr should equal 'Error: path not accessible: .'
+        The path "$(_capture_file_path)" should not be exist
+        The result of "_count_md_files()" should equal 0
+      End
+    End
+  End
+
+  Describe "Given: an existing tasks.md named by its absolute path"
+    Before "_seed_tasks_output"
+
+    Describe "When: error case (tasks without --force)"
+      It "Then: [Error] T-SUB-MAINF-91: @tasks -> exit 1, the file is unchanged and the AI is not run"
+        When run _run_main_capturing_ai_input @tasks test --output "$(_tasks_output_path)" </dev/null
+        The status should equal 1
+        The stderr should equal "Error: output file already exists: $(_tasks_output_path) (use --force to overwrite)"
+        The path "$(_capture_file_path)" should not be exist
+        The contents of file "$(_tasks_output_path)" should equal "$_EXISTING_CONTENT"
+      End
+    End
+  End
+
+  Describe "Given: an existing rev output named by its absolute path"
+    Before "_seed_context_file rev/out.md \"\$_EXISTING_CONTENT\""
+
+    Describe "When: error case"
+      It "Then: [Error] T-SUB-MAINF-92: @rev -> exit 1, the file is unchanged and the AI is not run"
+        When call _rev_exit_status_and_stderr "$(_rev_context impl)" --output "$(_base_path rev/out.md)"
+        The output should equal "$(_rev_blocked_result rev/out.md)"
+        The path "$(_capture_file_path)" should not be exist
+        The contents of file "$(_base_path rev/out.md)" should equal "$_EXISTING_CONTENT"
       End
     End
   End

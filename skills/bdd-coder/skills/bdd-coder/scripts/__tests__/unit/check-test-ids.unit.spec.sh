@@ -10,6 +10,8 @@
 # shellcheck shell=bash
 # shellcheck disable=SC1003,SC2016
 
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
+
 # --- Internal helpers ---
 
 # Constants
@@ -64,7 +66,7 @@ _ZZ_PLUGIN=(
 # Creates an empty fixture directory outside git and clears the scan root override.
 # Also clears git environment variables so the repository of the caller is neither read nor initialized
 _setup_fixture() {
-  _FIXTURE="$(mktemp -d)"
+  _FIXTURE="$(make_spec_tmpdir)"
   unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE
 }
 
@@ -201,7 +203,7 @@ _isolate_ignore_config() {
 
 # Creates a copy of the whole checker outside the fixture. Test plugins are added to the copy only
 _setup_tool() {
-  _TOOL="$(mktemp -d)"
+  _TOOL="$(make_spec_tmpdir)"
   mkdir -p "${_TOOL}/libs" "${_TOOL}/check-ids/libs" "${_TOOL}/check-ids/plugins"
   cp "$_SCRIPT" "$_TOOL"
   cp "${_SCRIPT%/*}"/libs/*.lib.sh "${_TOOL}/libs"

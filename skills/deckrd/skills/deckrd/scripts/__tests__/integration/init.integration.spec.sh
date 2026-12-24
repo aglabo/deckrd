@@ -55,7 +55,7 @@ _remove_asset_copy() {
 # _rules_symlink_unsupported - Return 0 when this host cannot create a symlink to a directory
 _rules_symlink_unsupported() {
   local probe rc=1
-  probe="$(mktemp -d)" || return 0
+  probe="$(make_spec_tmpdir)" || return 0
   { MSYS=winsymlinks:nativestrict ln -s "$probe" "${probe}/link" 2>/dev/null && [[ -L "${probe}/link" ]]; } || rc=0
   rm -rf "$probe"
   return "$rc"
@@ -64,7 +64,7 @@ _rules_symlink_unsupported() {
 # _setup_external_docs - Sandbox project plus a docs directory outside it
 _setup_external_docs() {
   setup_deckrd_tmpdir
-  EXTERNAL_DOCS_DIR="$(mktemp -d)"
+  EXTERNAL_DOCS_DIR="$(make_spec_tmpdir)"
 }
 
 # _teardown_external_docs - Undo _setup_external_docs

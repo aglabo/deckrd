@@ -36,11 +36,12 @@ restore_frontmatter_reader() { unset AWK; }
 # Helper: succeed when chmod cannot block reading (root, or Windows file systems)
 # shellcheck disable=SC2329
 chmod_cannot_block_read() {
-  local probe status=1
-  probe="$(mktemp)"
-  chmod 000 "$probe"
-  if { : <"$probe"; } 2>/dev/null; then status=0; fi
-  rm -f "$probe"
+  local dir status=1
+  dir="$(make_spec_tmpdir)"
+  : >"${dir}/probe"
+  chmod 000 "${dir}/probe"
+  if { : <"${dir}/probe"; } 2>/dev/null; then status=0; fi
+  rm -rf "$dir"
   return "$status"
 }
 

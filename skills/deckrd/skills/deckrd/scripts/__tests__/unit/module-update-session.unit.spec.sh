@@ -65,7 +65,7 @@ _load_script_with_mocks() {
 # @set _SESSION_TMPDIR, DECKRD_LOCAL_DATA, SESSION_FILE
 # @return 0
 _setup_session() {
-  _SESSION_TMPDIR="$(mktemp -d)"
+  _SESSION_TMPDIR="$(make_spec_tmpdir)"
   DECKRD_LOCAL_DATA="$_SESSION_TMPDIR"
   SESSION_FILE="${_SESSION_TMPDIR}/session.json"
 }

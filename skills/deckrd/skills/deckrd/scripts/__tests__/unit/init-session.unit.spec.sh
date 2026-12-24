@@ -75,7 +75,7 @@ _load_script_with_mocks() {
 # @set _SESSION_TMPDIR, SESSION_FILE, OPTIONS[prog|lang|ai_model]
 # @return 0
 _setup_session() {
-  _SESSION_TMPDIR="$(mktemp -d)"
+  _SESSION_TMPDIR="$(make_spec_tmpdir)"
   SESSION_FILE="${_SESSION_TMPDIR}/session.json"
   OPTIONS[prog]="typescript"
   OPTIONS[lang]="system"

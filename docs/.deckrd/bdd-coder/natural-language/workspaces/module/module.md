@@ -26,3 +26,4 @@ owns:
 | `ISK`        | _index_select_kind      |
 | `TIH`        | _taskid_get_highest     |
 | `LKG`        | _lock_get_path          |
+| `RWD`        | run-watched.sh          |

@@ -106,7 +106,7 @@ Describe "bootstrap.lib.sh"
     Describe "Given: the library is already sourced in the shell"
       Describe "When: it is sourced a second time"
         Describe "Then: [T-01-03] - the second sourcing does nothing"
-          It "[Edge] T-LIB-BLOAD-08: a function redefined between the sourcings keeps its new body"
+          It "[Edge] T-LIB-BLOAD-08: a function redefined between two source calls keeps its new body"
             When run env -u _BOOTSTRAP_LOADED bash -c '. "$1" || exit 1; bootstrap_init() { echo redefined; }; . "$1" || exit 1; bootstrap_init' _ "$SCRIPT"
             The status should equal 0
             The output should equal "redefined"
@@ -544,6 +544,15 @@ bootstrap () "
   # ------------------------------------------------------------------ #
   Describe "T-LIB-BEXP: export checks"
 
+    Describe "Given: an exported SYMBOL is inherited"
+      Before "export PROJECT_ROOT=/tmp/proj; export SYMBOL=custom_pattern; bootstrap_init"
+
+      It "[Normal] T-LIB-BEXP-09: SYMBOL is not exported"
+        When call bash -c 'export -p | grep -q "^declare -x SYMBOL=" && echo found || echo not-found'
+        The output should equal "not-found"
+      End
+    End
+
     Describe "Given: bootstrap_init is called with PROJECT_ROOT=/tmp/proj"
       Before "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_LIB_DIR DECKRD_DATA_DIR DECKRD_LOCAL_DATA DECKRD_LOCAL_WORKSPACES DECKRD_LOCAL_TEMP DECKRD_DOCS_DIR SYMBOL; bootstrap_init"
       Before "export PROJECT_ROOT=/tmp/proj; unset SKILL_ROOT DECKRD_ROOT DECKRD_SCRIPTS_DIR DECKRD_LIB_DIR DECKRD_DATA_DIR DECKRD_LOCAL_DATA DECKRD_LOCAL_WORKSPACES DECKRD_LOCAL_TEMP DECKRD_DOCS_DIR SYMBOL; bootstrap_init"
@@ -580,11 +589,6 @@ bootstrap () "
 
       It "[Normal] T-LIB-BEXP-08: DECKRD_DOCS_DIR is exported"
         When call bash -c 'export -p | grep -q "^declare -x DECKRD_DOCS_DIR=" && echo ok'
-        The output should equal "ok"
-      End
-
-      It "[Normal] T-LIB-BEXP-09: SYMBOL is exported"
-        When call bash -c 'export -p | grep -q "^declare -x SYMBOL=" && echo ok'
         The output should equal "ok"
       End
 
@@ -1650,19 +1654,10 @@ bootstrap () "
       End
     End
 
-    Describe "Given: SYMBOL=custom_pattern is preset"
+    Describe "Given: an exported SYMBOL=custom_pattern is inherited"
       Before "export PROJECT_ROOT=/tmp/proj; export SYMBOL=custom_pattern; bootstrap_init"
 
-      It "[Normal] T-LIB-BSYM-13: the preset value is kept"
-        When call echo "$SYMBOL"
-        The output should equal "custom_pattern"
-      End
-    End
-
-    Describe "Given: SYMBOL='' (empty string) is preset"
-      Before "export PROJECT_ROOT=/tmp/proj; export SYMBOL=''; bootstrap_init"
-
-      It "[Edge] T-LIB-BSYM-14: an empty string falls back to the default value"
+      It "[Normal] T-LIB-BSYM-13: the preset value is ignored"
         When call echo "$SYMBOL"
         The output should equal '[a-z][a-z_-]*'
       End

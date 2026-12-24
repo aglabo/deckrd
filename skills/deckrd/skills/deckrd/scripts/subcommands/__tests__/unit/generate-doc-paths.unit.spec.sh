@@ -77,16 +77,12 @@ Describe "T-SUB-APR: generate-doc.sh anchor_at_project_root"
 End
 
 # is_safe_module keeps a module name from leaving the progress directories.
-Describe "T-SUB-ISM: generate-doc.sh is_safe_module"
+Describe "T-SUB-ISM: config.lib.sh is_safe_module"
 
   Describe "When: normal case (safe name)"
     Parameters
       "01" 'ns/mod'
       "02" 'ns\mod'
-      "03" 'ns/a.b'
-      "04" 'ns/.hidden'
-      "05" 'ns/a..b'
-      "06" 'ns/...'
     End
 
     It "Then: [Normal] T-SUB-ISM-01-$1: $2 is safe"
@@ -116,6 +112,10 @@ Describe "T-SUB-ISM: generate-doc.sh is_safe_module"
       "17" 'ns/'
       "18" 'mod/'
       "19" 'ns//mod'
+      "20" 'ns/a.b'
+      "21" 'ns/.hidden'
+      "22" 'ns/a..b'
+      "23" 'ns/...'
     End
 
     It "Then: [Error] T-SUB-ISM-02-$1: '$2' is rejected"
@@ -150,7 +150,7 @@ Describe "T-SUB-IPP: generate-doc.sh is_progress_path"
   End
 End
 
-# output_result writes to stdout, or to a file under DECKRD_BASE.
+# output_result writes to stdout, or to the given file.
 Describe "T-SUB-OR: generate-doc.sh output_result"
 
   Before "_setup_output_base"
@@ -172,7 +172,7 @@ Describe "T-SUB-OR: generate-doc.sh output_result"
 
   Describe "When: edge case (nested path with spaces)"
     It "Then: [Edge] T-SUB-OR-02: missing directories are created and the file is written"
-      When call output_result "body" "a b/c/out file.md"
+      When call output_result "body" "${DECKRD_BASE}/a b/c/out file.md"
       The status should equal 0
       The stderr should include 'Output written to:'
       The contents of file "${DECKRD_BASE}/a b/c/out file.md" should equal "body"

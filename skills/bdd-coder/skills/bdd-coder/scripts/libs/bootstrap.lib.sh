@@ -221,18 +221,19 @@ validate_environment() {
 #       DECKRD_ASSETS_DIR, DECKRD_LIB_DIR, DECKRD_DATA_DIR, DECKRD_LOCAL_DATA,
 #       DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR, SYMBOL,
 #       MODULE_SYMBOL
-# All variables except SKILL_ROOT, DECKRD_LOCAL_WORKSPACES and MODULE_SYMBOL respect pre-existing
-# values (env var > computed default; DECKRD_DOCS_DIR has the exception below); SKILL_ROOT is always computed, and
-# DECKRD_LOCAL_WORKSPACES is always ${DECKRD_LOCAL_DATA}/workspaces.
-# MODULE_SYMBOL, the pattern of a module name, is always set to the same value: names
-# are judged by it, so the environment must not widen it.
+# All variables except SKILL_ROOT, DECKRD_LOCAL_WORKSPACES, SYMBOL and MODULE_SYMBOL respect
+# pre-existing values (env var > computed default; DECKRD_DOCS_DIR has the exception below);
+# SKILL_ROOT is always computed, and DECKRD_LOCAL_WORKSPACES is always ${DECKRD_LOCAL_DATA}/workspaces.
+# SYMBOL, the pattern of names, namespaces and domains, and MODULE_SYMBOL, the pattern of a
+# module name, are always set to the same value: names are judged by them, so the environment
+# must not widen them.
 # A relative PROJECT_ROOT is made absolute (see _init_project_root).
 # DECKRD_DOCS_DIR takes the value of resolve_deckrd_docs_dir (see there for the
 # order and the handling of relative paths). DECKRD_DOCS is only read.
 # Exported: PROJECT_ROOT, DECKRD_DATA_DIR, DECKRD_LOCAL_DATA,
-#   DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR, SYMBOL
+#   DECKRD_LOCAL_WORKSPACES, DECKRD_LOCAL_TEMP, DECKRD_DOCS_DIR
 #   (project-dependent), and MODULE_SYMBOL.
-# Not exported: SKILL_ROOT, and computed values of DECKRD_ROOT,
+# Not exported: SYMBOL (an inherited export is dropped), SKILL_ROOT, and computed values of DECKRD_ROOT,
 #   DECKRD_SCRIPTS_DIR, DECKRD_ASSETS_DIR, DECKRD_LIB_DIR (skill-dependent);
 #   a non-empty value of these four exported by the caller keeps its export.
 # Does NOT call readonly; call bootstrap_finalize() after to lock variables.
@@ -272,11 +273,8 @@ bootstrap_init() {
 
   # SYMBOL: valid character pattern for project names, namespaces, and domains
   # Usage: [[ "$value" =~ ^${SYMBOL}$ ]]  or  [[ "$path" =~ ^${SYMBOL}/${SYMBOL}$ ]]
-  # Mock support: define SYMBOL before sourcing this file to override.
-  if [[ -z ${SYMBOL:-} ]]; then
-    SYMBOL='[a-z][a-z_-]*'
-  fi
-  export SYMBOL
+  SYMBOL='[a-z][a-z_-]*'
+  export -n SYMBOL
 
   # MODULE_SYMBOL: module name pattern (the hyphen stays last in the brackets)
   MODULE_SYMBOL='[a-z][a-z0-9_-]*'
@@ -286,7 +284,7 @@ bootstrap_init() {
 # bootstrap_finalize - Lock all runtime variables as readonly
 #
 # Must be called after bootstrap_init().
-# SYMBOL is locked too, even when pre-set; it stays mutable only with --no-finalize.
+# SYMBOL is locked too; it stays mutable only with --no-finalize.
 #
 # @return 0 always
 bootstrap_finalize() {

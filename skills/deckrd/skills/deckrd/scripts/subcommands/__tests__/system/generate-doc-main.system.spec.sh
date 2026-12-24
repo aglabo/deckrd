@@ -116,7 +116,7 @@ _mirror_dir_hiding() {
   shift
 
   local _dst
-  _dst="$(mktemp -d "${DECKRD_TMPDIR}/path-mirror.XXXXXX")" || return 1
+  _dst="$(TMPDIR="$DECKRD_TMPDIR" make_spec_tmpdir path-mirror)" || return 1
 
   local _file _name _hide _skip
   for _file in "$_src"/*; do
@@ -305,7 +305,7 @@ _shim_dir_injecting_stderr() {
   _real="$(command -v "$_name")" || return 1
 
   local _dst
-  _dst="$(mktemp -d "${DECKRD_TMPDIR}/ai-shim.XXXXXX")" || return 1
+  _dst="$(TMPDIR="$DECKRD_TMPDIR" make_spec_tmpdir ai-shim)" || return 1
 
   # The marker and the real path are baked into the shim with printf %q. This function is
   # called from `$(...)`, so exported env vars vanish with the subshell
@@ -421,6 +421,40 @@ _run_generate_doc_jaq_only() {
 # ============================================================================
 # Tests
 # ============================================================================
+
+# The directory helpers below need no real AI CLI, so they run without --integration.
+Describe "T-SUB-MSHD: generate-doc-main spec helpers that make directories"
+
+  Before "setup_deckrd_tmpdir"
+  After "teardown_deckrd_tmpdir"
+
+  Describe "Given: an empty source directory"
+    Describe "When: _mirror_dir_hiding mirrors it"
+      Describe "Then: [T-03-01] - makes the mirror under DECKRD_TMPDIR"
+        It "[Normal] T-SUB-MSHD-01: the PATH mirror is path-mirror-temp.XXXXXX in DECKRD_TMPDIR"
+          mkdir "${DECKRD_TMPDIR}/empty-src"
+          When call _mirror_dir_hiding "${DECKRD_TMPDIR}/empty-src" jq
+          The status should be success
+          The output should start with "${DECKRD_TMPDIR}/path-mirror-temp."
+          The result of function output_kind should equal directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: a command to wrap that needs no AI CLI"
+    Describe "When: _shim_dir_injecting_stderr wraps it"
+      Describe "Then: [T-04-01] - makes the shim under DECKRD_TMPDIR"
+        It "[Normal] T-SUB-MSHD-02: the AI shim is ai-shim-temp.XXXXXX in DECKRD_TMPDIR"
+          When call _shim_dir_injecting_stderr bash
+          The status should be success
+          The output should start with "${DECKRD_TMPDIR}/ai-shim-temp."
+          The result of function output_kind should equal directory
+        End
+      End
+    End
+  End
+End
 
 Describe "T-SUB-MAINS: generate-doc.sh main"
 
