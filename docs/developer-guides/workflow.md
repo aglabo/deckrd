@@ -439,6 +439,8 @@ including the task list and checklist in use. `--resume` continues from it.
 
 A run without `--resume` always rebuilds the checklist of the task with every Case unchecked,
 so every Case is implemented again and the progress of an interrupted run is discarded.
+For a Task ID input, the Cases of the task are also unchecked in `tasks.md`,
+and a `done` Target goes back to `in progress`.
 Use `--resume` to continue an interrupted task: it uses the recorded checklist as is.
 
 Old-format working files are not supported.
