@@ -35,6 +35,7 @@ set -eo pipefail
 _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 . "${_SCRIPT_DIR}/libs/bootstrap.lib.sh"
+bootstrap || exit 1
 unset _SCRIPT_DIR
 
 . "${DECKRD_LIB_DIR}/utils.lib.sh"

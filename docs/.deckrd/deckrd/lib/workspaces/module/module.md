@@ -130,6 +130,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `NDT`     | `normalize_doc_type` (doc.lib.sh)                                          |
 | `NGF`     | `generate_filename` (naming.lib.sh)                                        |
 | `NGFR`    | Parallel `generate_filename` (naming.lib.sh)                               |
+| `NGH`     | `generate_hash` (naming.lib.sh)                                            |
 | `NHR`     | `hacker_random` (naming.lib.sh)                                            |
 | `NLD`     | Loading naming.lib.sh                                                      |
 | `NTCC`    | `_try_create_cache_file` (naming.lib.sh)                                   |

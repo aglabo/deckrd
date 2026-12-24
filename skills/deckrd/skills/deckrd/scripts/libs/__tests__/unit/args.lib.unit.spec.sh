@@ -9,7 +9,8 @@
 
 # shellcheck disable=SC1090,SC1091,SC2034
 
-. "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh" --no-finalize
+. "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
+bootstrap --no-finalize
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 

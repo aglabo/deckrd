@@ -17,7 +17,8 @@
 # shellcheck disable=SC1090,SC1091,SC2287
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
-. "$_RUNTIME_BOOTSTRAP" --no-finalize
+. "$_RUNTIME_BOOTSTRAP"
+bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
@@ -132,6 +133,20 @@ _regenerate_tasks_with_failing_ai() {
 # @return exit status of main
 _regenerate_tasks_with_empty_ai() {
   _run_main_with 'run_ai() { cat >/dev/null; }' @tasks "test" --output tasks/tasks.md --force
+}
+
+# _regenerate_tasks_switching_session - regenerate tasks.md with an AI that replaces session.json
+#
+# config_init rejects an unusable .active before the run, so such a session reaches
+# reset_tasks_progress only when it is written from inside the AI run.
+#
+# @arg $1 string session body seen by reset_tasks_progress
+# @return exit status of main
+_regenerate_tasks_switching_session() {
+  # shellcheck disable=SC2016 # expanded on the subprocess side
+  _NEXT_SESSION="$1" _run_main_with \
+    'run_ai() { cat >/dev/null; echo NEW; printf "%s\n" "$_NEXT_SESSION" >"$SESSION_FILE"; }' \
+    @tasks "test" --output tasks/tasks.md --force
 }
 
 # ============================================================================
@@ -440,8 +455,8 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
     Describe "When: error case (absolute module)"
       It "Then: [Error] T-SUB-RTP-21: absolute .active -> deletes nothing and warns"
         # DECKRD_LOCAL_TEMP/tasklist//abs names the seeded directory if the module is not rejected
-        _seed_session '{ "active": "/abs" }'
-        When run _regenerate_tasks
+        _seed_session "$_SESSION_JSON"
+        When run _regenerate_tasks_switching_session '{ "active": "/abs" }'
         The status should equal 0
         The stderr should include "Warning: bdd-coder progress not cleared"
         The path "$(_temp_path tasklist/abs/T-01.tasklist.md)" should be exist
@@ -460,8 +475,8 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
       End
 
       It "Then: [Error] T-SUB-RTP-22-$1: .active $2 -> deletes nothing and warns"
-        _seed_session "{ \"active\": \"$2\" }"
-        When run _regenerate_tasks
+        _seed_session "$_SESSION_JSON"
+        When run _regenerate_tasks_switching_session "{ \"active\": \"$2\" }"
         The status should equal 0
         The stderr should include "Warning: bdd-coder progress not cleared"
         The path "$(_temp_path tasklist/ns/T-01.tasklist.md)" should be exist
@@ -477,8 +492,8 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
         # "tasklist/." is the tasklist directory itself if the module is not rejected
         _session="$(printf '{ "active": ".", "bdd_coder": { "tasklist": "%s", "checklist": "%s" } }' \
           "$(_temp_path tasklist/T-01.tasklist.md)" "$(_temp_path checklist/T-01-02.checklist.md)")"
-        _seed_session "$_session"
-        When run _regenerate_tasks
+        _seed_session "$_SESSION_JSON"
+        When run _regenerate_tasks_switching_session "$_session"
         The status should equal 0
         The stderr should include "Warning: bdd-coder progress not cleared: no usable active module: ."
         The path "$(_temp_path tasklist/T-01.tasklist.md)" should be exist
@@ -504,8 +519,8 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
         _seed_files "$_list" "$_check"
         _session="$(printf '{ "active": "%s", "bdd_coder": { "tasklist": "%s", "checklist": "%s" } }' \
           "$2" "$(_temp_path "$_list")" "$(_temp_path "$_check")")"
-        _seed_session "$_session"
-        When run _regenerate_tasks
+        _seed_session "$_SESSION_JSON"
+        When run _regenerate_tasks_switching_session "$_session"
         The status should equal 0
         The stderr should include "Warning: bdd-coder progress not cleared: no usable active module: $2"
         The path "$(_temp_path "$_list")" should be exist
@@ -515,24 +530,24 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
     End
   End
 
-  Describe "Given: an odd but usable active module and progress files in the parent directories"
+  Describe "Given: a session whose active module has a segment that is not a symbol"
     Before "_seed_files tasklist/T-01.tasklist.md checklist/T-01-02.checklist.md tasklist/ns/T-01.tasklist.md checklist/ns/T-01-02.checklist.md"
 
-    Describe "When: edge case (literal module segment)"
+    Describe "When: error case (segment characters)"
       Parameters
         "01" 'ns/*'
         "02" 'ns/...'
       End
 
-      It "Then: [Edge] T-SUB-RTP-30-$1: .active $2 -> keeps the parent directory files"
-        _seed_session "{ \"active\": \"$2\" }"
-        When run _regenerate_tasks
+      It "Then: [Error] T-SUB-RTP-30-$1: .active $2 -> deletes nothing and warns"
+        _seed_session "$_SESSION_JSON"
+        When run _regenerate_tasks_switching_session "{ \"active\": \"$2\" }"
         The status should equal 0
+        The stderr should include "Warning: bdd-coder progress not cleared: no usable active module: $2"
         The path "$(_temp_path tasklist/T-01.tasklist.md)" should be exist
         The path "$(_temp_path checklist/T-01-02.checklist.md)" should be exist
         The path "$(_temp_path tasklist/ns/T-01.tasklist.md)" should be exist
         The path "$(_temp_path checklist/ns/T-01-02.checklist.md)" should be exist
-        The stderr should be present
       End
     End
   End

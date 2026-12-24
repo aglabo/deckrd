@@ -10,6 +10,8 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2016
 
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
+
 # --- Internal helpers ---
 
 # Constants
@@ -63,7 +65,7 @@ _OUTSIDE_GIT=(
 # Creates an empty fixture directory outside git and clears the scan root and declaration location variables.
 # Also clears git environment variables so the caller's repository is not read
 _setup_fixture() {
-  _FIXTURE="$(mktemp -d)"
+  _FIXTURE="$(make_spec_tmpdir)"
   unset TEST_ID_CHECK_ROOT MODULE_DOCS_SUBDIR DECKRD_DOCS DECKRD_DOCS_DIR GIT_DIR GIT_WORK_TREE
 }
 
