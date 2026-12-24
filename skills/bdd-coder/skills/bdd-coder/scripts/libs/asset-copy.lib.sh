@@ -140,6 +140,7 @@ sync_asset_mtimes() {
     _asset_needs_mtime_sync "$src" "$dest" || continue
     if ! touch -r "$src" "$dest"; then
       printf 'Error: failed to update timestamp: %s\n' "$dest" >&2
+      drain_input
       return 1
     fi
   done < <(_list_candidate_files "$src_dir" "$dest_dir" "${@:3}")

@@ -10,6 +10,8 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2016
 
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
+
 # --- Internal helpers ---
 
 # Constants
@@ -17,11 +19,13 @@
 _SKILL_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder"
 # The deckrd skill (source of truth) the copies come from. Used by the T-SHR-SCL comparison
 _SOURCE_SKILL_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd"
+# The library only deckrd has. _compare_shared leaves it out of the comparison
+_DECKRD_ONLY_LIB='path.lib.sh'
 
 # Functions
 # Creates an empty fixture directory and sets the two paths to compare. Does not create those directories
 _setup_fixture() {
-  _FIXTURE="$(mktemp -d)"
+  _FIXTURE="$(make_spec_tmpdir)"
   _SRC="${_FIXTURE}/src"
   _DST="${_FIXTURE}/dst"
 }
@@ -51,6 +55,7 @@ _write_a_lib() {
 #   Assumes the copy is a real directory (not a symlink) with no __tests__ directly under it
 # @arg $1 string source directory
 # @arg $2 string copy directory (no trailing slash; a symlink cannot be detected with one)
+# @arg $@ string further diff options (optional)
 # @stdout mismatch reason and paths that differ
 # @stderr diff error when the source does not exist
 # @exitcode 0 match
@@ -60,17 +65,18 @@ _compare_copy() {
   [[ ! -L $dst ]] || { echo "symlink: ${dst}"; return 1; }
   [[ -d $dst ]] || { echo "not a directory: ${dst}"; return 1; }
   [[ ! -e ${dst}/__tests__ ]] || { echo "unexpected: ${dst}/__tests__"; return 1; }
-  diff -r -x __tests__ "$src" "$dst"
+  diff -r -x __tests__ "${@:3}" "$src" "$dst"
 }
 
-# @description compares the shared copy in the real tree with the source at the same location in deckrd
+# @description compares the shared copy in the real tree with the source at the same location in deckrd.
+#   Does not compare _DECKRD_ONLY_LIB
 # @arg $1 string path relative to the skill directory
 # @stdout mismatch reason and paths that differ
 # @stderr diff error when the source does not exist
 # @exitcode 0 match
 # @exitcode >0 mismatch, or the comparison is not possible
 _compare_shared() {
-  _compare_copy "${_SOURCE_SKILL_DIR}/$1" "${_SKILL_DIR}/$1"
+  _compare_copy "${_SOURCE_SKILL_DIR}/$1" "${_SKILL_DIR}/$1" -x "$_DECKRD_ONLY_LIB"
 }
 
 # @description lists symlinks under the given directory, including dangling ones
@@ -237,6 +243,20 @@ Describe 'Shared copies of bdd-coder'
       End
     End
 
+    Describe 'When: a source-only library besides path.lib.sh exists'
+      # Point the two skill directories at the fixture, with b.lib.sh only in the source
+      Before '_SOURCE_SKILL_DIR="$_SRC"' '_SKILL_DIR="$_DST"' \
+        '_write_a_lib src/scripts/libs dst/scripts/libs' \
+        '_write_file src/scripts/libs/path.lib.sh p' '_write_file src/scripts/libs/b.lib.sh b'
+
+      It '[Error] T-SHR-SCL-07: scripts/libs -> non-zero, prints b.lib.sh and not path.lib.sh'
+        When call _compare_shared scripts/libs
+        The status should not equal 0
+        The output should include 'b.lib.sh'
+        The output should not include 'path.lib.sh'
+      End
+    End
+
     Describe 'When: edge cases'
       It '[Edge] T-SHR-SCL-02: a dangling symlink -> prints the symlink path'
         ln -s ../nowhere "${_FIXTURE}/dangling"
@@ -247,11 +267,17 @@ Describe 'Shared copies of bdd-coder'
     End
   End
 
-  # Checks that the script both skills run is the same file
-  Describe 'T-SHR-SCR: copy of resolve-docs-dir.sh'
+  # Checks that the scripts both skills run (resolve-docs-dir.sh, run-watched.sh) are the same files
+  Describe 'T-SHR-SCR: copies of resolve-docs-dir.sh and run-watched.sh'
     Describe 'When: normal cases'
       It '[Normal] T-SHR-SCR-01: scripts/resolve-docs-dir.sh -> matches the source, status 0, no output'
         When run command diff "${_SOURCE_SKILL_DIR}/scripts/resolve-docs-dir.sh" "${_SKILL_DIR}/scripts/resolve-docs-dir.sh"
+        The status should equal 0
+        The output should equal ''
+      End
+
+      It '[Normal] T-SHR-SCR-02: scripts/run-watched.sh -> matches the source, status 0, no output'
+        When run command diff "${_SOURCE_SKILL_DIR}/scripts/run-watched.sh" "${_SKILL_DIR}/scripts/run-watched.sh"
         The status should equal 0
         The output should equal ''
       End
@@ -279,6 +305,13 @@ Describe 'Shared copies of bdd-coder'
         When run _run_copy_resolver_in_git_project
         The status should equal 0
         The output should equal 'my-docs'
+        The stderr should equal ''
+      End
+
+      It '[Normal] T-SHR-SCS-06: run-watched.sh --timeout 2 -- echo hi -> status 0, prints hi'
+        When run _run_copy_script run-watched.sh --timeout 2 -- echo hi
+        The status should equal 0
+        The output should equal 'hi'
         The stderr should equal ''
       End
     End

@@ -10,7 +10,8 @@
 # shellcheck disable=SC1090
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
-. "$_RUNTIME_BOOTSTRAP" --no-finalize
+. "$_RUNTIME_BOOTSTRAP"
+bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
@@ -30,7 +31,7 @@ SCRIPT="${DECKRD_SCRIPTS_DIR}/update.sh"
 #   variables as readonly.
 # @stdout (from main) `update_mode=<value>` handed to print_updated_assets
 _load_update_script() {
-  DECKRD_LOCAL_DATA="$(mktemp -d "${SHELLSPEC_TMPBASE}/update-unit.XXXXXX")"
+  DECKRD_LOCAL_DATA="$(TMPDIR="$SHELLSPEC_TMPBASE" make_spec_tmpdir update-unit)"
   printf '{}\n' >"${DECKRD_LOCAL_DATA}/session.json"
   . "$SCRIPT"
 
@@ -150,6 +151,13 @@ Describe "T-CLI-UPA: update.sh: main argument parsing"
       The status should equal 1
       The line 1 of stderr should equal "Error: Unexpected argument:  --update"
       The stdout should be blank
+    End
+  End
+
+  Describe "When: the script is loaded"
+    It "[Normal] T-CLI-UPA-60: Should: make DECKRD_LOCAL_DATA as update-unit-temp.XXXXXX in SHELLSPEC_TMPBASE"
+      The variable DECKRD_LOCAL_DATA should start with "${SHELLSPEC_TMPBASE}/update-unit-temp."
+      The path "$DECKRD_LOCAL_DATA" should be directory
     End
   End
 

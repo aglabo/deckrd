@@ -16,7 +16,8 @@
 # ============================================================================
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
-. "$_RUNTIME_BOOTSTRAP" --no-finalize
+. "$_RUNTIME_BOOTSTRAP"
+bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
@@ -79,7 +80,7 @@ _load_script_with_mocks() {
 # @set _PROJECT_TMPDIR, PROJECT_FILE, OPTIONS[project|project_type|prog|ai_model]
 # @return 0
 _setup_project() {
-  _PROJECT_TMPDIR="$(mktemp -d)"
+  _PROJECT_TMPDIR="$(make_spec_tmpdir)"
   PROJECT_FILE="${_PROJECT_TMPDIR}/.project.json"
   OPTIONS[project]="myapp"
   OPTIONS[project_type]="webapp"

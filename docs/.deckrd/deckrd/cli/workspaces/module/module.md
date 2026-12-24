@@ -34,6 +34,7 @@ deckrd command entry points: the init / module / project / status / update scrip
 | `RDS`   | `read_declared_scope` (module.sh)                                           |
 | `RTS`   | `resolve_test_scope` (module.sh)                                            |
 | `SHIV`  | spec_helper.sh sandbox isolation invariants                                 |
+| `SHMT`  | `make_spec_tmpdir` (spec_helper.sh)                                         |
 | `SHPO`  | `path_outside_repo` (spec_helper.sh)                                        |
 | `SHTD`  | `setup_deckrd_tmpdir` (spec_helper.sh)                                      |
 | `ST`    | status.sh session display                                                   |

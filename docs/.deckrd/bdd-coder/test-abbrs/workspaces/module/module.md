@@ -16,3 +16,5 @@ owns:
 | ------ | ----------------------------------- |
 | `ABCK` | `check_abbrs` (check-test-abbrs.sh) |
 | `ABMN` | `main` (check-test-abbrs.sh)        |
+| `PRA`  | check-test-abbrs.sh progress        |
+| `WSA`  | check-test-abbrs.sh WSL re-run      |

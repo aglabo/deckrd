@@ -10,6 +10,12 @@
 # shellcheck shell=bash
 # shellcheck disable=SC1003,SC2016
 
+Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh"
+
+# Shared fake WSL commands (wslfx_*). A missing file stops the whole spec
+# shellcheck source=/dev/null
+. "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__tests__/support/wsl-fakes.support.sh" || exit 1
+
 # --- Internal helpers ---
 
 # Constants
@@ -64,8 +70,9 @@ _ZZ_PLUGIN=(
 # Creates an empty fixture directory outside git and clears the scan root override.
 # Also clears git environment variables so the repository of the caller is neither read nor initialized
 _setup_fixture() {
-  _FIXTURE="$(mktemp -d)"
-  unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE
+  _FIXTURE="$(make_spec_tmpdir)"
+  unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE DECKRD_NO_WSL DECKRD_PROGRESS_INTERVAL
+  export DECKRD_IN_WSL=1 # never reach the real wsl.exe
 }
 
 # Removes the fixture directory
@@ -89,6 +96,14 @@ _write_spec() {
 # Creates a.spec.sh with group 1 and case 1
 _write_one_each() {
   _write_spec "$_GROUP_LINE" "$_CASE_LINE"
+}
+
+# Creates a.spec.sh, b.spec.sh and c.spec.sh with the group IDs T-ABC-AA, T-ABC-BB and T-ABC-CC and one case each
+_write_three_files() {
+  local id
+  for id in A B C; do
+    _write_file "${id,,}.spec.sh" "Describe 'T-ABC-${id}${id}: x'" "It 'T-ABC-${id}${id}-01: x'"
+  done
 }
 
 # Creates an a.spec.sh that reports "no case ID" if the check runs. Input for cases where the check must not run
@@ -140,17 +155,22 @@ _run_check() {
   _run_check_in "$_FIXTURE" "$@"
 }
 
-# Creates a command in the fixture .bin/. $1: command name, $2 and later: lines of the bash script
-_write_command() {
-  local name="$1"
-  shift
-  _write_file ".bin/${name}" "#!${BASH}" "$@"
-  chmod +x "${_FIXTURE}/.bin/${name}"
-}
-
 # Puts the fake commands in .bin/ at the front of PATH and runs the checker. $@: checker arguments
 _run_check_with_fakes() {
   PATH="${_FIXTURE}/.bin:${PATH}" _run_check "$@"
+}
+
+# Runs the checker with a progress line at every tick and prints the stderr lines of one step.
+# $1: step, $2 and later: checker arguments
+_progress_lines_of() {
+  local step="$1"
+  shift
+  DECKRD_PROGRESS_INTERVAL=0 _run_check "$@" 2>&1 >/dev/null | grep -F "[progress] ${step} " || true
+}
+
+# Succeeds when the subject (SHELLSPEC_SUBJECT) is not empty and every line of it is an ids progress line
+_only_progress_lines() {
+  [[ -n $SHELLSPEC_SUBJECT ]] && ! grep -qvE '^\[progress\] ids:(sh|lines) [0-9]+/[0-9]+$' <<< "$SHELLSPEC_SUBJECT"
 }
 
 # Runs the checker with a PATH that has no rg or git, so the find enumeration is used.
@@ -158,7 +178,7 @@ _run_check_with_fakes() {
 _run_check_with_find() {
   local name
   for name in sed sort find; do
-    _write_command "$name" "exec '$(command -v "$name")' \"\$@\""
+    wslfx_write_command "$name" "exec '$(command -v "$name")' \"\$@\""
   done
   cd "$_FIXTURE" && PATH="${_FIXTURE}/.bin" "$BASH" "$_SCRIPT"
 }
@@ -174,7 +194,7 @@ _run_check_in_git_sub() {
 # Puts a fake git at the front of PATH and runs the checker from the subdirectory sub.
 # $@: lines of the fake git bash script
 _run_check_in_sub_with_git() {
-  _write_command git "$@"
+  wslfx_write_command git "$@"
   PATH="${_FIXTURE}/.bin:${PATH}" _run_check_in "${_FIXTURE}/sub"
 }
 
@@ -201,7 +221,7 @@ _isolate_ignore_config() {
 
 # Creates a copy of the whole checker outside the fixture. Test plugins are added to the copy only
 _setup_tool() {
-  _TOOL="$(mktemp -d)"
+  _TOOL="$(make_spec_tmpdir)"
   mkdir -p "${_TOOL}/libs" "${_TOOL}/check-ids/libs" "${_TOOL}/check-ids/plugins"
   cp "$_SCRIPT" "$_TOOL"
   cp "${_SCRIPT%/*}"/libs/*.lib.sh "${_TOOL}/libs"
@@ -240,6 +260,46 @@ _run_tool_check() {
 _run_tool_in_own_dir() {
   export TEST_ID_CHECK_ROOT="$_FIXTURE"
   cd "$_TOOL" && bash check-test-ids.sh
+}
+
+# Creates the fixture of a run through a fake wsl.exe: fakes in .bin, a private TMPDIR, and the marker
+# DECKRD_IN_WSL removed so that the run reaches the WSL re-run (the only place that removes it).
+# $_ORIG_TMPDIR keeps the caller TMPDIR for _teardown_wsi_fixture
+_setup_wsi_fixture() {
+  _ORIG_TMPDIR="${TMPDIR-}"
+  _setup_fixture
+  unset DECKRD_IN_WSL DECKRD_NO_WSL
+  mkdir -p "${_FIXTURE}/tmp"
+  export TMPDIR="${_FIXTURE}/tmp" FAKE_DIR="$_FIXTURE"
+  export FAKE_UNAME=MINGW64_NT-10.0-26300 FAKE_WSL_STATUS=0 FAKE_WSL_OUT='' FAKE_WSL_ERR=''
+  wslfx_write_wsl_fakes
+}
+
+# Removes the fixture directory and restores TMPDIR
+_teardown_wsi_fixture() {
+  _teardown_fixture
+  if [[ -n $_ORIG_TMPDIR ]]; then export TMPDIR="$_ORIG_TMPDIR"; else unset TMPDIR; fi
+}
+
+# Creates two spec files that declare the same group, so the check really fails with a duplicate ID
+_write_dup_ids() {
+  _write_file a.spec.sh "$_GROUP_LINE"
+  _write_file b.spec.sh "$_GROUP_LINE"
+}
+
+# Runs the checker with the fakes of wslfx_write_wsl_fakes first on PATH. $@: checker arguments
+_run_check_wsi() {
+  PATH="${_FIXTURE}/.bin:${PATH}" _run_check "$@"
+}
+
+# Runs the checker with a PATH that has no wsl.exe. $@: checker arguments
+_run_check_without_wsl() {
+  PATH="$(wslfx_path_without_wsl)" _run_check "$@"
+}
+
+# Runs the checker with the marker DECKRD_IN_WSL set (no WSL re-run) on the same PATH. $@: checker arguments
+_run_check_with_marker() {
+  DECKRD_IN_WSL=1 PATH="$(wslfx_path_without_wsl)" _run_check "$@"
 }
 
 # --- Tests ---
@@ -667,7 +727,7 @@ Describe 'T-RUN-FLR: check-test-ids.sh failures of a language and a file'
 
     It 'Then: [Error] T-RUN-FLR-04: reports an unreadable file and checks the next one'
       _write_file b.spec.sh "$_GROUP_LINE" "It 'sample'"
-      _write_command rg "printf '%s\n' a-gone.spec.sh b.spec.sh"
+      wslfx_write_command rg "printf '%s\n' a-gone.spec.sh b.spec.sh"
       When run _run_check_with_fakes
       The status should equal 1
       The output should equal ''
@@ -755,6 +815,249 @@ Describe 'T-RUN-PLG: check-test-ids.sh language plugins'
       The status should be success
       The output should equal "$_ONE_EACH"
       The stderr should equal ''
+    End
+  End
+End
+
+# Progress lines of check-test-ids.sh on stderr while it scans
+Describe 'T-RUN-PRI: check-test-ids.sh progress'
+  BeforeEach '_setup_fixture'
+  AfterEach '_teardown_fixture'
+
+  Describe 'Given: three test files and a progress line at every tick'
+    BeforeEach '_write_three_files'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-PRI-01: prints ids:sh n/m for each file, from 0'
+        When run _progress_lines_of ids:sh --lang sh
+        The output should equal "$(printf '%s\n' '[progress] ids:sh 0/3' '[progress] ids:sh 1/3' '[progress] ids:sh 2/3')"
+      End
+    End
+  End
+
+  Describe 'Given: a two-line test file and a progress line at every tick'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-PRI-02: prints ids:lines n/m for each line, from 0'
+        When run _progress_lines_of ids:lines --lang sh
+        The output should equal "$(printf '%s\n' '[progress] ids:lines 0/2' '[progress] ids:lines 1/2')"
+      End
+
+      It 'Then: [Normal] T-RUN-PRI-03: keeps the result line on stdout and writes only progress lines on stderr'
+        export DECKRD_PROGRESS_INTERVAL=0
+        When run _run_check --lang sh
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The output should not include '[progress]'
+        The stderr should satisfy _only_progress_lines
+      End
+
+      It 'Then: [Edge] T-RUN-PRI-04: prints nothing on stderr in a scan shorter than the default interval'
+        When run _run_check --lang sh
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+      End
+    End
+  End
+
+  Describe 'Given: a one-file scan whose listing takes longer than the interval'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [State] T-RUN-PRI-05: prints the first file tick after a slow listing'
+        export DECKRD_PROGRESS_INTERVAL=1
+        wslfx_write_command sort 'sleep 2' "exec '$(command -v sort)' \"\$@\""
+        When run _run_check_with_fakes --lang sh
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should include '[progress] ids:sh 0/1'
+      End
+    End
+  End
+End
+
+# check-test-ids.sh runs itself inside WSL on a Windows host (fake uname, cygpath and wsl.exe, no real WSL)
+Describe 'T-RUN-WSI: check-test-ids.sh runs in WSL on Windows'
+  BeforeEach '_setup_wsi_fixture'
+  AfterEach '_teardown_wsi_fixture'
+
+  Describe 'Given: a Windows uname and a working wsl.exe'
+    Describe 'When: check-test-ids.sh --lang sh,dart is run'
+      It 'Then: [Normal] T-RUN-WSI-01: calls wsl.exe once with its own arguments and returns its status and output'
+        FAKE_WSL_STATUS=2
+        FAKE_WSL_OUT='OK: 3 files, 4 group IDs, 5 case IDs'
+        When run _run_check_wsi --lang sh,dart
+        The status should equal 2
+        The output should equal 'OK: 3 files, 4 group IDs, 5 case IDs'
+        The result of function wslfx_calls should equal 1
+        The result of function wslfx_script_and_args should equal "$(printf '%s\n' "WIN-M:${_SCRIPT}" --lang sh,dart)"
+      End
+    End
+
+    Describe 'When: the commands that the script needs are passed'
+      It 'Then: [Normal] T-RUN-WSI-02: asks for bash, git, sort and sed in this order'
+        When run _run_check_wsi
+        The status should be success
+        The result of function wslfx_commands should equal "$(printf '%s\n' 4 bash git sort sed)"
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname and no wsl.exe on PATH'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-WSI-03: runs the check in the current shell with one notice on stderr'
+        When run _run_check_without_wsl
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal "$(_run_check_with_marker 2>/dev/null)"
+        The stderr should equal '[progress] wsl: WSL is unavailable (wsl.exe not found on PATH), running in the current shell'
+        The result of function wslfx_found_without_wsl should equal ''
+        The result of function wslfx_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a working wsl.exe and DECKRD_NO_WSL=1'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-WSI-04: runs in the current shell, never calls wsl.exe and prints no notice'
+        export DECKRD_NO_WSL=1
+        When run _run_check_wsi
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal "$(_run_check_with_marker 2>/dev/null)"
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a working wsl.exe and DECKRD_IN_WSL set'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-WSI-05: does not try WSL again and runs in the current shell without a notice'
+        export DECKRD_IN_WSL=1
+        When run _run_check_wsi
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a wsl.exe that exits 1 after the check started and a real problem in the fixture'
+    BeforeEach '_write_dup_ids'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Error] T-RUN-WSI-06: returns status 1 without a re-run in the current shell and without a notice'
+        FAKE_WSL_STATUS=1
+        When run _run_check_wsi
+        The status should equal 1
+        The output should equal ''
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 1
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname and a wsl.exe that runs the check like WSL'
+    BeforeEach '_write_one_each' 'wslfx_write_wsl_runner'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Normal] T-RUN-WSI-07: the run inside WSL does not call WSL again and returns 0 with its output'
+        When run _run_check_wsi
+        The status should be success
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 1
+      End
+    End
+  End
+
+  Describe 'Given: a Windows uname, a wsl.exe that runs the check like WSL and a real problem in the fixture'
+    BeforeEach '_write_dup_ids' 'wslfx_write_wsl_runner'
+
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Error] T-RUN-WSI-08: passes the exit code 1 and the error of the run inside WSL through once'
+        When run _run_check_wsi
+        The status should equal 1
+        The output should equal ''
+        The stderr should equal 'Error: b.spec.sh:1: duplicate ID: T-ABC-AA'
+        The result of function wslfx_calls should equal 1
+      End
+    End
+  End
+
+  Describe 'Given: a non-Windows uname, a working wsl.exe and no marker'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      # Host uname (Linux is also a host that is itself WSL)
+      Parameters
+        Linux
+        Darwin
+      End
+
+      It "Then: [Normal] T-RUN-WSI-09: never calls wsl.exe and prints no notice on a non-Windows host ($1)"
+        FAKE_UNAME=$1
+        When run _run_check_wsi
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal "$_ONE_EACH"
+        The output should equal "$(_run_check_with_marker 2>/dev/null)"
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a non-Windows uname and a wsl.exe that would fail if it were called'
+    BeforeEach '_write_one_each'
+
+    Describe 'When: check-test-ids.sh is run'
+      # Host uname (Linux is also a host that is itself WSL)
+      Parameters
+        Linux
+        Darwin
+      End
+
+      It "Then: [Error] T-RUN-WSI-10: never reaches the failing wsl.exe on a non-Windows host ($1)"
+        FAKE_UNAME=$1
+        FAKE_WSL_STATUS=97
+        FAKE_WSL_OUT='FAKE-WSL-OUT'
+        FAKE_WSL_ERR='FAKE-WSL-ERR'
+        When run _run_check_wsi
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal "$_ONE_EACH"
+        The stderr should equal ''
+        The result of function wslfx_calls should equal 0
+      End
+    End
+  End
+
+  Describe 'Given: a non-Windows uname, a working wsl.exe and a real problem in the fixture'
+    BeforeEach '_write_dup_ids'
+
+    Describe 'When: check-test-ids.sh is run'
+      # Host uname (Linux is also a host that is itself WSL)
+      Parameters
+        Linux
+        Darwin
+      End
+
+      It "Then: [Error] T-RUN-WSI-11: keeps the exit code 1 and the error once without a WSL call on a non-Windows host ($1)"
+        FAKE_UNAME=$1
+        When run _run_check_wsi
+        The status should equal 1
+        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
+        The output should equal ''
+        The stderr should equal 'Error: b.spec.sh:1: duplicate ID: T-ABC-AA'
+        The result of function wslfx_calls should equal 0
+      End
     End
   End
 End

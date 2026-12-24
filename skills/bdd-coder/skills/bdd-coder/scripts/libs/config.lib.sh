@@ -92,11 +92,38 @@ _config_check_session_file() {
   fi
 }
 
+# is_safe_module - Tell whether a module name is <namespace>/<module>
+#
+# Such a name keeps a directory built from it on one module below the parent.
+# Either / or \ separates the two segments.
+#
+# Two checks apply. The path shape is fixed, so MODULE_SYMBOL cannot widen what stays
+# below the parent. Both segments must also match MODULE_SYMBOL, the module name pattern
+# module.sh creates with, which bootstrap.lib.sh sets; there is no default here, so an
+# unset or empty MODULE_SYMBOL rejects every name. The match is judged under a
+# function-local LC_ALL=C, so no locale widens the ranges to non-ASCII letters.
+#
+# @arg $1 string Module name (session .active)
+# @return 0 if safe; 1 if not exactly two non-empty segments, absolute, holding a `.` or `..`
+#         segment, or holding a segment that does not match MODULE_SYMBOL, or MODULE_SYMBOL unset or empty
+is_safe_module() {
+  case "$1" in
+    '' | /* | \\* | [A-Za-z]:*) return 1 ;;
+  esac
+  local path="/${1//\\//}/"
+  [[ $path == /?*/?*/ && $path != /*/*/*/ && $path != */./* && $path != */../* ]] || return 1
+
+  [[ -v MODULE_SYMBOL && -n $MODULE_SYMBOL ]] || return 1
+  local LC_ALL=C
+  local pattern="^(${MODULE_SYMBOL})[/\\](${MODULE_SYMBOL})\$"
+  [[ $1 =~ $pattern ]]
+}
+
 # _config_set_deckrd_base - Set deckrd_base to the active module's directory under the docs directory
 #
 # Assigned on its own line so that a rejection is not lost inside an argument.
 #
-# @arg $1 string Active module path (non-empty)
+# @arg $1 string Active module path (accepted by is_safe_module)
 # @stderr The docs directory value rejected by resolve_deckrd_docs_dir
 # @return 0 on success, 1 when the docs directory is rejected
 _config_set_deckrd_base() {
@@ -108,12 +135,14 @@ _config_set_deckrd_base() {
 # _config_apply_session_values - Reflect the session values onto CONFIG
 #
 # ai_model and lang are copied as is; active is mapped to deckrd_base.
+# A non-empty active that is_safe_module rejects is an error and leaves deckrd_base unset.
 # "// empty" leaves deckrd_base at its default without an active module.
 #
 # @arg $1 string Session file path (must hold a JSON object)
-# @stderr The docs directory value rejected by resolve_deckrd_docs_dir
-# @return 0 on success, 1 when a value cannot be read or copied, or the docs directory
-#         is rejected
+# @stderr The rejected active value, or the docs directory value rejected by
+#         resolve_deckrd_docs_dir
+# @return 0 on success, 1 when a value cannot be read or copied, or active or the docs
+#         directory is rejected
 _config_apply_session_values() {
   local session_file="$1"
 
@@ -122,9 +151,14 @@ _config_apply_session_values() {
 
   local active
   active=$(jq_read -r '.active // empty' "$session_file") || return 1
-  if [[ -n $active ]]; then
-    _config_set_deckrd_base "$active"
+  if [[ -z $active ]]; then
+    return 0
   fi
+  if ! is_safe_module "$active"; then
+    echo "Error: config_init: active module in '${session_file}' is not <namespace>/<module>: ${active}" >&2
+    return 1
+  fi
+  _config_set_deckrd_base "$active"
 }
 
 # config_init - Initialize CONFIG with defaults and optionally load from session file
@@ -138,12 +172,13 @@ _config_apply_session_values() {
 #   - no JSON object (empty, truncated, array, scalar):
 #     report "cannot read ... as a JSON object", return 1
 #   - JSON object: reflect ai_model / lang / active onto CONFIG, return 0
+#   - non-empty active that is not <namespace>/<module>: report the value, return 1
 #
 # @arg $1 string Session file path (optional; a missing file is not an error)
-# @stderr Error message naming the missing interpreter, the unreadable file or the
-#         rejected docs directory value
+# @stderr Error message naming the missing interpreter, the unreadable file, the
+#         rejected active value or the rejected docs directory value
 # @return 0 on defaults-only or successful load, 1 when the interpreter is missing,
-#         no JSON object can be read, or the docs directory is rejected
+#         no JSON object can be read, or active or the docs directory is rejected
 config_init() {
   local session_file="${1:-}"
 
