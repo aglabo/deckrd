@@ -10,7 +10,8 @@
 # shellcheck disable=SC1090
 
 _RUNTIME_BOOTSTRAP="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh"
-. "$_RUNTIME_BOOTSTRAP" "--no-finalize"
+. "$_RUNTIME_BOOTSTRAP"
+bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
@@ -43,6 +44,22 @@ chmod_cannot_block_read() {
   rm -rf "$dir"
   return "$status"
 }
+
+# Helper: source module.sh to test its functions
+source_module_script() { . "$SCRIPT"; }
+
+# Helper: source module.sh with validate_env stubbed out
+load_module_functions() {
+  # shellcheck disable=SC2329
+  validate_env() { return 0; }
+  export -f validate_env
+
+  source_module_script
+}
+
+# Helper: succeed when session.json still matches the pristine copy
+# shellcheck disable=SC2329
+session_unchanged() { cmp -s "${DECKRD_TMPDIR}/session.orig.json" "${DECKRD_LOCAL_DATA}/session.json"; }
 
 # ============================================================================
 # module.sh
@@ -184,8 +201,6 @@ Describe "module.sh"
           >"${DECKRD_LOCAL_DATA}/session.json"
         cp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.orig.json"
       }
-      # shellcheck disable=SC2329
-      session_unchanged() { cmp -s "${DECKRD_TMPDIR}/session.orig.json" "${DECKRD_LOCAL_DATA}/session.json"; }
       Before "setup_registered_without_dir"
       After "teardown_deckrd_tmpdir"
 
@@ -289,14 +304,6 @@ Describe "module.sh"
 
   Describe "T-CLI-DTS: derive_test_scope"
 
-    load_module_functions() {
-      # shellcheck disable=SC2329
-      validate_env() { return 0; }
-      export -f validate_env
-
-      # shellcheck disable=SC1090
-      . "$SCRIPT"
-    }
     Before "load_module_functions"
     Before "init_vars"
 
@@ -363,11 +370,7 @@ Describe "module.sh"
   # --------------------------------------------------------------------------
 
   Describe "T-CLI-DTB: derive_test_scope boundaries"
-    load_module_functions_for_dtb() {
-      # shellcheck disable=SC1090
-      . "$SCRIPT"
-    }
-    Before "load_module_functions_for_dtb"
+    Before "source_module_script"
 
     Describe "Given: separators at the edges, repeated, or at the word limit"
       Parameters
@@ -407,11 +410,7 @@ Describe "module.sh"
   # --------------------------------------------------------------------------
 
   Describe "T-CLI-RPR: resolve_prog"
-    load_module_functions_for_rpr() {
-      # shellcheck disable=SC1090
-      . "$SCRIPT"
-    }
-    Before "setup_deckrd_tmpdir" "load_module_functions_for_rpr" "args_init"
+    Before "setup_deckrd_tmpdir" "source_module_script" "args_init"
     After "teardown_deckrd_tmpdir"
 
     Describe "Given: no --prog and a .project.json without a usable prog"
@@ -443,11 +442,7 @@ Describe "module.sh"
   End
 
   Describe "T-CLI-RQU: require_unregistered"
-    load_module_functions_for_rqu() {
-      # shellcheck disable=SC1090
-      . "$SCRIPT"
-    }
-    Before "setup_deckrd_tmpdir" "load_module_functions_for_rqu" "init_vars"
+    Before "setup_deckrd_tmpdir" "source_module_script" "init_vars"
     After "teardown_deckrd_tmpdir"
 
     Describe "Given: a session.json with no module entries"
@@ -471,15 +466,7 @@ Describe "module.sh"
 
   Describe "T-CLI-VAN: validate_and_normalize"
 
-    load_module_functions_for_van() {
-      # shellcheck disable=SC2329
-      validate_env() { return 0; }
-      export -f validate_env
-
-      # shellcheck disable=SC1090
-      . "$SCRIPT"
-    }
-    Before "load_module_functions_for_van"
+    Before "load_module_functions"
     Before "init_vars"
 
     Describe "Given: a well-formed <namespace>/<module> path"
@@ -496,6 +483,30 @@ Describe "module.sh"
           When call validate_and_normalize "a/b"
           The status should equal 0
           The output should equal "a/b"
+        End
+      End
+
+      Describe "When: call validate_and_normalize with a digit in the module name 'deckrd/oauth2'"
+        It "[Normal] T-CLI-VAN-10: Should: return status 0 and output 'deckrd/oauth2'"
+          When call validate_and_normalize "deckrd/oauth2"
+          The status should equal 0
+          The output should equal "deckrd/oauth2"
+        End
+      End
+
+      Describe "When: call validate_and_normalize with a digit in the namespace 'ns2/mod'"
+        It "[Normal] T-CLI-VAN-11: Should: return status 0 and output 'ns2/mod'"
+          When call validate_and_normalize "ns2/mod"
+          The status should equal 0
+          The output should equal "ns2/mod"
+        End
+      End
+
+      Describe "When: call validate_and_normalize with the shortest module ending in a digit 'a/b1'"
+        It "[Edge] T-CLI-VAN-13: Should: return status 0 and output 'a/b1'"
+          When call validate_and_normalize "a/b1"
+          The status should equal 0
+          The output should equal "a/b1"
         End
       End
     End
@@ -564,6 +575,20 @@ Describe "module.sh"
       End
     End
 
+    Describe "Given: a caller running under a UTF-8 locale"
+      use_utf8_locale() { export LC_ALL=en_US.UTF-8; }
+      Before "use_utf8_locale"
+
+      Describe "When: call validate_and_normalize with a non-ASCII letter in the module name"
+        It "[Edge] T-CLI-VAN-12: Should: return status 1 and report the invalid module"
+          When call validate_and_normalize $'ns/mod\xc3\xa9'
+          The status should equal 1
+          The stderr should include "contains invalid characters"
+          The output should equal ""
+        End
+      End
+    End
+
     Describe "Given: a path that is empty, padded, or has extra parts"
       Parameters
         "01" ""
@@ -574,7 +599,11 @@ Describe "module.sh"
         "06" "my-ns/my-mod "
         "07" "my-ns/ "
         "08" "-a/b"
-        "09" "a/b1"
+        "09" "a/1b"
+        "10" "ns/2fa"
+        "11" "2ns/mod"
+        "12" "ns/a.b"
+        "13" "ns/Mod"
       End
 
       It "[Edge] T-CLI-VAN-09-$1: '$2' -> status 1, error on stderr, no output"
@@ -592,16 +621,14 @@ Describe "module.sh"
 
   Describe "T-CLI-VNF: validate_and_normalize_with_fallback"
 
-    load_module_functions_for_vnf() {
-      # shellcheck disable=SC2329
-      validate_env() { return 0; }
-      export -f validate_env
-
-      # shellcheck disable=SC1090
-      . "$SCRIPT"
-    }
-    Before "load_module_functions_for_vnf"
+    Before "load_module_functions"
     Before "init_vars"
+
+    # Mock: override _get_default_ns after source to return the default namespace 'proj'
+    mock_default_ns_resolves() {
+      # shellcheck disable=SC2329
+      _get_default_ns() { echo "proj"; }
+    }
 
     Describe "Given: a <namespace>/<module> path"
       Describe "When: call validate_and_normalize_with_fallback with 'my-ns/my-mod'"
@@ -624,10 +651,6 @@ Describe "module.sh"
 
     Describe "Given: a <module>-only path and a resolvable default namespace"
       # Mock: override _get_default_ns after source to return the default namespace 'proj'
-      mock_default_ns_resolves() {
-        # shellcheck disable=SC2329
-        _get_default_ns() { echo "proj"; }
-      }
       Before "mock_default_ns_resolves"
 
       Describe "When: call validate_and_normalize_with_fallback with 'my-feature'"
@@ -649,11 +672,7 @@ Describe "module.sh"
     End
 
     Describe "Given: an empty or padded <module>-only value"
-      mock_default_ns_for_padded() {
-        # shellcheck disable=SC2329
-        _get_default_ns() { echo "proj"; }
-      }
-      Before "mock_default_ns_for_padded"
+      Before "mock_default_ns_resolves"
 
       Parameters
         "01" ""
@@ -710,15 +729,7 @@ Describe "module.sh"
 
   Describe "T-CLI-CMD: create_module_dirs"
 
-    load_module_functions_for_cmd() {
-      # shellcheck disable=SC2329
-      validate_env() { return 0; }
-      export -f validate_env
-
-      # shellcheck disable=SC1090
-      . "$SCRIPT"
-    }
-    Before "setup_deckrd_tmpdir" "load_module_functions_for_cmd"
+    Before "setup_deckrd_tmpdir" "load_module_functions"
     Before "init_vars"
     After "teardown_deckrd_tmpdir"
 
@@ -841,15 +852,6 @@ Describe "module.sh"
 
   Describe "T-CLI-CDS: collect_declared_scopes"
 
-    load_module_functions_for_scopes() {
-      # shellcheck disable=SC2329
-      validate_env() { return 0; }
-      export -f validate_env
-
-      # shellcheck disable=SC1090
-      . "$SCRIPT"
-    }
-
     # Helper: create <namespace>/<module>/module.md in a temporary docs directory
     # shellcheck disable=SC2329
     write_module_md() {
@@ -859,7 +861,7 @@ Describe "module.sh"
       printf '%s\n' "$@" >"${DECKRD_DOCS_DIR}/${module_path}/workspaces/module/module.md"
     }
 
-    Before "setup_deckrd_tmpdir" "load_module_functions_for_scopes"
+    Before "setup_deckrd_tmpdir" "load_module_functions"
     Before "init_vars"
     After "teardown_deckrd_tmpdir"
 
@@ -1190,15 +1192,6 @@ Describe "module.sh"
 
   Describe "T-CLI-RDS: read_declared_scope"
 
-    load_module_functions_for_read_declared() {
-      # shellcheck disable=SC2329
-      validate_env() { return 0; }
-      export -f validate_env
-
-      # shellcheck disable=SC1090
-      . "$SCRIPT"
-    }
-
     # Helper: create module.md declaring test_scope in a temporary docs directory
     # the value is written as is, so quoted declarations are reproduced unchanged
     # shellcheck disable=SC2329
@@ -1210,7 +1203,7 @@ Describe "module.sh"
         >"${DECKRD_DOCS_DIR}/${module_path}/workspaces/module/module.md"
     }
 
-    Before "setup_deckrd_tmpdir" "load_module_functions_for_read_declared"
+    Before "setup_deckrd_tmpdir" "load_module_functions"
     Before "init_vars"
     After "teardown_deckrd_tmpdir"
 
@@ -1331,21 +1324,11 @@ Describe "module.sh"
     End
   End
 
-
   # --------------------------------------------------------------------------
   # resolve_test_scope
   # --------------------------------------------------------------------------
 
   Describe "T-CLI-RTS: resolve_test_scope"
-
-    load_module_functions_for_resolve() {
-      # shellcheck disable=SC2329
-      validate_env() { return 0; }
-      export -f validate_env
-
-      # shellcheck disable=SC1090
-      . "$SCRIPT"
-    }
 
     # Helper: create <namespace>/<module>/module.md in a temporary docs directory
     # shellcheck disable=SC2329
@@ -1370,7 +1353,7 @@ Describe "module.sh"
       esac >"$unclosed_md"
     }
 
-    Before "setup_deckrd_tmpdir" "load_module_functions_for_resolve"
+    Before "setup_deckrd_tmpdir" "load_module_functions"
     Before "init_vars"
     After "teardown_deckrd_tmpdir"
 
@@ -2438,8 +2421,6 @@ Describe "T-CLI-MRJ: module.sh: rejected test scope"
       >"${DECKRD_LOCAL_DATA}/session.json"
     cp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.orig.json"
   }
-  # shellcheck disable=SC2329
-  session_unchanged() { cmp -s "${DECKRD_TMPDIR}/session.orig.json" "${DECKRD_LOCAL_DATA}/session.json"; }
   # Shared assertion: no module directory ($1 = namespace/module) and session.json byte-identical
   # shellcheck disable=SC2329
   nothing_left_behind() { [[ ! -e ${DECKRD_DOCS_DIR}/$1 ]] && session_unchanged; }
@@ -2713,8 +2694,6 @@ Describe "T-CLI-MWR: module.sh: write explicit test scope into existing module.m
     source_module_script
     set_meta_scope "$MODULE_MD" ABC
   }
-  # shellcheck disable=SC2329
-  source_module_script() { . "$SCRIPT"; }
 
   Describe "Given: an existing CRLF module.md with an empty test_scope line"
     Before "setup_existing_module_md" "write_crlf_module_md --- 'title: my-mod' 'test_scope:' --- 'custom body'"

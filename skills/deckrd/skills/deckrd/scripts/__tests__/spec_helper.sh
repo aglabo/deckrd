@@ -23,7 +23,7 @@ unset DECKRD_DOCS
 # Missing one lets scripts reading that variable write into the real repository.
 # The override is defined only here, and isolation helpers call it.
 #
-# Callers must be specs that sourced bootstrap.lib.sh with `--no-finalize`.
+# Callers must be specs that called `bootstrap --no-finalize`.
 # Once finalized, readonly makes the assignments fail.
 #
 # @arg $1 string Directory to use as the sandbox DECKRD_LOCAL_DATA
@@ -43,8 +43,8 @@ unset_sandbox_local_dirs() {
 # The only way specs and support files create temp directories. Wraps `make_temp -d` of
 # libs/tempfile.lib.sh, which is sourced in a subshell so that specs see no function of it.
 #
-# The parent is TMPDIR, else TEMP, else /tmp. An unset, empty, nonexistent, unwritable or
-# relative value is skipped. A drive letter is converted to the bash form
+# The parent is TMPDIR, else TEMP, else /tmp. A value that is unset, empty, missing,
+# not writable, or relative is skipped. A drive letter is converted to the bash form
 # ("X:/..." -> "/x/..."), so the path holds no ":" that splits PATH and
 # is accepted by path_outside_repo.
 #
@@ -86,7 +86,7 @@ output_kind() {
 # Override every DECKRD_LOCAL_* exported by bootstrap.lib.sh.
 # Missing one lets scripts reading that variable write into the real repository.
 #
-# Call this helper only from specs that sourced bootstrap.lib.sh with `--no-finalize`.
+# Call this helper only from specs that called `bootstrap --no-finalize`.
 # Once finalized, readonly makes the assignments fail.
 setup_deckrd_tmpdir() {
   DECKRD_TMPDIR="$(make_spec_tmpdir)"

@@ -200,9 +200,9 @@ Describe "T-RUN-PTH: path.lib.sh"
 
       Describe 'Then: [T-01-09] - accepts a Windows short name with "~" in the middle of a name'
         It '[Normal] T-RUN-PTH-28: accepts a short directory name in a Windows path'
-          When call normalize_path 'W:\temp\ATSUSH~1\x'
+          When call normalize_path 'W:\temp\RUNNER~1\x'
           The status should be success
-          The output should eq "/w/temp/ATSUSH~1/x"
+          The output should eq "/w/temp/RUNNER~1/x"
           The stderr should eq ""
         End
 

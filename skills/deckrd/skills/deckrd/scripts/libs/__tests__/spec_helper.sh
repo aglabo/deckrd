@@ -126,7 +126,7 @@ run_coder_tmpscript() {
     printf 'unset DECKRD_ROOT\n'
     printf 'unset %s\n' "$var_name"
     [[ -n $extra_setup ]] && printf 'export %s\n' "$extra_setup"
-    printf '. "%s" && echo "$%s"\n' "$SCRIPT" "$var_name"
+    printf '. "%s" && bootstrap && echo "$%s"\n' "$SCRIPT" "$var_name"
   } > "$_CODER_TMPSCRIPT"
 
   bash "$_CODER_TMPSCRIPT"

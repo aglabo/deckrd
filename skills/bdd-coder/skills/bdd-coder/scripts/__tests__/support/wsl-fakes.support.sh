@@ -31,7 +31,6 @@
 
 # shellcheck shell=bash
 # shellcheck disable=SC2016,SC2034 # fake script text is single-quoted on purpose; WSLFX_FUNCTIONS is read by the specs
-# cspell word: wslfx
 
 [[ -z ${_WSLFX_LOADED:-} ]] || return 0
 _WSLFX_LOADED=1

@@ -140,15 +140,15 @@ record_table() {
 # @exitcode 1 The value is rejected
 #
 deckrd_docs_dir() (
-  # The library resolves or rejects the variables when sourced, so it is sourced
-  # with them empty
+  # bootstrap resolves or rejects the variables, so it runs with them empty
   docs="${DECKRD_DOCS-}" docs_dir="${DECKRD_DOCS_DIR-}"
   DECKRD_DOCS='' DECKRD_DOCS_DIR=''
   # The root for relative values. It also keeps the library from calling git
   # shellcheck disable=SC2034
   PROJECT_ROOT=.
   # shellcheck source=libs/bootstrap.lib.sh disable=SC1091
-  . "${_SCRIPT_DIR}/libs/bootstrap.lib.sh" --no-finalize
+  . "${_SCRIPT_DIR}/libs/bootstrap.lib.sh"
+  bootstrap --no-finalize || exit 1
   DECKRD_DOCS="$docs" DECKRD_DOCS_DIR="$docs_dir"
   # The library made PROJECT_ROOT absolute; the printed paths stay relative
   # shellcheck disable=SC2034

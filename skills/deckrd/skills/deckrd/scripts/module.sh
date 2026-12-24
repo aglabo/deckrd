@@ -14,8 +14,9 @@
 #   under docs/.deckrd/<namespace>/<module>/ and updates session.json.
 #
 #   namespace and module names:
-#     - Allowed characters: lowercase letters (a-z), hyphen (-), underscore (_)
-#     - Case-sensitive: uppercase letters and digits are not allowed
+#     - Allowed characters: lowercase letters (a-z), digits (0-9), hyphen (-), underscore (_)
+#     - The first character must be a lowercase letter
+#     - Case-sensitive: uppercase letters are not allowed
 #
 #   A module registered in session.json but without a directory under the docs
 #   directory is not re-created unless --force is given.
@@ -51,6 +52,7 @@ set -eo pipefail
 _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 . "${_SCRIPT_DIR}/libs/bootstrap.lib.sh"
+bootstrap || exit 1
 unset _SCRIPT_DIR
 
 # validate_env runs in main, not at source time (requires jq or jaq)
@@ -107,7 +109,7 @@ Subcommands:
 Arguments:
   <namespace>/<module>  Module path (e.g. agt-kind/is-collection)
   <module>              Module name only; namespace auto-resolved from project name
-                        Allowed: a-z, hyphen, underscore (lowercase only)
+                        Allowed: a-z, 0-9, hyphen, underscore (lowercase only, starting a-z)
 
 Options:
   --force               Re-initialize an existing or registered module (resets its progress);
@@ -135,11 +137,14 @@ EOF
 
 ##
 # @description Validate and normalize module path
+# @description Both parts must match MODULE_SYMBOL, judged under LC_ALL=C:
+#   in a UTF-8 locale [a-z] can also match non-ASCII letters
 # @arg $1 string Raw module path (namespace/module)
 # @stdout Normalized path (lowercase)
 # @return 0 on success, 1 on error (message on stderr)
 validate_and_normalize() {
   local raw="$1"
+  local LC_ALL=C
 
   if [[ $raw != */* ]]; then
     echo "Error: Path must be in format <namespace>/<module>" >&2
@@ -155,14 +160,14 @@ validate_and_normalize() {
     return 1
   fi
 
-  if [[ ! $namespace =~ ^${SYMBOL}$ ]]; then
+  if [[ ! $namespace =~ ^${MODULE_SYMBOL}$ ]]; then
     echo "Error: namespace '${namespace}' contains invalid characters" >&2
-    echo "  Allowed: a-z, hyphen (-), underscore (_)" >&2
+    echo "  Allowed: a-z, 0-9, hyphen (-), underscore (_), starting with a-z" >&2
     return 1
   fi
-  if [[ ! $module =~ ^${SYMBOL}$ ]]; then
+  if [[ ! $module =~ ^${MODULE_SYMBOL}$ ]]; then
     echo "Error: module '${module}' contains invalid characters" >&2
-    echo "  Allowed: a-z, hyphen (-), underscore (_)" >&2
+    echo "  Allowed: a-z, 0-9, hyphen (-), underscore (_), starting with a-z" >&2
     return 1
   fi
 

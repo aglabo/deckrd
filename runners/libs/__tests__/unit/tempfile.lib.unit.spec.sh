@@ -361,7 +361,7 @@ Describe "T-RUN-TMP: temp_name"
   End
 
   Describe "Given: TMPDIR holds a Windows short name"
-    BeforeEach 'TMPDIR="/c/Users/ATSUSH~1/Temp"'
+    BeforeEach 'TMPDIR="/c/Users/RUNNER~1/Temp"'
 
     Describe "When: temp_name is called"
       Describe 'Then: [T-01-04] - keeps the "~" of the short name'
@@ -369,7 +369,7 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should be success
           The lines of output should eq 1
-          The output should match pattern "/c/Users/ATSUSH~1/Temp/agla-temp.??????"
+          The output should match pattern "/c/Users/RUNNER~1/Temp/agla-temp.??????"
           The stderr should eq ""
         End
       End

@@ -89,7 +89,7 @@ Decide the candidate module (`<namespace>/<module>`) before Phase 0; create it o
       - `packages` / `apps` / `libs` / `lib` / `src` / `source`
       - `dist` / `skills` / `scripts` / `modules` / `__tests__`
    2. Take the last remaining segment. Use a file's name (without extension) only when no directory is left.
-   3. Normalize: lowercase, `a-z` `-` `_` only, starting `a-z` (other characters become `-`).
+   3. Normalize: lowercase, `a-z` `0-9` `-` `_` only, starting `a-z` (other characters become `-`).
 2. If all paths give one name, use it. If they differ (e.g. `packages/@aglabo/core/src` and `shared/types`), ask which, one question only.
    If nothing remains (e.g. `src`), ask for the name.
 3. Namespace, per `module` ("AI Pre-resolution" in [module.md](module.md)).

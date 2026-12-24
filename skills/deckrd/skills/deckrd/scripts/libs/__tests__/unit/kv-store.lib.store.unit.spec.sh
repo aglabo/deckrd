@@ -13,7 +13,8 @@ _RUNTIME_LIBS_DIR="$(cd "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/s
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
-. "${_RUNTIME_LIBS_DIR}/bootstrap.lib.sh" --no-finalize
+. "${_RUNTIME_LIBS_DIR}/bootstrap.lib.sh"
+bootstrap --no-finalize
 . "${_RUNTIME_LIBS_DIR}/kv-store.lib.sh"
 
 # _round_trip_key1 - Set key1, save the store, reinitialize it and load it back
