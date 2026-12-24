@@ -911,4 +911,119 @@ JSON
     End
   End
 
+  # --ai-model reaches session.json only when given on the command line
+  Describe "T-CLI-SSAM: sync_session_ai_model"
+    _session_ai_model() { session_query '.ai_model'; }
+
+    Describe "When: project.sh is run with --ai-model"
+      Describe "Then: [N-084-01] - ai_model is written to session.json"
+        It "[Normal] T-CLI-SSAM-01: --ai-model opus replaces the session ai_model and keeps other keys"
+          write_session_fixture '{"active":null,"prog":"go","ai_model":"sonnet"}'
+          When run bash "$SCRIPT" --project myapp --ai-model opus
+          The status should equal 0
+          The output should include "Deckrd project configured."
+          The value "$(session_query '[.ai_model, .prog, .active] | tojson')" should equal '["opus","go",null]'
+        End
+
+        It "[Normal] T-CLI-SSAM-02: --prog rust and --ai-model opus are both written to session.json"
+          write_session_fixture '{"active":null,"prog":"go","ai_model":"sonnet"}'
+          When run bash "$SCRIPT" --project myapp --prog rust --ai-model opus
+          The status should equal 0
+          The output should include "Deckrd project configured."
+          The value "$(session_query '[.prog, .ai_model] | join(",")')" should equal "rust,opus"
+        End
+      End
+
+      Describe "Then: [N-084-01] - a failed ai_model write stops main"
+        _snapshot_session() { cp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.before"; }
+        _session_unchanged() { cmp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.before" && echo unchanged; }
+        _list_session_tmp() { find "$DECKRD_LOCAL_DATA" -maxdepth 1 -name 'session.json.tmp*'; }
+
+        _write_session_raw() {
+          write_session_fixture ''
+          printf '%s' "$1" > "${DECKRD_LOCAL_DATA}/session.json"
+        }
+
+        Parameters
+          "01" '[]' "an array"
+          "02" '{"active":null,' "a broken JSON"
+          "03" 'null' "a null"
+          "04" '' "a 0-byte"
+        End
+
+        It "[Error] T-CLI-SSAM-03-$1: $3 session.json exits 1, stays byte-identical and leaves no tmp"
+          _write_session_raw "$2"
+          _snapshot_session
+          When run bash "$SCRIPT" --project myapp --ai-model opus
+          The status should equal 1
+          The stderr should include "Error: session_set_ai_model"
+          The output should not include "Deckrd project configured."
+          The result of function _session_unchanged should equal "unchanged"
+          The value "$(_list_session_tmp)" should be blank
+        End
+      End
+
+      Describe "Then: [N-084-01] - the explicit default and a missing file"
+        It "[Edge] T-CLI-SSAM-04: an explicit --ai-model sonnet (the default) replaces a session opus"
+          write_session_fixture '{"active":null,"ai_model":"opus"}'
+          When run bash "$SCRIPT" --project myapp --ai-model sonnet
+          The status should equal 0
+          The output should include "Deckrd project configured."
+          The result of function _session_ai_model should equal "sonnet"
+        End
+      End
+    End
+
+    Describe "When: project.sh is run without --ai-model"
+      Describe "Then: [N-084-02] - session.json ai_model is left as it was"
+        It "[Normal] T-CLI-SSAM-05: without .project.json a session opus is kept and the default is not copied"
+          write_session_fixture '{"active":null,"ai_model":"opus"}'
+          When run bash "$SCRIPT" --project myapp
+          The status should equal 0
+          The output should include "Deckrd project configured."
+          The result of function _session_ai_model should equal "opus"
+          The result of function _project_ai_model should equal "sonnet"
+        End
+
+        It "[Normal] T-CLI-SSAM-07: a .project.json opus is not copied over a session sonnet"
+          _setup_existing_opus_project
+          write_session_fixture '{"active":null,"prog":"go","ai_model":"sonnet"}'
+          When run bash "$SCRIPT" --project myapp
+          The status should equal 0
+          The output should include "Deckrd project configured."
+          The result of function _session_ai_model should equal "sonnet"
+          The result of function _project_ai_model should equal "opus"
+        End
+
+        It "[Edge] T-CLI-SSAM-08: a session.json without ai_model does not get the key"
+          _setup_existing_opus_project
+          write_session_fixture '{"active":null,"prog":"go"}'
+          When run bash "$SCRIPT" --project myapp
+          The status should equal 0
+          The output should include "Deckrd project configured."
+          The value "$(session_query 'has("ai_model")')" should equal "false"
+        End
+
+        It "[Edge] T-CLI-SSAM-09: --prog rust writes prog and leaves the session ai_model"
+          _setup_existing_opus_project
+          write_session_fixture '{"active":null,"prog":"go","ai_model":"sonnet"}'
+          When run bash "$SCRIPT" --project myapp --prog rust
+          The status should equal 0
+          The output should include "Deckrd project configured."
+          The value "$(session_query '[.prog, .ai_model] | join(",")')" should equal "rust,sonnet"
+        End
+      End
+    End
+
+    Describe "When: project.sh is run with --ai-model and there is no session.json"
+      Describe "Then: [N-084-01] - session.json is not created"
+        It "[Edge] T-CLI-SSAM-06: a missing session.json is not created"
+          When run bash "$SCRIPT" --project myapp --ai-model opus
+          The status should equal 0
+          The output should include "Deckrd project configured."
+          The path "${DECKRD_LOCAL_DATA}/session.json" should not be exist
+        End
+      End
+    End
+  End
 End

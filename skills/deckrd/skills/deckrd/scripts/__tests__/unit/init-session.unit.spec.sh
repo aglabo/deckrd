@@ -40,6 +40,9 @@ _ISO_UTC_PATTERN='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 # New-format session: programming language in prog, document language in lang (INS-03/06/12/13)
 _SESSION_PROG_LANG_EN='{"active":"core/auth","prog":"go","lang":"en","ai_model":"sonnet","modules":{"core/auth":{}},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
 
+# _SESSION_PROG_LANG_EN with a non-default stored model (INS-23/24/25)
+_SESSION_PROG_LANG_EN_OPUS="${_SESSION_PROG_LANG_EN/sonnet/opus}"
+
 # Old-format session: programming language stored in lang, no prog key (INS-04/07/14)
 _SESSION_OLD_LANG_TS='{"active":"core/auth","lang":"typescript","ai_model":"sonnet","modules":{"core/auth":{}},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
 
@@ -89,6 +92,15 @@ _teardown_session() {
   [[ -n "${_SESSION_TMPDIR:-}" && -d "$_SESSION_TMPDIR" ]] && rm -rf "$_SESSION_TMPDIR"
   unset _SESSION_TMPDIR
   return 0
+}
+
+##
+# @description Set OPTIONS as if --ai-model was given on the command line.
+# @arg $1 string AI model identifier
+# @return 0
+_give_ai_model() {
+  OPTIONS[ai_model]="$1"
+  OPTIONS_SET[ai_model]=true
 }
 
 ##
@@ -238,6 +250,15 @@ Describe "T-CLI-INS: init.sh: init_session"
       The value "$(_session_query '[.prog, has("lang")]')" should equal '["typescript",false]'
       The value "$(_session_query 'del(.prog)')" should equal "$(printf '%s' "$_SESSION_OLD_LANG_TS" | jq_read -c 'del(.lang)')"
     End
+
+    It "[Normal] T-CLI-INS-22: existing file with --ai-model -> ai_model updated, other keys kept"
+      _write_session_fixture "$_SESSION_PROG_LANG_EN"
+      _give_ai_model opus
+      When call init_session
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_session_query '[.ai_model, .prog, .lang, .active]')" should equal '["opus","go","en","core/auth"]'
+    End
   End
 
   # Boundary and special values
@@ -266,6 +287,23 @@ Describe "T-CLI-INS: init.sh: init_session"
       The status should equal 0
       The stderr should not include "migrated"
       The contents of file "$SESSION_FILE" should equal "$_SESSION_DOC_LANG_ONLY"
+    End
+
+    It "[Edge] T-CLI-INS-24: existing file without --ai-model (stored model differs from the default) -> file byte-identical"
+      _write_session_fixture "$_SESSION_PROG_LANG_EN_OPUS"
+      When call init_session
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The contents of file "$SESSION_FILE" should equal "$_SESSION_PROG_LANG_EN_OPUS"
+    End
+
+    It "[Edge] T-CLI-INS-25: existing file with explicit --ai-model sonnet (the default value) -> stored model replaced"
+      _write_session_fixture "$_SESSION_PROG_LANG_EN_OPUS"
+      _give_ai_model sonnet
+      When call init_session
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_session_query '.ai_model')" should equal '"sonnet"'
     End
 
     It "[Normal] T-CLI-INS-21: existing file with explicit --prog -> prog updated, other keys kept"
@@ -314,6 +352,18 @@ Describe "T-CLI-INS: init.sh: init_session"
       When call init_session
       The status should equal 1
       The stderr should include "Error: init_session:"
+      The stderr should not include "Session preserved"
+      The contents of file "$SESSION_FILE" should equal "$_SESSION_PROG_LANG_EN"
+      The value "$(_list_session_tmp)" should be blank
+    End
+
+    It "[Error] T-CLI-INS-23: existing file, mv fails on the ai_model write -> 1, Error:, file unchanged, no tmp left"
+      _write_session_fixture "$_SESSION_PROG_LANG_EN"
+      _give_ai_model opus
+      _mock_mv_fail
+      When call init_session
+      The status should equal 1
+      The stderr should include "Error:"
       The stderr should not include "Session preserved"
       The contents of file "$SESSION_FILE" should equal "$_SESSION_PROG_LANG_EN"
       The value "$(_list_session_tmp)" should be blank

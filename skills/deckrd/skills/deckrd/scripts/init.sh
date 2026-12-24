@@ -231,6 +231,9 @@ init_directories() {
 #   The whole object is regenerated, so an older `language` key is dropped.
 #   Without --prog, `prog` is kept from the existing file, falling back to a supported
 #   older `language`, normalized (OPTIONS[prog] is set to it; see session_stored_prog).
+#   Without --ai-model, a non-empty string `ai_model` is kept from the existing file
+#   (OPTIONS[ai_model] is set to it, so init_session writes it to a new session.json);
+#   otherwise the default is written. With --ai-model, the given value replaces it.
 #   The write goes through a temporary file and mv (write_json_file), so a
 #   failure leaves neither a partial file nor a temporary file.
 # @stderr Progress messages, or an `Error:` line when the write fails
@@ -253,6 +256,13 @@ write_project() {
     local existing_prog
     existing_prog=$(session_stored_prog "$PROJECT_FILE")
     [[ -n $existing_prog ]] && OPTIONS[prog]="$existing_prog"
+  fi
+
+  # Without --ai-model, keep the stored model
+  if [[ ${OPTIONS_SET[ai_model]:-false} != true && -f $PROJECT_FILE ]]; then
+    local existing_ai_model
+    existing_ai_model=$(jq_read -r '.ai_model | strings' "$PROJECT_FILE" 2> /dev/null)
+    [[ -n $existing_ai_model ]] && OPTIONS[ai_model]="$existing_ai_model"
   fi
 
   # shellcheck disable=SC2016
@@ -288,10 +298,12 @@ write_project() {
 #   Moves an older programming-language `lang` to `prog`
 #   (session_migrate_lang_to_prog), then sets `prog` (and drops `language`) when
 #   --prog was given, or carries an older `language` to `prog` when it was not
-#   (session_migrate_language_to_prog), and sets `lang` when --lang was given.
+#   (session_migrate_language_to_prog), sets `ai_model` when --ai-model was given
+#   (session_set_ai_model; without it the stored `ai_model` is kept), and sets
+#   `lang` when --lang was given.
 # @arg $1 string `true` when --lang was given (init_session reads OPTIONS_SET[lang])
 # @stderr Migration notice, "Session preserved", or an `Error:` line on failure
-# @return 0 on success, 1 if the migration or the lang write fails
+# @return 0 on success, 1 if the migration or the ai_model or lang write fails
 _init_session_preserve() {
   local lang_given="$1"
   session_migrate_lang_to_prog "$SESSION_FILE" || return 1
@@ -299,6 +311,9 @@ _init_session_preserve() {
     session_set_prog "$SESSION_FILE" "${OPTIONS[prog]}" || return 1
   else
     session_migrate_language_to_prog "$SESSION_FILE" || return 1
+  fi
+  if [[ ${OPTIONS_SET[ai_model]:-false} == true ]]; then
+    session_set_ai_model "$SESSION_FILE" "${OPTIONS[ai_model]}" || return 1
   fi
   if [[ $lang_given == true ]]; then
     # shellcheck disable=SC2016
@@ -316,15 +331,16 @@ _init_session_preserve() {
 #   A new file records the programming language in `prog`, and `lang` (document
 #   language) only when --lang was given.
 #   An existing file is kept; an older `lang` holding a programming language is
-#   moved to `prog` (session_migrate_lang_to_prog). With --lang, `lang` is then set
-#   (other keys kept); without it the file is otherwise untouched.
+#   moved to `prog` (session_migrate_lang_to_prog). --prog, --ai-model and --lang
+#   then set `prog`, `ai_model` and `lang` (other keys kept). Without them the file
+#   is otherwise untouched.
 #   Writes go through write_json_file, so a failure leaves no partial or temp file.
 # @stderr Progress messages; an `Error:` line when creating the new file, the
-#         migration, or the lang write fails ("Session created" is not printed
+#         migration, or the ai_model or lang write fails ("Session created" is not printed
 #         when the new file cannot be written)
 # @return 0 on success, 1 if session.json cannot be created (write or mv
-#         fails), the existing file cannot be migrated, or `lang` cannot be
-#         written to it
+#         fails), the existing file cannot be migrated, or `ai_model` or `lang`
+#         cannot be written to it
 init_session() {
   local lang_given="${OPTIONS_SET[lang]:-false}"
   if [[ -f $SESSION_FILE ]]; then
@@ -379,7 +395,8 @@ _run_init_steps() {
 # @arg $@ string Command-line arguments (see show_usage)
 # @var OPTIONS     Parse result (libs/args.lib.sh): project, project_type, prog, lang,
 #                  ai_model, force, SHOW_HELP
-# @var OPTIONS_SET `true` for each option given on the command line (prog, lang, force)
+# @var OPTIONS_SET `true` for each option given on the command line (prog, lang,
+#                  ai_model, force)
 # @exitcode 0 Success, or help shown
 # @exitcode 1 Parse error, validation error, or a failing init step
 # @stderr Usage and `Error:` lines, plus the progress messages of the init steps

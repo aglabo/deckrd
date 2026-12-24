@@ -26,6 +26,11 @@ ai_model|sonnet
 lang|en
 "
 
+# Helper: session.json normalized with sorted keys, for structural comparison
+session_json_sorted() {
+  jq -c -S . "${DECKRD_LOCAL}/session.json"
+}
+
 Describe "session.sh"
 
   Describe "T-LIB-SINI: session_init"
@@ -312,11 +317,6 @@ Describe "session.sh"
     # Helper: entries of DECKRD_LOCAL (including dotfiles), for leftover-file checks
     session_dir_entries() {
       ls -A "${DECKRD_LOCAL}"
-    }
-
-    # Helper: session.json normalized with sorted keys, for structural comparison
-    session_json_sorted() {
-      jq -c -S . "${DECKRD_LOCAL}/session.json"
     }
 
     Describe "Given: a session.json whose lang holds a programming language and that has no prog"
@@ -678,10 +678,6 @@ Describe "session.sh"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
 
-    session_json_sorted() {
-      jq -c -S . "${DECKRD_LOCAL}/session.json"
-    }
-
     It "[Normal] T-LIB-SSPR-01: sets prog and keeps the other keys"
       printf '{"active":null,"prog":"typescript","modules":{}}' > "${DECKRD_LOCAL}/session.json"
       When call session_set_prog "${DECKRD_LOCAL}/session.json" go
@@ -764,16 +760,54 @@ Describe "session.sh"
     End
   End
 
+  Describe "T-LIB-SSAM: session_set_ai_model"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    It "[Normal] T-LIB-SSAM-01: adds ai_model and keeps the other keys"
+      printf '{"active":null,"prog":"go","modules":{}}' > "${DECKRD_LOCAL}/session.json"
+      When call session_set_ai_model "${DECKRD_LOCAL}/session.json" opus
+      The status should equal 0
+      The result of function session_json_sorted should equal '{"active":null,"ai_model":"opus","modules":{},"prog":"go"}'
+    End
+
+    It "[Normal] T-LIB-SSAM-02: replaces an existing ai_model value"
+      printf '{"active":"a/b","ai_model":"sonnet","prog":"go"}' > "${DECKRD_LOCAL}/session.json"
+      When call session_set_ai_model "${DECKRD_LOCAL}/session.json" opus
+      The status should equal 0
+      The result of function session_json_sorted should equal '{"active":"a/b","ai_model":"opus","prog":"go"}'
+    End
+
+    Describe "Given: a session.json that is not a JSON object"
+      Parameters
+        "01" '{"ai_model": ' "invalid JSON"
+        "02" '[1,2]' "a JSON array"
+        "03" '"abc"' "a JSON string"
+        "04" 'null' "JSON null"
+      End
+
+      It "[Error] T-LIB-SSAM-03-$1: $3 returns 1 and keeps the file"
+        printf '%s' "$2" > "${DECKRD_LOCAL}/session.json"
+        When call session_set_ai_model "${DECKRD_LOCAL}/session.json" opus
+        The status should equal 1
+        The stderr should include "Error: session_set_ai_model"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$2"
+      End
+    End
+
+    It "[Edge] T-LIB-SSAM-07: a missing file is a no-op and is not created"
+      When call session_set_ai_model "${DECKRD_LOCAL}/session.json" opus
+      The status should equal 0
+      The path "${DECKRD_LOCAL}/session.json" should not be exist
+    End
+  End
+
   Describe "T-LIB-SMLP: session_migrate_language_to_prog"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
 
     _write_session() {
       printf '%s' "$1" > "${DECKRD_LOCAL}/session.json"
-    }
-
-    session_json_sorted() {
-      jq -c -S . "${DECKRD_LOCAL}/session.json"
     }
 
     It "[Normal] T-LIB-SMLP-01: language becomes prog, other keys are kept"
