@@ -563,7 +563,7 @@ T-<Target>-<Scenario>-<Case>
 │  harden                                                 │
 │  ├─ ペルソナ: 規範的要件レビュアー                       │
 │  ├─ 目的: SHOULD → MUST へ昇格・設計決定の確定           │
-│  └─ 副作用: DR (Decision Record) を自動生成・追記        │
+│  └─ 副作用: DR 案を報告に記載 (登録は dr --add)          │
 ├─────────────────────────────────────────────────────────┤
 │  fix                                                    │
 │  ├─ ペルソナ: Spec 監査人                                │
@@ -579,7 +579,7 @@ T-<Target>-<Scenario>-<Case>
                                └─ 抜け漏れ・曖昧点を発見
 
  spec 前  ─────────────────→ review req --phase harden
-                               └─ MUST/SHALL に昇格 + DR 生成
+                               └─ MUST/SHALL に昇格 + DR 案の提示
 
  spec 後  ─────────────────→ review spec --phase explore
                                └─ 仕様の網羅性を確認
@@ -592,7 +592,7 @@ T-<Target>-<Scenario>-<Case>
 
 ```bash
 /deckrd review req                            # 要件を explore でレビュー
-/deckrd review req --phase harden             # 要件を harden (DR 生成)
+/deckrd review req --phase harden             # 要件を harden (DR 案の提示)
 /deckrd review spec --phase fix               # 仕様を fix でクリーンアップ
 /deckrd review --phase explore @requirements/requirements.md
 ```
