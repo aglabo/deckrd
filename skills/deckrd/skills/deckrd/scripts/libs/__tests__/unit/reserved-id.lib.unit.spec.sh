@@ -135,41 +135,21 @@ _rid_compare_index() {
   cmp -s "$_RID_INDEX_COPY" "$_RID_N_ID_INDEX" && echo same || echo different
 }
 
-# _rid_given_n_id_index_with_list_007 - write an n-id index and a basic task list numbered 007
+# _rid_given_n_id_index_with_list - write an n-id index and a basic task list
+#
+# @arg $1 int Value of the index
+# @arg $2 string Number in the name of the task list (default 007)
+# @return 0 on success
+_rid_given_n_id_index_with_list() {
+  _rid_write_n_id_index "$1\n"
+  _rid_write_tasks_file "N-${2:-007}-a.tasklist.md" '# list'
+}
+
+# _rid_write_task_file_index - write the task-file index
 #
 # @arg $1 int Value of the index
 # @return 0 on success
-_rid_given_n_id_index_with_list_007() {
-  _rid_write_n_id_index "$1\n"
-  _rid_write_tasks_file N-007-a.tasklist.md '# list'
-}
-
-# _rid_given_stale_n_id_index - write an n-id index holding 3 and a basic task list numbered 007
-_rid_given_stale_n_id_index() { _rid_given_n_id_index_with_list_007 3; }
-
-# _rid_given_boundary_n_id_index - write an n-id index holding 7 and a basic task list numbered 007
-_rid_given_boundary_n_id_index() { _rid_given_n_id_index_with_list_007 7; }
-
-# _rid_given_gap_n_id_index - write an n-id index holding 10 and a basic task list numbered 007
-_rid_given_gap_n_id_index() { _rid_given_n_id_index_with_list_007 10; }
-
-# _rid_fail_on_stale_index - request one n-id number from a stale index, discarding the failure
-_rid_fail_on_stale_index() { get_reserved_id "$_RID_MODULE" n-id >/dev/null 2>&1 || :; }
-
-# _rid_given_task_file_index - write a task-file index holding 3
-_rid_given_task_file_index() { echo 3 >"$_RID_TASK_FILE_INDEX"; }
-
-# _rid_given_stale_task_file_index - write a task-file index holding 3 and a task file numbered 07
-_rid_given_stale_task_file_index() {
-  _rid_given_task_file_index
-  _rid_write_tasks_file task-07-a.tasks.md '# tasks'
-}
-
-# _rid_given_task_id_index - write a task-id index holding 4
-_rid_given_task_id_index() { echo 4 >"$_RID_TASK_ID_INDEX"; }
-
-# _rid_given_wide_task_id_index - write a task-id index holding 100
-_rid_given_wide_task_id_index() { echo 100 >"$_RID_TASK_ID_INDEX"; }
+_rid_write_task_file_index() { echo "$1" >"$_RID_TASK_FILE_INDEX"; }
 
 # _rid_given_all_indexes - write the three indexes of the module
 _rid_given_all_indexes() { _rid_write_indexes "$_RID_TASKS_DIR"; }
@@ -184,8 +164,31 @@ _rid_given_two_modules() {
   _rid_write_indexes "$_RID_OTHER_TASKS_DIR"
 }
 
-# _rid_first_call - request one n-id number and discard it, writing no record
-_rid_first_call() { get_reserved_id "$_RID_MODULE" n-id >/dev/null; }
+# _rid_first_call - request one n-id number and discard the result, a failure included
+_rid_first_call() { get_reserved_id "$_RID_MODULE" n-id >/dev/null 2>&1 || :; }
+
+# _rid_call_twice - request two n-id numbers in a row
+#
+# @stdout the two numbers, one per line
+# @return 0 on success, the status of the failing call otherwise
+_rid_call_twice() {
+  get_reserved_id "$_RID_MODULE" n-id && get_reserved_id "$_RID_MODULE" n-id
+}
+
+# _rid_call_twice_reporting - request two n-id numbers and report each result
+#
+# @stdout per call, "status <status>:" followed by the printed number and by every
+#   lock file and temporary index file that is left
+# @stderr the messages of both calls
+# @return 0 on success
+_rid_call_twice_reporting() {
+  local call status printed
+  for call in 1 2; do
+    status=0
+    printed="$(get_reserved_id "$_RID_MODULE" n-id)" || status=$?
+    echo "status ${status}:${printed}$(_rid_find_locks)$(find "$_RID_TASKS_DIR" -name 'tasks.n-tasklist.index.*')"
+  done
+}
 
 # _rid_write_tasks_file - write a file into the tasks/ directory of the module
 #
@@ -252,11 +255,11 @@ _rid_given_origin_line() {
 # _rid_given_checked_case_line - write a task file holding only a checked Case line
 _rid_given_checked_case_line() { _rid_write_tasks_file task-01-a.tasks.md '- [x] **T-12-01-01**: a'; }
 
-# _rid_given_stale_superseded_task_id_index - write a task-id index holding 3 and a superseded task T-05
-_rid_given_stale_superseded_task_id_index() {
-  echo 3 >"$_RID_TASK_ID_INDEX"
-  _rid_write_tasks_file task-01-a.tasks.md '## T-05: a' 'status: superseded'
-}
+# _rid_write_task_id_index - write the task-id index
+#
+# @arg $1 int Value of the index
+# @return 0 on success
+_rid_write_task_id_index() { echo "$1" >"$_RID_TASK_ID_INDEX"; }
 
 # _rid_given_bare_module - create the module directory that has neither tasks/ nor temp/
 _rid_given_bare_module() { mkdir -p "${DECKRD_DOCS_DIR}/${_RID_BARE_MODULE}"; }
@@ -403,6 +406,18 @@ _rid_given_temp_is_file() { : >"${_RID_MODULE_DIR}/temp"; }
 # @arg $1 string Index file name (default tasks.n-tasklist.index)
 _rid_given_index_is_directory() { mkdir "${_RID_TASKS_DIR}/${1:-tasks.n-tasklist.index}"; }
 
+# _rid_given_unreadable_index - replace _index_get_highest with a stub that cannot read the index
+#
+# The index stays a regular file, so only the status of the read tells the failure.
+#
+# @return 0 on success
+_rid_given_unreadable_index() {
+  _index_get_highest() {
+    echo "Error: cannot read index: '$1'" >&2
+    return 2
+  }
+}
+
 # _rid_given_failing_mv - make every mv fail, so that an index cannot be replaced
 _rid_given_failing_mv() { mv() { return 1; }; }
 
@@ -435,6 +450,37 @@ _rid_get_highest_with_nounset() (
 _rdi_read_index_with() {
   _rid_write_n_id_index "$1"
   _index_get_highest "$_RID_N_ID_INDEX"
+}
+
+# _rid_given_failing_scans - replace both number scans with stubs that record the call and fail
+#
+# @set _RID_SCANS the record: one line per scan call, absent when none was made
+# @return 0 on success
+_rid_given_failing_scans() {
+  _RID_SCANS="${DECKRD_DOCS_DIR}/scans"
+  _filename_get_highest() {
+    echo filename >>"$_RID_SCANS"
+    return 1
+  }
+  _taskid_get_highest() {
+    echo taskid >>"$_RID_SCANS"
+    return 1
+  }
+}
+
+# _rid_given_recorded_reads - record every read of the tasks/ files, keeping its behavior
+#
+# The reads are those of the functions that look for the highest number or for one number.
+#
+# @set _RID_READS the record: one line per read, "<function> <arguments after the directory>"
+# @return 0 on success
+_rid_given_recorded_reads() {
+  local name
+  _RID_READS="${DECKRD_DOCS_DIR}/reads"
+  for name in _filename_get_highest _taskid_get_highest _filename_find_number _taskid_find_number; do
+    eval "_rid_real$(declare -f "$name")"
+    eval "${name}() { echo \"${name} \${*:2}\" >>\"\$_RID_READS\"; _rid_real${name} \"\$@\"; }"
+  done
 }
 
 # _rid_cleanup - remove the temporary docs directory
@@ -591,8 +637,40 @@ Describe "T-NL-RID: get_reserved_id"
     End
   End
 
+  Describe "Given: an n-id index holding 7 and scans that record each call and fail"
+    BeforeEach "_rid_write_n_id_index '7\n'" "_rid_given_failing_scans"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-01-01] - issues the index number without looking for the highest number"
+        It "[Normal] T-NL-RID-01-01: prints 007, stores 8, and calls no highest-number scan"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should be success
+          The output should equal "007"
+          The contents of file "$_RID_N_ID_INDEX" should equal "8"
+          The path "$_RID_SCANS" should not be exist
+        End
+      End
+    End
+  End
+
+  Describe "Given: a task-id index holding 4 and scans that record each call and fail"
+    BeforeEach "_rid_write_task_id_index 4" "_rid_given_failing_scans"
+
+    Describe "When: a number is requested for task-id"
+      Describe "Then: [T-01-01] - issues the index number without looking for the highest number"
+        It "[Normal] T-NL-RID-04-01: prints 04, stores 5, and calls no highest-number scan"
+          When call get_reserved_id "$_RID_MODULE" task-id
+          The status should be success
+          The output should equal "04"
+          The contents of file "$_RID_TASK_ID_INDEX" should equal "5"
+          The path "$_RID_SCANS" should not be exist
+        End
+      End
+    End
+  End
+
   Describe "Given: a task-file index holding 3"
-    BeforeEach "_rid_given_task_file_index"
+    BeforeEach "_rid_write_task_file_index 3"
 
     Describe "When: a number is requested for task-file"
       Describe "Then: [T-02-01] - pads the number to 2 digits"
@@ -605,7 +683,7 @@ Describe "T-NL-RID: get_reserved_id"
   End
 
   Describe "Given: a task-id index holding 4"
-    BeforeEach "_rid_given_task_id_index"
+    BeforeEach "_rid_write_task_id_index 4"
 
     Describe "When: a number is requested for task-id"
       Describe "Then: [T-02-01] - pads the number to 2 digits"
@@ -656,6 +734,7 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-09: prints 05"
           When call get_reserved_id "$_RID_MODULE" task-file
           The output should equal "05"
+          The error should include "set to 5"
         End
       End
     End
@@ -669,12 +748,14 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-10: prints 06"
           When call get_reserved_id "$_RID_MODULE" task-id
           The output should equal "06"
+          The error should include "set to 6"
         End
 
         It "[Normal] T-NL-RID-15: stores 7"
           When call get_reserved_id "$_RID_MODULE" task-id
           The output should be present
           The contents of file "$_RID_TASK_ID_INDEX" should equal "7"
+          The error should include "set to 6"
         End
       End
     End
@@ -688,6 +769,7 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-11: prints 10"
           When call get_reserved_id "$_RID_MODULE" task-id
           The output should equal "10"
+          The error should include "set to 10"
         End
       End
     End
@@ -701,6 +783,7 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-12: prints 08"
           When call get_reserved_id "$_RID_MODULE" task-id
           The output should equal "08"
+          The error should include "set to 8"
         End
       End
     End
@@ -714,6 +797,24 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-13: prints 010"
           When call get_reserved_id "$_RID_MODULE" n-id
           The output should equal "010"
+          The error should include "set to 10"
+        End
+      End
+    End
+  End
+
+  Describe "Given: no n-id index and a basic task list numbered 007"
+    BeforeEach "_rid_write_tasks_file N-007-a.tasklist.md '# list'"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-01-01] - corrects the missing index and continues"
+        It "[Normal] T-NL-RID-01-02: prints 008, stores 9, and reports the corrected value"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should be success
+          The output should equal "008"
+          The contents of file "$_RID_N_ID_INDEX" should equal "9"
+          The error should include "'${_RID_N_ID_INDEX}' set to 8"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
@@ -725,6 +826,16 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-14: prints 001"
           When call get_reserved_id "$_RID_MODULE" n-id
           The output should equal "001"
+          The error should include "set to 1"
+        End
+
+        It "[Edge] T-NL-RID-14-01: stores 2, reports the corrected value, and leaves no lock file"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
@@ -738,6 +849,7 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-16: prints 06"
           When call get_reserved_id "$_RID_MODULE" task-id
           The output should equal "06"
+          The error should include "set to 6"
         End
       End
     End
@@ -751,6 +863,7 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-17: prints 13"
           When call get_reserved_id "$_RID_MODULE" task-id
           The output should equal "13"
+          The error should include "set to 13"
         End
       End
     End
@@ -765,12 +878,15 @@ Describe "T-NL-RID: get_reserved_id"
           When call get_reserved_id "$_RID_MODULE" n-id
           The output should be present
           The path "$_RID_TASKS_DIR" should be directory
+          The error should include "set to 1"
         End
       End
     End
   End
 
   Describe "Given: a module without a temp/ directory"
+    BeforeEach "_rid_write_n_id_index '7\n'"
+
     Describe "When: a number is requested for n-id"
       Describe "Then: [T-02-03] - prepares the missing module directories"
         It "[Normal] T-NL-RID-19: creates the temp/ directory"
@@ -908,6 +1024,7 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-29: prints 06"
           When call get_reserved_id "$_RID_MODULE" task-file
           The output should equal "06"
+          The error should include "set to 6"
         End
       End
     End
@@ -921,6 +1038,7 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-30: prints 101"
           When call get_reserved_id "$_RID_MODULE" task-file
           The output should equal "101"
+          The error should include "set to 101"
         End
       End
     End
@@ -934,6 +1052,7 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-31: prints 013"
           When call get_reserved_id "$_RID_MODULE" n-id
           The output should equal "013"
+          The error should include "set to 13"
         End
       End
     End
@@ -947,6 +1066,7 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-32: prints 1001"
           When call get_reserved_id "$_RID_MODULE" n-id
           The output should equal "1001"
+          The error should include "set to 1001"
         End
       End
     End
@@ -974,7 +1094,10 @@ Describe "T-NL-RID: get_reserved_id"
         It "[Normal] T-NL-RID-83: records only temp/tasks.n-tasklist.index.lock"
           When call get_reserved_id "$_RID_MODULE" n-id
           The output should be present
-          The contents of file "$_RID_MV_LOCKS" should equal "$_RID_N_ID_LOCK"
+          # one record for the correction, one for the issue
+          The contents of file "$_RID_MV_LOCKS" should equal "${_RID_N_ID_LOCK}
+${_RID_N_ID_LOCK}"
+          The error should include "set to 1"
         End
       End
     End
@@ -1037,11 +1160,14 @@ Describe "T-NL-RID: get_reserved_id"
     BeforeEach "_rid_write_n_id_index ''"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-12] - rejects broken index content"
-        It "[Error] T-NL-RID-45: fails with status 2 and names the empty index"
+      Describe "Then: [T-02-12] - corrects broken index content and continues"
+        It "[Error] T-NL-RID-45: corrects the empty index and issues 001"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should include "$_RID_N_ID_INDEX"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
@@ -1051,19 +1177,41 @@ Describe "T-NL-RID: get_reserved_id"
     BeforeEach "_rid_write_n_id_index 'abc\n'"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-12] - rejects broken index content"
-        It "[Error] T-NL-RID-46: fails with status 2 and names the non-numeric index"
+      Describe "Then: [T-02-12] - corrects broken index content and continues"
+        It "[Error] T-NL-RID-46: corrects the non-numeric index and issues 001"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should include "$_RID_N_ID_INDEX"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
 
       Describe "Then: [T-02-19] - releases exclusive access after a failed call"
-        It "[Error] T-NL-RID-71: leaves no lock file after broken content"
+        It "[Error] T-NL-RID-71: leaves no lock file after correcting broken content"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should be present
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding abc and a basic task list numbered 007"
+    BeforeEach "_rid_given_n_id_index_with_list abc"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-02-12] - corrects broken index content and continues"
+        It "[Error] T-NL-RID-46-01: issues 008, the highest existing number plus 1, and stores 9"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should be success
+          The output should equal "008"
+          The contents of file "$_RID_N_ID_INDEX" should equal "9"
+          The error should include "'${_RID_N_ID_INDEX}' set to 8"
           The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
@@ -1074,18 +1222,23 @@ Describe "T-NL-RID: get_reserved_id"
     BeforeEach "_rid_write_n_id_index '008\n'" "_rid_keep_n_id_index_copy"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-12] - rejects broken index content"
-        It "[Error] T-NL-RID-47: fails with status 2 and names the padded index"
+      Describe "Then: [T-02-12] - corrects broken index content and continues"
+        It "[Error] T-NL-RID-47: corrects the padded index and issues 001"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should include "$_RID_N_ID_INDEX"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
 
-        It "[Error] T-NL-RID-50: leaves the index byte-for-byte unchanged"
+        It "[Error] T-NL-RID-50: replaces the padded index with 2"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should be present
-          The result of function _rid_compare_index should equal "same"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
@@ -1095,11 +1248,14 @@ Describe "T-NL-RID: get_reserved_id"
     BeforeEach "_rid_write_n_id_index '0\n'"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-12] - rejects broken index content"
-        It "[Error] T-NL-RID-48: fails with status 2 and names the zero index"
+      Describe "Then: [T-02-12] - corrects broken index content and continues"
+        It "[Error] T-NL-RID-48: corrects the zero index and issues 001"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should include "$_RID_N_ID_INDEX"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
@@ -1109,38 +1265,57 @@ Describe "T-NL-RID: get_reserved_id"
     BeforeEach "_rid_write_n_id_index '7\n\n'"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-12] - rejects broken index content"
-        It "[Error] T-NL-RID-49: fails with status 2 and names the index with two line endings"
+      Describe "Then: [T-02-12] - corrects broken index content and continues"
+        It "[Error] T-NL-RID-49: corrects the index with two line endings and issues 001"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should include "$_RID_N_ID_INDEX"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
   End
 
   Describe "Given: an n-id index holding 3 and a basic task list numbered 007"
-    BeforeEach "_rid_given_stale_n_id_index"
+    BeforeEach "_rid_given_n_id_index_with_list 3"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-13] - stops on a stale index"
-        It "[Error] T-NL-RID-51: fails with status 2, prints no number, and names the index"
+      Describe "Then: [T-01-01] - issues a free number without a stale-index failure"
+        It "[Normal] T-NL-RID-51-01: prints 003, stores 4, and reports nothing"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should be success
+          The output should equal "003"
+          The error should equal ""
+          The contents of file "$_RID_N_ID_INDEX" should equal "4"
+        End
+      End
+    End
+
+  End
+
+  Describe "Given: an n-id index holding 7 with CRLF and a basic task list numbered 007"
+    BeforeEach "_rid_write_n_id_index '7\r\n'" "_rid_write_tasks_file N-007-a.tasklist.md '# list'" "_rid_keep_n_id_index_copy"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-01-02] - fails on the ID duplicate and changes nothing"
+        It "[Error] T-NL-RID-51: fails with status 2, prints no number, and names 007 and the file"
           When call get_reserved_id "$_RID_MODULE" n-id
           The status should equal 2
-          The output should be blank
-          The error should include "$_RID_N_ID_INDEX"
+          The output should equal ""
+          The error should include "number 007"
+          The error should include "N-007-a.tasklist.md"
         End
 
-        It "[Error] T-NL-RID-52: sets the index to 8"
+        It "[Error] T-NL-RID-52: leaves the index unchanged byte for byte"
           When call get_reserved_id "$_RID_MODULE" n-id
           The status should equal 2
           The error should be present
-          The contents of file "$_RID_N_ID_INDEX" should equal "8"
+          The result of function _rid_compare_index should equal "same"
         End
-      End
 
-      Describe "Then: [T-02-19] - releases exclusive access after a failed call"
-        It "[Error] T-NL-RID-70: leaves no lock file after a stale index"
+        It "[Error] T-NL-RID-70: leaves no lock file"
           When call get_reserved_id "$_RID_MODULE" n-id
           The status should equal 2
           The error should be present
@@ -1149,14 +1324,138 @@ Describe "T-NL-RID: get_reserved_id"
       End
     End
 
-    Describe "When: a number is requested again after one stale-index failure"
-      BeforeEach "_rid_given_short_wait" "_rid_fail_on_stale_index"
+    Describe "When: a number is requested for n-id again after the failed call"
+      BeforeEach "_rid_given_short_wait" "_rid_first_call"
 
-      Describe "Then: [T-02-13] - stops on a stale index"
-        It "[Error] T-NL-RID-53: prints 008 with status 0"
+      Describe "Then: [T-01-04] - never corrects the duplicate"
+        It "[Error] T-NL-RID-53: fails with status 2 again, prints no number, and keeps the index"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The output should equal "008"
+          The status should equal 2
+          The output should equal ""
+          The error should be present
+          The result of function _rid_compare_index should equal "same"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 7 and a basic task list numbered 006"
+    BeforeEach "_rid_given_n_id_index_with_list 7 006"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-01-01] - takes a neighbor number as no duplicate"
+        It "[Edge] T-NL-RID-79-01: prints 007 and stores 8"
+          When call get_reserved_id "$_RID_MODULE" n-id
           The status should be success
+          The output should equal "007"
+          The contents of file "$_RID_N_ID_INDEX" should equal "8"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 7 and a basic task list numbered 008"
+    BeforeEach "_rid_given_n_id_index_with_list 7 008"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-01-01] - takes a neighbor number as no duplicate"
+        It "[Edge] T-NL-RID-79-02: prints 007 and stores 8"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should be success
+          The output should equal "007"
+          The contents of file "$_RID_N_ID_INDEX" should equal "8"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 7, a basic task list numbered 006, and recorded reads"
+    BeforeEach "_rid_given_n_id_index_with_list 7 006" "_rid_given_recorded_reads"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-01-02] - reads the file list once, only for the duplicate check"
+        It "[Normal] T-NL-RID-01-03: reads the n-id file list exactly once"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The output should equal "007"
+          The contents of file "$_RID_READS" should equal "_filename_find_number 7 N- .tasklist.md"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a task-id index holding 4, a task file holding T-03, and recorded reads"
+    BeforeEach "_rid_write_task_id_index 4" "_rid_write_tasks_file task-01-a.tasks.md '## T-03: a'" "_rid_given_recorded_reads"
+
+    Describe "When: a number is requested for task-id"
+      Describe "Then: [T-01-02] - reads the file list once, only for the duplicate check"
+        It "[Normal] T-NL-RID-04-02: reads the task files for task-id exactly once"
+          When call get_reserved_id "$_RID_MODULE" task-id
+          The output should equal "04"
+          The contents of file "$_RID_READS" should equal "_taskid_find_number 4"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 7 and a basic task list numbered 007, for a repeated call"
+    BeforeEach "_rid_given_n_id_index_with_list 7" "_rid_keep_n_id_index_copy" "_rid_given_short_wait"
+
+    Describe "When: a number is requested for n-id twice in a row"
+      Describe "Then: [T-01-01] - fails the same way every time"
+        It "[Error] T-NL-RID-53-01: gives status 2 and the same message twice, leaving no lock or temporary file"
+          message="Error: ID duplicate: number 007 is already used by '${DECKRD_DOCS_DIR}/ns/mod/tasks/N-007-a.tasklist.md'"
+          When call _rid_call_twice_reporting
+          The output should equal $'status 2:\nstatus 2:'
+          The error should equal "${message}"$'\n'"${message}"
+          The result of function _rid_compare_index should equal "same"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 7, a basic task list numbered 007, and recorded reads"
+    BeforeEach "_rid_given_n_id_index_with_list 7" "_rid_given_recorded_reads"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-01-02] - reads the file list once, only for the duplicate check"
+        It "[Normal] T-NL-RID-51-02: fails after reading the n-id file list exactly once and keeps 7"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should equal 2
+          The error should include "number 007"
+          The contents of file "$_RID_READS" should equal "_filename_find_number 7 N- .tasklist.md"
+          The contents of file "$_RID_N_ID_INDEX" should equal "7"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 1000 and a basic task list numbered 1000"
+    BeforeEach "_rid_given_n_id_index_with_list 1000 1000"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-01-03] - compares a number over the pad width as a number"
+        It "[Edge] T-NL-RID-77-01: fails with status 2, names 1000 and the file, and keeps 1000"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should equal 2
+          The output should equal ""
+          The error should include "number 1000"
+          The error should include "N-1000-a.tasklist.md"
+          The contents of file "$_RID_N_ID_INDEX" should equal "1000"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 1000 and a basic task list numbered 10000"
+    BeforeEach "_rid_given_n_id_index_with_list 1000 10000"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-01-03] - compares a number over the pad width as a number"
+        It "[Edge] T-NL-RID-77-02: prints 1000 and stores 1001"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should be success
+          The output should equal "1000"
+          The contents of file "$_RID_N_ID_INDEX" should equal "1001"
         End
       End
     End
@@ -1187,13 +1486,40 @@ Describe "T-NL-RID: get_reserved_id"
           The status should equal 2
           The output should be blank
           The error should include "cannot read index: '${_RID_N_ID_INDEX}'"
+          The path "$_RID_N_ID_INDEX" should be empty directory
+          The result of function _rid_check_no_locks should equal "none"
+          The result of function _rid_check_no_temporary_indexes should equal "none"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding 7 that cannot be opened"
+    BeforeEach "_rid_write_n_id_index '7\n'" "_rid_given_unreadable_index"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-02-14] - stops on a read failure without correcting the index"
+        It "[Error] T-NL-RID-55-01: fails with status 2, keeps 7, and leaves no lock or temporary file"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should equal 2
+          The output should be blank
+          The error should include "cannot read index: '${_RID_N_ID_INDEX}'"
+          The contents of file "$_RID_N_ID_INDEX" should equal "7"
+          The result of function _rid_check_no_locks should equal "none"
+          The result of function _rid_check_no_temporary_indexes should equal "none"
+        End
+
+        It "[Error] T-NL-RID-55-02: reports no correction"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should equal 2
+          The error should not include "set to"
         End
       End
     End
   End
 
   Describe "Given: an index replacement that fails at mv"
-    BeforeEach "_rid_given_failing_mv"
+    BeforeEach "_rid_write_n_id_index '7\n'" "_rid_write_task_file_index 3" "_rid_given_failing_mv"
 
     Describe "When: a number is requested for n-id"
       Describe "Then: [T-02-14] - stops on a store failure"
@@ -1214,12 +1540,12 @@ Describe "T-NL-RID: get_reserved_id"
     End
 
     Describe "When: a number is requested for task-file"
-      Describe "Then: [T-02-18] - fails when a new index cannot be written"
+      Describe "Then: [T-02-18] - fails when the next number cannot be written"
         It "[Error] T-NL-RID-68: fails with status 2 and prints no number"
           When call get_reserved_id "$_RID_MODULE" task-file
           The status should equal 2
           The output should be blank
-          The error should be present
+          The error should include "cannot write index: '${_RID_TASK_FILE_INDEX}'"
         End
       End
     End
@@ -1281,12 +1607,14 @@ Describe "T-NL-RID: get_reserved_id"
     BeforeEach "_rid_write_n_id_index ' 7\n'" "_rid_keep_n_id_index_copy"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-16] - rejects further broken index content"
-        It "[Error] T-NL-RID-61: fails with status 2 and keeps the index with a leading space"
+      Describe "Then: [T-02-16] - corrects further broken index content and continues"
+        It "[Error] T-NL-RID-61: corrects the index with a leading space and issues 001"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should be present
-          The result of function _rid_compare_index should equal "same"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
@@ -1296,12 +1624,14 @@ Describe "T-NL-RID: get_reserved_id"
     BeforeEach "_rid_write_n_id_index '7 \n'" "_rid_keep_n_id_index_copy"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-16] - rejects further broken index content"
-        It "[Error] T-NL-RID-62: fails with status 2 and keeps the index with a trailing space"
+      Describe "Then: [T-02-16] - corrects further broken index content and continues"
+        It "[Error] T-NL-RID-62: corrects the index with a trailing space and issues 001"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should be present
-          The result of function _rid_compare_index should equal "same"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
@@ -1311,12 +1641,14 @@ Describe "T-NL-RID: get_reserved_id"
     BeforeEach "_rid_write_n_id_index '+7\n'" "_rid_keep_n_id_index_copy"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-16] - rejects further broken index content"
-        It "[Error] T-NL-RID-63: fails with status 2 and keeps the index with a plus sign"
+      Describe "Then: [T-02-16] - corrects further broken index content and continues"
+        It "[Error] T-NL-RID-63: corrects the index with a plus sign and issues 001"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should be present
-          The result of function _rid_compare_index should equal "same"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
@@ -1326,12 +1658,14 @@ Describe "T-NL-RID: get_reserved_id"
     BeforeEach "_rid_write_n_id_index '-7\n'" "_rid_keep_n_id_index_copy"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-16] - rejects further broken index content"
-        It "[Error] T-NL-RID-64: fails with status 2 and keeps the index with a negative number"
+      Describe "Then: [T-02-16] - corrects further broken index content and continues"
+        It "[Error] T-NL-RID-64: corrects the index with a negative number and issues 001"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should be present
-          The result of function _rid_compare_index should equal "same"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
@@ -1341,33 +1675,53 @@ Describe "T-NL-RID: get_reserved_id"
     BeforeEach "_rid_write_n_id_index '7\n8'" "_rid_keep_n_id_index_copy"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-16] - rejects further broken index content"
-        It "[Error] T-NL-RID-65: fails with status 2 and keeps the index with a second number line"
+      Describe "Then: [T-02-16] - corrects further broken index content and continues"
+        It "[Error] T-NL-RID-65: corrects the index with a second number line and issues 001"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The error should be present
-          The result of function _rid_compare_index should equal "same"
+          The status should be success
+          The output should equal "001"
+          The contents of file "$_RID_N_ID_INDEX" should equal "2"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
+          The path "$_RID_N_ID_LOCK" should not be exist
         End
       End
     End
   End
 
-  Describe "Given: a task-file index holding 3 and a task file numbered 07"
-    BeforeEach "_rid_given_stale_task_file_index"
+  Describe "Given: a task-file index holding 7 and a task file numbered 07"
+    BeforeEach "_rid_write_task_file_index 7" "_rid_write_tasks_file task-07-a.tasks.md '# tasks'"
 
     Describe "When: a number is requested for task-file"
-      Describe "Then: [T-02-17] - stops on a stale task-file index"
-        It "[Error] T-NL-RID-66: fails with status 2 and prints no number"
+      Describe "Then: [T-01-02] - fails on the ID duplicate and changes nothing"
+        It "[Error] T-NL-RID-66: fails with status 2, prints no number, and names 07 and the file"
           When call get_reserved_id "$_RID_MODULE" task-file
           The status should equal 2
-          The output should be blank
-          The error should be present
+          The output should equal ""
+          The error should include "number 07"
+          The error should include "task-07-a.tasks.md"
         End
 
-        It "[Error] T-NL-RID-67: sets the index to 8"
+        It "[Error] T-NL-RID-67: leaves the index at 7"
           When call get_reserved_id "$_RID_MODULE" task-file
           The status should equal 2
           The error should be present
+          The contents of file "$_RID_TASK_FILE_INDEX" should equal "7"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a task-file index holding 8 and a task file numbered 08"
+    BeforeEach "_rid_write_task_file_index 8" "_rid_given_leading_zero_task_file"
+
+    Describe "When: a number is requested for task-file"
+      Describe "Then: [T-01-03] - reads the number in the file name as decimal"
+        It "[Edge] T-NL-RID-66-01: fails with status 2, names 08 and the file, and keeps 8"
+          When call get_reserved_id "$_RID_MODULE" task-file
+          The status should equal 2
+          The output should equal ""
+          The error should include "number 08"
+          The error should include "task-08-a.tasks.md"
           The contents of file "$_RID_TASK_FILE_INDEX" should equal "8"
         End
       End
@@ -1397,6 +1751,8 @@ Describe "T-NL-RID: get_reserved_id"
           When call get_reserved_id "$_RID_MODULE" n-id
           The status should be success
           The output should equal "007"
+          The error should equal ""
+          The contents of file "$_RID_N_ID_INDEX" should equal "8"
         End
       End
     End
@@ -1411,13 +1767,15 @@ Describe "T-NL-RID: get_reserved_id"
           When call get_reserved_id "$_RID_MODULE" n-id
           The status should be success
           The output should equal "007"
+          The error should equal ""
+          The contents of file "$_RID_N_ID_INDEX" should equal "8"
         End
       End
     End
   End
 
   Describe "Given: a task-id index holding 100"
-    BeforeEach "_rid_given_wide_task_id_index"
+    BeforeEach "_rid_write_task_id_index 100"
 
     Describe "When: a number is requested for task-id"
       Describe "Then: [T-02-22] - keeps all digits beyond the padding width"
@@ -1431,22 +1789,23 @@ Describe "T-NL-RID: get_reserved_id"
   End
 
   Describe "Given: an n-id index holding 7 and a basic task list numbered 007"
-    BeforeEach "_rid_given_boundary_n_id_index"
+    BeforeEach "_rid_given_n_id_index_with_list 7"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-02-23] - treats a value equal to the highest number as stale"
-        It "[Edge] T-NL-RID-78: fails with status 2, prints no number, and reports a stale index"
+      Describe "Then: [T-01-02] - fails on a value equal to the highest number"
+        It "[Edge] T-NL-RID-78: fails with status 2, prints no number, and keeps 7 followed by LF"
           When call get_reserved_id "$_RID_MODULE" n-id
           The status should equal 2
-          The output should be blank
-          The error should include "stale index"
+          The output should equal ""
+          The error should include "number 007"
+          The contents of file "$_RID_N_ID_INDEX" should equal "7"
         End
       End
     End
   End
 
   Describe "Given: an n-id index holding 10 and a basic task list numbered 007"
-    BeforeEach "_rid_given_gap_n_id_index"
+    BeforeEach "_rid_given_n_id_index_with_list 10"
 
     Describe "When: a number is requested for n-id"
       Describe "Then: [T-02-24] - keeps a gap unused"
@@ -1454,21 +1813,57 @@ Describe "T-NL-RID: get_reserved_id"
           When call get_reserved_id "$_RID_MODULE" n-id
           The status should be success
           The output should equal "010"
+          The error should equal ""
+          The contents of file "$_RID_N_ID_INDEX" should equal "11"
         End
       End
     End
   End
 
-  Describe "Given: a task-id index holding 3 and a task file whose T-05 is superseded"
-    BeforeEach "_rid_given_stale_superseded_task_id_index"
+  Describe "Given: an n-id index holding 10 and a basic task list numbered 007, for two calls"
+    BeforeEach "_rid_given_n_id_index_with_list 10"
+
+    Describe "When: two numbers are requested for n-id in a row"
+      Describe "Then: [T-02-24] - never repeats a number"
+        It "[Normal] T-NL-RID-05-01: prints 010 then 011 and stores 12"
+          When call _rid_call_twice
+          The status should be success
+          The output should equal $'010\n011'
+          The contents of file "$_RID_N_ID_INDEX" should equal "12"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a task-id index holding 5 and a task file whose T-05 is superseded"
+    BeforeEach "_rid_write_task_id_index 5" "_rid_write_tasks_file task-01-a.tasks.md '## T-05: a' 'status: superseded'"
 
     Describe "When: a number is requested for task-id"
-      Describe "Then: [T-02-25] - counts superseded tasks as used numbers"
-        It "[Edge] T-NL-RID-80: fails with status 2 and sets the index to 6"
+      Describe "Then: [T-01-02] - fails on the ID duplicate and changes nothing"
+        It "[Edge] T-NL-RID-80: fails with status 2, names 05 and the file, and keeps 5"
           When call get_reserved_id "$_RID_MODULE" task-id
           The status should equal 2
-          The error should include "stale index"
-          The contents of file "$_RID_TASK_ID_INDEX" should equal "6"
+          The output should equal ""
+          The error should include "number 05"
+          The error should include "task-01-a.tasks.md"
+          The contents of file "$_RID_TASK_ID_INDEX" should equal "5"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a task-id index holding 12 and a task file holding only a checked Case line"
+    BeforeEach "_rid_write_task_id_index 12" "_rid_given_checked_case_line"
+
+    Describe "When: a number is requested for task-id"
+      Describe "Then: [T-01-02] - fails on the ID duplicate and changes nothing"
+        It "[Error] T-NL-RID-80-01: fails with status 2, names 12 and the file, and keeps 12"
+          When call get_reserved_id "$_RID_MODULE" task-id
+          The status should equal 2
+          The output should equal ""
+          The error should include "number 12"
+          The error should include "task-01-a.tasks.md"
+          The contents of file "$_RID_TASK_ID_INDEX" should equal "12"
         End
       End
     End
@@ -1494,6 +1889,7 @@ Describe "T-NL-RID: get_reserved_id"
           When call get_reserved_id "$_RID_MODULE" task-file
           The status should be success
           The output should equal "09"
+          The error should include "set to 9"
         End
       End
     End
@@ -1687,7 +2083,7 @@ Describe "create_index_files"
   End
 
   Describe "Given: an n-id index holding 3 and a basic task list numbered 007"
-    BeforeEach "_rid_given_stale_n_id_index"
+    BeforeEach "_rid_given_n_id_index_with_list 3"
 
     Describe "When: the index files are created"
       Describe "Then: [T-02-05] - creates an index without issuing a number"
@@ -1977,12 +2373,12 @@ Describe "T-NL-RDI: _index_get_highest"
     BeforeEach "_rid_write_n_id_index 'abc\n'"
 
     Describe "When: a number is requested for n-id"
-      Describe "Then: [T-01-04] - keeps the own failure status of get_reserved_id"
-        It "[Error] T-NL-RDI-08: fails with status 2, not the status 3 of the index read"
+      Describe "Then: [T-01-04] - does not pass the status of the index read on"
+        It "[Error] T-NL-RDI-08: succeeds with status 0, not the status 3 of the index read"
           When call get_reserved_id "$_RID_MODULE" n-id
-          The status should equal 2
-          The output should equal ""
-          The error should include "broken index: '${_RID_N_ID_INDEX}'"
+          The status should be success
+          The output should equal "001"
+          The error should include "'${_RID_N_ID_INDEX}' set to 1"
         End
       End
     End
@@ -2417,7 +2813,7 @@ Describe "T-NL-LWL: _lock_get_wait_limit"
   End
 
   Describe "Given: task-file and task-id indexes, no n-id index, and an invalid DECKRD_LOCK_WAIT"
-    BeforeEach "_rid_given_task_file_index" "_rid_given_task_id_index"
+    BeforeEach "_rid_write_task_file_index 3" "_rid_write_task_id_index 4"
 
     Describe "When: the index files are created"
       Describe "Then: [T-02-01] - creates no missing index and keeps the existing ones"
@@ -2536,6 +2932,16 @@ Describe "T-NL-PFN: private function naming"
         It "[Normal] T-NL-PFN-01: defines none of the 15 old names"
           When call _pfn_defined_old
           The status should equal 0
+          The output should equal ""
+        End
+      End
+    End
+
+    Describe "When: the retired scan-and-compare function is looked up"
+      Describe "Then: [T-01-04] - it is not defined"
+        It "[Normal] T-NL-PFN-10: does not define _index_load_number"
+          When call declare -F _index_load_number
+          The status should be failure
           The output should equal ""
         End
       End
@@ -2996,6 +3402,376 @@ Describe "T-NL-ISK: _index_select_kind"
           The status should equal 1
           The output should equal ""
           The error should equal "Error: missing or unknown kind: 'bogus'"
+        End
+      End
+    End
+  End
+End
+
+# _index_correct sets an index from the files of its kind, under the lock that the caller holds
+Describe "T-NL-ICR: _index_correct"
+  # _icr_correct - call _index_correct with the variables that its caller sets for a kind
+  #
+  # @arg $1 string Kind (task-file, task-id, n-id)
+  # @return status of _index_correct
+  _icr_correct() {
+    local file width index find_highest
+    _index_select_kind "$1" || return
+    index="${_RID_TASKS_DIR}/${file}"
+    _index_correct
+  }
+
+  # _icr_given_recording_correct - replace _index_correct with a stub that records its index
+  #
+  # @set _ICR_CALLS the record: one index path per call, absent when none was made
+  _icr_given_recording_correct() {
+    _ICR_CALLS="${DECKRD_DOCS_DIR}/corrections"
+    _index_correct() { echo "$index" >>"$_ICR_CALLS"; }
+  }
+
+  BeforeEach "_rid_setup"
+  AfterEach "_rid_cleanup"
+
+  Describe "Given: task files numbered 02 and 05 and no task-file index"
+    BeforeEach "_rid_given_two_numbered_task_files"
+
+    Describe "When: the task-file index is corrected"
+      Describe "Then: [T-01-01] - the index holds the highest existing number plus 1"
+        It "[Normal] T-NL-ICR-01: stores 6 silently and leaves no temporary file"
+          When call _icr_correct task-file
+          The status should be success
+          The output should equal ""
+          The error should equal ""
+          The contents of file "$_RID_TASK_FILE_INDEX" should equal "6"
+          The result of function _rid_check_no_temporary_indexes should equal "none"
+        End
+      End
+    End
+  End
+
+  Describe "Given: basic task lists numbered 004 and 012 and no n-id index"
+    BeforeEach "_rid_given_two_task_lists"
+
+    Describe "When: the n-id index is corrected"
+      Describe "Then: [T-01-01] - the index holds the highest existing number plus 1"
+        It "[Normal] T-NL-ICR-02: stores 13"
+          When call _icr_correct n-id
+          The status should be success
+          The contents of file "$_RID_N_ID_INDEX" should equal "13"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a task file holding T-01 and T-05 and no task-id index"
+    BeforeEach "_rid_given_tasks_up_to_05"
+
+    Describe "When: the task-id index is corrected"
+      Describe "Then: [T-01-01] - the index holds the highest existing number plus 1"
+        It "[Normal] T-NL-ICR-03: stores 6 from the task headings"
+          When call _icr_correct task-id
+          The status should be success
+          The contents of file "$_RID_TASK_ID_INDEX" should equal "6"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a task file holding T-05 and a tasks.md holding a Case line of T-07"
+    _icr_given_case_line_in_tasks_md() {
+      _rid_write_tasks_file task-01-a.tasks.md '## T-05: a'
+      _rid_write_tasks_file tasks.md '- [ ] **T-07-01-01**: b'
+    }
+
+    BeforeEach "_icr_given_case_line_in_tasks_md"
+
+    Describe "When: the task-id index is corrected"
+      Describe "Then: [T-01-01] - the index holds the highest existing number plus 1"
+        It "[Normal] T-NL-ICR-04: stores 8 from the Case line in tasks.md"
+          When call _icr_correct task-id
+          The status should be success
+          The contents of file "$_RID_TASK_ID_INDEX" should equal "8"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an empty tasks/ directory"
+    Describe "When: the n-id index is corrected"
+      Describe "Then: [T-01-02] - the index holds 1 without a source, and old content is replaced"
+        It "[Edge] T-NL-ICR-05: stores 1"
+          When call _icr_correct n-id
+          The status should be success
+          The contents of file "$_RID_N_ID_INDEX" should equal "1"
+        End
+      End
+    End
+  End
+
+  Describe "Given: an n-id index holding abc and a basic task list numbered 007"
+    BeforeEach "_rid_given_n_id_index_with_list abc"
+
+    Describe "When: the n-id index is corrected"
+      Describe "Then: [T-01-02] - the index holds 1 without a source, and old content is replaced"
+        It "[Edge] T-NL-ICR-06: replaces the content with 8, silently"
+          When call _icr_correct n-id
+          The status should be success
+          The output should equal ""
+          The error should equal ""
+          The contents of file "$_RID_N_ID_INDEX" should equal "8"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a module without index files and an _index_correct that records each index"
+    BeforeEach "_icr_given_recording_correct"
+
+    Describe "When: the index files are created"
+      Describe "Then: [T-02-01] - creates the missing indexes through _index_correct, silently"
+        It "[Normal] T-NL-ICR-07: passes each missing index to _index_correct once"
+          When call create_index_files "$_RID_MODULE_DIR"
+          The status should be success
+          The contents of file "$_ICR_CALLS" should equal "${_RID_TASK_FILE_INDEX}
+${_RID_TASK_ID_INDEX}
+${_RID_N_ID_INDEX}"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a module without index files and with numbered task files and task lists"
+    _icr_given_existing_numbers() {
+      _rid_write_tasks_file task-05-a.tasks.md '## T-09: a'
+      _rid_write_tasks_file N-007-a.tasklist.md '# list'
+    }
+
+    BeforeEach "_icr_given_existing_numbers"
+
+    Describe "When: the index files are created"
+      Describe "Then: [T-02-01] - creates the missing indexes through _index_correct, silently"
+        It "[Normal] T-NL-ICR-08: stores 6, 10, and 8 without a message"
+          When call create_index_files "$_RID_MODULE_DIR"
+          The status should be success
+          The output should equal ""
+          The error should equal ""
+          The contents of file "$_RID_TASK_FILE_INDEX" should equal "6"
+          The contents of file "$_RID_TASK_ID_INDEX" should equal "10"
+          The contents of file "$_RID_N_ID_INDEX" should equal "8"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the three indexes, a newer task list, and an _index_correct that records each index"
+    BeforeEach "_rid_given_all_indexes" "_rid_given_task_list" "_icr_given_recording_correct"
+
+    Describe "When: the index files are created"
+      Describe "Then: [T-02-02] - leaves the existing indexes as they are"
+        It "[Edge] T-NL-ICR-09: keeps 3, 4, and 7 and corrects nothing"
+          When call create_index_files "$_RID_MODULE_DIR"
+          The status should be success
+          The contents of file "$_RID_TASK_FILE_INDEX" should equal "3"
+          The contents of file "$_RID_TASK_ID_INDEX" should equal "4"
+          The contents of file "$_RID_N_ID_INDEX" should equal "7"
+          The path "$_ICR_CALLS" should not be exist
+        End
+      End
+    End
+  End
+
+  Describe "Given: no n-id index and a failing mv"
+    BeforeEach "_rid_given_failing_mv"
+
+    Describe "When: the n-id index is corrected"
+      Describe "Then: [T-01-01] - a failed write gives status 2 and names the index"
+        It "[Error] T-NL-ICR-10: fails with status 2 and leaves no index or temporary file"
+          When call _icr_correct n-id
+          The status should equal 2
+          The output should equal ""
+          The error should equal "Error: cannot write index: '${_RID_N_ID_INDEX}'"
+          The path "$_RID_N_ID_INDEX" should not be exist
+          The result of function _rid_check_no_temporary_indexes should equal "none"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a directory at the n-id index path"
+    BeforeEach "_rid_given_index_is_directory"
+
+    Describe "When: the n-id index is corrected"
+      Describe "Then: [T-01-01] - a failed write gives status 2 and names the index"
+        It "[Error] T-NL-ICR-11: fails with status 2 and leaves the directory empty"
+          When call _icr_correct n-id
+          The status should equal 2
+          The output should equal ""
+          The error should equal "Error: cannot write index: '${_RID_N_ID_INDEX}'"
+          The path "$_RID_N_ID_INDEX" should be empty directory
+          The result of function _rid_check_no_temporary_indexes should equal "none"
+        End
+      End
+    End
+  End
+
+  Describe "Given: no n-id index and an mv that fails at issue time"
+    BeforeEach "_rid_given_failing_mv"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-02-01] - passes the failed write on and issues no number"
+        It "[Error] T-NL-ICR-12: fails with status 2 and leaves no lock or temporary file"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should equal 2
+          The output should equal ""
+          The error should equal "Error: cannot write index: '${_RID_N_ID_INDEX}'"
+          The result of function _rid_check_no_locks should equal "none"
+          The result of function _rid_check_no_temporary_indexes should equal "none"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a directory at the n-id index path at issue time"
+    BeforeEach "_rid_given_index_is_directory"
+
+    Describe "When: a number is requested for n-id"
+      Describe "Then: [T-02-01] - passes the failed write on and issues no number"
+        It "[Error] T-NL-ICR-13: fails at the read with status 2 and leaves no lock or temporary file"
+          When call get_reserved_id "$_RID_MODULE" n-id
+          The status should equal 2
+          The output should equal ""
+          The error should equal "Error: cannot read index: '${_RID_N_ID_INDEX}'"
+          The result of function _rid_check_no_locks should equal "none"
+          The result of function _rid_check_no_temporary_indexes should equal "none"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a module without index files and an mv that fails at creation"
+    BeforeEach "_rid_given_failing_mv"
+
+    Describe "When: the index files are created"
+      Describe "Then: [T-03-01] - passes the failed correction write on"
+        It "[Error] T-NL-ICR-14: fails with status 2 at the task-file index and creates no index"
+          When call create_index_files "$_RID_MODULE_DIR"
+          The status should equal 2
+          The output should equal ""
+          The error should equal "Error: cannot write index: '${_RID_TASK_FILE_INDEX}'"
+          The result of function _rid_check_no_indexes should equal "none"
+          The result of function _rid_check_no_locks should equal "none"
+          The result of function _rid_check_no_temporary_indexes should equal "none"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a directory at the n-id index path at creation"
+    BeforeEach "_rid_given_index_is_directory"
+
+    Describe "When: the index files are created"
+      Describe "Then: [T-03-01] - passes the failed correction write on"
+        It "[Error] T-NL-ICR-15: fails with status 2 at the n-id index and leaves no lock or temporary file"
+          When call create_index_files "$_RID_MODULE_DIR"
+          The status should equal 2
+          The output should equal ""
+          The error should equal "Error: cannot write index: '${_RID_N_ID_INDEX}'"
+          The result of function _rid_check_no_locks should equal "none"
+          The result of function _rid_check_no_temporary_indexes should equal "none"
+        End
+      End
+    End
+  End
+
+  Describe "Given: task files numbered 100 and 99"
+    BeforeEach "_rid_given_unordered_task_files"
+
+    Describe "When: the task-file index is corrected"
+      Describe "Then: [T-01-01] - takes the highest number, not the last in name order"
+        It "[Normal] T-NL-ICR-16: stores 101"
+          When call _icr_correct task-file
+          The status should be success
+          The contents of file "$_RID_TASK_FILE_INDEX" should equal "101"
+        End
+      End
+    End
+  End
+
+  Describe "Given: basic task lists numbered 1000 and 999"
+    BeforeEach "_rid_given_unordered_task_lists"
+
+    Describe "When: the n-id index is corrected"
+      Describe "Then: [T-01-01] - takes the highest number, not the last in name order"
+        It "[Normal] T-NL-ICR-17: stores 1001"
+          When call _icr_correct n-id
+          The status should be success
+          The contents of file "$_RID_N_ID_INDEX" should equal "1001"
+        End
+      End
+    End
+  End
+
+  Describe "Given: no task file"
+    Describe "When: the task-file index is corrected"
+      Describe "Then: [T-01-02] - sets the index to 1 when nothing of the kind exists"
+        It "[Edge] T-NL-ICR-18: stores 1"
+          When call _icr_correct task-file
+          The status should be success
+          The contents of file "$_RID_TASK_FILE_INDEX" should equal "1"
+        End
+      End
+    End
+  End
+
+  Describe "Given: no task file and no tasks.md"
+    Describe "When: the task-id index is corrected"
+      Describe "Then: [T-01-02] - sets the index to 1 when nothing of the kind exists"
+        It "[Edge] T-NL-ICR-19: stores 1"
+          When call _icr_correct task-id
+          The status should be success
+          The contents of file "$_RID_TASK_ID_INDEX" should equal "1"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a task file numbered 08"
+    BeforeEach "_rid_given_leading_zero_task_file"
+
+    Describe "When: the task-file index is corrected"
+      Describe "Then: [T-01-03] - reads numbers and lines by the seeding rules"
+        It "[Edge] T-NL-ICR-20: stores 9"
+          When call _icr_correct task-file
+          The status should be success
+          The contents of file "$_RID_TASK_FILE_INDEX" should equal "9"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a task file holding only a checked Case line"
+    BeforeEach "_rid_given_checked_case_line"
+
+    Describe "When: the task-id index is corrected"
+      Describe "Then: [T-01-03] - reads numbers and lines by the seeding rules"
+        It "[Edge] T-NL-ICR-21: stores 13"
+          When call _icr_correct task-id
+          The status should be success
+          The contents of file "$_RID_TASK_ID_INDEX" should equal "13"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a task file whose Origin: line names T-40"
+    BeforeEach "_rid_given_origin_line"
+
+    Describe "When: the task-id index is corrected"
+      Describe "Then: [T-01-03] - reads numbers and lines by the seeding rules"
+        It "[Edge] T-NL-ICR-22: stores 6"
+          When call _icr_correct task-id
+          The status should be success
+          The contents of file "$_RID_TASK_ID_INDEX" should equal "6"
         End
       End
     End
