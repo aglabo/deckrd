@@ -100,8 +100,8 @@ Run `codex exec` over Bash. Write the prompt to a file first.
 Placeholders are then substituted textually, and the shell re-interprets nothing:
 
 ```bash
-PROMPT_FILE="$(mktemp)"
-REVIEW_OUT="$(mktemp)"
+PROMPT_FILE="$(mktemp "${TMPDIR:-/tmp}/deckrd-tmp.XXXXXX")"
+REVIEW_OUT="$(mktemp "${TMPDIR:-/tmp}/deckrd-tmp.XXXXXX")"
 
 cat >"$PROMPT_FILE" <<'CODEX_PROMPT'
 <the prompt below, with every <placeholder> already filled in>
