@@ -85,3 +85,36 @@ normalize_path() {
   fi
   printf '%s\n' "$__path"
 }
+
+# convert_drive_letter - Print a drive letter path in the form of the current shell
+#
+# Only "X:" at the head is replaced; everything after it is kept as is.
+# A path that does not start with an ASCII drive letter and ":/" or ":\" is printed unchanged.
+#   Git Bash (<uname -s> starts with "MINGW" or "MSYS"):    "/<lowercased x>"
+#   WSL (<uname -r> contains "microsoft", ignoring case):  "<mount root>/<lowercased x>"
+#   other shells: the path is printed unchanged
+# uname is run for each value that is omitted or empty.
+#
+# @arg $1 string path ("X:/..." or "X:\...")
+# @arg $2 string value of "uname -s" (default: output of "uname -s")
+# @arg $3 string value of "uname -r" (default: output of "uname -r")
+# @arg $4 string WSL mount root; one trailing "/" is dropped (default: "/mnt")
+# @stdout the converted path
+# @return 0 always
+convert_drive_letter() {
+  local LC_ALL=C
+  local __drive=${1:0:1} __os=${2:-$(uname -s)} __release=${3:-$(uname -r)} __root=""
+  if [[ $1 != [A-Za-z]:[/\\]* ]]; then
+    printf '%s\n' "$1"
+    return 0
+  fi
+  if [[ $__os != MINGW* && $__os != MSYS* ]]; then
+    if [[ ${__release,,} != *microsoft* ]]; then
+      printf '%s\n' "$1"
+      return 0
+    fi
+    __root=${4:-/mnt}
+    __root=${__root%/}
+  fi
+  printf '%s/%s%s\n' "$__root" "${__drive,,}" "${1:2}"
+}

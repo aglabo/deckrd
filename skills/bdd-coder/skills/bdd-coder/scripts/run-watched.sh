@@ -174,7 +174,7 @@ end_tree() {
   for dir in "$PROC_DIR"/[0-9]*; do
     group_id=''
     read -r group_id 2> /dev/null < "$dir/pgid"
-    [[ $group_id != "$1" ||$dir == */"$1" ]] || end_windows_tree "$dir"
+    [[ $group_id != "$1" || $dir == */"$1" ]] || end_windows_tree "$dir"
   done
   kill -KILL -- "-$1" 2> /dev/null
 }
