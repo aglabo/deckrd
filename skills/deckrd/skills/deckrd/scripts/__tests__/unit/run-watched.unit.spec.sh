@@ -18,6 +18,18 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 _SCRIPT="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/run-watched.sh"
 _USAGE='Usage: run-watched.sh [--timeout SEC] -- <command> [args...]'
+# shell code recording its process under "$1": the pid, and 4242 as its Windows pid
+_RECORD='echo $$ >"$1/pid"; mkdir "$1/proc/$$" && echo 4242 >"$1/proc/$$/winpid"'
+# a command that records itself, then sleeps past the limit
+_RECORD_SLEEP="$_RECORD"'; exec sleep 30'
+# a command with a child of its own; it records itself once the child runs
+_RECORD_PARENT='sleep 30 & '"$_RECORD"'; wait'
+# as _RECORD_PARENT, with the child recorded as a member of the group (Windows pid 4343), and another process
+# recorded in group 1 (Windows pid 5555)
+_RECORD_GROUP='sleep 30 & mkdir "$1/proc/$!" "$1/proc/999999"
+  echo 4343 >"$1/proc/$!/winpid"; echo $$ >"$1/proc/$!/pgid"
+  echo 5555 >"$1/proc/999999/winpid"; echo 1 >"$1/proc/999999/pgid"
+  '"$_RECORD"'; wait'
 
 # --- Internal helpers ---
 
@@ -44,6 +56,22 @@ run_bounded() {
   return "$rc"
 }
 
+# wait_gone - wait up to 1 s for process "$1" to end
+wait_gone() {
+  local i
+  for ((i = 0; i < 20; i++)); do
+    kill -0 "$1" 2>/dev/null || return 0
+    sleep 0.05
+  done
+}
+
+# write_fake - write a fake command "$1" under "$_TMP/bin"; the other arguments are the lines of its sh body
+write_fake() {
+  local file="$_TMP/bin/$1"
+  shift
+  mkdir -p "$_TMP/bin" && printf '%s\n' '#!/bin/sh' "$@" >"$file" && chmod +x "$file"
+}
+
 # run_grandchild - run a shell that starts a background sleep and waits for it, then report on that sleep
 #
 # The sleep writes nowhere, so a survivor cannot hold the output open; a survivor is stopped here after it was reported
@@ -52,15 +80,12 @@ run_bounded() {
 # @stdout dead or alive; "no pid" when the sleep was never started
 # @exitcode * The status of run_bounded
 run_grandchild() {
-  local pidfile="$_TMP/grandchild" rc=0 pid i
+  local pidfile="$_TMP/grandchild" rc=0 pid
   run_bounded --timeout 1 -- bash -c "$1"'
     sleep 30 >/dev/null 2>&1 & echo $! >"$1"; wait' _ "$pidfile" || rc=$?
   if [[ -s $pidfile ]]; then
     pid=$(<"$pidfile")
-    for ((i = 0; i < 20; i++)); do
-      kill -0 "$pid" 2>/dev/null || break
-      sleep 0.05
-    done
+    wait_gone "$pid"
     if kill "$pid" 2>/dev/null; then echo alive; else echo dead; fi
   else
     echo 'no pid'
@@ -74,11 +99,116 @@ run_grandchild() {
 # @stdout The arguments the fake gnutimeout received
 # @exitcode * The status of the wrapper
 run_with_fake_gnutimeout() {
-  mkdir "$_TMP/bin" || return
-  printf '#!/bin/sh\necho "$*"\n' >"$_TMP/bin/gnutimeout"
-  chmod +x "$_TMP/bin/gnutimeout"
+  write_fake gnutimeout 'echo "$*"' || return
   PATH="$_TMP/bin:$PATH" run_wrapper "$@"
 }
+
+# run_on_host - run_bounded as on a host whose uname prints "$1", with a fake taskkill.exe first on PATH
+#
+# The fake appends "MSYS_NO_PATHCONV=<value> <args> <alive|dead>" to "$_TMP/taskkill.log"; alive means the process
+# recorded in "$_TMP/pid" was running at the call. "$_TMP/proc" stands in for /proc (RUN_WATCHED_PROC_DIR)
+#
+# @arg $1 string What the fake uname prints
+# @arg $@ string The wrapper arguments
+# @exitcode * The status of run_bounded
+run_on_host() {
+  fake_host "$1" || return
+  shift
+  PATH="$_TMP/bin:$PATH" RUN_WATCHED_PROC_DIR="$_TMP/proc" run_bounded "$@"
+}
+
+# fake_host - write the fake uname and taskkill.exe of run_on_host
+#
+# @arg $1 string What the fake uname prints
+fake_host() {
+  mkdir -p "$_TMP/proc" || return
+  write_fake uname "echo '$1'" || return
+  write_fake taskkill.exe 'state=dead' \
+    'kill -0 "$(cat "${0%/*}/../pid" 2>/dev/null)" 2>/dev/null && state=alive' \
+    'echo "MSYS_NO_PATHCONV=${MSYS_NO_PATHCONV-} $* $state" >>"${0%/*}/../taskkill.log"'
+}
+
+# taskkill_log - print the calls the fake taskkill.exe received
+taskkill_log() { [[ ! -f "$_TMP/taskkill.log" ]] || cat "$_TMP/taskkill.log"; }
+
+# recorded_state - print dead or alive for the process recorded in "$_TMP/pid"
+recorded_state() {
+  if kill -0 "$(<"$_TMP/pid")" 2>/dev/null; then echo alive; else echo dead; fi
+}
+
+# descendants_of - print the pids of all descendants of process "$1", read from /proc
+descendants_of() {
+  local stat line pid ppid
+  for stat in /proc/[0-9]*/stat; do
+    read -r line 2>/dev/null <"$stat" || continue
+    read -r _ ppid _ <<<"${line##*) }"
+    [[ $ppid == "$1" ]] || continue
+    pid=${stat%/stat}
+    echo "${pid#/proc/}"
+    descendants_of "${pid#/proc/}"
+  done
+}
+
+# report_left - print "left <n>", n counting the pids still running after up to 1 s; those are then stopped
+#
+# @arg $@ int The pids
+report_left() {
+  local pid left=0
+  for pid; do
+    wait_gone "$pid"
+    ! kill -KILL "$pid" 2>/dev/null || left=$((left + 1))
+  done
+  echo "left $left"
+}
+
+# signal_on_host - start the wrapper as on host "$1", send it signal "$2" once the command recorded its pid
+#
+# Job control is on while it starts, so that INT is not ignored by the wrapper
+#
+# @arg $1 string What the fake uname prints
+# @arg $2 string The signal name; 0 sends none, and the command ends by itself
+# @arg $@ string The wrapper arguments
+# @stdout "left <n>" for the processes the wrapper had started; "nothing to watch" before it when the command
+#   recorded no pid or the wrapper had no descendant
+# @exitcode 99 The wrapper took 20 s or more to end after the signal
+# @exitcode * The status of the wrapper
+signal_on_host() {
+  local host=$1 sig=$2 wrapper i start rc=0 pids
+  shift 2
+  fake_host "$host" || return
+  set -m
+  (cd "$_TMP" && PATH="$_TMP/bin:$PATH" RUN_WATCHED_PROC_DIR="$_TMP/proc" exec bash "$_SCRIPT" "$@") >"$_TMP/out" 2>/dev/null &
+  wrapper=$!
+  set +m
+  for ((i = 0; i < 100; i++)); do
+    [[ -s "$_TMP/pid" ]] && break
+    sleep 0.1
+  done
+  sleep 0.5
+  pids=$(descendants_of "$wrapper")
+  # without this, "left 0" would also be printed for a wrapper that started nothing
+  [[ -s "$_TMP/pid" && -n $pids ]] || echo 'nothing to watch'
+  start=$SECONDS
+  kill -s "$sig" "$wrapper"
+  wait "$wrapper" 2>/dev/null || rc=$?
+  ((SECONDS - start < 20)) || rc=99
+  # shellcheck disable=SC2086
+  report_left $pids
+  return "$rc"
+}
+
+# run_with_fake_timeout - run_on_host Linux with a fake timeout, which only prints its arguments, first on PATH
+#
+# @arg $@ string The wrapper arguments
+# @stdout The arguments the fake timeout received
+# @exitcode * The status of the wrapper
+run_with_fake_timeout() {
+  write_fake timeout 'echo "$*"' || return
+  run_on_host Linux "$@"
+}
+
+# gnutimeout_on_path - succeed when the host has its own gnutimeout, which would be chosen over timeout
+gnutimeout_on_path() { command -v gnutimeout >/dev/null; }
 
 # mode_bit_ignored - succeed on Git Bash, which runs a file even without the execute right (no 126 there)
 mode_bit_ignored() { [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; }
@@ -268,6 +398,166 @@ Describe "T-NL-RWD: run-watched.sh"
           The status should equal 0
           The output should equal '-k 5 7 echo hello'
           The stderr should equal ''
+        End
+      End
+    End
+  End
+
+  Describe "Given: a Windows host"
+    Describe "When: the command ends within the time limit"
+      Describe "Then: [T-01-01] - the process tree is not ended"
+        It "[Normal] T-NL-RWD-13: MINGW, sh -c 'exit 3' -> exits 3, taskkill.exe not called"
+          When run run_on_host MINGW64_NT-10.0 --timeout 30 -- bash -c "$_RECORD; exit 3" _ "$_TMP"
+          The status should equal 3
+          The stderr should equal ''
+          The result of function taskkill_log should equal ''
+        End
+      End
+    End
+  End
+
+  Describe "Given: a Windows host and a command past the time limit"
+    Describe "When: the time limit is reached"
+      Describe "Then: [T-01-02] - the process tree is ended while it is alive"
+        It "[Error] T-NL-RWD-14: MINGW, sleep 30 under --timeout 1 -> exits 124, taskkill.exe /T /F on the winpid"
+          When run run_on_host MINGW64_NT-10.0 --timeout 1 -- bash -c "$_RECORD_SLEEP" _ "$_TMP"
+          The status should equal 124
+          The stderr should equal ''
+          The result of function taskkill_log should equal 'MSYS_NO_PATHCONV=1 /T /F /PID 4242 alive'
+        End
+
+        It "[Edge] T-NL-RWD-15: a command ignoring TERM -> exits 124, not 137, and is dead"
+          When run run_on_host MINGW64_NT-10.0 --timeout 1 -- bash -c 'trap "" TERM; '"$_RECORD_SLEEP" _ "$_TMP"
+          The status should equal 124
+          The stderr should be defined
+          The result of function recorded_state should equal 'dead'
+        End
+
+        It "[Edge] T-NL-RWD-24: a second member of the process group -> taskkill.exe on its winpid too, not on others"
+          When run run_on_host MINGW64_NT-10.0 --timeout 2 -- bash -c "$_RECORD_GROUP" _ "$_TMP"
+          The status should equal 124
+          The stderr should be defined
+          The line 1 of result of function taskkill_log should equal 'MSYS_NO_PATHCONV=1 /T /F /PID 4242 alive'
+          The line 2 of result of function taskkill_log should equal 'MSYS_NO_PATHCONV=1 /T /F /PID 4343 alive'
+          The lines of result of function taskkill_log should equal 2
+        End
+      End
+    End
+  End
+
+  Describe "Given: a host that is not Windows"
+    Describe "When: the time limit is reached"
+      Describe "Then: [T-01-03] - the process tree is not ended by taskkill"
+        It "[Edge] T-NL-RWD-16: Linux, sleep 30 under --timeout 1 -> exits 124, taskkill.exe not called"
+          When run run_on_host Linux --timeout 1 -- bash -c "$_RECORD_SLEEP" _ "$_TMP"
+          The status should equal 124
+          The result of function taskkill_log should equal ''
+        End
+      End
+    End
+  End
+
+  Describe "Given: a Windows host and a command that ends by itself"
+    Describe "When: it runs under run-watched.sh"
+      Describe "Then: [T-01-04] - stdout, stderr and the exit status pass through"
+        Parameters
+          "01" MINGW64_NT-10.0 0
+          "02" MSYS_NT-10.0 3
+        End
+
+        It "[Normal] T-NL-RWD-17-$1: $2, status $3 -> prints out on stdout and err on stderr, exits $3"
+          When run run_on_host "$2" -- sh -c 'echo out; echo err >&2; exit "$1"' _ "$3"
+          The status should equal "$3"
+          The output should equal 'out'
+          The stderr should equal 'err'
+        End
+      End
+    End
+  End
+
+  Describe "Given: a Windows host and a caller that has text on stdin"
+    Describe "When: the command reads its stdin"
+      Describe "Then: [T-01-05] - the command does not receive the caller's stdin"
+        It "[Edge] T-NL-RWD-18: CYGWIN, cat -> ends at once with no output, exits 0"
+          Data "from-caller"
+          When run run_on_host CYGWIN_NT-10.0 --timeout 5 -- cat
+          The status should equal 0
+          The output should equal ''
+          The stderr should equal ''
+        End
+      End
+    End
+  End
+
+  Describe "Given: a Windows host and a command that does not exist"
+    Describe "When: it runs under run-watched.sh"
+      Describe "Then: [T-01-06] - the status says the command was not found"
+        It "[Error] T-NL-RWD-19: MINGW, deckrd-no-such-command -> exits 127"
+          When run run_on_host MINGW64_NT-10.0 -- deckrd-no-such-command
+          The status should equal 127
+          The stderr should include 'deckrd-no-such-command'
+        End
+      End
+    End
+  End
+
+  Describe "Given: a Windows host and a command that ends by itself under watch"
+    Describe "When: it ends within the time limit"
+      Describe "Then: [T-01-08] - nothing is left behind"
+        It "[Normal] T-NL-RWD-21: MINGW, echo out; exit 3 -> exits 3, prints out, no taskkill.exe, nothing left"
+          When run signal_on_host MINGW64_NT-10.0 0 --timeout 30 -- bash -c "$_RECORD"'; echo out; sleep 1; exit 3' _ "$_TMP"
+          The status should equal 3
+          The output should equal 'left 0'
+          The contents of file "$_TMP/out" should equal 'out'
+          The result of function taskkill_log should equal ''
+        End
+      End
+    End
+  End
+
+  Describe "Given: a Windows host and a command that is running"
+    Describe "When: run-watched.sh receives a signal"
+      Describe "Then: [T-01-07] - the process tree is ended and nothing is left"
+        Parameters
+          "01" MINGW64_NT-10.0 TERM 143
+          "02" MSYS_NT-10.0 INT 130
+          "03" CYGWIN_NT-10.0 TERM 143
+          "04" MINGW64_NT-10.0 HUP 129
+        End
+
+        It "[Error] T-NL-RWD-20-$1: $2, $3 -> exits $4, taskkill.exe /T /F on the winpid, nothing left"
+          When run signal_on_host "$2" "$3" --timeout 30 -- bash -c "$_RECORD_PARENT" _ "$_TMP"
+          The status should equal "$4"
+          The output should equal 'left 0'
+          The result of function taskkill_log should equal 'MSYS_NO_PATHCONV=1 /T /F /PID 4242 alive'
+        End
+      End
+    End
+  End
+
+  Describe "Given: a host that is not Windows and a command that is running"
+    Describe "When: run-watched.sh receives TERM"
+      Describe "Then: [T-01-09] - taskkill.exe is not used and nothing is left"
+        It "[Edge] T-NL-RWD-22: Linux, TERM -> exits 143 in under 20 s, no taskkill.exe, nothing left"
+          When run signal_on_host Linux TERM --timeout 30 -- bash -c "$_RECORD_SLEEP" _ "$_TMP"
+          The status should equal 143
+          The output should equal 'left 0'
+          The result of function taskkill_log should equal ''
+        End
+      End
+    End
+  End
+
+  Describe "Given: a host that is not Windows and has no gnutimeout"
+    Describe "When: a command runs under run-watched.sh"
+      Describe "Then: [T-04-02] - timeout is the command that runs the time limit"
+        It "[Normal] T-NL-RWD-23: Linux, --timeout 7 -- echo hello -> timeout receives -k 5 7 echo hello, exits 0"
+          Skip if "gnutimeout is on PATH" gnutimeout_on_path
+          When run run_with_fake_timeout --timeout 7 -- echo hello
+          The status should equal 0
+          The output should equal '-k 5 7 echo hello'
+          The stderr should equal ''
+          The result of function taskkill_log should equal ''
         End
       End
     End

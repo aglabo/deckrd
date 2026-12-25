@@ -15,31 +15,45 @@
 #   SEC is a whole number from 1 to 999999999 without sign or leading zero (^[1-9][0-9]{0,8}$).
 #   A bad option, a flag without its value, a bad value, a missing -- and a missing command are reported on stderr
 #   (run-watched.sh: <message>, then the usage) with status 2, and nothing is run.
-#   Otherwise the shell is replaced by: gnutimeout -k 5 SEC <command> [args...] < /dev/null
-#   gnutimeout is used when it is on PATH, else timeout takes the same arguments.
-#   stdout, stderr and the exit status of the command pass through. When the time limit is reached the command gets
-#   TERM, and KILL 5 s later if it is still running. It runs on Git Bash (Windows) and Linux/WSL.
+#   stdin cannot be passed to the command: it always reads /dev/null. stdout, stderr and the exit status of the command
+#   pass through. It runs on Git Bash (Windows) and Linux/WSL, and the host is told apart by uname.
+#
+#   Linux/WSL: the shell is replaced by: gnutimeout -k 5 SEC <command> [args...] < /dev/null
+#   gnutimeout is used when it is on PATH, else timeout takes the same arguments. When the time limit is reached the
+#   command gets TERM, and KILL 5 s later if it is still running.
+#
+#   Windows (uname MINGW*, MSYS* or CYGWIN*): timeout is not used, as it signals the Git Bash child only and leaves
+#   the processes started through it (pnpm, WSL) running. The command runs in its own process group. When the time
+#   limit is reached, or the wrapper receives HUP, INT or TERM, the Windows process tree of the command is ended with
+#   taskkill.exe /T /F while the parents are still alive, then every other member of the group, then the group.
+#   There is no TERM and no grace time: the command cannot clean up. It needs bash 5.1 or later (wait -p).
+#
 #   Limits:
 #   - The limit is on total run time. Silence is not judged.
-#   - stdin cannot be passed to the command; it always reads /dev/null.
-#   - INT and TERM behaviour follows the timeout implementation in use (GNU or uutils).
-#   - On a uutils timeout host without gnutimeout, descendants that ignore TERM survive the time limit
+#   - Linux/WSL: HUP, INT and TERM behaviour follows the timeout implementation in use (GNU or uutils).
+#   - Linux/WSL: on a uutils timeout host without gnutimeout, descendants that ignore TERM survive the time limit
 #     (KILL reaches only the command itself).
-#   - If the command exits on TERM but a descendant ignores TERM, that descendant is left running
+#   - Linux/WSL: if the command exits on TERM but a descendant ignores TERM, that descendant is left running
 #     (timeout sends no KILL once the command has exited).
+#   - Windows: a descendant that left the process group and is no longer in the Windows tree of one of its members
+#     survives.
+#   - Windows: descendants of a command that ends by itself are left running.
 #
 # @example
 #   bash run-watched.sh --timeout 60 -- echo hello   # -> hello
 #
 # @exitcode 2 Invalid usage; nothing was run
-# @exitcode 124 The command reached the time limit and ended on TERM
+# @exitcode 124 The command reached the time limit (Linux/WSL: and ended on TERM)
 # @exitcode 126 The command was found but could not be executed
 # @exitcode 127 The command was not found
-# @exitcode 137 The time limit was reached and KILL was needed
+# @exitcode 129 Windows: the wrapper received HUP
+# @exitcode 130 Windows: the wrapper received INT
+# @exitcode 137 Linux/WSL: the time limit was reached and KILL was needed
+# @exitcode 143 Windows: the wrapper received TERM
 # @exitcode * The exit status of the command
 #
 # @author atsushifx
-# @version 0.2.1
+# @version 0.3.0
 # @license MIT
 
 set -uo pipefail
@@ -47,6 +61,8 @@ set -uo pipefail
 TIMEOUT_SEC=600
 CMD=()
 USAGE='Usage: run-watched.sh [--timeout SEC] -- <command> [args...]'
+# Replaced only by the tests, which have no Windows pid to read
+PROC_DIR=${RUN_WATCHED_PROC_DIR:-/proc}
 
 #
 # @description Print an error message and the usage on stderr, then exit 2
@@ -136,12 +152,85 @@ parse_args() {
 }
 
 #
-# @description Entry point: parse, then replace this shell with gnutimeout when it is on PATH, else timeout
+# @description End the Windows process tree of one process, when its Windows pid can still be read
+# @arg $1 string The /proc directory of the process
+# @exitcode 0 always
+#
+end_windows_tree() {
+  local winpid=''
+  read -r winpid 2> /dev/null < "$1/winpid"
+  [[ -z $winpid ]] || MSYS_NO_PATHCONV=1 taskkill.exe /T /F /PID "$winpid" > /dev/null 2>&1
+  return 0
+}
+
+#
+# @description End the command and its descendants while the parents are still alive: the Windows tree of the
+#   command first, then that of every other member of its process group, then the group itself
+# @arg $1 int The pid of the command, which leads its process group
+#
+end_tree() {
+  local dir group_id
+  end_windows_tree "$PROC_DIR/$1"
+  for dir in "$PROC_DIR"/[0-9]*; do
+    group_id=''
+    read -r group_id 2> /dev/null < "$dir/pgid"
+    [[ $group_id != "$1" ||$dir == */"$1" ]] || end_windows_tree "$dir"
+  done
+  kill -KILL -- "-$1" 2> /dev/null
+}
+
+#
+# @description Trap handler of run_windows: end the timer and the command tree, then exit
+# @arg $1 int The exit status, 128 plus the signal number
+#
+on_signal() {
+  trap '' HUP INT TERM
+  [[ -z $timer_pid ]] || kill "$timer_pid" 2> /dev/null
+  [[ -z $cmd_pid ]] || end_tree "$cmd_pid"
+  exit "$1"
+}
+
+#
+# @description Run the command on a Windows host, in its own process group, and end its tree at the time limit.
+#   timeout is not used: it signals the command only, and the processes started through it would be left running
+# @exitcode 124 The command reached the time limit
+# @exitcode * The exit status of the command
+#
+run_windows() {
+  local cmd_pid='' timer_pid='' ended_pid='' rc=0
+  trap 'on_signal 129' HUP
+  trap 'on_signal 130' INT
+  trap 'on_signal 143' TERM
+  set -m
+  { exec -- "${CMD[@]}"; } < /dev/null &
+  cmd_pid=$!
+  set +m
+  sleep "$TIMEOUT_SEC" > /dev/null 2>&1 &
+  timer_pid=$!
+  wait -n -p ended_pid "$cmd_pid" "$timer_pid" || rc=$?
+  if [[ ${ended_pid:-} == "$timer_pid" ]]; then
+    end_tree "$cmd_pid"
+    wait "$cmd_pid" 2> /dev/null
+    return 124
+  fi
+  kill "$timer_pid" 2> /dev/null
+  return "$rc"
+}
+
+#
+# @description Entry point: parse, then run_windows on a Windows host; elsewhere replace this shell with gnutimeout
+#   when it is on PATH, else timeout
 # @arg $@ string The command line arguments
-# @exitcode * The exit status of gnutimeout or timeout
+# @exitcode * The exit status of run_windows, gnutimeout or timeout
 #
 main() {
   parse_args "$@"
+  case $(uname) in
+    MINGW* | MSYS* | CYGWIN*)
+      run_windows
+      return
+      ;;
+  esac
   local limiter=timeout
   command -v gnutimeout > /dev/null && limiter=gnutimeout
   exec "$limiter" -k 5 "$TIMEOUT_SEC" "${CMD[@]}" < /dev/null
