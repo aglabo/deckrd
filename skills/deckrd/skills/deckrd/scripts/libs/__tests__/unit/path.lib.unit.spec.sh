@@ -13,6 +13,22 @@ _LIB="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/path.li
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
+# uname values shared by the convert_drive_letter and to_shell_path cases
+_GITBASH_S="MINGW64_NT-10.0-26300"
+_GITBASH_R="3.6.5-1.x86_64"
+_WSL_R="5.15.153.1-microsoft-standard-WSL2"
+_PLAIN_R="6.8.0-45-generic"
+
+# Define a stub of uname that answers -s and -r from STUB_UNAME_S and STUB_UNAME_R
+stub_uname() {
+  uname() {
+    case $1 in
+      -s) printf '%s\n' "$STUB_UNAME_S" ;;
+      -r) printf '%s\n' "$STUB_UNAME_R" ;;
+    esac
+  }
+}
+
 Describe "T-LIB-NPTH: normalize_path"
   Include "${_LIB}"
 
@@ -132,12 +148,6 @@ End
 
 Describe "T-LIB-CVDL: convert_drive_letter"
   Include "${_LIB}"
-
-  # uname values shared by the cases below
-  _GITBASH_S="MINGW64_NT-10.0-26300"
-  _GITBASH_R="3.6.5-1.x86_64"
-  _WSL_R="5.15.153.1-microsoft-standard-WSL2"
-  _PLAIN_R="6.8.0-45-generic"
 
   Describe "Given: the uname values of Git Bash"
     Describe "When: convert_drive_letter is called with a drive letter path"
@@ -320,13 +330,7 @@ Describe "T-LIB-CVDL: convert_drive_letter"
   End
 
   Describe "Given: the uname values are omitted or empty"
-    # Stub of uname: answers -s and -r from STUB_UNAME_S and STUB_UNAME_R
-    uname() {
-      case $1 in
-        -s) printf '%s\n' "$STUB_UNAME_S" ;;
-        -r) printf '%s\n' "$STUB_UNAME_R" ;;
-      esac
-    }
+    BeforeEach 'stub_uname'
 
     Describe "When: convert_drive_letter is called with only a path"
       Describe "Then: [T-01-01] - converts for the shell that uname reports"
@@ -400,11 +404,6 @@ End
 Describe "T-LIB-TSP: to_shell_path"
   Include "${_LIB}"
 
-  # uname values shared by the cases below
-  _GITBASH_S="MINGW64_NT-10.0-26300"
-  _GITBASH_R="3.6.5-1.x86_64"
-  _WSL_R="5.15.153.1-microsoft-standard-WSL2"
-  _PLAIN_R="6.8.0-45-generic"
   # Git Bash values of another Windows build, used by the cases on kept names and characters
   _GITBASH_S_26100="MINGW64_NT-10.0-26100"
   _GITBASH_R_26100="3.5.4-1.x86_64"
@@ -563,13 +562,7 @@ Describe "T-LIB-TSP: to_shell_path"
   End
 
   Describe "Given: the uname values are omitted or empty"
-    # Stub of uname: answers -s and -r from STUB_UNAME_S and STUB_UNAME_R
-    uname() {
-      case $1 in
-        -s) printf '%s\n' "$STUB_UNAME_S" ;;
-        -r) printf '%s\n' "$STUB_UNAME_R" ;;
-      esac
-    }
+    BeforeEach 'stub_uname'
 
     Describe "When: to_shell_path is called with only a path"
       Describe "Then: [T-01-07] - takes the uname values from uname"

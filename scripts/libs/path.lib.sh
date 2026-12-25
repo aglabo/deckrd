@@ -7,8 +7,8 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 
-# Public functions: normalize_path(), convert_drive_letter(), and init_path_environ()
-# (called by init_vars()).
+# Public functions: normalize_path(), convert_drive_letter(), to_shell_path(), and
+# init_path_environ() (called by init_vars()).
 # Those starting with "_" are internal. Call order:
 #
 #   normalize_path
@@ -235,6 +235,25 @@ convert_drive_letter() {
     __root="${__root%/}"
   fi
   printf '%s/%s%s\n' "$__root" "${__drive,,}" "${1:2}"
+}
+
+#
+# @description Print a path with "/" only, its drive letter in the form of the current shell.
+#              Every "\" is turned into "/", then the leading drive letter is converted by
+#              convert_drive_letter(). Everything else is kept: ".", "..", repeated and trailing
+#              "/", relative paths and an empty path. Only strings are processed: nothing is
+#              expanded and the file system is not read.
+#              No path is rejected: this is not a safety check and does not replace
+#              normalize_path()
+# @arg $1 string Path
+# @arg $2 string Value of "uname -s" (default: output of "uname -s")
+# @arg $3 string Value of "uname -r" (default: output of "uname -r")
+# @arg $4 string WSL mount root (default: "/mnt")
+# @stdout The converted path
+# @exitcode 0 Always
+#
+to_shell_path() {
+  convert_drive_letter "${1//\\//}" "${2:-}" "${3:-}" "${4:-}"
 }
 
 # -----------------------------------------------------------------------------
