@@ -118,3 +118,21 @@ convert_drive_letter() {
   fi
   printf '%s/%s%s\n' "$__root" "${__drive,,}" "${1:2}"
 }
+
+# to_shell_path - Print a path with "/" only, its drive letter in the form of the current shell
+#
+# Every "\" is turned into "/", then the leading drive letter is converted by
+# convert_drive_letter. Everything else is kept: ".", "..", repeated and trailing "/",
+# relative paths and an empty path. Only strings are processed: nothing is expanded and
+# the file system is not read.
+#
+# @note No path is rejected. It is not a safety check and does not replace normalize_path.
+# @arg $1 string path
+# @arg $2 string value of "uname -s" (default: output of "uname -s")
+# @arg $3 string value of "uname -r" (default: output of "uname -r")
+# @arg $4 string WSL mount root (default: "/mnt")
+# @stdout the converted path
+# @return 0 always
+to_shell_path() {
+  convert_drive_letter "${1//\\//}" "${2:-}" "${3:-}" "${4:-}"
+}
