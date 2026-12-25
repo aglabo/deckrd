@@ -106,6 +106,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `GLPM`    | `path_matches_glob` (glob.lib.sh)                                          |
 | `GLRE`    | `glob_to_regex` (glob.lib.sh)                                              |
 | `IAD`     | `init_asset_dirs` (asset-diff.lib.sh)                                      |
+| `IPE`     | `init_path_environ` (path.lib.sh)                                          |
 | `KLOADF`  | `kv_load` (kv-store.lib.sh, functional)                                    |
 | `KLOADI`  | `kv_load` (kv-store.lib.sh, integration)                                   |
 | `KMSF`    | Independence of multiple stores (kv-store.lib.sh, functional)              |
@@ -143,6 +144,9 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `NPTH`    | `normalize_path` (path.lib.sh)                                             |
 | `NTCC`    | `_try_create_cache_file` (naming.lib.sh)                                   |
 | `PARG`    | `parse_args` (args.lib.sh)                                                 |
+| `PJL`     | `_path_join_allow_dirs` (path.lib.sh)                                      |
+| `PLED`    | `_path_list_environ_dirs` (path.lib.sh)                                    |
+| `PUD`     | `_path_under_dirs` (path.lib.sh)                                           |
 | `RAF`     | `run_ai` (ai-runner.lib.sh, functional)                                    |
 | `RAI`     | `run_ai` (ai-runner.lib.sh, integration)                                   |
 | `RAIT`    | `resolve_ai_timeout` (ai-runner.lib.sh)                                    |
@@ -151,6 +155,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `RASE`    | `run_ai` stdout/stderr separation (ai-runner.lib.sh)                       |
 | `RASI`    | `run_ai` stdin guard (ai-runner.lib.sh)                                    |
 | `RATW`    | `run_ai` timeout resolution wiring (ai-runner.lib.sh)                      |
+| `RCF`     | `resolve_configs` (utils.lib.sh)                                           |
 | `SGS`     | `session_get` / `session_set` (session.lib.sh)                             |
 | `SHCT`    | `setup_coder_tmpscript` (spec_helper.sh of libs)                           |
 | `SHNC`    | `setup_naming_cache` (spec_helper.sh of libs)                              |
@@ -163,7 +168,6 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `SSF`     | `strip_suffix` (utils.lib.sh)                                              |
 | `TLD`     | Loading tempfile.lib.sh                                                    |
 | `TNM`     | `temp_name` (tempfile.lib.sh)                                              |
-| `TSP`     | `to_shell_path` (path.lib.sh)                                              |
 | `UJR`     | `jq_read` (utils.lib.sh)                                                   |
 | `ULNG`    | language helpers: `validate_language` etc. (utils.lib.sh)                  |
 | `VENV`    | `validate_env` (utils.lib.sh)                                              |
