@@ -129,3 +129,268 @@ Describe "T-LIB-NPTH: normalize_path"
     End
   End
 End
+
+Describe "T-LIB-CVDL: convert_drive_letter"
+  Include "${_LIB}"
+
+  # uname values shared by the cases below
+  _GITBASH_S="MINGW64_NT-10.0-26300"
+  _GITBASH_R="3.6.5-1.x86_64"
+  _WSL_R="5.15.153.1-microsoft-standard-WSL2"
+  _PLAIN_R="6.8.0-45-generic"
+
+  Describe "Given: the uname values of Git Bash"
+    Describe "When: convert_drive_letter is called with a drive letter path"
+      Describe "Then: [T-01-01] - prints the drive part as /<letter>"
+        Parameters
+          "01" "uppercase drive under MINGW" 'C:/x' "$_GITBASH_S" "/c/x"
+          "02" "lowercase drive under MINGW" 'c:/x' "$_GITBASH_S" "/c/x"
+          "03" "uppercase drive under MSYS" 'D:/x' "MSYS_NT-10.0-26300" "/d/x"
+          "04" "backslash after the drive" 'C:\x' "$_GITBASH_S" '/c\x'
+        End
+
+        It "[Normal] T-LIB-CVDL-01-$1: $2"
+          When call convert_drive_letter "$3" "$4" "$_GITBASH_R"
+          The status should be success
+          The output should eq "$5"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a path that is not normalized"
+      Describe "Then: [T-01-02] - keeps everything after X: as is"
+        It "[Edge] T-LIB-CVDL-02: keeps case, repeated and trailing /"
+          When call convert_drive_letter 'C:/Dir//a/' "$_GITBASH_S" "$_GITBASH_R"
+          The status should be success
+          The output should eq '/c/Dir//a/'
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a path without a drive letter prefix"
+      Describe "Then: [T-01-01] - prints the path unchanged"
+        Parameters
+          "01" "a bare drive" 'C:'
+          "02" "a drive with no separator" 'C:x'
+          "03" "a POSIX absolute path" '/c/x'
+          "04" "a relative path" 'sub/a.md'
+          "05" "a non-ASCII letter before :/" 'é:/x'
+        End
+
+        It "[Edge] T-LIB-CVDL-08-$1: $2"
+          When call convert_drive_letter "$3" "$_GITBASH_S" "$_GITBASH_R"
+          The status should be success
+          The output should eq "$3"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with an empty path"
+      Describe "Then: [T-01-01] - prints an empty string"
+        It "[Error] T-LIB-CVDL-10: empty path"
+          When call convert_drive_letter "" "$_GITBASH_S" "$_GITBASH_R"
+          The status should be success
+          The output should eq ""
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a drive root"
+      Describe "Then: [T-01-02] - converts the drive root"
+        It "[Edge] T-LIB-CVDL-11: C:/ becomes /c/"
+          When call convert_drive_letter "C:/" "$_GITBASH_S" "$_GITBASH_R"
+          The status should be success
+          The output should eq "/c/"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the uname values of WSL"
+    Describe "When: convert_drive_letter is called with a drive letter path"
+      Describe "Then: [T-01-01] - prints the drive part under the mount root"
+        Parameters
+          "01" "uppercase drive under /mnt" 'C:/x' "/mnt/c/x"
+          "02" "lowercase drive under /mnt" 'c:/x' "/mnt/c/x"
+        End
+
+        It "[Normal] T-LIB-CVDL-03-$1: $2"
+          When call convert_drive_letter "$3" "Linux" "$_WSL_R"
+          The status should be success
+          The output should eq "$4"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a mount root"
+      Describe "Then: [T-01-01] - prints the drive part under the given mount root"
+        It "[Normal] T-LIB-CVDL-03-03: the fourth argument changes the mount root"
+          When call convert_drive_letter 'C:/x' "Linux" "$_WSL_R" "/win"
+          The status should be success
+          The output should eq "/win/c/x"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a variation of the separator or of uname -r"
+      Describe "Then: [T-01-02] - converts only the drive part"
+        Parameters
+          "01" "backslash after the drive" 'C:\x' "$_WSL_R" '/mnt/c\x'
+          "02" "Microsoft in uppercase is WSL" 'C:/x' "4.4.0-19041-Microsoft" "/mnt/c/x"
+        End
+
+        It "[Edge] T-LIB-CVDL-04-$1: $2"
+          When call convert_drive_letter "$3" "Linux" "$4"
+          The status should be success
+          The output should eq "$5"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a path without a drive letter prefix"
+      Describe "Then: [T-01-02] - prints the path unchanged"
+        Parameters
+          "01" "a bare drive" 'C:'
+          "02" "a drive with no separator" 'C:x'
+          "03" "a POSIX absolute path" '/c/x'
+          "04" "a relative path" 'sub/a.md'
+        End
+
+        It "[Edge] T-LIB-CVDL-09-$1: $2"
+          When call convert_drive_letter "$3" "Linux" "$_WSL_R"
+          The status should be success
+          The output should eq "$3"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a drive root"
+      Describe "Then: [T-01-02] - converts the drive root"
+        It "[Edge] T-LIB-CVDL-12: C:/ becomes /mnt/c/"
+          When call convert_drive_letter "C:/" "Linux" "$_WSL_R" "/mnt"
+          The status should be success
+          The output should eq "/mnt/c/"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a boundary value of the mount root"
+      Describe "Then: [T-01-03] - joins the mount root and the drive with one /"
+        Parameters
+          "01" "drops the trailing / of the mount root" "/mnt/" "/mnt/c/x"
+          "02" "mount root /" "/" "/c/x"
+          "03" "an empty mount root means /mnt" "" "/mnt/c/x"
+        End
+
+        It "[Edge] T-LIB-CVDL-13-$1: $2"
+          When call convert_drive_letter "C:/x" "Linux" "$_WSL_R" "$3"
+          The status should be success
+          The output should eq "$4"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the uname values of neither Git Bash nor WSL"
+    Describe "When: convert_drive_letter is called with a drive letter path"
+      Describe "Then: [T-01-01] - prints the path unchanged"
+        It "[Normal] T-LIB-CVDL-06: plain Linux"
+          When call convert_drive_letter "C:/x" "Linux" "$_PLAIN_R"
+          The status should be success
+          The output should eq "C:/x"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called at the limits of the shell detection"
+      Describe "Then: [T-01-02] - prints the path unchanged"
+        It "[Edge] T-LIB-CVDL-07-01: Cygwin"
+          When call convert_drive_letter "C:/x" "CYGWIN_NT-10.0-26100" "3.5.4-1.x86_64"
+          The status should be success
+          The output should eq "C:/x"
+        End
+
+        It "[Edge] T-LIB-CVDL-07-02: a mount root given on plain Linux"
+          When call convert_drive_letter "C:/x" "Linux" "$_PLAIN_R" "/mnt"
+          The status should be success
+          The output should eq "C:/x"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the uname values are omitted or empty"
+    # Stub of uname: answers -s and -r from STUB_UNAME_S and STUB_UNAME_R
+    uname() {
+      case $1 in
+        -s) printf '%s\n' "$STUB_UNAME_S" ;;
+        -r) printf '%s\n' "$STUB_UNAME_R" ;;
+      esac
+    }
+
+    Describe "When: convert_drive_letter is called with only a path"
+      Describe "Then: [T-01-01] - converts for the shell that uname reports"
+        Parameters
+          "01" "Git Bash" "$_GITBASH_S" "$_GITBASH_R" "/c/x"
+          "02" "WSL" "Linux" "$_WSL_R" "/mnt/c/x"
+          "03" "another shell" "Linux" "$_PLAIN_R" "C:/x"
+        End
+
+        It "[Normal] T-LIB-CVDL-05-$1: detects $2 by uname"
+          STUB_UNAME_S="$3"
+          STUB_UNAME_R="$4"
+          When call convert_drive_letter "C:/x"
+          The status should be success
+          The output should eq "$5"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called without the uname -r value"
+      Describe "Then: [T-01-01] - takes only uname -r from uname"
+        It "[Normal] T-LIB-CVDL-14: keeps the given uname -s and asks uname -r"
+          STUB_UNAME_S="$_GITBASH_S"
+          STUB_UNAME_R="$_WSL_R"
+          When call convert_drive_letter "C:/x" "Linux"
+          The status should be success
+          The output should eq "/mnt/c/x"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with empty uname values"
+      Describe "Then: [T-01-01] - takes the empty values from uname"
+        Parameters
+          "01" "Git Bash" "$_GITBASH_S" "$_GITBASH_R" "/c/x"
+          "02" "WSL" "Linux" "$_WSL_R" "/mnt/c/x"
+        End
+
+        It "[Edge] T-LIB-CVDL-15-$1: both empty, uname reports $2"
+          STUB_UNAME_S="$3"
+          STUB_UNAME_R="$4"
+          When call convert_drive_letter "C:/x" "" ""
+          The status should be success
+          The output should eq "$5"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with one empty uname value"
+      Describe "Then: [T-01-01] - takes only the empty value from uname"
+        Parameters
+          "01" "empty uname -s is asked" "" "$_WSL_R" "$_GITBASH_S" "$_PLAIN_R" "/c/x"
+          "02" "the given uname -r is used" "" "$_WSL_R" "Linux" "$_PLAIN_R" "/mnt/c/x"
+          "03" "the given uname -s is used" "Linux" "" "$_GITBASH_S" "$_WSL_R" "/mnt/c/x"
+        End
+
+        It "[Edge] T-LIB-CVDL-16-$1: $2"
+          STUB_UNAME_S="$5"
+          STUB_UNAME_R="$6"
+          When call convert_drive_letter "C:/x" "$3" "$4"
+          The status should be success
+          The output should eq "$7"
+        End
+      End
+    End
+  End
+End
