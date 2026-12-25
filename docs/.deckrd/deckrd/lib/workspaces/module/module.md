@@ -163,6 +163,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `SSF`     | `strip_suffix` (utils.lib.sh)                                              |
 | `TLD`     | Loading tempfile.lib.sh                                                    |
 | `TNM`     | `temp_name` (tempfile.lib.sh)                                              |
+| `TSP`     | `to_shell_path` (path.lib.sh)                                              |
 | `UJR`     | `jq_read` (utils.lib.sh)                                                   |
 | `ULNG`    | language helpers: `validate_language` etc. (utils.lib.sh)                  |
 | `VENV`    | `validate_env` (utils.lib.sh)                                              |
