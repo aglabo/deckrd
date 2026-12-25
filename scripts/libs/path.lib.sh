@@ -7,7 +7,8 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 
-# Public functions: normalize_path(), and init_path_environ() (called by init_vars()).
+# Public functions: normalize_path(), convert_drive_letter(), and init_path_environ()
+# (called by init_vars()).
 # Those starting with "_" are internal. Call order:
 #
 #   normalize_path
@@ -199,6 +200,41 @@ _expand_environ() {
     __path="${__value}${__rest}"
   fi
   printf '%s\n' "$__path"
+}
+
+#
+# @description Print a drive letter path in the form of the current shell.
+#              Only "X:" at the head is replaced; everything after it is kept as is.
+#              A path that does not start with an ASCII drive letter and ":/" or ":\" is
+#              printed unchanged.
+#              Git Bash (uname -s starts with "MINGW" or "MSYS"): "/<lowercased x>"
+#              WSL (uname -r contains "microsoft", ignoring case): "<mount root>/<lowercased x>"
+#              Other shells: the path is printed unchanged.
+#              uname is run for each value that is omitted or empty
+# @arg $1 string Path; converted only when it starts with "X:/" or "X:\"
+# @arg $2 string Value of "uname -s" (default: output of "uname -s")
+# @arg $3 string Value of "uname -r" (default: output of "uname -r")
+# @arg $4 string WSL mount root; one trailing "/" is dropped (default: "/mnt")
+# @stdout The converted path
+# @exitcode 0 Always
+#
+convert_drive_letter() {
+  # Keep the drive letter range ASCII-only in every locale
+  local LC_ALL=C
+  local __drive="${1:0:1}" __os="${2:-$(uname -s)}" __release="${3:-$(uname -r)}" __root=''
+  if [[ $1 != [A-Za-z]:[/\\]* ]]; then
+    printf '%s\n' "$1"
+    return 0
+  fi
+  if [[ $__os != MINGW* && $__os != MSYS* ]]; then
+    if [[ ${__release,,} != *microsoft* ]]; then
+      printf '%s\n' "$1"
+      return 0
+    fi
+    __root="${4:-/mnt}"
+    __root="${__root%/}"
+  fi
+  printf '%s/%s%s\n' "$__root" "${__drive,,}" "${1:2}"
 }
 
 # -----------------------------------------------------------------------------

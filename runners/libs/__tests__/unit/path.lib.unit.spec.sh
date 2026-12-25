@@ -311,4 +311,269 @@ Describe "T-RUN-PTH: path.lib.sh"
       End
     End
   End
+
+  # uname values shared by the convert_drive_letter cases
+  _GITBASH_S='MINGW64_NT-10.0-26300'
+  _GITBASH_R='3.6.5-1.x86_64'
+  _WSL_R='5.15.167.4-microsoft-standard-WSL2'
+  _PLAIN_R='6.8.0-45-generic'
+
+  Describe "Given: the uname values of Git Bash"
+    Describe "When: convert_drive_letter is called with a drive letter path"
+      Describe "Then: [T-03-01] - prints the drive part as /<letter>"
+        Parameters
+          "01" "uppercase drive under MINGW" 'C:/x' "$_GITBASH_S" "/c/x"
+          "02" "lowercase drive under MINGW" 'c:/x' "$_GITBASH_S" "/c/x"
+          "03" "uppercase drive under MSYS" 'D:/x' 'MSYS_NT-10.0-26300' "/d/x"
+        End
+
+        It "[Normal] T-RUN-PTH-35-$1: $2"
+          When call convert_drive_letter "$3" "$4" "$_GITBASH_R"
+          The status should be success
+          The output should eq "$5"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a path that is not normalized"
+      Describe "Then: [T-03-02] - keeps everything after X: as is"
+        Parameters
+          "01" "backslash after the drive" 'C:\x' '/c\x'
+          "02" "case, repeated and trailing /" 'C:/Dir//a/' '/c/Dir//a/'
+        End
+
+        It "[Edge] T-RUN-PTH-36-$1: $2"
+          When call convert_drive_letter "$3" "$_GITBASH_S" "$_GITBASH_R"
+          The status should be success
+          The output should eq "$4"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a path without a drive letter prefix"
+      Describe "Then: [T-03-09] - prints the path unchanged"
+        Parameters
+          "01" "a bare drive" 'C:'
+          "02" "a drive with no separator" 'C:x'
+          "03" "a POSIX absolute path" '/c/x'
+          "04" "a relative path" 'sub/a.md'
+          "05" "a non-ASCII letter before :/" 'é:/x'
+        End
+
+        It "[Edge] T-RUN-PTH-46-$1: $2"
+          When call convert_drive_letter "$3" "$_GITBASH_S" "$_GITBASH_R"
+          The status should be success
+          The output should eq "$3"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with an empty path"
+      Describe "Then: [T-03-11] - prints an empty string"
+        It "[Error] T-RUN-PTH-48: empty path"
+          When call convert_drive_letter "" "$_GITBASH_S" "$_GITBASH_R"
+          The status should be success
+          The output should eq ""
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a drive root"
+      Describe "Then: [T-03-12] - converts the drive root"
+        It "[Edge] T-RUN-PTH-49: C:/ becomes /c/"
+          When call convert_drive_letter 'C:/' "$_GITBASH_S" "$_GITBASH_R"
+          The status should be success
+          The output should eq "/c/"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the uname values of WSL"
+    Describe "When: convert_drive_letter is called with a drive letter path"
+      Describe "Then: [T-03-03] - prints the drive part under the mount root"
+        Parameters
+          "01" "default mount root" 'C:/x' "/mnt/c/x"
+          "02" "keeps the backslash" 'C:\x' '/mnt/c\x'
+        End
+
+        It "[Normal] T-RUN-PTH-37-$1: $2"
+          When call convert_drive_letter "$3" "Linux" "$_WSL_R"
+          The status should be success
+          The output should eq "$4"
+        End
+      End
+    End
+
+    # Kept apart from the table above: Parameters repeat every example of their block
+    Describe "When: convert_drive_letter is called with a mount root"
+      Describe "Then: [T-03-03] - prints the drive part under the mount root"
+        It "[Normal] T-RUN-PTH-38: puts the drive part under the given mount root"
+          When call convert_drive_letter 'C:/x' "Linux" "$_WSL_R" '/win'
+          The status should be success
+          The output should eq "/win/c/x"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a path without a drive letter prefix"
+      Describe "Then: [T-03-10] - prints the path unchanged"
+        Parameters
+          "01" "a bare drive" 'C:'
+          "02" "a drive with no separator" 'C:x'
+          "03" "a POSIX absolute path" '/c/x'
+          "04" "a relative path" 'sub/a.md'
+        End
+
+        It "[Edge] T-RUN-PTH-47-$1: $2"
+          When call convert_drive_letter "$3" "Linux" "$_WSL_R"
+          The status should be success
+          The output should eq "$3"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a drive root"
+      Describe "Then: [T-03-12] - converts the drive root"
+        It "[Edge] T-RUN-PTH-50: C:/ becomes /mnt/c/"
+          When call convert_drive_letter 'C:/' "Linux" "$_WSL_R"
+          The status should be success
+          The output should eq "/mnt/c/"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with a boundary value of the mount root"
+      Describe "Then: [T-03-13] - joins the mount root and the drive with one /"
+        Parameters
+          "01" "drops the trailing / of the mount root" "/mnt/" "/mnt/c/x"
+          "02" "mount root /" "/" "/c/x"
+          "03" "an empty mount root means /mnt" "" "/mnt/c/x"
+        End
+
+        It "[Edge] T-RUN-PTH-51-$1: $2"
+          When call convert_drive_letter 'C:/x' "Linux" "$_WSL_R" "$3"
+          The status should be success
+          The output should eq "$4"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with another letter case"
+      Describe "Then: [T-03-04] - ignores the case of the drive letter and of the WSL marker"
+        Parameters
+          "01" "lowercase drive letter" 'c:/x' "$_WSL_R"
+          "02" "Microsoft with a capital M" 'C:/x' '4.4.0-19041-Microsoft'
+        End
+
+        It "[Edge] T-RUN-PTH-39-$1: $2"
+          When call convert_drive_letter "$3" "Linux" "$4"
+          The status should be success
+          The output should eq "/mnt/c/x"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the uname values of neither Git Bash nor WSL"
+    Describe "When: convert_drive_letter is called with a drive letter path"
+      Describe "Then: [T-03-07] - prints the path unchanged"
+        Parameters
+          "01" "plain Linux"
+          "02" "plain Linux with a mount root" '/mnt'
+        End
+
+        It "[Normal] T-RUN-PTH-44-$1: $2"
+          When call convert_drive_letter 'C:/x' "Linux" "$_PLAIN_R" "${3:-}"
+          The status should be success
+          The output should eq "C:/x"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called at the limits of the shell detection"
+      Describe "Then: [T-03-08] - does not treat Cygwin as Git Bash"
+        It "[Edge] T-RUN-PTH-45: prints the path unchanged under Cygwin"
+          When call convert_drive_letter 'C:/x' 'CYGWIN_NT-10.0' '3.5.4-1.x86_64'
+          The status should be success
+          The output should eq "C:/x"
+        End
+      End
+    End
+  End
+
+  Describe "Given: the uname values are omitted or empty"
+    # Stub of uname: answers -s and -r from STUB_UNAME_S and STUB_UNAME_R
+    uname() {
+      case $1 in
+        -s) printf '%s\n' "$STUB_UNAME_S" ;;
+        -r) printf '%s\n' "$STUB_UNAME_R" ;;
+      esac
+    }
+
+    Describe "When: convert_drive_letter is called with only a path"
+      Describe "Then: [T-03-05] - converts for the shell that uname reports"
+        Parameters
+          "01" "Git Bash" "$_GITBASH_S" "$_GITBASH_R" "/c/x"
+          "02" "WSL" "Linux" "$_WSL_R" "/mnt/c/x"
+          "03" "another shell" "Linux" "$_PLAIN_R" "C:/x"
+        End
+
+        It "[Normal] T-RUN-PTH-40-$1: detects $2 by uname"
+          STUB_UNAME_S="$3"
+          STUB_UNAME_R="$4"
+          When call convert_drive_letter 'C:/x'
+          The status should be success
+          The output should eq "$5"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called without the uname -r value"
+      Describe "Then: [T-03-05] - takes only uname -r from uname"
+        It "[Normal] T-RUN-PTH-41: keeps the given uname -s and asks uname -r"
+          STUB_UNAME_S="$_GITBASH_S"
+          STUB_UNAME_R="$_WSL_R"
+          When call convert_drive_letter 'C:/x' "Linux"
+          The status should be success
+          The output should eq "/mnt/c/x"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with empty uname values"
+      Describe "Then: [T-03-06] - takes the empty values from uname"
+        Parameters
+          "01" "Git Bash" "$_GITBASH_S" "$_GITBASH_R" "/c/x"
+          "02" "WSL" "Linux" "$_WSL_R" "/mnt/c/x"
+        End
+
+        It "[Edge] T-RUN-PTH-42-$1: both empty, uname reports $2"
+          STUB_UNAME_S="$3"
+          STUB_UNAME_R="$4"
+          When call convert_drive_letter 'C:/x' "" ""
+          The status should be success
+          The output should eq "$5"
+        End
+      End
+    End
+
+    Describe "When: convert_drive_letter is called with one empty uname value"
+      Describe "Then: [T-03-06] - takes only the empty value from uname"
+        Parameters
+          "01" "empty uname -s is asked" "" "$_WSL_R" "$_GITBASH_S" "$_PLAIN_R" "/c/x"
+          "02" "the given uname -r is used" "" "$_WSL_R" "Linux" "$_PLAIN_R" "/mnt/c/x"
+          "03" "empty uname -r is asked" "Linux" "" "$_GITBASH_S" "$_WSL_R" "/mnt/c/x"
+        End
+
+        It "[Edge] T-RUN-PTH-43-$1: $2"
+          STUB_UNAME_S="$5"
+          STUB_UNAME_R="$6"
+          When call convert_drive_letter 'C:/x' "$3" "$4"
+          The status should be success
+          The output should eq "$7"
+        End
+      End
+    End
+  End
 End
