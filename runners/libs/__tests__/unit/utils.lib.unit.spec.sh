@@ -9,31 +9,37 @@
 
 # shellcheck shell=bash
 
+# --- helpers ---
+Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
+
+# --- internal helpers ---
+# @description Make a current directory holding c.yaml and abs.conf, with ProjectRoot below it.
+#              The directory is set as TEMP, so that it is an allowed directory.
+# @noargs
+# @set FIXTURE_DIR string Current directory
+# @set PROJECT_ROOT string <fixture>/root
+setup_config_dir() {
+  make_fixture_dir || return
+  : >"${FIXTURE_DIR}/c.yaml"
+  : >"${FIXTURE_DIR}/abs.conf"
+  mkdir "${FIXTURE_DIR}/root"
+  cd "$FIXTURE_DIR" || return
+  PROJECT_ROOT="${FIXTURE_DIR}/root"
+  TEMP="$FIXTURE_DIR"
+  init_path_environ
+}
+
+# --- test body ---
+# @description resolve_configs prints the first candidate config file that exists.
+#              Scenarios: absolute candidates, and relative ones, which are skipped.
 Describe "T-RUN-RCF: resolve_configs"
   # utils.lib.sh requires init-vars.lib.sh
   Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/init-vars.lib.sh" --no-finalize
   Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/utils.lib.sh"
 
   Describe "Given: the current directory holds c.yaml and ProjectRoot does not"
-    # FIXTURE_DIR is a physical path, so that it has one spelling.
-    # It is set as TEMP, so that it is an allowed directory
-    setup_config_dir() {
-      local base
-      base="$(mktemp -d "${TMPDIR:-/tmp}/deckrd-utils.XXXXXX")"
-      FIXTURE_DIR="$(cd "$base" && pwd -P)"
-      : >"${FIXTURE_DIR}/c.yaml"
-      : >"${FIXTURE_DIR}/abs.conf"
-      mkdir "${FIXTURE_DIR}/root"
-      cd "$FIXTURE_DIR" || return
-      PROJECT_ROOT="${FIXTURE_DIR}/root"
-      TEMP="$FIXTURE_DIR"
-      init_path_environ
-    }
-    cleanup_config_dir() {
-      rm -rf "${FIXTURE_DIR}"
-    }
     BeforeEach 'setup_config_dir'
-    AfterEach 'cleanup_config_dir'
+    AfterEach 'cleanup_fixture_dir'
 
     Describe "When: resolve_configs is called with an absolute candidate"
       Describe "Then: [T-02-01] - finds the file"

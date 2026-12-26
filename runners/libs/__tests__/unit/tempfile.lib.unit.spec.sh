@@ -9,33 +9,132 @@
 
 # shellcheck shell=bash
 
-# Make an empty fixture directory and set FIXTURE_DIR to it.
-# BAD_DIR is a path in it that normalize_path() rejects; it is not created.
+# --- helpers ---
+Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
+
+# --- internal helpers ---
+# @description Make an empty fixture directory. BAD_DIR is a path in it that normalize_path rejects;
+#              it is not created.
+# @noargs
+# @set FIXTURE_DIR string Fixture directory
+# @set BAD_DIR string Rejected path
 setup_fixture() {
-  FIXTURE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/deckrd-tmp.XXXXXX")
+  make_fixture_dir || return
   BAD_DIR="${FIXTURE_DIR}/./bad(name)"
 }
 
-# Answer uname as WSL does, so that the form of a drive path does not depend on the host
-stub_wsl_uname() {
-  uname() {
-    case $1 in
-      -s) printf 'Linux\n' ;;
-      -r) printf '5.15.167.4-microsoft-standard-WSL2\n' ;;
-    esac
+# @description Succeed when the subject is a regular file.
+# @noargs
+# @exitcode 0 The subject is a regular file
+# @exitcode 1 It is not
+is_regular_file() {
+  [ -f "${is_regular_file:?}" ]
+}
+
+# @description Succeed when the subject is a directory.
+# @noargs
+# @exitcode 0 The subject is a directory
+# @exitcode 1 It is not
+is_directory() {
+  [ -d "${is_directory:?}" ]
+}
+
+# @description Succeed when the subject is a regular file, and remove it; for files made outside
+#              FIXTURE_DIR.
+# @noargs
+# @exitcode 0 The file existed and is removed
+# @exitcode 1 It is not a regular file
+is_regular_file_then_remove() {
+  [ -f "${is_regular_file_then_remove:?}" ] && rm -f "${is_regular_file_then_remove}"
+}
+
+# @description Succeed when the subject is a directory, and remove it; for directories made outside
+#              FIXTURE_DIR.
+# @noargs
+# @exitcode 0 The directory existed and is removed
+# @exitcode 1 It is not an empty directory
+is_directory_then_remove() {
+  [ -d "${is_directory_then_remove:?}" ] && rmdir "${is_directory_then_remove}"
+}
+
+# @description Set a directory variable and create the directory.
+# @arg $1 string Variable name (TMPDIR or TEMP)
+# @arg $2 string Directory
+# @exitcode * Exit status of mkdir
+setup_dir_var() {
+  printf -v "$1" '%s' "$2"
+  mkdir "$2"
+}
+
+# @description Define a temp_name that prints the marker path in the fixture directory.
+# @noargs
+# @exitcode 0 The stub is defined
+stub_temp_name() {
+  temp_name() {
+    echo "${FIXTURE_DIR}/marker"
   }
 }
 
-# Remove the fixture directory.
-cleanup_fixture() {
-  rm -rf "${FIXTURE_DIR}"
+# @description Define a mktemp that appends its arguments to <fixture>/mktemp.log, then runs the
+#              command.
+# @noargs
+# @exitcode 0 The spy is defined
+record_mktemp() {
+  mktemp() {
+    printf '%s\n' "$*" >>"${FIXTURE_DIR}/mktemp.log"
+    command mktemp "$@"
+  }
 }
 
+# @description Define a mktemp that only prints its arguments, for a directory that does not exist.
+# @noargs
+# @exitcode 0 The stub is defined
+print_mktemp_args() {
+  mktemp() {
+    printf '%s\n' "$*"
+  }
+}
+
+# @description Set TEMP to the fixture directory in the backslash form with a trailing backslash.
+# @noargs
+# @set TEMP string Backslash form of FIXTURE_DIR
+setup_trailing_backslash_temp() {
+  unset TMPDIR
+  TEMP="${FIXTURE_DIR//\//\\}\\"
+}
+
+# @description Enter the fixture directory and set TMPDIR to the existing relative directory rel.
+# @noargs
+# @set TMPDIR string rel
+# @exitcode 1 The fixture directory cannot be entered
+setup_relative_tmpdir() {
+  cd "${FIXTURE_DIR}" || return 1
+  mkdir rel
+  TMPDIR=rel
+}
+
+# @description Go back to the project root.
+# @noargs
+# @exitcode 1 The project root cannot be entered
+leave_fixture_dir() {
+  cd "${SHELLSPEC_PROJECT_ROOT}" || return 1
+}
+
+# @description Print the names in the fixture directory.
+# @noargs
+# @stdout Names, including hidden ones
+list_fixture_dir() {
+  ls -A "${FIXTURE_DIR}"
+}
+
+# --- test body ---
+# @description temp_name prints a candidate temp path and creates nothing.
+#              Scenarios: prefixes, the order of TMPDIR, TEMP and /tmp, and unusable directories.
 Describe "T-RUN-TMP: temp_name"
   Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/tempfile.lib.sh"
 
   BeforeEach 'setup_fixture'
-  AfterEach 'cleanup_fixture'
+  AfterEach 'cleanup_fixture_dir'
 
   Describe "Given: TMPDIR is a fixture directory"
     BeforeEach 'TMPDIR="${FIXTURE_DIR}"'
@@ -234,7 +333,7 @@ Describe "T-RUN-TMP: temp_name"
   End
 
   Describe "Given: TMPDIR is in the Windows form"
-    BeforeEach "TMPDIR='W:\\deckrd-tmp\\tmpdir'" 'stub_wsl_uname'
+    BeforeEach "TMPDIR='W:\\deckrd-tmp\\tmpdir'" 'use_wsl_uname'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-01] - prints the directory in the bash form"
@@ -311,7 +410,7 @@ Describe "T-RUN-TMP: temp_name"
   End
 
   Describe "Given: TEMP is in the Windows form"
-    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'stub_wsl_uname'
+    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'use_wsl_uname'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-03] - prints the directory in the bash form"
@@ -326,7 +425,7 @@ Describe "T-RUN-TMP: temp_name"
   End
 
   Describe "Given: TEMP is in the Windows form with a trailing backslash"
-    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp\\'" 'stub_wsl_uname'
+    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp\\'" 'use_wsl_uname'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-03] - leaves no trailing separator before the name"
@@ -387,44 +486,14 @@ Describe "T-RUN-TMP: temp_name"
   End
 End
 
+# @description make_temp creates a temp file or directory and prints its path.
+#              Scenarios: prefixes and options, mktemp failures, the order of TMPDIR, TEMP and /tmp, and
+#              unusable directories.
 Describe "T-RUN-MT: make_temp"
   Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/tempfile.lib.sh"
 
   BeforeEach 'setup_fixture'
-  AfterEach 'cleanup_fixture'
-
-  # Succeed when the subject is a regular file.
-  is_regular_file() {
-    [ -f "${is_regular_file:?}" ]
-  }
-
-  # Succeed when the subject is a directory.
-  is_directory() {
-    [ -d "${is_directory:?}" ]
-  }
-
-  # Succeed when the subject is a regular file, and remove it; for files made outside FIXTURE_DIR.
-  is_regular_file_then_remove() {
-    [ -f "${is_regular_file_then_remove:?}" ] && rm -f "${is_regular_file_then_remove}"
-  }
-
-  # Succeed when the subject is a directory, and remove it; for directories made outside FIXTURE_DIR.
-  is_directory_then_remove() {
-    [ -d "${is_directory_then_remove:?}" ] && rmdir "${is_directory_then_remove}"
-  }
-
-  # Set the variable $1 (TMPDIR or TEMP) to the directory $2 and create it.
-  setup_dir_var() {
-    printf -v "$1" '%s' "$2"
-    mkdir "$2"
-  }
-
-  # Redefine temp_name to print the marker path in the fixture directory.
-  stub_temp_name() {
-    temp_name() {
-      echo "${FIXTURE_DIR}/marker"
-    }
-  }
+  AfterEach 'cleanup_fixture_dir'
 
   Describe "Given: TMPDIR is a fixture directory"
     BeforeEach 'TMPDIR="${FIXTURE_DIR}"'
@@ -581,13 +650,6 @@ Describe "T-RUN-MT: make_temp"
     End
 
     Describe "When: make_temp is called with a prefix and mktemp calls are recorded"
-      # Redefine mktemp to append its arguments to mktemp.log, then run the real one.
-      record_mktemp() {
-        mktemp() {
-          printf '%s\n' "$*" >>"${FIXTURE_DIR}/mktemp.log"
-          command mktemp "$@"
-        }
-      }
       BeforeEach 'record_mktemp'
 
       Describe "Then: [T-01-04] - names and creates in one mktemp call without temp_name"
@@ -769,13 +831,7 @@ Describe "T-RUN-MT: make_temp"
   End
 
   Describe "Given: TMPDIR is unset and TEMP is a drive-letter path"
-    # Redefine mktemp to print its arguments; the directory does not exist.
-    print_mktemp_args() {
-      mktemp() {
-        printf '%s\n' "$*"
-      }
-    }
-    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'print_mktemp_args' 'stub_wsl_uname'
+    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'print_mktemp_args' 'use_wsl_uname'
 
     Describe "When: make_temp is called"
       Describe "Then: [T-01-01] - passes the bash form to mktemp"
@@ -789,10 +845,6 @@ Describe "T-RUN-MT: make_temp"
   End
 
   Describe "Given: TMPDIR is unset and TEMP is in the backslash form with a trailing backslash"
-    setup_trailing_backslash_temp() {
-      unset TMPDIR
-      TEMP="${FIXTURE_DIR//\//\\}\\"
-    }
     BeforeEach 'setup_trailing_backslash_temp'
 
     Describe "When: make_temp is called"
@@ -849,14 +901,6 @@ Describe "T-RUN-MT: make_temp"
   End
 
   Describe "Given: TMPDIR is an existing relative directory"
-    setup_relative_tmpdir() {
-      cd "${FIXTURE_DIR}" || return 1
-      mkdir rel
-      TMPDIR=rel
-    }
-    leave_fixture_dir() {
-      cd "${SHELLSPEC_PROJECT_ROOT}" || return 1
-    }
     BeforeEach 'setup_relative_tmpdir'
     AfterEach 'leave_fixture_dir'
 
@@ -875,11 +919,6 @@ Describe "T-RUN-MT: make_temp"
 
   Describe "Given: TMPDIR holds a "." segment and TEMP is usable"
     BeforeEach 'TMPDIR="${BAD_DIR}"' 'TEMP="${FIXTURE_DIR}"' 'mkdir "${BAD_DIR}"'
-
-    # Print the names in the fixture directory.
-    list_fixture_dir() {
-      ls -A "${FIXTURE_DIR}"
-    }
 
     Describe "When: make_temp is called"
       Describe "Then: [T-01-02] - does not fall back to TEMP"
