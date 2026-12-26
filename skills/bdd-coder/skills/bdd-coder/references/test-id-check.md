@@ -21,6 +21,8 @@ bash "<BDD_CODER_SKILL_DIR>/scripts/check-test-ids.sh" [--lang <lang>[,<lang>...
 - Unknown option, extra argument, or unknown language: exit 1, no check.
 - An empty `--lang` element (as in `sh,`) is an unknown language.
 - Scans the git toplevel of the current directory.
+- On Windows, WSL is required. The script re-runs itself in WSL.
+  Without a working WSL, it exits 1 with a message that says how to fix it.
 
 ## Writing tests
 
