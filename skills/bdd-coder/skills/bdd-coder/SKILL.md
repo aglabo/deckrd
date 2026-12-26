@@ -142,6 +142,11 @@ Use the same order and the same arguments.
 - Never commit or push. The user commits manually.
 - The caller prepares branches: one task branch per Target (`T-XX`), cut from the integration branch.
 
+## Commands that may stall
+
+Run every command that may stall through `scripts/run-watched.sh`.
+See [run-watched.md](references/run-watched.md) for the time limit, background runs, and progress output.
+
 ## Test ID checks
 
 ```bash
