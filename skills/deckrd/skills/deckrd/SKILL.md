@@ -153,4 +153,5 @@ Gate Rule: each command requires the previous command's document. No skipping.
 > Workflow overview: [workflow.md](references/workflow.md) — when choosing a path or wanting invocation examples
 > Session management: [session.md](references/session.md)
 > DR writing guideline: [guidelines/decision-record-authoring.md](references/guidelines/decision-record-authoring.md) — when writing or reviewing DRs
+> Commands that may stall: [run-watched.md](references/run-watched.md) — before running tests, lint, or `codex exec`
 > Troubleshooting: [troubleshooting.md](references/troubleshooting.md) — when a command failed or the order gate rejected it

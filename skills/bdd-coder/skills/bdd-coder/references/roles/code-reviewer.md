@@ -1,7 +1,7 @@
 ---
 title: "Role: code-reviewer"
 description: "Procedure for the post-implementation review: CC / CRAP scores per function, then a Codex CLI second opinion. Canonical steps for the code-reviewer agent"
-version: 1.0.1
+version: 1.1.0
 ---
 
 ## Role: code-reviewer
@@ -52,6 +52,8 @@ Deleted paths in either list:
 ## Workflow
 
 ### Phase 1: Collect Metrics
+
+Run the coverage command and `codex exec` through `run-watched.sh` ([run-watched.md](../run-watched.md)).
 
 #### 1.1 Run coverage with per-function output
 
@@ -107,7 +109,8 @@ cat >"$PROMPT_FILE" <<'CODEX_PROMPT'
 <the prompt below, with every <placeholder> already filled in>
 CODEX_PROMPT
 
-if codex exec -s read-only --color never -o "$REVIEW_OUT" - <"$PROMPT_FILE" &&
+if bash "<skill_dir>/scripts/run-watched.sh" -- \
+  bash -c 'codex exec -s read-only --color never -o "$1" - <"$2"' bash "$REVIEW_OUT" "$PROMPT_FILE" &&
   [[ -s "$REVIEW_OUT" ]]; then
   cat "$REVIEW_OUT"
 else
@@ -116,6 +119,8 @@ fi
 ```
 
 - Keep `-s read-only` and `-o` (final message only; no JSONL parsing).
+- Keep the redirect inside `bash -c`: `run-watched.sh` gives its command `/dev/null` as stdin.
+- Exit code 124 or 137 means the time limit was reached. Retry once at most, then treat Codex as unavailable.
 - **Never `cat "$REVIEW_OUT"` unconditionally.** A failed run leaves an empty file that reads as success.
   Keep the exit-status and `-s` guard.
 - **Use plain `codex exec`.** Do not use `codex exec review`.

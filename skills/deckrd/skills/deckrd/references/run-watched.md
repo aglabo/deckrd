@@ -1,0 +1,53 @@
+---
+title: "Commands that may stall"
+description: "Run them through run-watched.sh, watch background runs, and read the progress output"
+version: 1.0.0
+---
+
+## Commands that may stall
+
+Run every command that may stall through `scripts/run-watched.sh`.
+Examples are tests with coverage, lint, and type check.
+The check scripts and `codex exec` are also examples.
+
+```bash
+bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] -- <command> [args...]
+```
+
+- `<skill_dir>` is the absolute path of the deckrd skill directory, which contains `SKILL.md`.
+- The default time limit is 600 seconds.
+- The limit is on total run time. Silence is not judged.
+- The command's output and exit code pass through.
+- The command reads stdin from `/dev/null`. To feed it a file, redirect inside `bash -c`:
+
+  ```bash
+  bash "<skill_dir>/scripts/run-watched.sh" -- bash -c 'my-command - <"$1"' bash "<input file>"
+  ```
+
+- It does not enter WSL by itself.
+  On Windows, shell tests still go through the project's test script.
+  The check scripts re-run themselves in WSL.
+
+## Exit codes
+
+| Code       | Meaning                                                                |
+| ---------- | ---------------------------------------------------------------------- |
+| 124        | The time limit was reached                                             |
+| 137        | The time limit was reached and KILL was needed (Linux/WSL)             |
+| 2          | Bad options, nothing was run. The command itself can also exit with 2  |
+| 126 or 127 | The command could not be run                                           |
+| Other      | The exit code of the command. The script header lists the signal codes |
+
+## Watching a run
+
+- Pick a time limit longer than a healthy run. Raise `--timeout` for a long run.
+- Run a command that can exceed the time limit of your shell tool in the background.
+- Never wait on a command silently. Say what is running and check its output.
+- Do not abandon a background run that keeps printing before its time limit.
+- Retry a command stopped at the limit (exit code 124 or 137) at most once.
+  If it is stopped again, report it and do not run it a third time.
+
+## `generate-doc.sh`
+
+Do not wrap `generate-doc.sh`.
+It has its own time limit for the AI call, and it reads context from stdin.

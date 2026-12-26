@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: Test and Lint Execution Path"
 description: "Run tests, lint, and formatting through project-defined scripts"
-version: 2.2.0
+version: 2.3.0
 ---
 
 ## Deckrd Rule: Test and Lint Execution Path
@@ -17,6 +17,24 @@ To run one file, narrow it via script arguments.
 - While implementing (Red, Green, Refactor), run only the changed or added test files.
 - Run the whole suite once per run, in the Phase 4 quality gate of bdd-coder.
   That run covers changes to shared libraries and scripts.
+
+## Commands that may stall
+
+Run every command that may stall through `run-watched.sh`.
+The script is in the `scripts/` directory of the deckrd and bdd-coder skills.
+
+```bash
+bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] -- <command> [args...]
+```
+
+- The default time limit is 600 seconds, on total run time.
+  Pick a limit longer than a healthy run.
+- Run a command that can exceed the time limit of your shell tool in the background.
+- Never wait on a command silently.
+  Do not abandon a background run that keeps printing before its limit.
+- Retry a command stopped at the limit (exit code 124 or 137) at most once.
+- The command reads stdin from `/dev/null`.
+- `generate-doc.sh` has its own time limit and reads stdin: do not wrap it.
 
 ## Windows: WSL required
 
