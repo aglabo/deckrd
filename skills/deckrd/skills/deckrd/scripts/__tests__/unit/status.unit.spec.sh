@@ -594,4 +594,33 @@ Describe "T-CLI-ST: status.sh"
     End
   End
 
+  Describe "Given: PROJECT_ROOT is empty"
+    Include "$SCRIPT"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    _empty_project_root() { PROJECT_ROOT=''; }
+    Before "_empty_project_root"
+
+    Describe "When: run init_vars"
+      It "[Error] T-CLI-ST-30: Should: return 1 with 'Error: PROJECT_ROOT is required' on stderr"
+        When call init_vars
+        The status should equal 1
+        The stderr should equal "Error: PROJECT_ROOT is required"
+      End
+    End
+
+    Describe "When: run main"
+      # "||" turns errexit off inside main, so only its own check stops it
+      _main_or_return() { main || return $?; }
+
+      It "[Error] T-CLI-ST-31: Should: return 1 before check_session, with only the PROJECT_ROOT error"
+        When call _main_or_return
+        The status should equal 1
+        The stderr should equal "Error: PROJECT_ROOT is required"
+        The output should be blank
+      End
+    End
+  End
+
 End

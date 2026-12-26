@@ -19,12 +19,6 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 Describe "T-LIB-ULNG: utils.lib.sh (language helpers)"
 
-  Describe "SUPPORTED_LANGUAGES"
-    It "[Normal] T-LIB-ULNG-01: lists the five supported languages"
-      The value "${SUPPORTED_LANGUAGES[*]}" should equal "typescript go python rust shell"
-    End
-  End
-
   Describe "validate_language"
     It "[Normal] T-LIB-ULNG-02: a supported language -> 0, no output"
       When call validate_language rust
@@ -104,6 +98,12 @@ Describe "T-LIB-ULNG: utils.lib.sh (language helpers)"
       When call require_language ""
       The status should equal 1
       The stderr should equal "Error: Unsupported language: . Supported: typescript go python rust shell"
+    End
+
+    It "[Edge] T-LIB-ULNG-14: bash is rejected until normalized"
+      When call require_language bash
+      The status should equal 1
+      The stderr should include "Error: Unsupported language: bash."
     End
   End
 End

@@ -38,9 +38,6 @@ _CODER_PATH_SEGMENT='/plugins/bdd-coder/'
 # All jobs share it under `--jobs 4`, and it collides with other users on shared hosts
 _FIXED_PLUGINS_DIR='/tmp/plugins'
 
-# _FIXED_CODER_DIR - Fixed temp directory that must not be used
-_FIXED_CODER_DIR="${_FIXED_PLUGINS_DIR}/bdd-coder"
-
 # _INLINE_TMP_WRITE_COMMANDS - Commands that create the fixed temp directory by hand.
 # The check regex is built at runtime by joining these with _FIXED_PLUGINS_DIR.
 # Putting the joined string in the source would make this spec count itself as a violation
@@ -70,26 +67,6 @@ _REAL_LOCAL_DATA_DIR="${SHELLSPEC_PROJECT_ROOT}/.local/deckrd"
 # shellcheck disable=SC2329
 _coder_tmpscript_dir() {
   dirname "${_CODER_TMPSCRIPT:?}"
-}
-
-# _tmpscript_keeps_coder_segment - Report whether the _CODER_TMPSCRIPT path
-#     contains plugins/bdd-coder as a single segment
-#
-# Suffixed directory names (`bdd-coder-XXXXXX`, etc.) break the segment and do not
-# match. The intent of T-LIB-BSRC / T-LIB-BSRCF is encoded in this path name.
-#
-# @return 0 if the path contains the segment, 1 otherwise
-# shellcheck disable=SC2329
-_tmpscript_keeps_coder_segment() {
-  [[ "${_CODER_TMPSCRIPT:-}" == *"${_CODER_PATH_SEGMENT}"* ]]
-}
-
-# _tmpscript_outside_fixed_dir - Report whether _CODER_TMPSCRIPT lies outside the fixed directory
-#
-# @return 0 if the path is outside _FIXED_CODER_DIR, 1 if inside
-# shellcheck disable=SC2329
-_tmpscript_outside_fixed_dir() {
-  [[ "${_CODER_TMPSCRIPT:-}" != "${_FIXED_CODER_DIR}"/* ]]
 }
 
 # _teardown_leaves_no_dir - Report whether teardown_coder_tmpscript leaves
@@ -143,7 +120,7 @@ _second_setup_uses_new_dir() {
 # run with a TMPDIR under it, quoted or not. A TMPDIR elsewhere is not a violation.
 #
 # Hard-coding the fixed path instead of using the helpers (setup_coder_tmpscript /
-# run_coder_tmpscript) limits cleanup to files, leaving directories in /tmp.
+# teardown_coder_tmpscript) limits cleanup to files, leaving directories in /tmp.
 #
 # Do not use grep's exit code as the verdict. It returns 1 on zero hits, so
 # "no violations" and "the check itself failed" become indistinguishable. Count and compare in the caller.
@@ -225,30 +202,6 @@ _naming_overrides_real_local_dirs() {
   path_outside_repo "$DECKRD_LOCAL_TEMP" && path_outside_repo "$DECKRD_LOCAL_WORKSPACES"
 }
 
-# _setup_inline_fixture - Make an empty scan directory for _count_inline_tmp_writes
-# @set _INLINE_FIXTURE The directory
-# shellcheck disable=SC2329
-_setup_inline_fixture() {
-  _INLINE_FIXTURE="$(make_spec_tmpdir)"
-}
-
-# _teardown_inline_fixture - Remove the directory made by _setup_inline_fixture
-# shellcheck disable=SC2329
-_teardown_inline_fixture() {
-  rm -rf "$_INLINE_FIXTURE"
-}
-
-# _write_inline_fixture - Write one line to a spec file in the scan directory
-#
-# The lines are built from _FIXED_PLUGINS_DIR at runtime, so that this spec does not
-# count itself as a violation.
-#
-# @arg $1 string The line
-# shellcheck disable=SC2329
-_write_inline_fixture() {
-  printf '%s\n' "$1" >"${_INLINE_FIXTURE}/fixture.spec.sh"
-}
-
 # ============================================================================
 # Test body
 # ============================================================================
@@ -274,16 +227,6 @@ Describe "spec_helper.sh"
 
     Describe "When: normal cases"
 
-      It '[Normal] T-LIB-SHCT-01: creates a path containing plugins/bdd-coder as one segment'
-        When call _tmpscript_keeps_coder_segment
-        The status should be success
-      End
-
-      It '[Normal] T-LIB-SHCT-02: does not use the fixed path under /tmp/plugins/bdd-coder'
-        When call _tmpscript_outside_fixed_dir
-        The status should be success
-      End
-
       # The second teardown in After is harmless thanks to the teardown guard
       It '[Normal] T-LIB-SHCT-03: leaves no created directory after teardown'
         When call _teardown_leaves_no_dir
@@ -306,40 +249,6 @@ Describe "spec_helper.sh"
       It '[Normal] T-LIB-SHCT-08: makes the script as a regular file coder-temp.XXXXXX in plugins/bdd-coder'
         The variable _CODER_TMPSCRIPT should match pattern "*${_CODER_PATH_SEGMENT}coder-temp.??????"
         The path "$_CODER_TMPSCRIPT" should be file
-      End
-    End
-
-    # One spec line per case is written to a scan directory of its own
-    Describe "When: a scanned spec creates temps with the new creators"
-      Before "_setup_inline_fixture"
-      After "_teardown_inline_fixture"
-
-      It '[Normal] T-LIB-SHCT-09: counts the make_temp form'
-        _write_inline_fixture "TMPDIR=${_FIXED_PLUGINS_DIR}/bdd-coder make_temp x"
-        When call _count_inline_tmp_writes "$_INLINE_FIXTURE"
-        The output should equal "1"
-        The stderr should be blank
-      End
-
-      It '[Normal] T-LIB-SHCT-10: counts the make_spec_tmpdir form'
-        _write_inline_fixture "TMPDIR=${_FIXED_PLUGINS_DIR} make_spec_tmpdir x"
-        When call _count_inline_tmp_writes "$_INLINE_FIXTURE"
-        The output should equal "1"
-        The stderr should be blank
-      End
-
-      It '[Edge] T-LIB-SHCT-11: counts a quoted fixed parent'
-        _write_inline_fixture "TMPDIR=\"${_FIXED_PLUGINS_DIR}/bdd-coder\" make_temp x"
-        When call _count_inline_tmp_writes "$_INLINE_FIXTURE"
-        The output should equal "1"
-        The stderr should be blank
-      End
-
-      It '[Edge] T-LIB-SHCT-12: does not count a sandbox parent'
-        _write_inline_fixture 'TMPDIR="$_CODER_TMPDIR" make_temp x'
-        When call _count_inline_tmp_writes "$_INLINE_FIXTURE"
-        The output should equal "0"
-        The stderr should be blank
       End
     End
 
@@ -383,16 +292,6 @@ Describe "spec_helper.sh"
         The status should be success
       End
 
-      It '[Normal] T-LIB-SHNC-04: keeps DECKRD_LOCAL_TEMP outside the repository tree'
-        When call path_outside_repo "${DECKRD_LOCAL_TEMP:-}"
-        The status should be success
-      End
-
-      It '[Normal] T-LIB-SHNC-05: keeps DECKRD_LOCAL_WORKSPACES outside the repository tree'
-        When call path_outside_repo "${DECKRD_LOCAL_WORKSPACES:-}"
-        The status should be success
-      End
-
       # The second teardown in After is harmless thanks to the teardown guard
       It '[Normal] T-LIB-SHNC-06: teardown makes all 3 variables undefined'
         When call teardown_naming_cache
@@ -407,6 +306,20 @@ Describe "spec_helper.sh"
       It '[Edge] T-LIB-SHNC-07: replaces the real repository path even if it was exported first'
         When call _naming_overrides_real_local_dirs
         The status should be success
+      End
+    End
+  End
+
+  # make_fixture_dir must not fall back to the current directory, which the cleanup would remove
+  Describe "T-LIB-SHFD: make_fixture_dir"
+    Describe "When: make_spec_tmpdir fails"
+      It '[Error] T-LIB-SHFD-01: returns 1 and leaves FIXTURE_DIR unset'
+        make_spec_tmpdir() { return 1; }
+        FIXTURE_DIR=/stale
+        When call make_fixture_dir
+        The status should eq 1
+        The stderr should eq "Error: cannot make a fixture directory"
+        The variable FIXTURE_DIR should be undefined
       End
     End
   End

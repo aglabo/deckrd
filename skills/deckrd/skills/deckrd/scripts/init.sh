@@ -73,7 +73,15 @@ validate_env || exit 1
 #   init_asset_dirs (libs/asset-diff.lib.sh), the single asset target list shared with update
 # @description Path variables use ${VAR:-default} to allow external override (mock)
 # @description OPTIONS / OPTIONS_SET are not declared here: args_init (libs/args.lib.sh) owns them
+# @description PROJECT_ROOT is required: it is checked before any path is built from it
+# @exitcode 0 Variables are set
+# @exitcode 1 PROJECT_ROOT is empty or unset (nothing is set)
+# @stderr `Error: PROJECT_ROOT is required` on failure
 init_vars() {
+  if [[ -z ${PROJECT_ROOT:-} ]]; then
+    echo "Error: PROJECT_ROOT is required" >&2
+    return 1
+  fi
   init_asset_dirs
   PROJECT_FILE="${PROJECT_FILE:-${DECKRD_LOCAL_DATA}/.project.json}"
   SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
@@ -398,12 +406,13 @@ _run_init_steps() {
 # @var OPTIONS_SET `true` for each option given on the command line (prog, lang,
 #                  ai_model, force)
 # @exitcode 0 Success, or help shown
-# @exitcode 1 Parse error, validation error, or a failing init step
+# @exitcode 1 Empty PROJECT_ROOT (see init_vars), parse error, validation error, or a
+#   failing init step
 # @stderr Usage and `Error:` lines, plus the progress messages of the init steps
 main() {
   local ai_model_errmsg
 
-  init_vars
+  init_vars || return 1
 
   args_init
   args_positional project project_type

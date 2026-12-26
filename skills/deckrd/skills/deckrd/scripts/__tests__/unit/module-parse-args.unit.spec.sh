@@ -87,6 +87,15 @@ _main_with_options_then_defaults() {
   main my-ns/my-mod
 }
 
+##
+# @description Run main in a `||` context, where the set -e of module.sh is
+#   inactive, so only main's own status check can stop it
+# @stdout The dump of main, when it gets that far
+# @return The status of main
+_main_in_or_context() {
+  main my-ns/my-mod || return $?
+}
+
 # ============================================================================
 # module.sh: init_vars
 # ============================================================================
@@ -133,6 +142,15 @@ Describe "T-CLI-MIV: module.sh: init_vars"
       SUBCOMMAND="create"
       When call init_vars
       The value "$SUBCOMMAND" should equal ""
+    End
+  End
+
+  Describe "Given: PROJECT_ROOT is an empty string"
+    It "[Error] T-CLI-MIV-05: Should: return 1 and report that PROJECT_ROOT is required"
+      PROJECT_ROOT=""
+      When call init_vars
+      The status should equal 1
+      The stderr should equal "Error: PROJECT_ROOT is required"
     End
   End
 End
@@ -262,6 +280,14 @@ Describe "T-CLI-MPA: module.sh: main argument parsing"
       The status should equal 1
       The stderr should include "Error: <namespace>/<module> is required"
       The stdout should include "Usage:"
+      The stdout should not include "module_path="
+    End
+
+    It "[Error] T-CLI-MPA-28: empty PROJECT_ROOT -> exit 1, required on stderr, later steps not run"
+      PROJECT_ROOT=""
+      When run _main_in_or_context
+      The status should equal 1
+      The stderr should include "Error: PROJECT_ROOT is required"
       The stdout should not include "module_path="
     End
   End

@@ -133,6 +133,12 @@ Describe "doc.lib.sh (module-decl)"
         The status should be success
         The variable _MODULE_REF should equal "ns/sub/alpha"
       End
+
+      It "Then: [Edge] T-LIB-MDRF-04: strips a docs root that ends with a slash"
+        When call module_decl_ref_of "/r/docs/" "/r/docs/ns/alpha/${_MDL_SUFFIX}"
+        The status should be success
+        The variable _MODULE_REF should equal "ns/alpha"
+      End
     End
   End
 

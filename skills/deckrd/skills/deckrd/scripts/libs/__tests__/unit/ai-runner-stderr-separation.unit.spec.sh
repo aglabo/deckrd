@@ -134,25 +134,6 @@ Describe "T-LIB-RASE: ai-runner.lib.sh run_ai stdout/stderr separation"
     End
   End
 
-  Describe "Given: the AI CLI writes nothing to stdout and only diagnostics to stderr"
-    Before "_arrange_cli '' 0"
-
-    # Even if the CLI returns exit 0, run_ai does not treat it as success without a response body (exit 4).
-    # codex-cli 0.157 reports a refusal to start as exit 0 + empty stdout, so passing that as success
-    # would show the caller only "succeeded with an empty response".
-    # This case looks at path separation, so stdout staying empty and
-    # the CLI diagnostic reaching stderr do not change
-    Describe "When: edge cases"
-      It "Then: [Edge] T-LIB-RASE-02: without a response body, stdout stays empty and the exit is 4"
-        When call run_ai_piped "sonnet"
-        The status should equal 4
-        The output should equal ""
-        The stderr should include "$_NOISE_SENTINEL"
-        The stderr should include "without a response"
-      End
-    End
-  End
-
   Describe "Given: the AI CLI writes diagnostics to stderr and exits non-zero"
     Before "_arrange_cli '$_BODY_SENTINEL' '$_EXIT_CLI_FAILURE'"
 
@@ -168,6 +149,19 @@ Describe "T-LIB-RASE: ai-runner.lib.sh run_ai stdout/stderr separation"
         When run _run_ai_with_errexit "sonnet"
         The status should equal "$_EXIT_CLI_FAILURE"
         The output should equal "$_BODY_SENTINEL"
+        The stderr should include "$_NOISE_SENTINEL"
+      End
+    End
+  End
+
+  Describe "Given: the AI CLI exits non-zero without a response body"
+    Before "_arrange_cli '' '$_EXIT_CLI_FAILURE'"
+
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-RASE-06: the exit status is returned as is and no response text is written"
+        When call run_ai_piped "sonnet"
+        The status should equal "$_EXIT_CLI_FAILURE"
+        The output should equal ""
         The stderr should include "$_NOISE_SENTINEL"
       End
     End

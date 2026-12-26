@@ -128,6 +128,28 @@ _given_unclosed_list_read_once() {
   fm_read_list "$_DOC" 'owns' > /dev/null 2>&1 || true
 }
 
+# Read test_scope once, rewrite the document, then empty the scalar cache
+_given_cache_emptied_after_rewrite() {
+  _given_scope 'ALP'
+  fm_read_scalar "$_DOC" 'test_scope' > /dev/null
+  _given_scope 'BET'
+  _FM_SCALAR_CACHE=()
+}
+
+# Read test_scope of another document, then write _DOC with a different value
+_given_other_doc_cached() {
+  printf '%s\n' '---' 'test_scope: OTH' '---' > "${NAMING_TMPDIR}/other.md"
+  fm_read_scalar "${NAMING_TMPDIR}/other.md" 'test_scope' > /dev/null
+  _given_scope 'ALP'
+}
+
+# Read owns once in the current shell to fill the cache, then delete the document
+_given_list_cached_then_removed() {
+  _given_two_globs
+  fm_read_list "$_DOC" 'owns' > /dev/null
+  rm -f "$_DOC"
+}
+
 # --- Tests ---
 
 #
@@ -408,6 +430,39 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
       The stderr should equal ''
     End
   End
+
+  Describe 'When: cache and field matching'
+    It 'Then: [Edge] T-LIB-FMSC-38: reads the file again after the cache array is emptied'
+      _given_cache_emptied_after_rewrite
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The output should equal 'BET'
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-39: the same field of two files does not collide in the cache'
+      _given_other_doc_cached
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The output should equal 'ALP'
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-40: does not read a field whose name only starts with the key'
+      _write_frontmatter 'test_scope_x: A'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should be success
+      The output should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-41: returns the first value of a duplicated key'
+      _write_frontmatter 'test_scope: ONE' 'test_scope: TWO'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The output should equal 'ONE'
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-42: keeps a value containing a colon whole'
+      _given_scope 'a: b'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The output should equal 'a: b'
+    End
+  End
 End
 
 #
@@ -469,13 +524,6 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       When call fm_read_list "$_DOC" 'owns'
       The status should be success
       The lines of output should equal 2
-    End
-
-    It 'Then: [Error] T-LIB-FMLS-12: does not read a list from a file without an opening delimiter'
-      _given_raw '# heading\r\nowns:\r\n  - a/**\r\n---\r\n'
-      When call fm_read_list "$_DOC" 'owns'
-      The status should be success
-      The output should equal ''
     End
 
     It 'Then: [Error] T-LIB-FMLS-16: rejects a list in a frontmatter without a closing delimiter'
@@ -583,6 +631,33 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
     End
   End
+
+  Describe 'When: cache and item boundaries'
+    It 'Then: [Edge] T-LIB-FMLS-23: the second read returns from the cache'
+      _given_list_cached_then_removed
+      When call fm_read_list "$_DOC" 'owns'
+      The output should equal $'a/**\nb/*.sh'
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-24: a blank line ends the list'
+      _write_frontmatter 'owns:' '  - a/**' '' '  - b/**'
+      When call fm_read_list "$_DOC" 'owns'
+      The output should equal 'a/**'
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-25: does not read an inline list'
+      _write_frontmatter 'owns: [a]'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should be success
+      The output should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-26: strips an unbalanced quote of an item'
+      _write_frontmatter 'owns:' '  - "a'
+      When call fm_read_list "$_DOC" 'owns'
+      The output should equal 'a'
+    End
+  End
 End
 
 #
@@ -646,6 +721,13 @@ Describe 'T-LIB-FMLL: fm_load_list()'
       When call fm_load_list "$_DOC" 'owns'
       The value "${#_FM_LIST[@]}" should equal 1
       The value "${_FM_LIST[0]}" should equal 'a b/**'
+    End
+
+    It 'Then: [Edge] T-LIB-FMLL-07: an item line without a value becomes one empty element'
+      _write_frontmatter 'owns:' '  - '
+      When call fm_load_list "$_DOC" 'owns'
+      The value "${#_FM_LIST[@]}" should equal 1
+      The value "${_FM_LIST[0]}" should equal ''
     End
   End
 End

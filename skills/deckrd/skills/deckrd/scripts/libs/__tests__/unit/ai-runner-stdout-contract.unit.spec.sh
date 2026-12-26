@@ -139,6 +139,23 @@ Describe "T-LIB-RASC: ai-runner.lib.sh run_ai stdout contract"
     End
   End
 
+  Describe "Given: a provider prefix with an empty model is passed"
+
+    # claude - CLI mock to satisfy the command -v guard of run_ai. Not called, because model validation fails
+    claude() {
+      return 0
+    }
+
+    Describe "When: error cases"
+      It "Then: [Error] T-LIB-RASC-07: anthropic/ returns exit 1 and leaves nothing on stdout"
+        When call run_ai "anthropic/"
+        The status should equal "$_EXIT_INVALID_MODEL"
+        The entire output should equal "$_EMPTY_STDOUT"
+        The stderr should include "model name is required after provider: anthropic"
+      End
+    End
+  End
+
   Describe "Given: the CLI is not on the PATH"
     Before "_arrange_no_cli"
     After "_restore_path"

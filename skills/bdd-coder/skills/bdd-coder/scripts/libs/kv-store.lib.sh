@@ -83,6 +83,9 @@ _kv_normalize_key() {
 
 # kv_init - Register schema for a store and initialize with default values
 #
+# The buffer is emptied, so keys of a previous schema or set before kv_init do not remain.
+# It is emptied only after every key is validated: a rejected schema changes nothing.
+#
 # @arg $1 string Store name
 # @arg $2 string Schema string (newline-separated "key|default" entries)
 kv_init() {
@@ -125,6 +128,8 @@ kv_init() {
   _KV_SCHEMA["$store"]="$store"
 
   declare -Ag "_KV_${store}"
+  local -n _kv_buf="_KV_${store}"
+  _kv_buf=()
   _kv_reset_defaults "$store"
 }
 

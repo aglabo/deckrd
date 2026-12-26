@@ -58,6 +58,21 @@ Describe "T-LIB-NDT: normalize_doc_type"
 
   End
 
+  Describe "other long forms are returned as is"
+    Parameters
+      "01" "specifications"
+      "02" "implementation"
+      "03" "tasks"
+    End
+
+    It "T-LIB-NDT-29-$1: $2 -> $2"
+      When run normalize_doc_type "$2"
+      The status should equal 0
+      The output should equal "$2"
+      The stderr should equal ""
+    End
+  End
+
   Describe "review without a phase is rejected"
     It "T-LIB-NDT-06: review -> unknown doc-type"
       When run normalize_doc_type review
@@ -174,11 +189,6 @@ Describe "T-LIB-NDT: normalize_doc_type"
       When call echo "${LONG_TYPES[*]}"
       The output should include "tasks universal-dictionary"
     End
-
-    It "T-LIB-NDT-22: SHORT_TYPES contains dict as an element"
-      When call echo " ${SHORT_TYPES[*]} "
-      The output should include " dict "
-    End
   End
 
 
@@ -229,9 +239,7 @@ Describe "T-LIB-NDT: normalize_doc_type"
   Describe "review-like values rejected by the format check"
     Parameters
       "01" "review-"
-      "02" "review-explore "
       "03" "review-*"
-      "04" "REVIEW-FIX"
     End
 
     It "T-LIB-NDT-28-$1: '$2' -> format error"

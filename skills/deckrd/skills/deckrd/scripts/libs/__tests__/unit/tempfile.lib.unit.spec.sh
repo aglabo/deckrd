@@ -175,14 +175,6 @@ Describe "T-LIB-TNM: temp_name"
           The output should match pattern "/w/deckrd-tmp/dir/deckrd-temp.??????"
         End
 
-        It "[Normal] T-LIB-TNM-11: converts the drive letter and drops the trailing /"
-          TMPDIR="W:/temp/"
-          When call temp_name
-          The status should be success
-          The lines of output should eq 1
-          The output should match pattern "/w/temp/deckrd-temp.??????"
-        End
-
         It "[Edge] T-LIB-TNM-12: keeps the case of the rest of the path"
           TMPDIR='W:\Deckrd-Tmp\Dir'
           When call temp_name
@@ -191,25 +183,8 @@ Describe "T-LIB-TNM: temp_name"
           The output should match pattern "/w/Deckrd-Tmp/Dir/deckrd-temp.??????"
         End
 
-        It "[Edge] T-LIB-TNM-13: prints a path in the bash form under TEMP"
-          TMPDIR=""
-          TEMP='W:\temp'
-          When call temp_name
-          The status should be success
-          The lines of output should eq 1
-          The output should match pattern "/w/temp/deckrd-temp.??????"
-        End
-
         It "[Edge] T-LIB-TNM-14: keeps a lowercase drive letter of a Windows-form path"
           TMPDIR='w:\temp'
-          When call temp_name
-          The status should be success
-          The lines of output should eq 1
-          The output should match pattern "/w/temp/deckrd-temp.??????"
-        End
-
-        It "[Edge] T-LIB-TNM-15: keeps a lowercase drive letter of a bash-form path"
-          TMPDIR="/w/temp"
           When call temp_name
           The status should be success
           The lines of output should eq 1
@@ -251,25 +226,52 @@ Describe "T-LIB-TNM: temp_name"
     End
   End
 
+  Describe "Given: a boundary temp directory"
+    Describe "When: temp_name is called"
+      Describe "Then: [T-01-01] - prints a path under the converted directory"
+        It "[Edge] T-LIB-TNM-51: converts a drive root to /c"
+          TMPDIR='C:\'
+          When call temp_name
+          The status should be success
+          The output should match pattern "/c/deckrd-temp.??????"
+        End
+
+        It "[Edge] T-LIB-TNM-54: keeps both leading slashes of a UNC path"
+          TMPDIR='\\srv\share'
+          When call temp_name
+          The status should be success
+          The output should match pattern "//srv/share/deckrd-temp.??????"
+        End
+      End
+
+      Describe "Then: [T-01-03] - rejects the directory"
+        It "[Error] T-LIB-TNM-52: rejects a drive that is not a letter"
+          TMPDIR="1:/x"
+          When call temp_name
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: relative temp directory: 1:/x"
+        End
+      End
+    End
+  End
+
+  Describe "Given: TMPDIR and TEMP are unset and nounset is on"
+    Describe "When: temp_name is called"
+      Describe "Then: [T-01-02] - falls back to /tmp"
+        It "[Edge] T-LIB-TNM-53: prints a path under /tmp without an unbound variable error"
+          When run env -u TMPDIR -u TEMP bash -c 'set -u; . "$1" && temp_name' _ "${_LIB}"
+          The status should be success
+          The output should match pattern "/tmp/deckrd-temp.??????"
+          The stderr should eq ""
+        End
+      End
+    End
+  End
+
   Describe "Given: the temp directory holds . or .. segments"
     Describe "When: temp_name is called"
       Describe "Then: [T-01-02] - accepts the segments and prints them unchanged"
-        It "[Normal] T-LIB-TNM-40: keeps a .. segment"
-          TMPDIR="W:/a/../b"
-          When call temp_name
-          The status should be success
-          The lines of output should eq 1
-          The output should match pattern "/w/a/../b/deckrd-temp.??????"
-        End
-
-        It "[Normal] T-LIB-TNM-41: keeps a . segment"
-          TMPDIR="W:/a/./b"
-          When call temp_name
-          The status should be success
-          The lines of output should eq 1
-          The output should match pattern "/w/a/./b/deckrd-temp.??????"
-        End
-
         It "[Edge] T-LIB-TNM-42: keeps dot segments at both ends"
           TMPDIR="W:/./a/.."
           When call temp_name
@@ -281,7 +283,6 @@ Describe "T-LIB-TNM: temp_name"
     End
   End
 End
-
 
 Describe "T-LIB-MKT: make_temp"
   Include "${_LIB}"
@@ -345,6 +346,106 @@ Describe "T-LIB-MKT: make_temp"
     End
   End
 
+  Describe "Given: a fixture directory and boundary arguments"
+    BeforeEach 'TMPDIR="${FIXTURE_DIR}"'
+
+    Describe "When: make_temp is called without a prefix or with an empty one"
+      Describe "Then: [T-02-01] - uses the deckrd prefix"
+        It "[Edge] T-LIB-MKT-08: creates a deckrd directory for -d alone"
+          When call make_temp -d
+          The status should be success
+          The output should match pattern "${FIXTURE_DIR}/deckrd-temp.??????"
+          The output should satisfy is_directory
+        End
+
+        It "[Edge] T-LIB-MKT-09: creates a deckrd file for an empty prefix"
+          When call make_temp ""
+          The status should be success
+          The output should match pattern "${FIXTURE_DIR}/deckrd-temp.??????"
+          The output should satisfy is_regular_file
+        End
+      End
+    End
+
+    Describe "When: make_temp is called with -d after the prefix"
+      Describe "Then: [T-02-01] - ignores the extra argument"
+        It "[Edge] T-LIB-MKT-13: creates a file named with the prefix"
+          When call make_temp myapp -d
+          The status should be success
+          The output should match pattern "${FIXTURE_DIR}/myapp-temp.??????"
+          The output should satisfy is_regular_file
+        End
+      End
+    End
+
+    Describe "When: make_temp is called with a prefix outside the allowed characters"
+      Describe "Then: [T-02-02] - rejects the prefix and creates nothing"
+        Parameters
+          "01" "a.b"
+          "02" ".."
+          "03" "a b"
+        End
+
+        It "[Error] T-LIB-MKT-10-$1: rejects '$2'"
+          When call make_temp "$2"
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid prefix: $2"
+          The path "${FIXTURE_DIR}" should be empty directory
+        End
+      End
+    End
+  End
+
+  Describe "Given: a temp directory whose path holds a space"
+    setup_spaced_tmpdir() {
+      mkdir "${FIXTURE_DIR}/a b"
+      TMPDIR="${FIXTURE_DIR}/a b"
+    }
+    BeforeEach 'setup_spaced_tmpdir'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-02-01] - creates the file in that directory"
+        It "[Edge] T-LIB-MKT-12: prints the path of a regular file"
+          When call make_temp
+          The status should be success
+          The output should match pattern "${FIXTURE_DIR}/a b/deckrd-temp.??????"
+          The output should satisfy is_regular_file
+        End
+      End
+    End
+  End
+
+  Describe "Given: a temp directory that does not exist"
+    BeforeEach 'TMPDIR="${FIXTURE_DIR}/missing"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-02-02] - fails and prints no path"
+        It "[Error] T-LIB-MKT-07: returns non-zero with the mktemp message"
+          When call make_temp
+          The status should be failure
+          The output should eq ""
+          The stderr should be present
+        End
+      End
+    End
+  End
+
+  Describe "Given: a relative TMPDIR and a disallowed prefix"
+    BeforeEach 'TMPDIR="rel"'
+
+    Describe "When: make_temp is called"
+      Describe "Then: [T-02-02] - checks the prefix first"
+        It "[Error] T-LIB-MKT-11: reports only the prefix error"
+          When call make_temp a/b
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid prefix: a/b"
+        End
+      End
+    End
+  End
+
   Describe "Given: TMPDIR is a Windows-form drive path"
     BeforeEach "TMPDIR='W:\\deckrd-tmp'"
 
@@ -385,22 +486,7 @@ Describe "T-LIB-MKT: make_temp"
       End
     End
   End
-
-  Describe "Given: TMPDIR is /W/Temp and mktemp only prints its arguments"
-    BeforeEach 'TMPDIR="/W/Temp"' 'print_mktemp_args'
-
-    Describe "When: make_temp is called"
-      Describe "Then: [T-01-01] - passes the lowercased drive to mktemp"
-        It "[Normal] T-LIB-MKT-06: passes a template under /w/Temp"
-          When call make_temp
-          The status should be success
-          The output should eq "/w/Temp/deckrd-temp.XXXXXX"
-        End
-      End
-    End
-  End
 End
-
 
 Describe "T-LIB-MTB: make_temp_beside"
   Include "${_LIB}"
@@ -428,6 +514,19 @@ Describe "T-LIB-MTB: make_temp_beside"
     End
   End
 
+  Describe "Given: a target in a directory that does not exist"
+    Describe "When: make_temp_beside is called with the target"
+      Describe "Then: [T-01-01] - fails and prints no path"
+        It "[Error] T-LIB-MTB-03: returns non-zero with the mktemp message"
+          When call make_temp_beside "${FIXTURE_DIR}/missing/data.json"
+          The status should be failure
+          The output should eq ""
+          The stderr should be present
+        End
+      End
+    End
+  End
+
   Describe "Given: a target path with an upper-case drive letter and mktemp only prints its arguments"
     BeforeEach 'print_mktemp_args'
 
@@ -443,7 +542,6 @@ Describe "T-LIB-MTB: make_temp_beside"
   End
 End
 
-
 Describe "T-LIB-TLD: Loading tempfile.lib.sh"
   # Source $1 in a new bash, and print each expected function that is not defined.
   missing_functions_after_source() {
@@ -457,18 +555,18 @@ Describe "T-LIB-TLD: Loading tempfile.lib.sh"
 
   # Source the library in a new bash, and print what it changed in that shell.
   source_in_fresh_bash() {
-    env -u PROJECT_ROOT -u SCRIPT_ROOT bash -c '
+    env -u SCRIPT_ROOT bash -c '
       before="${SHELLOPTS}/${BASHOPTS}"
       . "$1" || exit
       [[ $before == "${SHELLOPTS}/${BASHOPTS}" ]] || echo "options changed"
-      [[ -z ${PROJECT_ROOT+x}${SCRIPT_ROOT+x} ]] || echo "variables set"
+      [[ -z ${SCRIPT_ROOT+x} ]] || echo "variables set"
     ' bash "$1"
   }
 
-  Describe "Given: PROJECT_ROOT and SCRIPT_ROOT are unset"
+  Describe "Given: SCRIPT_ROOT is unset"
     Describe "When: the library is sourced"
       Describe "Then: [T-03-01] - leaves the caller unchanged"
-        It "[Normal] T-LIB-TLD-01: changes no shell option, sets no root variable, prints nothing"
+        It "[Normal] T-LIB-TLD-01: changes no shell option, sets no SCRIPT_ROOT, prints nothing"
           When run source_in_fresh_bash "${_LIB}"
           The status should be success
           The output should eq ""

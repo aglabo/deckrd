@@ -184,6 +184,19 @@ Describe "T-CLI-PA: init.sh: main argument parsing"
       The stderr should include "Error: --force does not take a value"
       The stderr should not include "Usage:"
     End
+
+    It "[Error] T-CLI-PA-44: PROJECT_ROOT empty -> exit 1, error reported, init steps not run"
+      _main_without_root() {
+        # errexit off: only main itself may stop on the init_vars failure
+        set +e
+        PROJECT_ROOT=""
+        main myapp webapp
+      }
+      When run _main_without_root
+      The status should equal 1
+      The stderr should equal "Error: PROJECT_ROOT is required"
+      The stdout should equal ""
+    End
   End
 
   Describe "When: empty or padded values"
@@ -256,6 +269,31 @@ Describe "T-CLI-STR: init.sh: structure after the args.lib.sh migration"
       When call _init_vars_without_options
       The status should equal 1
       The stderr should include "OPTIONS"
+    End
+  End
+End
+
+# ============================================================================
+# init.sh: init_vars
+# ============================================================================
+
+Describe "T-CLI-IIV: init.sh: init_vars"
+  Before "_load_script_with_dumper"
+
+  Describe "When: error cases"
+    It "[Error] T-CLI-IIV-01: PROJECT_ROOT empty -> status 1, error reported, ASSET_TARGETS not set"
+      _init_vars_without_root() {
+        unset ASSET_TARGETS
+        PROJECT_ROOT=""
+        init_vars
+        local rc=$?
+        echo "targets=${ASSET_TARGETS+set}"
+        return "$rc"
+      }
+      When call _init_vars_without_root
+      The status should equal 1
+      The stderr should equal "Error: PROJECT_ROOT is required"
+      The stdout should equal "targets="
     End
   End
 End
