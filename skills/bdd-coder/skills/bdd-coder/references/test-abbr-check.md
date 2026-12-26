@@ -17,6 +17,8 @@ Any other argument exits 1 and runs no check.
 On Windows, WSL is required. The script re-runs itself in WSL.
 Without a working WSL, it exits 1 with a message that says how to fix it.
 
+A long scan prints [progress lines](run-watched.md#progress-output) on stderr.
+
 ## What is read
 
 - Files: every module declaration, `<docs_dir>/**/workspaces/module/module.md`. No test file is read.

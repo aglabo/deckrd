@@ -23,6 +23,7 @@ bash "<BDD_CODER_SKILL_DIR>/scripts/check-test-ids.sh" [--lang <lang>[,<lang>...
 - Scans the git toplevel of the current directory.
 - On Windows, WSL is required. The script re-runs itself in WSL.
   Without a working WSL, it exits 1 with a message that says how to fix it.
+- A long scan prints [progress lines](run-watched.md#progress-output) on stderr.
 
 ## Writing tests
 
