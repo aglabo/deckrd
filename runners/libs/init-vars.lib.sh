@@ -28,7 +28,7 @@
 # Always taken from this file, so that the environment cannot redirect what is sourced
 _AGLA_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# PATH_ENVIRON, init_path_environ()
+# _PATH_ENVIRON, init_path_environ()
 # shellcheck source=runners/libs/path.lib.sh disable=SC1091 # path.lib.sh is in the same directory as this file
 . "${_AGLA_LIB_DIR}/path.lib.sh" || return 1
 
@@ -48,9 +48,14 @@ _is_lib_caller() {
 # @arg $1 string Path of the runner script; the caller of this function when omitted
 # @set SCRIPT_ROOT Directory of the runner script; a non-empty value is kept, also one
 #                  inherited from the environment. Not set when the caller is a file in _AGLA_LIB_DIR
-# @set PROJECT_ROOT Git repository root; a non-empty value is kept
-# @set PATH_ENVIRON See init_path_environ()
+# @set PROJECT_ROOT Two levels above _AGLA_LIB_DIR, as the libraries live in <project>/<dir>/libs/;
+#                   a non-empty value is kept. It does not depend on the current directory or on
+#                   SCRIPT_ROOT, whose depth differs between callers. "cd" and "pwd" keep the name
+#                   of a symbolic link, so that a tree used under a link is known by that name;
+#                   git would print the physical path
+# @set _PATH_ENVIRON See init_path_environ()
 # @exitcode 0 on success
+# @exitcode 1 A directory could not be resolved, or init_path_environ() rejected a variable
 #
 init_vars() {
   local __caller="${1-${BASH_SOURCE[1]-}}"
@@ -60,17 +65,8 @@ init_vars() {
     SCRIPT_ROOT="$(cd "$(dirname "$__caller")" && pwd)" || return 1
   fi
 
-  # PROJECT_ROOT: git repository root, or this file's own grandparent as fallback
-  # git is anchored with -C to this lib's own directory, not the caller's cwd:
-  # a runner invoked by absolute path from inside another repository would
-  # otherwise pick up that repository's root.
-  # This lib lives in <project>/runners/libs/, so two levels up is the project root.
-  # Deriving it from SCRIPT_ROOT instead would assume every caller sits directly
-  # under <project>/runners/, which breaks for callers such as runners/exec/.
-  # The subshell is required: without it `||` would bind to `cd` alone and `pwd`
-  # would always run, appending a second line when git succeeds.
   if [[ -z ${PROJECT_ROOT:-} ]]; then
-    PROJECT_ROOT="$(git -C "$_AGLA_LIB_DIR" rev-parse --show-toplevel 2> /dev/null || (cd "${_AGLA_LIB_DIR}/../.." && pwd) )"
+    PROJECT_ROOT="$(cd "${_AGLA_LIB_DIR}/../.." && pwd)" || return 1
   fi
 
   init_path_environ

@@ -44,7 +44,7 @@ readonly EXIT_CONFIG_NOT_FOUND=78
 # @exitcode 78 (EXIT_CONFIG_NOT_FOUND) No file found
 #
 resolve_configs() {
-  local __mode="${1-}" __candidate __expanded __path
+  local __mode="${1-}" __candidate __path
 
   case $__mode in
     skip | strict) shift ;;
@@ -56,10 +56,7 @@ resolve_configs() {
 
   for __candidate in "$@"; do
     # A candidate built on a variable that is not available does not apply here
-    if [[ -n $__candidate ]]; then
-      __expanded="$(_resolve_environ "$__candidate")" || continue
-      _anchor_path "$__expanded" > /dev/null || continue
-    fi
+    _path_resolve_environ "$__candidate" > /dev/null || continue
     if [[ $__mode == strict ]]; then
       __path="$(normalize_path "$__candidate")" || return 1
     else

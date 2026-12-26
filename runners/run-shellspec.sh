@@ -117,7 +117,7 @@ main() {
       return 1
     fi
     local temp_path
-    temp_path="$(normalize_path "${LOCALAPPDATA}/Temp" --allow "$LOCALAPPDATA")" || return
+    temp_path="$(normalize_path "${LOCALAPPDATA:-}/Temp" --allow "${LOCALAPPDATA:-}")" || return
     (
       export SHELLSPEC_NO_WSL=1 TMPDIR="$temp_path" TEMP="$temp_path"
       run_local "$@"

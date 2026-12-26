@@ -85,6 +85,16 @@ Describe "T-RUN-RSS: run-shellspec.sh"
           The output should eq ""
           The stderr should start with "Error:"
         End
+
+        It "[Error] T-RUN-RSS-15: runs nothing when LOCALAPPDATA is unset"
+          unset LOCALAPPDATA
+
+          When call main --gitbash
+          The status should eq 1
+          The output should eq ""
+          The lines of stderr should eq 1
+          The stderr should start with "Error:"
+        End
       End
 
       Describe "Then: [T-01-02] - returns the exit code of the body"
