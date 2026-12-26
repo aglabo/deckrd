@@ -1,7 +1,7 @@
 ---
 title: "Role: implementer"
 description: "Procedure for strict BDD implementation of a single task: Red-Green-Refactor per assertion, append-first test grouping, quality gates. Canonical steps for the bdd-coder agent"
-version: 1.4.0
+version: 1.5.0
 ---
 
 ## Role: implementer
@@ -75,6 +75,15 @@ In this role, "run tests" means the **task's test files**, never the whole suite
   Without one, narrow the `test` command to those files.
 - The whole suite runs once, in the caller's Phase 4 quality gate.
   That run covers changes to shared libraries and scripts.
+
+### Windows: WSL required
+
+On Windows, run shell tests in WSL.
+Also run modified or added shell scripts in WSL when you verify their behavior.
+
+- When WSL does not work, report `BLOCKED`. Never fall back to Git Bash.
+- Do not set `SHELLSPEC_NO_WSL`.
+- AI calls, such as `codex exec`, do not require WSL.
 
 ## Test Hierarchy Routing
 

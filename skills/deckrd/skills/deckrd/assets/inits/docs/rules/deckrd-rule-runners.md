@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: Test and Lint Execution Path"
 description: "Run tests, lint, and formatting through project-defined scripts"
-version: 2.1.0
+version: 2.2.0
 ---
 
 ## Deckrd Rule: Test and Lint Execution Path
@@ -17,6 +17,20 @@ To run one file, narrow it via script arguments.
 - While implementing (Red, Green, Refactor), run only the changed or added test files.
 - Run the whole suite once per run, in the Phase 4 quality gate of bdd-coder.
   That run covers changes to shared libraries and scripts.
+
+## Windows: WSL required
+
+On Windows, these runs require WSL:
+
+- shell tests
+- the check scripts `check-test-ids.sh` and `check-test-abbrs.sh`
+- modified or added shell scripts, when you run them to verify their behavior
+
+The check scripts re-run themselves in WSL.
+Start modified or added scripts in WSL yourself.
+When WSL does not work, the run fails. Fix WSL. Never fall back to Git Bash.
+Do not set `SHELLSPEC_NO_WSL`.
+AI calls, such as `codex exec`, do not require WSL.
 
 ## Project commands
 
