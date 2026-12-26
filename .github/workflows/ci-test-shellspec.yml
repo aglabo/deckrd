@@ -6,6 +6,8 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 
+# cspell:words covdir
+
 name: "CI Test ShellSpec"
 
 # Minimal permissions following security best practices
@@ -90,5 +92,50 @@ jobs:
         with:
           name: shellspec-jobs-${{ github.run_attempt }}
           path: /tmp/shellspec.*/jobs/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # Coverage is reported only: no threshold, and the test result is decided by the
+  # shellspec job above. ubuntu-22.04 is used because it ships a kcov package.
+  # It runs the same specs as that job, so integration tests are not counted.
+  coverage:
+    name: ShellSpec coverage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    continue-on-error: true
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install ripgrep and kcov
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ripgrep kcov
+
+      - name: Install shellspec
+        run: |
+          git clone --depth 1 --branch "$SHELLSPEC_VERSION" \
+            https://github.com/shellspec/shellspec.git .tools/shellspec
+        env:
+          SHELLSPEC_VERSION: 0.28.1
+
+      - name: Run shellspec with kcov
+        run: |
+          bash runners/run-shellspec.sh all --kcov --covdir coverage \
+            --kcov-options "--include-pattern=/skills/ --exclude-pattern=/__tests__/"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: shellspec-coverage-${{ github.run_attempt }}
+          path: coverage/
           if-no-files-found: warn
           retention-days: 7
