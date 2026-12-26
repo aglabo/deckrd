@@ -20,8 +20,9 @@
 #   Pass free text this way, with a quoted heredoc (<<'EOF'), so the shell never
 #   expands backticks, $(...) or $VAR in it.
 #
-#   --output is resolved by normalize_path (libs/path.lib.sh); a path that is not strictly under
-#   DECKRD_BASE is an error before the AI runs.
+#   A relative --output is based on DECKRD_BASE and resolved by normalize_path (libs/path.lib.sh).
+#   A path outside DECKRD_BASE, PROJECT_ROOT, TEMP, TMP, XDG_CONFIG_HOME and HOME/.config,
+#   DECKRD_BASE itself or an existing directory is an error before the AI runs.
 #
 #   An existing --output file is overwritten, except for tasks, which needs --force, and rev.
 #   rev only creates a missing document: it fails before the AI runs when the --output path
@@ -41,7 +42,7 @@
 #   generate-doc.sh @specifications @docs/input.md --ai-model claude-sonnet-4-5 --lang en
 #
 # @exitcode 0 Success
-# @exitcode 1 Error during execution, including an --output path outside DECKRD_BASE; for rev, also when the --output path or the TARGET document
+# @exitcode 1 Error during execution, including a rejected --output path; for rev, also when the --output path or the TARGET document
 #   already exists (even with --force). For tasks, also when the --output file exists without --force
 #   (checked before the AI runs) or the AI result is empty or whitespace only (even with --force),
 #   or the old bdd-coder progress cannot be cleared (tasks.md is already written)
@@ -156,7 +157,8 @@ Options:
   --lang <lang>       Document language (default: loaded from session, or system)
                       Values: system, en, ja, or any language name
   --output <file>     Output file path, relative to DECKRD_BASE or absolute (default: stdout)
-                      The resolved path must be under DECKRD_BASE
+                      The resolved path must be in DECKRD_BASE, PROJECT_ROOT, TEMP, TMP,
+                      XDG_CONFIG_HOME or HOME/.config, and not a directory
                       Example: --output requirements/requirements.md
                       → writes to \${DECKRD_BASE}/requirements/requirements.md
   --force             Overwrite an existing --output file (needed for tasks only)
@@ -903,12 +905,36 @@ reset_progress_if_forced() {
 }
 
 ##
+# @description Resolve an --output value into the path to write
+#   A relative value is based on DECKRD_BASE. normalize_path (libs/path.lib.sh) accepts the
+#   default directories and DECKRD_BASE. DECKRD_BASE itself, existing or not, and an existing
+#   directory are rejected.
+# @arg $1 string Value of --output (not empty)
+# @var DECKRD_BASE deckrd docs base directory
+# @stdout Resolved path
+# @stderr `Error:` line; a directory is named by the value as given
+# @return 0 on success, 1 if the value is rejected
+resolve_output_path() {
+  local path="$1" base_dir resolved
+  init_path_environ || return 1
+  base_dir=$(to_unix_path "$DECKRD_BASE") || return 1
+  is_abs_path "$path" || path="${DECKRD_BASE}/${path}"
+  resolved=$(normalize_path "$path" --allow "$base_dir") || return 1
+
+  if [[ $resolved == "$base_dir" || -d $resolved ]]; then
+    echo "Error: path not accessible: $1" >&2
+    return 1
+  fi
+  printf '%s\n' "$resolved"
+}
+
+##
 # @description Phase 3: run the AI and write the result, with the tasks safeguards
 #   Call it as a plain statement, after resolve_inputs, so errexit stays active.
 # @var ASSET_TYPE Long doc-type name set by resolve_asset_paths
 # @stdout AI result, without --output
 # @stderr `Error:` lines and the messages of writing and resetting
-# @exitcode 1 --output not under DECKRD_BASE, existing tasks output, existing rev output or TARGET document, empty tasks result, or progress not cleared (exits the shell)
+# @exitcode 1 Rejected --output path, existing tasks output, existing rev output or TARGET document, empty tasks result, or progress not cleared (exits the shell)
 # @return 0 on success
 execute_generation() {
   local prompt_path template_path lang context
@@ -920,7 +946,7 @@ execute_generation() {
   local output_file
   output_file=$(config_get "output_file")
   if [[ -n $output_file ]]; then
-    output_file=$(normalize_path "$output_file" "$DECKRD_BASE") || exit 1
+    output_file=$(resolve_output_path "$output_file") || exit 1
   fi
   guard_tasks_overwrite "$output_file"
   guard_rev_existing "$output_file"
