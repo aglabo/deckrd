@@ -13,7 +13,17 @@
 # BAD_DIR is a path in it that normalize_path() rejects; it is not created.
 setup_fixture() {
   FIXTURE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/deckrd-tmp.XXXXXX")
-  BAD_DIR="${FIXTURE_DIR}/bad(name)"
+  BAD_DIR="${FIXTURE_DIR}/./bad(name)"
+}
+
+# Answer uname as WSL does, so that the form of a drive path does not depend on the host
+stub_wsl_uname() {
+  uname() {
+    case $1 in
+      -s) printf 'Linux\n' ;;
+      -r) printf '5.15.167.4-microsoft-standard-WSL2\n' ;;
+    esac
+  }
 }
 
 # Remove the fixture directory.
@@ -224,7 +234,7 @@ Describe "T-RUN-TMP: temp_name"
   End
 
   Describe "Given: TMPDIR is in the Windows form"
-    BeforeEach "TMPDIR='W:\\deckrd-tmp\\tmpdir'"
+    BeforeEach "TMPDIR='W:\\deckrd-tmp\\tmpdir'" 'stub_wsl_uname'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-01] - prints the directory in the bash form"
@@ -232,7 +242,7 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should be success
           The lines of output should eq 1
-          The output should match pattern "/w/deckrd-tmp/tmpdir/agla-temp.??????"
+          The output should match pattern "/mnt/w/deckrd-tmp/tmpdir/agla-temp.??????"
         End
       End
     End
@@ -247,28 +257,28 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: deckrd-tmp/rel"
+          The stderr should eq "Error: invalid path: deckrd-tmp/rel"
         End
       End
     End
   End
 
-  Describe "Given: TMPDIR holds a name that is not allowed"
+  Describe "Given: TMPDIR holds a "." segment"
     BeforeEach 'TMPDIR="${BAD_DIR}"'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-02] - fails with the normalize_path message"
-        It "[Error] T-RUN-TMP-12: rejects the name and prints no path"
+        It "[Error] T-RUN-TMP-12: rejects the "." segment and prints no path"
           When call temp_name
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
         End
       End
     End
   End
 
-  Describe "Given: TMPDIR is unset and TEMP holds a name that is not allowed"
+  Describe "Given: TMPDIR is unset and TEMP holds a "." segment"
     BeforeEach 'unset TMPDIR' 'TEMP="${BAD_DIR}"'
 
     Describe "When: temp_name is called"
@@ -277,14 +287,14 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${FIXTURE_DIR}" should be empty directory
         End
       End
     End
   End
 
-  Describe "Given: TMPDIR holds a name that is not allowed and TEMP is usable"
+  Describe "Given: TMPDIR holds a "." segment and TEMP is usable"
     BeforeEach 'TMPDIR="${BAD_DIR}"' 'TEMP="${FIXTURE_DIR}"'
 
     Describe "When: temp_name is called"
@@ -293,7 +303,7 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${FIXTURE_DIR}" should be empty directory
         End
       End
@@ -301,7 +311,7 @@ Describe "T-RUN-TMP: temp_name"
   End
 
   Describe "Given: TEMP is in the Windows form"
-    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'"
+    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'stub_wsl_uname'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-03] - prints the directory in the bash form"
@@ -309,14 +319,14 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should be success
           The lines of output should eq 1
-          The output should match pattern "/w/deckrd-tmp/temp/agla-temp.??????"
+          The output should match pattern "/mnt/w/deckrd-tmp/temp/agla-temp.??????"
         End
       End
     End
   End
 
   Describe "Given: TEMP is in the Windows form with a trailing backslash"
-    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp\\'"
+    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp\\'" 'stub_wsl_uname'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-03] - leaves no trailing separator before the name"
@@ -324,7 +334,7 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should be success
           The lines of output should eq 1
-          The output should match pattern "/w/deckrd-tmp/temp/agla-temp.??????"
+          The output should match pattern "/mnt/w/deckrd-tmp/temp/agla-temp.??????"
         End
       End
     End
@@ -334,12 +344,12 @@ Describe "T-RUN-TMP: temp_name"
     BeforeEach 'TMPDIR="${FIXTURE_DIR}/with space"'
 
     Describe "When: temp_name is called"
-      Describe "Then: [T-01-03] - keeps the space in one path"
-        It "[Edge] T-RUN-TMP-14: prints one path under the directory with a space"
+      Describe "Then: [T-01-03] - rejects the space"
+        It "[Error] T-RUN-TMP-14: rejects a directory whose name holds a space"
           When call temp_name
-          The status should be success
-          The lines of output should eq 1
-          The output should match pattern "${FIXTURE_DIR}/with space/agla-temp.??????"
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid path: ${FIXTURE_DIR}/with space"
         End
       End
     End
@@ -674,13 +684,13 @@ Describe "T-RUN-MT: make_temp"
     BeforeEach 'setup_dir_var TMPDIR "${FIXTURE_DIR}/with space"'
 
     Describe "When: make_temp is called"
-      Describe "Then: [T-02-03] - creates the file under that directory"
-        It "[Edge] T-RUN-MT-07: prints one path when TMPDIR contains a space"
+      Describe "Then: [T-02-03] - creates nothing under that directory"
+        It "[Error] T-RUN-MT-07: rejects a directory whose name holds a space"
           When call make_temp
-          The status should be success
-          The lines of output should eq 1
-          The output should match pattern "${FIXTURE_DIR}/with space/agla-temp.??????"
-          The output should satisfy is_regular_file
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid path: ${FIXTURE_DIR}/with space"
+          The path "${FIXTURE_DIR}/with space" should be empty directory
         End
       End
     End
@@ -765,14 +775,14 @@ Describe "T-RUN-MT: make_temp"
         printf '%s\n' "$*"
       }
     }
-    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'print_mktemp_args'
+    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'print_mktemp_args' 'stub_wsl_uname'
 
     Describe "When: make_temp is called"
       Describe "Then: [T-01-01] - passes the bash form to mktemp"
-        It "[Normal] T-RUN-MT-23: gives mktemp the /w form of TEMP"
+        It "[Normal] T-RUN-MT-23: gives mktemp the /mnt/w form of TEMP"
           When call make_temp
           The status should be success
-          The output should eq "/w/deckrd-tmp/temp/agla-temp.XXXXXX"
+          The output should eq "/mnt/w/deckrd-tmp/temp/agla-temp.XXXXXX"
         End
       End
     End
@@ -798,7 +808,7 @@ Describe "T-RUN-MT: make_temp"
     End
   End
 
-  Describe "Given: TMPDIR is an existing directory with a name that is not allowed"
+  Describe "Given: TMPDIR is an existing directory whose path holds a "." segment"
     BeforeEach 'TMPDIR="${BAD_DIR}"' 'mkdir "${BAD_DIR}"'
 
     Describe "When: make_temp is called"
@@ -807,7 +817,7 @@ Describe "T-RUN-MT: make_temp"
           When call make_temp
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${BAD_DIR}" should be empty directory
         End
 
@@ -815,14 +825,14 @@ Describe "T-RUN-MT: make_temp"
           When call make_temp -d
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${BAD_DIR}" should be empty directory
         End
       End
     End
   End
 
-  Describe "Given: TMPDIR is unset and TEMP is an existing directory with a name that is not allowed"
+  Describe "Given: TMPDIR is unset and TEMP is an existing directory whose path holds a "." segment"
     BeforeEach 'unset TMPDIR' 'TEMP="${BAD_DIR}"' 'mkdir "${BAD_DIR}"'
 
     Describe "When: make_temp is called"
@@ -831,7 +841,7 @@ Describe "T-RUN-MT: make_temp"
           When call make_temp
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${BAD_DIR}" should be empty directory
         End
       End
@@ -856,14 +866,14 @@ Describe "T-RUN-MT: make_temp"
           When call make_temp
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: rel"
+          The stderr should eq "Error: invalid path: rel"
           The path "${FIXTURE_DIR}/rel" should be empty directory
         End
       End
     End
   End
 
-  Describe "Given: TMPDIR holds a name that is not allowed and TEMP is usable"
+  Describe "Given: TMPDIR holds a "." segment and TEMP is usable"
     BeforeEach 'TMPDIR="${BAD_DIR}"' 'TEMP="${FIXTURE_DIR}"' 'mkdir "${BAD_DIR}"'
 
     # Print the names in the fixture directory.
@@ -877,7 +887,7 @@ Describe "T-RUN-MT: make_temp"
           When call make_temp
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${BAD_DIR}" should be empty directory
           The result of function list_fixture_dir should eq "bad(name)"
         End
@@ -885,17 +895,17 @@ Describe "T-RUN-MT: make_temp"
     End
   End
 
-  Describe "Given: TMPDIR is an existing directory with a name starting with "~""
-    BeforeEach 'setup_dir_var TMPDIR "${FIXTURE_DIR}/~bad"'
+  Describe "Given: TMPDIR is an existing directory with a name holding ~ and ()"
+    BeforeEach 'setup_dir_var TMPDIR "${FIXTURE_DIR}/~a(b)"'
 
     Describe "When: make_temp is called"
-      Describe "Then: [T-01-02] - fails and creates nothing"
-        It "[Edge] T-RUN-MT-36: rejects a leading ~ and creates nothing"
+      Describe "Then: [T-01-02] - creates the file in it"
+        It "[Edge] T-RUN-MT-36: creates a file in a directory named with ~ and ()"
           When call make_temp
-          The status should eq 1
-          The output should eq ""
-          The stderr should eq "Error: path not accessible: ${FIXTURE_DIR}/~bad"
-          The path "${FIXTURE_DIR}/~bad" should be empty directory
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/~a(b)/agla-temp.??????"
+          The output should satisfy is_regular_file
         End
       End
     End
