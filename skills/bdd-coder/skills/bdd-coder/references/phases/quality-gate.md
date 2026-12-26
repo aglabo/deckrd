@@ -14,6 +14,10 @@ Run each command now and read its full output; remembered or summarized results 
 
 On failure, analyze, fix, and re-run. After 3 failures, ask the user instead of continuing.
 
+Run each gate command through `run-watched.sh` ([run-watched.md](../run-watched.md)).
+Give the whole suite a `--timeout` longer than a healthy run.
+A command stopped at the limit is retried at most once.
+
 ## Tests
 
 Run the whole suite with the `test` command of the ENV PROFILE.
@@ -23,8 +27,8 @@ Earlier steps run only the [task's test files](../roles/implementer.md#test-scop
 ## Test ID and abbreviation checks
 
 ```bash
-bash "<skill_dir>/scripts/check-test-ids.sh" --lang <lang>[,<lang>...]
-bash "<skill_dir>/scripts/check-test-abbrs.sh"
+bash "<skill_dir>/scripts/run-watched.sh" -- bash "<skill_dir>/scripts/check-test-ids.sh" --lang <lang>[,<lang>...]
+bash "<skill_dir>/scripts/run-watched.sh" -- bash "<skill_dir>/scripts/check-test-abbrs.sh"
 ```
 
 - Both scan the whole repository. See [test-id-check.md](../test-id-check.md)

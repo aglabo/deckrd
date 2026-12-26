@@ -1,7 +1,7 @@
 ---
 title: "Role: implementer"
 description: "Procedure for strict BDD implementation of a single task: Red-Green-Refactor per assertion, append-first test grouping, quality gates. Canonical steps for the bdd-coder agent"
-version: 1.5.0
+version: 1.6.0
 ---
 
 ## Role: implementer
@@ -75,6 +75,16 @@ In this role, "run tests" means the **task's test files**, never the whole suite
   Without one, narrow the `test` command to those files.
 - The whole suite runs once, in the caller's Phase 4 quality gate.
   That run covers changes to shared libraries and scripts.
+
+### Commands that may stall
+
+Run tests, coverage, lint, and type check through `scripts/run-watched.sh`:
+
+```bash
+bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] -- <command> [args...]
+```
+
+The time limit, the retry rule, and the exit codes are in [run-watched.md](../run-watched.md).
 
 ### Windows: WSL required
 
