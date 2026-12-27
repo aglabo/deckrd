@@ -41,10 +41,10 @@ is_wsl_available() {
 #              Restriction: MSYS_NO_PATHCONV=1 must not be set. It turns that conversion
 #              off, and wsl.exe then cannot change to a "/c/..." directory
 #              Only the test mode variables cross the boundary: SKIP_INTEGRATION_TESTS
-#              (default 1) and, when set and non-empty, INTEGRATION_TEST. Each is one
-#              argv element of `env`, passed verbatim; the WSL side decides what the
-#              value means. PROJECT_ROOT and friends hold host paths, so the WSL
-#              side re-derives them instead.
+#              (default 1) and, when set and non-empty, INTEGRATION_TEST and
+#              SHELLSPEC_KEEP_DIR. Each is one argv element of `env`, passed verbatim;
+#              the WSL side decides what the value means. PROJECT_ROOT and friends hold
+#              host paths, so the WSL side re-derives them instead.
 #              wsl.exe is called by plain name (not via `command`) so that tests can
 #              replace it with a shell function; its stderr is passed through untouched
 # @arg $1 string Host working directory handed to `wsl.exe --cd`
@@ -59,6 +59,7 @@ exec_in_wsl() {
 
   local -a __mode_env=("SKIP_INTEGRATION_TESTS=${SKIP_INTEGRATION_TESTS:-1}")
   [[ -n ${INTEGRATION_TEST:-} ]] && __mode_env+=("INTEGRATION_TEST=${INTEGRATION_TEST}")
+  [[ -n ${SHELLSPEC_KEEP_DIR:-} ]] && __mode_env+=("SHELLSPEC_KEEP_DIR=${SHELLSPEC_KEEP_DIR}")
 
   wsl.exe --cd "$__win_cwd" -e env "${__mode_env[@]}" bash "$__script" "$@"
 }
