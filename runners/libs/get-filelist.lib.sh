@@ -159,8 +159,8 @@ _print_prefixed() {
 
 #
 # @description Normalize the spelling of a positive argument, so it compares equal to rg's output.
-#   Backslash separators become '/'; repeated '/' and '.' segments are collapsed;
-#   the working directory itself ('./') becomes '.'.
+#   Backslash separators become '/'; repeated '/' and '.' segments are collapsed,
+#   a trailing one included; the working directory itself ('./') becomes '.'.
 # @arg $1 string File path, directory or glob
 # @stdout The normalized argument
 # @exitcode 0 always
@@ -173,6 +173,10 @@ _normalize_positive() {
   while [[ $__path == */./* ]]; do
     __path="${__path//\/.\///}"
   done
+  if [[ $__path == */. ]]; then
+    __path="${__path%/.}"
+    __path="${__path:-/}" # '/.' is the root, not the working directory
+  fi
   __path="${__path#./}"
   [[ -n $1 ]] && __path="${__path:-.}"
   printf '%s\n' "$__path"
@@ -215,6 +219,20 @@ _walk_files() {
 }
 
 #
+# @description Print the non-empty lines of a list that are not lines of a reference list.
+# @arg $1 string Newline-separated list
+# @arg $2 string Newline-separated reference list
+# @stdout The lines of $1 that $2 does not contain; nothing when it contains them all
+# @exitcode 0 on success, whether or not a line is missing
+# @exitcode grep's exit status (>= 2) when grep fails
+#
+_lines_missing() {
+  local __rc=0
+  grep -Fxv -e '' -f <(printf '%s\n' "$2") <<< "$1" || __rc=$?
+  ((__rc < 2)) || return "$__rc"
+}
+
+#
 # @description Check that every candidate file appears in the walk the exclusions are applied to.
 #   A candidate missing from the walk without exclusions (a symlink, another spelling of the name)
 #   would otherwise be indistinguishable from an excluded one, and be dropped silently.
@@ -229,10 +247,8 @@ _require_listed() {
   __all=$(_walk_files) || __rc=$?
   _rg_failed "$__rc" "rg --files with exclusions" && return "$__rc"
 
-  __rc=0
-  __missing=$(grep -Fxv -e '' -f <(printf '%s\n' "$__all") <<< "$1") || __rc=$?
-  ((__rc == 1)) && return 0
-  ((__rc == 0)) || return "$__rc"
+  __missing=$(_lines_missing "$1" "$__all") || return $?
+  [[ -n $__missing ]] || return 0
   while IFS= read -r __line; do
     printf "Error: file cannot be matched against '!' exclusions: %s\n" "$__line" >&2
   done <<< "$__missing"
@@ -366,7 +382,7 @@ _list_unignored() {
     return 1
   fi
   __matched=$(_list_candidates "$1") || return $?
-  __plain=$(_walk_unignored) || __rc=$?
+  __plain=$(_rg_files_like_git) || __rc=$?
   _rg_failed "$__rc" "rg --files" && return "$__rc"
   _keep_unignored "$1" "$__matched" "$__plain"
 }
@@ -402,27 +418,14 @@ _keep_unignored() {
 #
 _require_walked() {
   local __missing __all __rc=0
-  __missing=$(grep -Fxv -e '' -f <(printf '%s\n' "$3") <<< "$2") || __rc=$?
-  ((__rc == 1)) && return 0
-  ((__rc == 0)) || return "$__rc"
+  __missing=$(_lines_missing "$2" "$3") || return $?
+  [[ -n $__missing ]] || return 0
   __all=$(_walk_files) || __rc=$?
   _rg_failed "$__rc" "rg --files" && return "$__rc"
-  __rc=0
-  grep -Fxvq -f <(printf '%s\n' "$__all") <<< "$__missing" || __rc=$?
-  ((__rc == 1)) && return 0
-  ((__rc == 0)) || return "$__rc"
+  __missing=$(_lines_missing "$__missing" "$__all") || return $?
+  [[ -n $__missing ]] || return 0
   printf 'Error: files cannot be matched under the given path (another case, or a symlink): %s\n' "$1" >&2
   return 1
-}
-
-#
-# @description List the files under the working directory that are not gitignored.
-#   Hidden files are included; node_modules and .git are not.
-# @stdout Newline-separated file paths
-# @exitcode rg's exit status
-#
-_walk_unignored() {
-  _rg_files_like_git
 }
 
 #

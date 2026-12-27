@@ -114,8 +114,7 @@ expand_spec_glob() {
     cd "$SPEC_SEARCH_ROOT" || exit 2
     compgen -G "$norm_pattern" 2> /dev/null || true
   ) || return 2
-  mapfile -t matches <<< "$found"
-  _drop_empty_mapfile matches
+  _lines_to_array matches "$found"
 
   local f path
   for f in ${matches[@]+"${matches[@]}"}; do
@@ -239,8 +238,7 @@ resolve_spec_files() {
   # Capture first: mapfile < <(...) would succeed even when discovery fails
   local found
   found=$(get_spec_files "$test_type" "$@") || return 3
-  mapfile -t RESOLVED_SPEC_FILES <<< "$found"
-  _drop_empty_mapfile RESOLVED_SPEC_FILES
+  _lines_to_array RESOLVED_SPEC_FILES "$found"
   return 0
 }
 
@@ -279,8 +277,7 @@ _resolve_spec_paths() {
       return 2
     fi
 
-    mapfile -t matches <<< "$found"
-    _drop_empty_mapfile matches
+    _lines_to_array matches "$found"
     if [[ ${#matches[@]} -eq 0 ]]; then
       UNMATCHED_SPEC_GLOBS+=("$arg")
       continue
@@ -290,16 +287,17 @@ _resolve_spec_paths() {
 }
 
 #
-# @description Normalize a mapfile result: a producer emitting a bare newline
-#              leaves mapfile with a single empty element, which is not a spec file
-# @arg $1 Name of the array to normalize
-# @sideeffect Empties the named array when it holds one empty element
+# @description Store the lines of a string in an array. An empty string gives an empty
+#              array, not the single empty element that mapfile would leave
+# @arg $1 Name of the array to set
+# @arg $2 string Newline-separated lines
+# @sideeffect Replaces the named array
 #
-_drop_empty_mapfile() {
+_lines_to_array() {
   local -n ref_array=$1
-  if [[ ${#ref_array[@]} -eq 1 && -z ${ref_array[0]} ]]; then
-    ref_array=()
-  fi
+  ref_array=()
+  # shellcheck disable=SC2034 # nameref: the caller reads the array
+  [[ -z $2 ]] || mapfile -t ref_array <<< "$2"
 }
 
 #
@@ -318,6 +316,40 @@ run_shellspec() {
   # Run ShellSpec from project root using subshell
   # Subshell ensures caller's directory remains unchanged
   (cd "$PROJECT_ROOT" && export SKIP_INTEGRATION_TESTS && bash "$SHELLSPEC" "${normalized_args[@]}")
+}
+
+#
+# @description Split the arguments into targets and ShellSpec options. Targets come first,
+#              so everything from the first option onward is an option (its values must not
+#              be mistaken for targets). Works on the caller's `targets` and `options`
+#              arrays through dynamic scope
+# @arg $@ Command line arguments without the options of _parse_args()
+# @sideeffect Appends to targets and options
+#
+_split_targets() {
+  local arg seen_option=0
+  for arg in "$@"; do
+    [[ $seen_option -eq 0 && $arg == -* ]] && seen_option=1
+    if [[ $seen_option -eq 1 ]]; then
+      options+=("$arg")
+    else
+      targets+=("$arg")
+    fi
+  done
+}
+
+#
+# @description Print the message for a failure of resolve_spec_files()
+# @arg $1 number Non-zero status of resolve_spec_files()
+# @stderr Error: line for the status
+# @exitcode 0 always
+#
+_report_resolve_error() {
+  case "$1" in
+    1) printf 'Error: No arguments given.\n' >&2 ;;
+    3) printf 'Error: Spec file discovery failed.\n' >&2 ;;
+    *) printf "Error: Unknown argument '%s'. Expected a test type, spec file, directory, or glob pattern.\n" "$UNKNOWN_SPEC_ARG" >&2 ;;
+  esac
 }
 
 #
@@ -342,18 +374,8 @@ main() {
   # result in PARSED_ARGS precisely so that SKIP_INTEGRATION_TESTS survives
   _parse_args "$@" || exit 1
 
-  # Targets come first, so everything from the first option onward is a
-  # ShellSpec option (its values must not be mistaken for targets)
   local -a targets=() options=()
-  local arg seen_option=0
-  for arg in ${PARSED_ARGS[@]+"${PARSED_ARGS[@]}"}; do
-    [[ $seen_option -eq 0 && $arg == -* ]] && seen_option=1
-    if [[ $seen_option -eq 1 ]]; then
-      options+=("$arg")
-    else
-      targets+=("$arg")
-    fi
-  done
+  _split_targets ${PARSED_ARGS[@]+"${PARSED_ARGS[@]}"}
 
   # No target named (`pnpm run test:sh` passes none, and so does an
   # options-only invocation): run the whole suite
@@ -362,21 +384,10 @@ main() {
   # Likewise called directly: the `system` type sets SKIP_INTEGRATION_TESTS
   local status=0
   resolve_spec_files "${targets[@]}" || status=$?
-  case "$status" in
-    0) ;;
-    1)
-      printf 'Error: No arguments given.\n' >&2
-      exit 1
-      ;;
-    3)
-      printf 'Error: Spec file discovery failed.\n' >&2
-      exit 1
-      ;;
-    *)
-      printf "Error: Unknown argument '%s'. Expected a test type, spec file, directory, or glob pattern.\n" "$UNKNOWN_SPEC_ARG" >&2
-      exit 1
-      ;;
-  esac
+  if [[ $status -ne 0 ]]; then
+    _report_resolve_error "$status"
+    exit 1
+  fi
 
   local glob
   for glob in ${UNMATCHED_SPEC_GLOBS[@]+"${UNMATCHED_SPEC_GLOBS[@]}"}; do

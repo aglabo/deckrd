@@ -56,12 +56,7 @@ main() {
   _parse_args "$@" || return 1
 
   local configFile
-  # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
-  configFile="$(resolve_configs strict \
-    configs/ghalint.yaml \
-    ghalint.yaml \
-    '${XDG_CONFIG_HOME}/global-configs/ghalint.yaml' \
-    '${HOME}/.config/global-configs/ghalint.yaml')" || report_config_error $? ghalint.yaml || return
+  configFile="$(resolve_runner_config ghalint.yaml)" || return
 
   ghalint "${OPTIONS[SUBCOMMAND]}" --config "$configFile" "${ARGS_REST[@]+"${ARGS_REST[@]}"}"
 }
