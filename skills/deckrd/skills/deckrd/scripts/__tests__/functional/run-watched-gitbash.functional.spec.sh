@@ -102,4 +102,18 @@ Describe "T-NL-RWDG: run-watched.sh on Git Bash"
       End
     End
   End
+
+  Describe "Given: a real Git Bash and a --stdin-file"
+    Describe "When: the command reads its stdin"
+      Describe "Then: [T-01-05] - the command receives the file contents up to EOF"
+        It "[Normal] T-NL-RWDG-03: --stdin-file in.txt -- cat -> prints the file contents, exits 0"
+          printf 'line1\nline2' >"$_TMP/in.txt"
+          When run bash "$_SCRIPT" --timeout 5 --stdin-file "$_TMP/in.txt" -- cat
+          The status should equal 0
+          The output should equal $'line1\nline2'
+          The stderr should equal ''
+        End
+      End
+    End
+  End
 End

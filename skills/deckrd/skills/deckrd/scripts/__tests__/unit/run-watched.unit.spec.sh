@@ -17,7 +17,7 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 # --- Code under test ---
 
 _SCRIPT="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/run-watched.sh"
-_USAGE='Usage: run-watched.sh [--timeout SEC] -- <command> [args...]'
+_USAGE='Usage: run-watched.sh [--timeout SEC] [--stdin-file FILE] -- <command> [args...]'
 # shell code recording its process under "$1": the pid, and 4242 as its Windows pid
 _RECORD='echo $$ >"$1/pid"; mkdir "$1/proc/$$" && echo 4242 >"$1/proc/$$/winpid"'
 # a command that records itself, then sleeps past the limit
@@ -35,6 +35,9 @@ _RECORD_GROUP='sleep 30 & mkdir "$1/proc/$!" "$1/proc/999999"
 
 # setup_tmp - create the per-example directory the wrapper runs in
 setup_tmp() { _TMP=$(make_spec_tmpdir); }
+
+# make_adir - create a directory to be named where a file is expected
+make_adir() { mkdir "$_TMP/adir"; }
 
 # cleanup_tmp - remove the per-example directory
 cleanup_tmp() { rm -rf "$_TMP"; }
@@ -213,6 +216,9 @@ gnutimeout_on_path() { command -v gnutimeout >/dev/null; }
 # mode_bit_ignored - succeed on Git Bash, which runs a file even without the execute right (no 126 there)
 mode_bit_ignored() { [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; }
 
+# read_bit_ignored - succeed where a file cannot be made unreadable: Git Bash, and root
+read_bit_ignored() { mode_bit_ignored || ((EUID == 0)); }
+
 Describe "T-NL-RWD: run-watched.sh"
   Before 'setup_tmp'
   After 'cleanup_tmp'
@@ -284,9 +290,26 @@ Describe "T-NL-RWD: run-watched.sh"
     End
   End
 
+  Describe "Given: a caller that has text on stdin and a --stdin-file"
+    Describe "When: the command reads its stdin"
+      Describe "Then: [T-01-10] - the command receives the file contents, not the caller's stdin"
+        It "[Normal] T-NL-RWD-25: Linux, --stdin-file in.txt -- cat -> prints the file contents, exits 0"
+          printf 'line1\nline2\n' >"$_TMP/in.txt"
+          Data "from-caller"
+          When run run_on_host Linux --timeout 5 --stdin-file in.txt -- cat
+          The status should equal 0
+          The output should equal $'line1\nline2'
+          The stderr should equal ''
+        End
+      End
+    End
+  End
+
   Describe "Given: arguments for run-watched.sh"
     Describe "When: the wrapper does not accept them"
       Describe "Then: [T-02-01] - they are rejected with status 2, and nothing is run"
+        Before 'make_adir'
+
         Parameters
           # an unknown option
           "01" "unknown option: --bogus" --bogus -- touch ran.mark
@@ -309,6 +332,13 @@ Describe "T-NL-RWD: run-watched.sh"
           "15" "invalid value for --timeout: 0" --timeout 0 -- touch ran.mark
           "16" "invalid value for --timeout: 1000000000" --timeout 1000000000 -- touch ran.mark
           "17" "invalid value for --timeout: --" --timeout -- touch ran.mark
+          # a missing or bad --stdin-file value
+          "18" "--stdin-file requires a value" --stdin-file
+          "19" "invalid value for --stdin-file: no-such-file" --stdin-file no-such-file -- touch ran.mark
+          "20" "invalid value for --stdin-file: adir" --stdin-file adir -- touch ran.mark
+          "21" "invalid value for --stdin-file: ''" --stdin-file "" -- touch ran.mark
+          "22" 'invalid value for --stdin-file: no\ such' --stdin-file "no such" -- touch ran.mark
+          "23" "invalid value for --stdin-file: /dev/null" --stdin-file /dev/null -- touch ran.mark
         End
 
         It "[Error] T-NL-RWD-06-$1: $2 -> status 2, reason and usage, command not run"
@@ -316,6 +346,21 @@ Describe "T-NL-RWD: run-watched.sh"
           The status should equal 2
           The output should equal ''
           The line 1 of stderr should equal "run-watched.sh: $2"
+          The line 2 of stderr should equal "$_USAGE"
+          The lines of stderr should equal 2
+          The path "$_TMP/ran.mark" should not be exist
+        End
+      End
+
+      Describe "Then: [T-02-03] - an unreadable --stdin-file is rejected, and nothing is run"
+        It "[Error] T-NL-RWD-27: a --stdin-file without read permission -> status 2, reason and usage, command not run"
+          Skip if "the host cannot make a file unreadable" read_bit_ignored
+          printf 'x\n' >"$_TMP/no read.txt"
+          chmod 000 "$_TMP/no read.txt"
+          When run run_wrapper --stdin-file 'no read.txt' -- touch ran.mark
+          The status should equal 2
+          The output should equal ''
+          The line 1 of stderr should equal 'run-watched.sh: invalid value for --stdin-file: no\ read.txt'
           The line 2 of stderr should equal "$_USAGE"
           The lines of stderr should equal 2
           The path "$_TMP/ran.mark" should not be exist
@@ -489,6 +534,21 @@ Describe "T-NL-RWD: run-watched.sh"
     End
   End
 
+  Describe "Given: a Windows host, a caller that has text on stdin and a --stdin-file"
+    Describe "When: the command reads its stdin"
+      Describe "Then: [T-01-11] - the command receives the file contents up to EOF"
+        It "[Normal] T-NL-RWD-26: MINGW, --stdin-file in.txt -- cat -> prints the file contents, exits 0"
+          printf 'line1\nline2' >"$_TMP/in.txt"
+          Data "from-caller"
+          When run run_on_host MINGW64_NT-10.0 --timeout 5 --stdin-file "$_TMP/in.txt" -- cat
+          The status should equal 0
+          The output should equal $'line1\nline2'
+          The stderr should equal ''
+        End
+      End
+    End
+  End
+
   Describe "Given: a Windows host and a command that does not exist"
     Describe "When: it runs under run-watched.sh"
       Describe "Then: [T-01-06] - the status says the command was not found"
@@ -558,6 +618,77 @@ Describe "T-NL-RWD: run-watched.sh"
           The output should equal '-k 5 7 echo hello'
           The stderr should equal ''
           The result of function taskkill_log should equal ''
+        End
+      End
+    End
+  End
+
+  Describe "Given: a host that is not Windows and a --stdin-file"
+    Describe "When: the command ends within the time limit"
+      Describe "Then: [T-01-12] - stdout, stderr and the exit status pass through"
+        It "[Normal] T-NL-RWD-28: Linux, --stdin-file, exit 3 -> prints out on stdout and err on stderr, exits 3"
+          printf 'from-file' >"$_TMP/in.txt"
+          When run run_on_host Linux --stdin-file "$_TMP/in.txt" -- sh -c 'echo out; echo err >&2; exit 3'
+          The status should equal 3
+          The output should equal 'out'
+          The stderr should equal 'err'
+        End
+      End
+    End
+  End
+
+  Describe "Given: a host that is not Windows, a command past the time limit and a --stdin-file"
+    Describe "When: the time limit is reached"
+      Describe "Then: [T-01-13] - the command is stopped with status 124"
+        It "[Error] T-NL-RWD-29: Linux, --stdin-file, sleep 30 under --timeout 1 -> exits 124 in under 20 s"
+          printf 'from-file' >"$_TMP/in.txt"
+          When run run_on_host Linux --timeout 1 --stdin-file "$_TMP/in.txt" -- sleep 30
+          The status should equal 124
+          The output should equal ''
+          The stderr should equal ''
+        End
+      End
+    End
+  End
+
+  Describe "Given: a Windows host, a command that ends by itself and a --stdin-file"
+    Describe "When: it ends within the time limit"
+      Describe "Then: [T-01-14] - stdout, stderr and the exit status pass through"
+        It "[Normal] T-NL-RWD-30: MINGW, --stdin-file, exit 3 -> prints out on stdout and err on stderr, exits 3"
+          printf 'from-file' >"$_TMP/in.txt"
+          When run run_on_host MINGW64_NT-10.0 --stdin-file "$_TMP/in.txt" -- sh -c 'echo out; echo err >&2; exit 3'
+          The status should equal 3
+          The output should equal 'out'
+          The stderr should equal 'err'
+        End
+      End
+    End
+  End
+
+  Describe "Given: a Windows host, a command past the time limit and a --stdin-file"
+    Describe "When: the time limit is reached"
+      Describe "Then: [T-01-15] - the process tree is ended while it is alive"
+        It "[Error] T-NL-RWD-31: MINGW, --stdin-file, sleep 30 under --timeout 1 -> exits 124, taskkill.exe /T /F"
+          printf 'from-file' >"$_TMP/in.txt"
+          When run run_on_host MINGW64_NT-10.0 --timeout 1 --stdin-file "$_TMP/in.txt" -- bash -c "$_RECORD_SLEEP" _ "$_TMP"
+          The status should equal 124
+          The stderr should equal ''
+          The result of function taskkill_log should equal 'MSYS_NO_PATHCONV=1 /T /F /PID 4242 alive'
+        End
+      End
+    End
+  End
+
+  Describe "Given: a caller that has text on stdin and an empty --stdin-file"
+    Describe "When: the command reads its stdin"
+      Describe "Then: [T-01-16] - the command reaches EOF at once"
+        It "[Edge] T-NL-RWD-32: cat; exit 3 -> exits 3 in under 20 s with no output"
+          : >"$_TMP/empty.txt"
+          Data "from-caller"
+          When run run_bounded --timeout 30 --stdin-file empty.txt -- sh -c 'cat; exit 3'
+          The status should equal 3
+          The output should equal ''
+          The stderr should equal ''
         End
       End
     End
