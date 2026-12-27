@@ -12,6 +12,11 @@
 
 # shellcheck shell=bash
 
+# SUPPORTED NAMES: a path may hold only ASCII letters, digits, "+_.~:()@", "/" and "-".
+# Directories whose names hold spaces, non-ASCII (e.g. Japanese) characters or any other symbol
+# are NOT supported: init_path_environ() fails on such an environment value, and normalize_path()
+# and to_unix_path() reject such a path
+
 # FUNCTIONS, in the order of this file. Initialization comes first; after it, a helper stands above its caller.
 # Public functions have no "_" prefix; a caller of normalize_path() runs init_path_environ() first.
 # Functions starting with "_" are internal
@@ -51,6 +56,10 @@ if [[ -n ${_PATH_LOADED:-} ]]; then
 fi
 readonly _PATH_LOADED=1
 
+# The only characters a path may hold, ASCII only: letters, digits, "+_.~:()@", "/" and "-".
+# Spaces and non-ASCII (e.g. Japanese) characters are not allowed
+readonly _PATH_PLAIN_REGEX='^[A-Za-z0-9+_.~:()@/-]*$'
+
 # Path starting with ${NAME}: NAME, then the rest beginning with "/"
 readonly _PATH_ENVIRON_REGEX='^\$\{([A-Za-z_][A-Za-z0-9_]*)\}(/.*)?$'
 
@@ -69,7 +78,9 @@ declare -gA _PATH_ENVIRON=()
 #              skipped. A value is illegal when it
 #              holds an ASCII control character, does not start with "/" after "\" and drive
 #              conversion, is rejected by _path_is_plain(), or to_unix_path() fails on it. A drive
-#              this shell does not convert is therefore illegal.
+#              this shell does not convert is therefore illegal. So is a value holding a space,
+#              a non-ASCII (e.g. Japanese) character or a symbol outside the allow-list of
+#              _PATH_PLAIN_REGEX: such names are not supported.
 #              Needs GNU "realpath -m -s" (to_unix_path()): without it, every value fails and is
 #              reported as "invalid environ", as the default realpath of macOS does.
 #              Call it before normalize_path(), and again after changing one of the variables
@@ -132,18 +143,20 @@ _path_resolve_environ() {
 # -----------------------------------------------------------------------------
 
 #
-# @description Check that a path can be passed on as it is: it holds no newline, which would
-#              split it, and no "." or ".." segment, which would lead elsewhere than the names
-#              read. Every other character is kept literally. An empty string passes.
-#              LC_ALL=C matches byte by byte, also for a name that is invalid in the locale.
-#              Prints nothing
+# @description Check that a path can be passed on as it is: every character is in the allow-list
+#              of _PATH_PLAIN_REGEX (ASCII letters, digits, "+_.~:()@", "/", "-") and no segment is
+#              "." or "..", which would lead elsewhere than the names read. So "\", control
+#              characters, spaces, non-ASCII (e.g. Japanese) characters, and shell or glob
+#              characters are all rejected: directories named with them are not supported.
+#              An empty string passes. Prints nothing
 # @arg $1 string Path
 # @exitcode 0 Usable
-# @exitcode 1 Path holding a newline, or a "." or ".." segment
+# @exitcode 1 Path holding a character outside the allow-list, or a "." or ".." segment
 #
 _path_is_plain() {
+  # Keep the ranges of the regular expression ASCII-only in every locale
   local LC_ALL=C
-  [[ $1 != *$'\n'* && ! "/$1/" =~ /\.\.?/ ]]
+  [[ $1 =~ $_PATH_PLAIN_REGEX && ! "/$1/" =~ /\.\.?/ ]]
 }
 
 #
@@ -235,9 +248,9 @@ convert_drive_letter() {
 #              Git Bash, a UNC "//server/share" path are printed without realpath: the first two
 #              unchanged, the UNC path without repeated and trailing "/" but its leading "//". Other
 #              shells have no network share paths, so "//dir" is resolved there as the local path
-#              it is. A path printed unchanged or by realpath must pass _path_is_plain(), so a "."
-#              or ".." left unresolved fails. "-m" and "-s" are GNU only, so the default realpath
-#              of macOS fails
+#              it is. A path printed unchanged or by realpath must pass _path_is_plain(), so a
+#              character outside its allow-list, or a "." or ".." left unresolved, fails.
+#              "-m" and "-s" are GNU only, so the default realpath of macOS fails
 # @arg $1 string Path with "/" separators
 # @arg $2 string Value of "uname -s" (default: output of "uname -s")
 # @arg $3 string Value of "uname -r" (default: output of "uname -r")
@@ -286,6 +299,8 @@ _path_to_real_absolute() {
 #              An empty path, a drive letter path this shell does not convert and, on Git Bash,
 #              a UNC path are not given to realpath, so only their separators change, and one with a
 #              "." or ".." segment fails.
+#              The path to print must pass _path_is_plain(), so a name holding a space, a non-ASCII
+#              (e.g. Japanese) character or a symbol outside the allow-list fails.
 #              No ${NAME} is expanded and no path is checked against the allowed directories:
 #              this is not a safety check and does not replace normalize_path()
 # @arg $1 string Path
@@ -416,7 +431,9 @@ _path_under_dirs() {
 #
 # @description Expand a leading ${NAME} from _PATH_ENVIRON, resolve the path with to_unix_path()
 #              into the bash form, and accept it only when it is one of the allowed directories
-#              or under one of them. A path holding a newline is rejected (see _path_is_plain()).
+#              or under one of them. A path holding a space, a non-ASCII (e.g. Japanese) character
+#              or a symbol outside the allow-list is not supported and is rejected (see
+#              _path_is_plain()).
 #              The path and the directories, both by to_unix_path(), are compared as text: symbolic links are NOT followed,
 #              and ".." removes the name before it even when that name is a link. So a tree used
 #              under a symbolic link is accepted, and this function does NOT protect against a

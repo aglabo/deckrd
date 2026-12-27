@@ -501,6 +501,46 @@ _run_generate_doc_outside() {
   )
 }
 
+# _run_generate_doc_with_environ - start @requirements with one environment variable naming a tmpdir path
+#
+# @arg $1 string name of the environment variable
+# @arg $2 string its directory, relative to DECKRD_TMPDIR
+# @return exit status of generate-doc.sh
+# @stdout stdout of generate-doc.sh
+# @stderr stderr of generate-doc.sh
+_run_generate_doc_with_environ() {
+  (
+    export "$1=${DECKRD_TMPDIR}/$2"
+    _run_generate_doc_to_path "$_OUTPUT_RELATIVE_PATH"
+  )
+}
+
+# _run_with_docs_dir - run a command with DECKRD_DOCS_DIR naming a directory under DECKRD_TMPDIR
+#
+# DECKRD_BASE of the run is then <DECKRD_TMPDIR>/<dir>/deckrd/subcommands.
+#
+# @arg $1 string directory, relative to DECKRD_TMPDIR
+# @arg $@ string command and its arguments
+# @return exit status of the command
+_run_with_docs_dir() {
+  (
+    DECKRD_DOCS_DIR="${DECKRD_TMPDIR}/$1"
+    shift
+    "$@"
+  )
+}
+
+# _count_md_files_in_tmpdir - number of .md files anywhere under DECKRD_TMPDIR
+#
+# _count_md_files looks only under the default DECKRD_DOCS_DIR, so it misses an output
+# of a _run_with_docs_dir run.
+#
+# @return 0 always
+# @stdout number of files found
+_count_md_files_in_tmpdir() {
+  DECKRD_DOCS_DIR="$DECKRD_TMPDIR" _count_md_files
+}
+
 # ============================================================================
 # Tests
 # ============================================================================
@@ -1393,18 +1433,11 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
     End
 
     Describe "When: normal case (inside the allowed range)"
-      It "Then: [Normal] T-SUB-MAINF-94: a name with spaces -> writes under DECKRD_BASE"
-        When run _run_generate_doc_to_path "my docs/a b.md"
+      It "Then: [Normal] T-SUB-MAINF-94: a name of allow-listed characters -> writes under DECKRD_BASE"
+        When run _run_generate_doc_to_path "my-docs/a_b(1).md"
         The status should equal 0
-        The stderr should equal "Output written to: $(_base_path 'my docs/a b.md')"
-        The contents of file "$(_base_path 'my docs/a b.md')" should equal 'STUB AI RESPONSE'
-      End
-
-      It "Then: [Normal] T-SUB-MAINF-95: a Japanese name -> writes under DECKRD_BASE"
-        When run _run_generate_doc_to_path "要件/定義.md"
-        The status should equal 0
-        The stderr should equal "Output written to: $(_base_path '要件/定義.md')"
-        The contents of file "$(_base_path '要件/定義.md')" should equal 'STUB AI RESPONSE'
+        The stderr should equal "Output written to: $(_base_path 'my-docs/a_b(1).md')"
+        The contents of file "$(_base_path 'my-docs/a_b(1).md')" should equal 'STUB AI RESPONSE'
       End
 
       It "Then: [Normal] T-SUB-MAINF-96: DECKRD_BASE outside PROJECT_ROOT -> writes under DECKRD_BASE"
@@ -1456,6 +1489,55 @@ Describe "T-SUB-MAINF: generate-doc.sh main"
         The stderr should equal 'Error: path not accessible: /../x.md'
         The path "$(_capture_file_path)" should not be exist
         The result of "_count_md_files()" should equal 0
+      End
+
+      Describe "Then: a name outside the allow-list is rejected"
+        Parameters
+          "01" "a Japanese name" "要件/定義.md"
+          "02" "a name with spaces" "my docs/a b.md"
+        End
+
+        It "Then: [Error] T-SUB-MAINF-95-$1: $2 -> exit 1, path not accessible and nothing is written"
+          When run _run_generate_doc_to_path "$3"
+          The status should equal 1
+          The stderr should equal "Error: path not accessible: $(_base_path "$3")"
+          The path "$(_capture_file_path)" should not be exist
+          The result of "_count_md_files()" should equal 0
+        End
+      End
+    End
+
+    Describe "When: error case (a space in an environment directory)"
+      Parameters
+        "01" HOME "ho me" HOME
+        "02" PROJECT_ROOT "pro j" ProjectRoot
+      End
+
+      It "Then: [Error] T-SUB-MAINF-86-$1: $2 with a space -> exit 1, invalid environ: $4 and nothing is written"
+        When run _run_generate_doc_with_environ "$2" "$3"
+        The status should equal 1
+        The stderr should equal "Error: invalid environ: $4"
+        The path "$(_capture_file_path)" should not be exist
+        The result of "_count_md_files()" should equal 0
+      End
+    End
+
+    Describe "When: error case (DECKRD_BASE that cannot be converted)"
+      Parameters
+        "01" "a Japanese name" "日本語" _run_generate_doc_to_path "$_OUTPUT_RELATIVE_PATH"
+        "02" "a name with spaces" "docs with space" _run_generate_doc_to_path "$_OUTPUT_RELATIVE_PATH"
+        "03" "a name with unsupported symbols" "docs[1]" _run_generate_doc_to_path "$_OUTPUT_RELATIVE_PATH"
+        "04" "outside every default directory" "日本語 docs" _run_generate_doc_outside "$_OUTPUT_RELATIVE_PATH"
+        "05" "a Japanese name and an absolute --output in PROJECT_ROOT" "日本語" _run_generate_doc_outside "<tmp>/proj/out.md"
+      End
+
+      It "Then: [Error] T-SUB-MAINF-99-$1: $2 -> exit 1, invalid path: DECKRD_BASE and nothing is written"
+        # <tmp> is replaced here: the sandbox does not exist yet when Parameters is read
+        When run _run_with_docs_dir "$3" "$4" "${5/<tmp>/$DECKRD_TMPDIR}"
+        The status should equal 1
+        The stderr should equal "Error: invalid path: ${DECKRD_TMPDIR}/$3/deckrd/subcommands"
+        The path "$(_capture_file_path)" should not be exist
+        The result of "_count_md_files_in_tmpdir()" should equal 0
       End
     End
 

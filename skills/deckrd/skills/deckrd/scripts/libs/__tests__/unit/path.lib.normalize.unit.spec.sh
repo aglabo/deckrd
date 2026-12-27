@@ -384,58 +384,40 @@ Describe "T-LIB-NPTH: normalize_path"
     End
   End
 
-  Describe "Given: names holding characters other than a newline"
+  Describe "Given: names judged by the ASCII allow-list"
     Describe "When: normalize_path is called with such a name"
-      Describe "Then: [T-01-05] - keeps every character literally"
-        It '[Edge] T-LIB-NPTH-31: accepts a space'
-          When call normalize_path '/c/proj/a b'
-          The status should be success
-          The output should eq "/c/proj/a b"
-          The stderr should eq ""
+      Describe "Then: [T-01-05] - rejects a name outside the allow-list"
+        Parameters
+          "01" "a space" '/c/proj/a b'
+          "02" "Japanese names" '/c/proj/資料'
+          "03" '"*" without expanding it' 'a/b*c'
+          "04" "shell characters without running them" '/c/proj/a;b&$(c)`d`'\''e"f'
+          "05" "a tab" $'/c/proj/a\tb'
         End
 
-        It '[Edge] T-LIB-NPTH-32: accepts Japanese names'
-          When call normalize_path '/c/proj/資料'
-          The status should be success
-          The output should eq "/c/proj/資料"
-          The stderr should eq ""
-        End
-
-        It '[Edge] T-LIB-NPTH-33: accepts "*" without expanding it'
-          When call normalize_path 'a/b*c'
-          The status should be success
-          The output should eq '/c/proj/a/b*c'
-          The stderr should eq ""
-        End
-
-        It '[Edge] T-LIB-NPTH-34: accepts shell characters without running them'
-          When call normalize_path '/c/proj/a;b&$(c)`d`'\''e"f'
-          The status should be success
-          The output should eq '/c/proj/a;b&$(c)`d`'\''e"f'
-          The stderr should eq ""
-        End
-
-        It '[Edge] T-LIB-NPTH-35: accepts a tab'
-          When call normalize_path $'/c/proj/a\tb'
-          The status should be success
-          The output should eq $'/c/proj/a\tb'
-          The stderr should eq ""
-        End
-
-        It '[Edge] T-LIB-NPTH-36: accepts a space and Japanese in an --allow directory'
-          When call normalize_path '/etc/a b/資料/f' --allow '/etc/a b'
-          The status should be success
-          The output should eq "/etc/a b/資料/f"
-          The stderr should eq ""
-        End
-
-        It '[Edge] T-LIB-NPTH-37: does not read "*" of an --allow directory as a pattern'
-          When call normalize_path '/etc/abc/f' --allow '/etc/a*'
+        It "[Error] T-LIB-NPTH-31-$1: rejects $2"
+          When call normalize_path "$3"
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: /etc/abc/f"
+          The stderr should eq "Error: path not accessible: $3"
+        End
+      End
+
+      Describe "Then: [T-01-05] - rejects an --allow directory outside the allow-list"
+        Parameters
+          "01" "a space" '/etc/a b/資料/f' '/etc/a b'
+          "02" '"*"' '/etc/abc/f' '/etc/a*'
         End
 
+        It "[Error] T-LIB-NPTH-36-$1: rejects $2 in an --allow directory"
+          When call normalize_path "$3" --allow "$4"
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid path: $4"
+        End
+      End
+
+      Describe "Then: [T-01-05] - accepts allow-listed names"
         It '[Normal] T-LIB-NPTH-38: accepts a Windows short name with "~"'
           When call normalize_path 'W:\temp\RUNNER~1\x'
           The status should be success
@@ -458,8 +440,8 @@ Describe "T-LIB-NPTH: normalize_path"
     AfterEach 'cleanup_fixture_dir'
 
     Describe "When: realpath prints a name holding "\\""
-      Describe "Then: [T-01-05] - prints the resolved name"
-        It '[Edge] T-LIB-NPTH-40: prints a resolved name holding "\"'
+      Describe "Then: [T-01-05] - rejects the resolved name"
+        It '[Edge] T-LIB-NPTH-40: rejects a resolved name holding "\"'
           # The --allow directory resolves to itself, the path to a name below it
           realpath() {
             if [[ $4 == "$FIXTURE_DIR" ]]; then
@@ -469,9 +451,9 @@ Describe "T-LIB-NPTH: normalize_path"
             fi
           }
           When call normalize_path "${FIXTURE_DIR}/f" --allow "$FIXTURE_DIR"
-          The status should be success
-          The output should eq "${FIXTURE_DIR}/odd\\x"
-          The stderr should eq ""
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: path not accessible: ${FIXTURE_DIR}/f"
         End
       End
     End

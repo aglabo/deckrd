@@ -30,74 +30,91 @@ Describe "T-LIB-PIPL: _path_is_plain"
   Include "${_LIB}"
 
   Describe "Given: a path"
-    Describe "When: _path_is_plain is called with a path of any characters but a newline"
+    Describe "When: _path_is_plain is called with a path of allow-listed ASCII characters"
       Describe "Then: [T-03-01] - accepts it, printing nothing"
-        It '[Normal] T-LIB-PIPL-01: accepts ASCII letters, digits, "+_.~:()-" and "/"'
-          When call _path_is_plain '/c/Az09+_.~:()-/x'
+        It '[Normal] T-LIB-PIPL-01: accepts ASCII letters, digits, "+_.~:()@-" and "/"'
+          When call _path_is_plain '/c/Az09+_.~:()@-/x'
           The status should be success
           The output should eq ""
           The stderr should eq ""
         End
+      End
+    End
 
-        It '[Normal] T-LIB-PIPL-02: accepts "\"'
-          When call _path_is_plain '/c/a\b'
+    Describe "When: _path_is_plain is called with an empty string"
+      Describe "Then: [T-03-01] - accepts it, printing nothing"
+        It '[Edge] T-LIB-PIPL-15: accepts an empty string'
+          When call _path_is_plain ''
           The status should be success
           The output should eq ""
           The stderr should eq ""
         End
+      End
+    End
 
-        It '[Normal] T-LIB-PIPL-07: accepts a tab'
-          When call _path_is_plain $'/c/a\tb'
-          The status should be success
+    Describe "When: _path_is_plain is called with a path holding a character outside the allow-list"
+      Describe "Then: [T-03-02] - rejects it, printing nothing"
+        Parameters
+          "01" "a space" '/c/a b'
+          "02" "Japanese characters" '/c/資料'
+          "03" "an accented letter" $'/c/\xc3\xa9'
+          "04" 'a "\"' '/c/a\b'
+          "05" "a tab" $'/c/a\tb'
+          "06" "DEL" $'/c/a\177'
+        End
+
+        It "[Error] T-LIB-PIPL-09-$1: rejects $2"
+          When call _path_is_plain "$3"
+          The status should eq 1
           The output should eq ""
           The stderr should eq ""
         End
+      End
 
-        It '[Normal] T-LIB-PIPL-08: accepts DEL'
-          When call _path_is_plain $'/c/a\177'
-          The status should be success
+      Describe "Then: [T-03-02] - rejects each glob character, printing nothing"
+        Parameters
+          "01" '*' '/c/a*'
+          "02" '?' '/c/a?'
+          "03" '[' '/c/a['
+          "04" ']' '/c/a]'
+        End
+
+        It "[Error] T-LIB-PIPL-12-$1: rejects the glob character $2"
+          When call _path_is_plain "$3"
+          The status should eq 1
           The output should eq ""
           The stderr should eq ""
         End
+      End
 
-        It '[Normal] T-LIB-PIPL-09: accepts a space'
-          When call _path_is_plain '/c/a b'
-          The status should be success
+      Describe "Then: [T-03-02] - rejects each shell operator, printing nothing"
+        Parameters
+          "01" ';' '/c/a;b'
+          "02" '&' '/c/a&b'
+          "03" '|' '/c/a|b'
+          "04" '<' '/c/a<b'
+          "05" '>' '/c/a>b'
+        End
+
+        It "[Error] T-LIB-PIPL-13-$1: rejects the shell operator $2"
+          When call _path_is_plain "$3"
+          The status should eq 1
           The output should eq ""
           The stderr should eq ""
         End
+      End
 
-        It '[Normal] T-LIB-PIPL-10: accepts Japanese'
-          When call _path_is_plain '/c/資料'
-          The status should be success
-          The output should eq ""
-          The stderr should eq ""
+      Describe "Then: [T-03-02] - rejects each expansion and quote character, printing nothing"
+        Parameters
+          "01" '$' '/c/$a'
+          "02" '`' '/c/a`b'
+          "03" '"' '/c/a"b'
+          "04" "'" "/c/a'b"
         End
 
-        It '[Normal] T-LIB-PIPL-11: accepts an accented letter'
-          When call _path_is_plain $'/c/\xc3\xa9'
-          The status should be success
-          The output should eq ""
-          The stderr should eq ""
-        End
-
-        It '[Normal] T-LIB-PIPL-12: accepts glob characters'
-          When call _path_is_plain '/c/a*?[]'
-          The status should be success
-          The output should eq ""
-          The stderr should eq ""
-        End
-
-        It '[Normal] T-LIB-PIPL-13: accepts shell operators'
-          When call _path_is_plain '/c/a;b&c|d<e>f'
-          The status should be success
-          The output should eq ""
-          The stderr should eq ""
-        End
-
-        It '[Normal] T-LIB-PIPL-14: accepts expansion and quote characters'
-          When call _path_is_plain $'/c/$a`b`"c\'d'
-          The status should be success
+        It "[Error] T-LIB-PIPL-14-$1: rejects the character $2"
+          When call _path_is_plain "$3"
+          The status should eq 1
           The output should eq ""
           The stderr should eq ""
         End
@@ -242,13 +259,6 @@ Describe "T-LIB-PJL: _path_join_allow_dirs"
           The entire output should eq "/w/a"$'\n'"/w/b"$'\n'
           The stderr should eq ""
         End
-
-        It "[Normal] T-LIB-PJL-11: accepts names holding a space or Japanese characters"
-          When call _path_join_allow_dirs "/w/a b" "/w/一時"
-          The status should be success
-          The entire output should eq "/w/a b"$'\n'"/w/一時"$'\n'
-          The stderr should eq ""
-        End
       End
 
       Describe "Then: [T-04-02] - fails on an unusable value"
@@ -278,6 +288,13 @@ Describe "T-LIB-PJL: _path_join_allow_dirs"
           The status should be failure
           The output should eq ""
           The stderr should eq 'Error: invalid path: ${NOPE}/a'
+        End
+
+        It "[Error] T-LIB-PJL-11: rejects a name holding a space before a Japanese name"
+          When call _path_join_allow_dirs "/w/a b" "/w/一時"
+          The status should be failure
+          The output should eq ""
+          The stderr should eq "Error: invalid path: /w/a b"
         End
       End
 
