@@ -97,7 +97,7 @@ jobs:
 
   # Coverage is reported only: no threshold, and the test result is decided by the
   # shellspec job above. ubuntu-22.04 is used because it ships a kcov package.
-  # It runs the same specs as that job, so integration tests are not counted.
+  # It runs the specs under skills/, and integration tests are not counted.
   coverage:
     name: ShellSpec coverage
     runs-on: ubuntu-22.04
@@ -126,9 +126,14 @@ jobs:
         env:
           SHELLSPEC_VERSION: 0.28.1
 
+      # SHELLSPEC_KEEP_DIR=1 passes the directory to ShellSpec as is. ShellSpec copies
+      # its targets into one kcov option, and kcov rejects a list of every spec file
+      # with "Too long string!".
       - name: Run shellspec with kcov
+        env:
+          SHELLSPEC_KEEP_DIR: "1"
         run: |
-          bash runners/run-shellspec.sh all --kcov --covdir coverage \
+          bash runners/run-shellspec.sh skills --kcov --covdir coverage \
             --kcov-options "--include-pattern=/skills/ --exclude-pattern=/__tests__/"
 
       - name: Upload coverage report
