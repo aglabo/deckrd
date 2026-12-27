@@ -76,12 +76,7 @@ _parse_args() {
 main() {
   _parse_args "$@" || return 2
   local configFile
-  # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
-  configFile="$(resolve_configs strict \
-    configs/betterleaks.toml \
-    betterleaks.toml \
-    '${XDG_CONFIG_HOME}/global-configs/betterleaks.toml' \
-    '${HOME}/.config/global-configs/betterleaks.toml')" || report_config_error $? betterleaks.toml || return
+  configFile="$(resolve_runner_config betterleaks.toml)" || return
 
   local -a commonOpts=(--config "${configFile}" --no-banner --redact --exit-code=1)
   case "${OPTIONS[MODE]}" in

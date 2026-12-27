@@ -19,25 +19,12 @@ set -euo pipefail
 # shellcheck source=runners/libs/utils.lib.sh
 . "${_AGLA_LIB_DIR}/utils.lib.sh"
 
-# load argument parser library
-# shellcheck source=runners/libs/args.lib.sh
-. "${_AGLA_LIB_DIR}/args.lib.sh"
-
 # load lint argument resolution (resolve_lint_filelist)
 # shellcheck source=runners/libs/get-filelist.lib.sh
 . "${_AGLA_LIB_DIR}/get-filelist.lib.sh"
 
 # textlint options whose value is the next argument (see `textlint --help`)
 readonly TEXTLINT_VALUE_OPTIONS='-c --config --ignore-path --stdin-filename -o --output-file -f --format --plugin --rule --preset --rulesdir --cache-location --rules-base-directory'
-
-# @description Parse arguments: every argument is passed through
-# @arg $@ Command line arguments
-# @set ARGS_REST All arguments, unmodified
-_parse_args() {
-  args_init
-  args_passthrough
-  parse_args "$@"
-}
 
 # @description Rewrite LINT_FILES so that each path matches only as that file.
 #              textlint expands every argument as a glob and converts '\' to '/' first,
@@ -80,22 +67,16 @@ _escape_lint_files() {
 # @exitcode 1 Lint error, a rejected config path, or no file resolved from the arguments
 # @exitcode 78 No config file
 main() {
-  _parse_args "$@"
   local configFile
-  # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
-  configFile="$(resolve_configs strict \
-    configs/textlintrc.yaml \
-    textlintrc.yaml \
-    '${XDG_CONFIG_HOME}/global-configs/textlintrc.yaml' \
-    '${HOME}/.config/global-configs/textlintrc.yaml')" || report_config_error $? textlintrc.yaml || return
+  configFile="$(resolve_runner_config textlintrc.yaml)" || return
 
   local -a baseArgs=(--config "$configFile" --cache --cache-location .cache/textlint/textlintcache)
-  if [[ " ${ARGS_REST[*]-} " == *' --stdin '* ]]; then
-    textlint "${baseArgs[@]}" "${ARGS_REST[@]}"
+  if [[ " $* " == *' --stdin '* ]]; then
+    textlint "${baseArgs[@]}" "$@"
     return
   fi
 
-  resolve_lint_filelist "$TEXTLINT_VALUE_OPTIONS" ${ARGS_REST[@]+"${ARGS_REST[@]}"} || return 1
+  resolve_lint_filelist "$TEXTLINT_VALUE_OPTIONS" "$@" || return 1
   _escape_lint_files || return 1
   textlint "${baseArgs[@]}" ${LINT_OPTIONS[@]+"${LINT_OPTIONS[@]}"} "${LINT_FILES[@]}"
 }

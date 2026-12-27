@@ -12,6 +12,7 @@
 set -euo pipefail
 
 # Initialize variables and change to the project root directory
+# shellcheck source=runners/libs/init-vars.lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/libs/init-vars.lib.sh"
 cd "${SCRIPT_ROOT}/.."
 
@@ -82,15 +83,12 @@ main() {
     return 0
   fi
   if [[ -z $rcfile ]]; then
-    # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
-    rcfile="$(resolve_configs strict \
-      configs/shellcheckrc \
-      shellcheckrc \
-      '${XDG_CONFIG_HOME}/global-configs/shellcheckrc' \
-      '${HOME}/.config/global-configs/shellcheckrc')" || report_config_error $? shellcheckrc || return
+    rcfile="$(resolve_runner_config shellcheckrc)" || return
   fi
-  (shellcheck --rcfile="$rcfile" "${files[@]}")
+  shellcheck --rcfile="$rcfile" "${files[@]}"
 }
+
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   main "$@"
+  exit $?
 fi
