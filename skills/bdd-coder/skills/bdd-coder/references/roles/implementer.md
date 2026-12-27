@@ -1,7 +1,7 @@
 ---
 title: "Role: implementer"
 description: "Procedure for strict BDD implementation of a single task: Red-Green-Refactor per assertion, append-first test grouping, quality gates. Canonical steps for the bdd-coder agent"
-version: 1.6.0
+version: 1.7.0
 ---
 
 ## Role: implementer
@@ -81,7 +81,7 @@ In this role, "run tests" means the **task's test files**, never the whole suite
 Run tests, coverage, lint, and type check through `scripts/run-watched.sh`:
 
 ```bash
-bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] -- <command> [args...]
+bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] [--stdin-file FILE] -- <command> [args...]
 ```
 
 The time limit, the retry rule, and the exit codes are in [run-watched.md](../run-watched.md).

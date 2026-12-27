@@ -10,22 +10,25 @@
 # @file run-watched.sh
 # @brief Run a command under a time limit
 # @description
-#   Usage: run-watched.sh [--timeout SEC] -- <command> [args...]
+#   Usage: run-watched.sh [--timeout SEC] [--stdin-file FILE] -- <command> [args...]
 #   Default: 600 s. The value follows the flag as its own argument (--timeout 5); --timeout=5 is an unknown option.
 #   SEC is a whole number from 1 to 999999999 without sign or leading zero (^[1-9][0-9]{0,8}$).
 #   A bad option, a flag without its value, a bad value, a missing -- and a missing command are reported on stderr
 #   (run-watched.sh: <message>, then the usage) with status 2, and nothing is run.
-#   stdin cannot be passed to the command: it always reads /dev/null. stdout, stderr and the exit status of the command
-#   pass through. It runs on Git Bash (Windows) and Linux/WSL, and the host is told apart by uname.
+#   A --stdin-file FILE that is missing, unreadable or not a regular file (a directory, a device) is a bad value.
+#   The caller's stdin is never passed to the command: it reads /dev/null, or FILE when --stdin-file FILE is given.
+#   stdout, stderr and the exit status of the command pass through. It runs on Git Bash (Windows) and Linux/WSL, and
+#   the host is told apart by uname.
 #
-#   Linux/WSL: the shell is replaced by: gnutimeout -k 5 SEC <command> [args...] < /dev/null
+#   Linux/WSL: the shell is replaced by: gnutimeout -k 5 SEC <command> [args...] < FILE (default /dev/null)
 #   gnutimeout is used when it is on PATH, else timeout takes the same arguments. When the time limit is reached the
 #   command gets TERM, and KILL 5 s later if it is still running.
 #
 #   Windows (uname MINGW*, MSYS* or CYGWIN*): timeout is not used, as it signals the Git Bash child only and leaves
-#   the processes started through it (pnpm, WSL) running. The command runs in its own process group. When the time
-#   limit is reached, or the wrapper receives HUP, INT or TERM, the Windows process tree of the command is ended with
-#   taskkill.exe /T /F while the parents are still alive, then every other member of the group, then the group.
+#   the processes started through it (pnpm, WSL) running. The command runs in its own process group, with stdin from
+#   FILE (default /dev/null). When the time limit is reached, or the wrapper receives HUP, INT or TERM, the Windows
+#   process tree of the command is ended with taskkill.exe /T /F while the parents are still alive, then every other
+#   member of the group, then the group.
 #   There is no TERM and no grace time: the command cannot clean up. It needs bash 5.1 or later (wait -p).
 #
 #   Limits:
@@ -60,7 +63,8 @@ set -uo pipefail
 
 TIMEOUT_SEC=600
 CMD=()
-USAGE='Usage: run-watched.sh [--timeout SEC] -- <command> [args...]'
+STDIN_FILE=/dev/null
+USAGE='Usage: run-watched.sh [--timeout SEC] [--stdin-file FILE] -- <command> [args...]'
 # Replaced only by the tests, which have no Windows pid to read
 PROC_DIR=${RUN_WATCHED_PROC_DIR:-/proc}
 
@@ -130,9 +134,23 @@ check_positive() {
 }
 
 #
+# @description Stop with the usage when the --stdin-file value "$1" is not a readable regular file
+# @arg $1 string The path
+# @stderr run-watched.sh: invalid value for --stdin-file: <value, quoted with %q>, then the usage line
+# @exitcode 0 when valid, 2 (through die_usage) otherwise
+#
+check_stdin_file() {
+  local msg
+  [[ -f $1 && -r $1 ]] && return 0
+  printf -v msg 'invalid value for --stdin-file: %q' "$1"
+  die_usage "$msg"
+}
+
+#
 # @description Parse the options up to `--`; the rest is the command
 # @arg $@ string The command line arguments
 # @set TIMEOUT_SEC The time limit in seconds
+# @set STDIN_FILE The file given with --stdin-file; /dev/null without it
 # @set CMD The command and its arguments
 # @exitcode 0 on success, 2 (through die_usage) for an unknown option, a missing or bad value, a missing -- or no command
 #
@@ -143,6 +161,12 @@ parse_args() {
         need_value "$#" "$1"
         check_positive "$2" --timeout
         TIMEOUT_SEC=$2
+        shift 2
+        ;;
+      --stdin-file)
+        need_value "$#" "$1"
+        check_stdin_file "$2"
+        STDIN_FILE=$2
         shift 2
         ;;
       *) reject_arg "$1" ;;
@@ -192,6 +216,7 @@ on_signal() {
 
 #
 # @description Run the command on a Windows host, in its own process group, and end its tree at the time limit.
+#   Its stdin is STDIN_FILE: the --stdin-file FILE, else /dev/null.
 #   timeout is not used: it signals the command only, and the processes started through it would be left running
 # @exitcode 124 The command reached the time limit
 # @exitcode * The exit status of the command
@@ -202,7 +227,7 @@ run_windows() {
   trap 'on_signal 130' INT
   trap 'on_signal 143' TERM
   set -m
-  { exec -- "${CMD[@]}"; } < /dev/null &
+  { exec -- "${CMD[@]}"; } < "$STDIN_FILE" &
   cmd_pid=$!
   set +m
   sleep "$TIMEOUT_SEC" > /dev/null 2>&1 &
@@ -233,7 +258,7 @@ main() {
   esac
   local limiter=timeout
   command -v gnutimeout > /dev/null && limiter=gnutimeout
-  exec "$limiter" -k 5 "$TIMEOUT_SEC" "${CMD[@]}" < /dev/null
+  exec "$limiter" -k 5 "$TIMEOUT_SEC" "${CMD[@]}" < "$STDIN_FILE"
 }
 
 main "$@"

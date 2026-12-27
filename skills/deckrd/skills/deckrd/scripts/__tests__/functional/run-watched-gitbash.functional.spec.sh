@@ -13,6 +13,7 @@
 # --- Test base ---
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
+Include "${SHELLSPEC_SPECFILE%/*}/../helpers/run-watched.helper.sh"
 
 # --- Code under test ---
 
@@ -23,12 +24,6 @@ _SCRIPT="${DECKRD_SPEC_RUN_WATCHED:-${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skil
 
 # not_git_bash - succeed outside Git Bash, where there is no Windows process tree
 not_git_bash() { [[ $OSTYPE != msys* && $OSTYPE != cygwin* ]]; }
-
-# setup_tmp - create the per-example directory
-setup_tmp() { _TMP=$(make_spec_tmpdir); }
-
-# cleanup_tmp - remove the per-example directory
-cleanup_tmp() { rm -rf "$_TMP"; }
 
 # run_grandchild - run a shell that starts a background sleep under the wrapper, then report on that sleep
 #
@@ -98,6 +93,20 @@ Describe "T-NL-RWDG: run-watched.sh on Git Bash"
           When run run_native_grandchild
           The status should equal 124
           The output should equal 'dead'
+        End
+      End
+    End
+  End
+
+  Describe "Given: a real Git Bash and a --stdin-file"
+    Describe "When: the command reads its stdin"
+      Describe "Then: [T-01-05] - the command receives the file contents up to EOF"
+        It "[Normal] T-NL-RWDG-03: --stdin-file in.txt -- cat -> prints the file contents, exits 0"
+          write_input 'line1\nline2'
+          When run bash "$_SCRIPT" --timeout 5 --stdin-file "$_TMP/in.txt" -- cat
+          The status should equal 0
+          The output should equal $'line1\nline2'
+          The stderr should equal ''
         End
       End
     End

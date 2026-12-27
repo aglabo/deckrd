@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: Test and Lint Execution Path"
 description: "Run tests, lint, and formatting through project-defined scripts"
-version: 2.3.0
+version: 2.4.0
 ---
 
 ## Deckrd Rule: Test and Lint Execution Path
@@ -24,7 +24,7 @@ Run every command that may stall through `run-watched.sh`.
 The script is in the `scripts/` directory of the deckrd and bdd-coder skills.
 
 ```bash
-bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] -- <command> [args...]
+bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] [--stdin-file FILE] -- <command> [args...]
 ```
 
 - The default time limit is 600 seconds, on total run time.
@@ -33,7 +33,8 @@ bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] -- <command> [args...]
 - Never wait on a command silently.
   Do not abandon a background run that keeps printing before its limit.
 - Retry a command stopped at the limit (exit code 124 or 137) at most once.
-- The command reads stdin from `/dev/null`.
+- Without `--stdin-file`, the command reads stdin from `/dev/null`.
+  With `--stdin-file FILE`, it reads the contents of FILE.
 - `generate-doc.sh` has its own time limit and reads stdin: do not wrap it.
 
 ## Windows: WSL required
