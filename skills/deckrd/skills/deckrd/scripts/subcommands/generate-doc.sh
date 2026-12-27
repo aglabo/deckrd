@@ -23,6 +23,7 @@
 #   A relative --output is based on DECKRD_BASE and resolved by normalize_path (libs/path.lib.sh).
 #   A path outside DECKRD_BASE, PROJECT_ROOT, TEMP, TMP, XDG_CONFIG_HOME and HOME/.config,
 #   DECKRD_BASE itself or an existing directory is an error before the AI runs.
+#   With --output, a DECKRD_BASE with a character outside the allow-list of path.lib.sh is also an error.
 #
 #   An existing --output file is overwritten, except for tasks, which needs --force, and rev.
 #   rev only creates a missing document: it fails before the AI runs when the --output path
@@ -912,12 +913,16 @@ reset_progress_if_forced() {
 # @arg $1 string Value of --output (not empty)
 # @var DECKRD_BASE deckrd docs base directory
 # @stdout Resolved path
-# @stderr `Error:` line; a directory is named by the value as given
-# @return 0 on success, 1 if the value is rejected
+# @stderr `Error:` line; a directory is named by the value as given. A DECKRD_BASE that
+#   to_unix_path cannot convert is reported as `Error: invalid path: <DECKRD_BASE>`, whatever the value
+# @return 0 on success, 1 if the value or DECKRD_BASE is rejected
 resolve_output_path() {
   local path="$1" base_dir resolved
   init_path_environ || return 1
-  base_dir=$(to_unix_path "$DECKRD_BASE") || return 1
+  if ! base_dir=$(to_unix_path "$DECKRD_BASE"); then
+    echo "Error: invalid path: ${DECKRD_BASE}" >&2
+    return 1
+  fi
   is_abs_path "$path" || path="${DECKRD_BASE}/${path}"
   resolved=$(normalize_path "$path" --allow "$base_dir") || return 1
 
