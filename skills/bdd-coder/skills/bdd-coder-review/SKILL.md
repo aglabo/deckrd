@@ -16,7 +16,7 @@ argument-hint: "[task_id] [--branch [<base>] | <paths...>] [--coverage-cmd <cmd>
 ## Overview
 
 Spawn **code-reviewer** against already-written code.
-It computes CC / CRAP scores per function.
+It first spawns **metrics-analyzer** to measure CC / CRAP per function.
 It gets a codex second opinion on correctness, test quality, and design.
 
 Use it when the user wants a review after `/bdd-coder:bdd-coder` finished.
@@ -30,13 +30,13 @@ Also use it when the user says any of:
 Rules:
 
 - Read-only: never edit code, never commit.
-- Thin dispatcher. Resolve the five inputs code-reviewer requires.
-  Spawn it and present the returned report.
+- Thin dispatcher. Resolve the inputs, spawn metrics-analyzer, then code-reviewer, and present the returned report.
 - MUST NOT compute CRAP itself, redefine review criteria, or fix any finding.
 - Scope is **aggregate**: review the whole resolved diff in one invocation. No per-task loop.
 - Phase 4 of `/bdd-coder:bdd-coder` already runs this review. Manual invocation is unnecessary there.
 
-Criteria, CRAP formula, thresholds, report format: [roles/code-reviewer.md](../bdd-coder/references/roles/code-reviewer.md).
+Metric definitions and thresholds: [assets/code-metrics.md](../bdd-coder/assets/code-metrics.md).
+Review criteria and report format: [roles/code-reviewer.md](../bdd-coder/references/roles/code-reviewer.md).
 
 ## Usage
 
@@ -121,13 +121,14 @@ Use the first available:
 | `coverage_cmd` | `--coverage-cmd` argument → coverage command in ENV PROFILE → `N/A` |
 
 Do NOT spawn explore-agent and do NOT define degraded behaviour here.
-Without coverage, code-reviewer applies its own fallback.
-It classifies by CC only and reports `cov=N/A` (never `coverage = 0`).
-See [roles/code-reviewer.md](../bdd-coder/references/roles/code-reviewer.md) — Phase 1.3.
+Without coverage, metrics-analyzer records `coverage` as `N/A` (never 0).
+code-reviewer then classifies by CC only. See [assets/code-metrics.md](../bdd-coder/assets/code-metrics.md).
 
-### Step 5: Spawn code-reviewer
+### Step 5: Spawn metrics-analyzer, then code-reviewer
 
-Spawn **code-reviewer** with:
+First spawn **metrics-analyzer**. Pass the values below, except `local_dir`.
+Its Role is [roles/metrics-analyzer.md](../bdd-coder/references/roles/metrics-analyzer.md).
+It returns JSON. Then spawn **code-reviewer** with all values below plus that JSON as `metrics`:
 
 - `skill_dir`: the bdd-coder skill directory (`../bdd-coder/` from this file), as an absolute path
 - `local_dir`: the value of `DECKRD_LOCAL_DATA` (`.local/deckrd`), as an absolute path
@@ -141,7 +142,7 @@ Spawn **code-reviewer** with:
 Role: [roles/code-reviewer.md](../bdd-coder/references/roles/code-reviewer.md)
 
 If you can start a subagent, hand it the Role file and let it run.
-Otherwise follow the same Role file yourself, step by step.
+Otherwise follow each Role file yourself, step by step, metrics-analyzer first.
 
 ### Step 6: Present the report
 

@@ -61,7 +61,7 @@ Do not run a phase from memory.
 | 1     | Tasklist Resolve + Checklist Build | id-manager + tasklist-builder + checklist-builder | [tasklist-checklist.md](references/phases/tasklist-checklist.md) |
 | 2     | Dependency Map                     | (this skill)                                      | [workflow.md](references/workflow.md)                            |
 | 3     | bdd-coder Dispatch                 | bdd-coder                                         | [dispatch.md](references/phases/dispatch.md)                     |
-| 4     | Quality Gate                       | code-reviewer                                     | [quality-gate.md](references/phases/quality-gate.md)             |
+| 4     | Quality Gate                       | metrics-analyzer + code-reviewer                  | [quality-gate.md](references/phases/quality-gate.md)             |
 | 5     | Done Check + Write-back            | (this skill)                                      | [write-back.md](references/phases/write-back.md)                 |
 | 6     | Session End                        | (this skill)                                      | [workflow.md](references/workflow.md)                            |
 
@@ -114,6 +114,7 @@ Each agent's procedure is a Role file:
 - tasklist-builder → [tasklist-builder.md](references/roles/tasklist-builder.md)
 - checklist-builder → [checklist-builder.md](references/roles/checklist-builder.md)
 - bdd-coder → [implementer.md](references/roles/implementer.md)
+- metrics-analyzer → [metrics-analyzer.md](references/roles/metrics-analyzer.md)
 - code-reviewer → [code-reviewer.md](references/roles/code-reviewer.md)
 
 On every "Spawn", also pass three absolute paths; the Role resolves every path from them.

@@ -37,5 +37,6 @@ Phase 4 of `/bdd-coder:bdd-coder` already runs this review. Manual invocation is
 ## Reference
 
 - Role: [roles/code-reviewer.md](../../bdd-coder/references/roles/code-reviewer.md)
-- CRAP formula and thresholds: [bdd-coder/assets/test-quality.md](../../bdd-coder/assets/test-quality.md)
+- Metric definitions and thresholds: [bdd-coder/assets/code-metrics.md](../../bdd-coder/assets/code-metrics.md)
+- Measurement Role: [roles/metrics-analyzer.md](../../bdd-coder/references/roles/metrics-analyzer.md)
 - Phase 4 in the BDD flow: [bdd-coder/references/phases/quality-gate.md](../../bdd-coder/references/phases/quality-gate.md)

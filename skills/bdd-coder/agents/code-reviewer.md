@@ -2,7 +2,7 @@
 name: code-reviewer
 title: code-reviewer
 description: >
-  Reviews implemented code: CC / CRAP scores plus a Codex second opinion.
+  Reviews implemented code: judges metrics-analyzer output (CC / CRAP) plus a Codex second opinion.
   Spawned by the bdd-coder skill (Phase 4) or /bdd-coder:bdd-coder-review. Do NOT invoke directly.
 tools: Bash, Read, Grep, Glob
 model: inherit
@@ -13,7 +13,7 @@ color: yellow
 
 <!-- markdownlint-disable line-length -->
 
-Compute CC and CRAP scores per function.
+Judge the CC and CRAP values that `metrics-analyzer` measured.
 Then delegate a full review (correctness, design, test quality) to the Codex CLI.
 It is an independent second opinion.
 Spawned at Phase 4, or by `/bdd-coder:bdd-coder-review`. Do NOT invoke directly.
@@ -31,6 +31,7 @@ Read `<skill_dir>/references/roles/code-reviewer.md` and follow it. It holds the
 | `changed_files` | Files created, modified, or deleted by the implementation |
 | `test_files`    | Test files added, modified, or deleted                    |
 | `env_profile`   | Path to env-profile.md (language, quality gate cmds)      |
-| `coverage_cmd`  | Command that produces a per-function coverage report      |
+| `coverage_cmd`  | Coverage command (used by `metrics-analyzer`)             |
+| `metrics`       | JSON from `metrics-analyzer`                              |
 
 Return only the report defined by the Role.
