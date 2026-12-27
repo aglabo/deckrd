@@ -9,34 +9,37 @@
 
 # shellcheck shell=bash
 
-# The behavior of the library is tested on the runners side; this spec keeps the copy identical to it
-# and checks that the copy loads the libraries of its own directory.
+# --- helpers ---
+Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
-# Prints a library without its "# src:" line, the only line allowed to differ
-_body_of() {
-  grep -v '^# src:' "${SHELLSPEC_PROJECT_ROOT}/$1"
+# --- internal helpers ---
+# @description Source the scripts copy in a fresh bash and print the directory its libraries are
+#              sourced from.
+# @noargs
+# @stdout The library directory
+_lib_dir_of_copy() {
+  bash -c '. "$1" && printf "%s\n" "${_AGLA_LIB_DIR:-}"' _ \
+    "${SHELLSPEC_PROJECT_ROOT}/scripts/libs/tempfile.lib.sh"
 }
 
+# --- test body ---
+# @description scripts/libs/tempfile.lib.sh is a copy of the runners one, whose behavior is tested on the
+#              runners side. Scenarios: the files differ only in the src line; the copy loads the libraries of
+#              its own directory.
 Describe "T-SCR-TMP: scripts/libs/tempfile.lib.sh"
   Describe "Given: the runners tempfile.lib.sh as the source of truth"
     Describe "When: the two files are compared"
       Describe "Then: [T-03-01] - they differ only in the src line"
         It "[Normal] T-SCR-TMP-01: the copy has the same body"
-          When call _body_of scripts/libs/tempfile.lib.sh
+          When call body_of scripts/libs/tempfile.lib.sh
           The status should be success
-          The output should eq "$(_body_of runners/libs/tempfile.lib.sh)"
+          The output should eq "$(body_of runners/libs/tempfile.lib.sh)"
         End
       End
     End
   End
 
   Describe "Given: a fresh shell"
-    # Source the scripts copy and print the directory its libraries are sourced from
-    _lib_dir_of_copy() {
-      bash -c '. "$1" && printf "%s\n" "${_AGLA_LIB_DIR:-}"' _ \
-        "${SHELLSPEC_PROJECT_ROOT}/scripts/libs/tempfile.lib.sh"
-    }
-
     Describe "When: the copy is sourced"
       Describe "Then: [T-01-04] - loads the libraries of scripts/libs"
         It "[Normal] T-SCR-TMP-02: sets the library directory to scripts/libs"

@@ -36,6 +36,20 @@ It reads a task from `tasks.md` and implements it with strict Red-Green-Refactor
 /bdd-coder:bdd-coder T01-02 --checklist .local/deckrd/temp/checklist/deckrd/libs/T-01-02.checklist.md
 ```
 
+## Commands That May Stall
+
+Agents run them through `scripts/run-watched.sh`, which stops a command at a time limit:
+
+```bash
+bash run-watched.sh [--timeout SEC] [--stdin-file FILE] -- <command> [args...]
+```
+
+The default limit is 600 seconds.
+The check scripts print `[progress] <step> <n>/<m>` lines on stderr during a long scan.
+See [run-watched.md](references/run-watched.md).
+
+On Windows, shell tests and the check scripts require WSL.
+
 ## Execution Phases
 
 - Natural-language input shows the task list in Phase 1 and ends without running Phases 2-5.
@@ -83,6 +97,9 @@ skills/bdd-coder/skills/bdd-coder/
 ├── scripts/
 │   ├── reserve-n-id.sh               # Reserve an `N-` ID for a natural-language task
 │   ├── find-n-tasklist.sh            # Find the task list holding an `N-` ID
+│   ├── run-watched.sh                # Run a command under a time limit
+│   ├── check-test-ids.sh             # Test ID check (prints progress lines)
+│   ├── check-test-abbrs.sh           # Abbreviation check (prints progress lines)
 │   └── libs/                         # Shared shell libraries
 └── references/
     ├── workflow.md                   # Phase transitions and Phases 0 / 2 / 6
@@ -93,6 +110,7 @@ skills/bdd-coder/skills/bdd-coder/
     │   ├── quality-gate.md           # Phase 4
     │   └── write-back.md             # Phase 5
     ├── session-resume.md             # Writing session.json and resuming
+    ├── run-watched.md                # Time limit, background runs, progress output
     ├── test-id-check.md              # Test ID check (run and errors)
     ├── test-id-check-syntax.md       # Same: syntax and limits (reference)
     ├── test-id-check-extending.md    # Same: adding a language (read when needed)

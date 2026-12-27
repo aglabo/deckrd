@@ -47,9 +47,15 @@ validate_env || exit 1
 # ============================================================================
 
 # Initialize configuration variables (mock-friendly)
-# @stderr The docs directory value rejected by resolve_deckrd_docs_dir
-# @return 0 on success, 1 if the docs directory value is rejected
+#   PROJECT_ROOT is required. It is checked first, before any variable is set.
+# @stderr `Error: PROJECT_ROOT is required`, or the docs directory value rejected by resolve_deckrd_docs_dir
+# @return 0 on success, 1 if PROJECT_ROOT is empty or the docs directory value is rejected
 init_vars() {
+  if [[ -z ${PROJECT_ROOT:-} ]]; then
+    echo "Error: PROJECT_ROOT is required" >&2
+    return 1
+  fi
+
   SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
   DECKRD_DOCS="$(resolve_deckrd_docs_dir)" || return 1
   WORKFLOW_STEPS=(module req spec impl tasks)
@@ -89,9 +95,9 @@ display_progress() {
 #   Arguments are checked first, so a rejected argument never reads or changes the session.
 # @arg $@ string No arguments are accepted ("--" alone and -h / --help are tolerated)
 # @exitcode 0 Report printed
-# @exitcode 1 Rejected argument, no session, or no active module
+# @exitcode 1 Rejected argument, init_vars failure, no session, or no active module
 # @stdout The status report
-# @stderr `Error:` lines (parse_args message such as `Unknown option: <opt>`)
+# @stderr `Error:` lines (parse_args message such as `Unknown option: <opt>`, or the init_vars error)
 main() {
   args_init
   parse_args "$@" || {
@@ -99,7 +105,7 @@ main() {
     exit 1
   }
 
-  init_vars
+  init_vars || return 1
   check_session || exit 1
 
   local active prog lang ai_model created updated current_step completed

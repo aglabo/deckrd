@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: Workflow"
 description: "Command order gates, BDD-first principle, branch and commit conventions"
-version: 2.2.1
+version: 2.2.2
 ---
 
 ## Deckrd Rule: Workflow
@@ -143,7 +143,7 @@ This error means the earlier commit succeeded. Recover:
 
 1. The BDD RGR cycle is complete ([BDD Development Cycle](deckrd-rule-bdd-cycle.md)).
 2. Formatting is checked (via [Runners](deckrd-rule-runners.md)).
-3. All unit tests pass (same).
+3. The whole suite passes in the Phase 4 quality gate of bdd-coder, which runs it once per run (same).
 4. Tell the user it is complete and leave the commit to the user.
 
 ## Common Rationalizations

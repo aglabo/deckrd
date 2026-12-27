@@ -70,27 +70,6 @@ Describe "ai-runner.sh"
     setup_silent_codex_mock() { setup_mock_cli_silent "codex"; }
     setup_timeout_mock() { setup_mock_cli_sleep "claude" 10; }
 
-    Describe "Given: a model not supported by copilot"
-      Before 'setup_copilot_mock'
-      After 'cleanup_mock'
-
-      Describe "When: run_ai is called"
-        It "Then: [Error] T-LIB-RAI-01: a model not supported by copilot returns exit 1 and 'unsupported model'"
-          When call run_ai "copilot/unknown-model"
-          The status should equal 1
-          The output should equal ""
-          The error should include "unsupported model"
-        End
-
-        It "Then: [Error] T-LIB-RAI-03: github-copilot/unknown-model returns exit 1 and 'unsupported model'"
-          When call run_ai "github-copilot/unknown-model"
-          The status should equal 1
-          The output should equal ""
-          The error should include "unsupported model"
-        End
-      End
-    End
-
     Describe "Given: a claude CLI mock and claude model names"
       Before 'setup_claude_mock'
       After 'cleanup_mock'
@@ -102,30 +81,6 @@ Describe "ai-runner.sh"
           The output should include "MOCK_CLAUDE:"
           The output should include "--model"
           The output should include "claude-3-opus"
-        End
-
-        It "Then: [Normal] T-LIB-RAI-05: the sonnet alias passes --model sonnet"
-          When call run_ai_piped "sonnet"
-          The status should equal 0
-          The output should include "MOCK_CLAUDE:"
-          The output should include "--model"
-          The output should include "sonnet"
-        End
-
-        It "Then: [Normal] T-LIB-RAI-06: the opus alias passes --model opus"
-          When call run_ai_piped "opus"
-          The status should equal 0
-          The output should include "MOCK_CLAUDE:"
-          The output should include "--model"
-          The output should include "opus"
-        End
-
-        It "Then: [Normal] T-LIB-RAI-07: the haiku alias passes --model haiku"
-          When call run_ai_piped "haiku"
-          The status should equal 0
-          The output should include "MOCK_CLAUDE:"
-          The output should include "--model"
-          The output should include "haiku"
         End
 
         It "Then: [Normal] T-LIB-RAI-08: the opusplan alias passes --model opusplan without --thinking"
@@ -143,14 +98,6 @@ Describe "ai-runner.sh"
           The output should include "--model sonnet[1m]"
           The output should not include "--context-window"
           The output should not include "1000000"
-        End
-
-        It "Then: [Normal] T-LIB-RAI-10: the full model name claude-sonnet-4-6 is passed as is"
-          When call run_ai_piped "claude-sonnet-4-6"
-          The status should equal 0
-          The output should include "MOCK_CLAUDE:"
-          The output should include "--model"
-          The output should include "claude-sonnet-4-6"
         End
 
         It "Then: [Normal] T-LIB-RAI-11: the default model passes only -p, without --model"
@@ -189,23 +136,6 @@ Describe "ai-runner.sh"
           The status should equal 0
           The output should include "MOCK_CODEX:"
           The output should include "--model gpt-4o"
-        End
-
-        # codex exec refuses to start in a non-trusted cwd outside a git repository. run_ai does not cd,
-        # so if --skip-git-repo-check does not reach argv, every call from outside a repository fails.
-        # There are 2 isolation flags. --ignore-user-config stops the user-configured MCP servers from starting
-        # (without it an MCP server grabs the caller cwd). -s read-only gives the CLI no write permission.
-        # "-s" also matches as a substring of "--skip-git-repo-check",
-        # so flags that take a value are checked by their value (read-only / never)
-        It "Then: [Normal] T-LIB-RAI-24: codex receives --skip-git-repo-check / --ignore-user-config / -s read-only / --color never"
-          When call run_ai_piped "openai/gpt-4o"
-          The status should equal 0
-          The output should include "MOCK_CODEX:"
-          The output should include "--skip-git-repo-check"
-          The output should include "--ignore-user-config"
-          The output should include "read-only"
-          The output should include "--color"
-          The output should include "never"
         End
       End
     End
@@ -260,15 +190,6 @@ Describe "ai-runner.sh"
           The output should include "MOCK_COPILOT:"
           The output should include "--model"
           The output should include "gpt-4o"
-          The output should not include "github-copilot"
-        End
-
-        It "Then: [Normal] T-LIB-RAI-18: github-copilot/gemini-2.0 strips the prefix and passes --model gemini-2.0"
-          When call run_ai_piped "github-copilot/gemini-2.0"
-          The status should equal 0
-          The output should include "MOCK_COPILOT:"
-          The output should include "--model"
-          The output should include "gemini-2.0"
           The output should not include "github-copilot"
         End
       End

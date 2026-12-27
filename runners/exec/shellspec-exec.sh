@@ -38,7 +38,7 @@ PARSED_ARGS=()
 # Spec file paths produced by resolve_spec_files()
 RESOLVED_SPEC_FILES=()
 
-# Glob arguments that matched no spec file, collected by resolve_spec_files()
+# Glob and directory arguments that matched no spec file, collected by resolve_spec_files()
 UNMATCHED_SPEC_GLOBS=()
 
 # Argument resolve_spec_files() rejected (set when it returns 2)
@@ -127,6 +127,34 @@ expand_spec_glob() {
 }
 
 #
+# @description Check if argument is a directory, relative to SPEC_SEARCH_ROOT
+# @arg $1 string Argument to check
+# @exitcode 0 if directory, 1 otherwise
+#
+is_spec_dir() {
+  local dir
+  dir=$(to_slash_path "$1")
+  (cd "$SPEC_SEARCH_ROOT" && [[ -d $dir ]])
+}
+
+#
+# @description Expand a directory to the spec files under it, recursively.
+#   Files under a node_modules directory are excluded (by get_filelist).
+# @arg $1 string Directory, relative to SPEC_SEARCH_ROOT
+# @stdout Sorted spec file paths, prefixed with the directory; nothing when it holds none
+# @exitcode 0 on success, including when there is no spec file
+# @exitcode non-zero when the listing fails
+#
+expand_spec_dir() {
+  local dir list
+  dir=$(to_slash_path "$1")
+  dir="${dir%/}"
+  list=$(cd "$SPEC_SEARCH_ROOT" && get_filelist "$dir" "*.spec.sh") || return
+  list=$(LC_ALL=C sort <<< "$list") || return
+  _print_prefixed "${dir}/" "$list"
+}
+
+#
 # @description Get spec files for a given test type
 # @arg $1 string Test type (all, unit, functional, etc.)
 # @arg $@ Additional file patterns to filter by
@@ -174,20 +202,21 @@ _parse_args() {
 }
 
 #
-# @description Resolve spec files from arguments (handles test types, globs, spec files).
+# @description Resolve spec files from arguments (handles test types, globs, spec files,
+#              directories).
 #              Must be called in the caller's own shell: the result is a global, never
 #              stdout, because the `system` type also has to set SKIP_INTEGRATION_TESTS
 #              and a subshell would discard that assignment
 #              Writes nothing to stderr; the caller reports errors and warnings
 # @arg $@ Command line arguments (a test type with optional filters, or one or more
-#         spec files / glob patterns)
+#         spec files / glob patterns / directories)
 # @sideeffect Sets RESOLVED_SPEC_FILES to the resolved spec file paths (empty on no match)
-# @sideeffect Sets UNMATCHED_SPEC_GLOBS to the glob arguments that matched nothing
+# @sideeffect Sets UNMATCHED_SPEC_GLOBS to the glob and directory arguments that matched nothing
 # @sideeffect Sets UNKNOWN_SPEC_ARG to the rejected argument (exit code 2)
 # @sideeffect Sets SKIP_INTEGRATION_TESTS=0 for the `system` test type
 # @exitcode 0 on success (RESOLVED_SPEC_FILES may be empty)
 # @exitcode 1 no arguments given
-# @exitcode 2 an argument is neither a test type, a spec file nor a glob
+# @exitcode 2 an argument is not a test type, spec file, glob or directory
 # @exitcode 3 spec discovery failed (the cause is already on stderr)
 #
 resolve_spec_files() {
@@ -216,13 +245,16 @@ resolve_spec_files() {
 }
 
 #
-# @description Resolve spec file and glob arguments into RESOLVED_SPEC_FILES
-# @arg $@ Spec file paths or glob patterns
+# @description Resolve spec file, glob and directory arguments into RESOLVED_SPEC_FILES,
+#   in argument order. A directory is relative to SPEC_SEARCH_ROOT. It is expanded into
+#   its spec files, or kept as one element when SHELLSPEC_KEEP_DIR is exactly 1, which
+#   keeps the ShellSpec argument list short (kcov aborts on a long one).
+# @arg $@ Spec file paths, glob patterns or directories
 # @sideeffect Appends to RESOLVED_SPEC_FILES, which the caller clears first (empty on error)
-# @sideeffect Appends globs that matched nothing to UNMATCHED_SPEC_GLOBS
+# @sideeffect Appends globs and expanded directories that matched nothing to UNMATCHED_SPEC_GLOBS
 # @sideeffect Sets UNKNOWN_SPEC_ARG to the rejected argument (exit code 2)
-# @exitcode 0 on success, 2 on an argument that is neither a spec file nor a glob
-# @exitcode 3 when glob expansion fails
+# @exitcode 0 on success, 2 on an argument that is not a spec file, glob or directory
+# @exitcode 3 when glob or directory expansion fails
 #
 _resolve_spec_paths() {
   local arg
@@ -232,20 +264,28 @@ _resolve_spec_paths() {
     # A glob also ends in .spec.sh, so test for it before the plain spec file
     if is_spec_glob "$arg"; then
       found=$(expand_spec_glob "$arg") || return 3
-      mapfile -t matches <<< "$found"
-      _drop_empty_mapfile matches
-      if [[ ${#matches[@]} -eq 0 ]]; then
-        UNMATCHED_SPEC_GLOBS+=("$arg")
-        continue
-      fi
-      RESOLVED_SPEC_FILES+=("${matches[@]}")
     elif is_spec_file "$arg"; then
       RESOLVED_SPEC_FILES+=("$arg")
+      continue
+    elif is_spec_dir "$arg"; then
+      if [[ ${SHELLSPEC_KEEP_DIR:-} == 1 ]]; then
+        RESOLVED_SPEC_FILES+=("$(to_slash_path "$arg")")
+        continue
+      fi
+      found=$(expand_spec_dir "$arg") || return 3
     else
       UNKNOWN_SPEC_ARG="$arg"
       RESOLVED_SPEC_FILES=()
       return 2
     fi
+
+    mapfile -t matches <<< "$found"
+    _drop_empty_mapfile matches
+    if [[ ${#matches[@]} -eq 0 ]]; then
+      UNMATCHED_SPEC_GLOBS+=("$arg")
+      continue
+    fi
+    RESOLVED_SPEC_FILES+=("${matches[@]}")
   done
 }
 
@@ -293,6 +333,8 @@ run_shellspec() {
 #   main all                          # Run all tests
 #   main "runners/libs/__tests__/unit/*.spec.sh"  # Run spec glob
 #   main a.unit.spec.sh b.unit.spec.sh  # Run several spec files
+#   main runners/libs/__tests__       # Run the spec files under a directory
+#   SHELLSPEC_KEEP_DIR=1 main skills  # Hand the directory itself to ShellSpec
 #   main test.spec.sh --repair        # Run with ShellSpec options
 #
 main() {
@@ -331,7 +373,7 @@ main() {
       exit 1
       ;;
     *)
-      printf "Error: Unknown argument '%s'. Expected a test type, spec file, or glob pattern.\n" "$UNKNOWN_SPEC_ARG" >&2
+      printf "Error: Unknown argument '%s'. Expected a test type, spec file, directory, or glob pattern.\n" "$UNKNOWN_SPEC_ARG" >&2
       exit 1
       ;;
   esac

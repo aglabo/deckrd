@@ -230,13 +230,15 @@ module_decl_list() {
 # The docs root comes off the front and MODULE_FILE_SUFFIX off the back, in that order:
 # a namespace may carry slashes of its own, so only the two ends are known. No trailing
 # newline is appended, for the reason given on module_decl_file_of.
+# A docs root may end with a slash; it is dropped first, or the doubled slash would keep
+# the root from matching.
 #
 # @arg $1 string Docs root
 # @arg $2 string Path to module.md as produced by module_decl_list
 # @set _MODULE_REF string The reference, replaced on every call
 # @return 0 always
 module_decl_ref_of() {
-  local ref="${2#"$1/"}"
+  local ref="${2#"${1%/}/"}"
   _MODULE_REF="${ref%/"${MODULE_FILE_SUFFIX}"}"
   return 0
 }

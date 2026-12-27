@@ -112,7 +112,7 @@ Use the toolchain's coverage + complexity report:
 | TypeScript | `vitest run --coverage` → parse per-function `complexity` from coverage JSON, or use `ts-complex` |
 | Go         | `go test -cover ./...` + `gocyclo ./...` → compute per function                                   |
 | Rust       | `cargo llvm-cov` + `cargo clippy` complexity lint → compute per function                          |
-| Shell      | `shellspec --format documentation` + manual CC count (branches in function)                       |
+| Shell      | the `test-file` command of ENV PROFILE + manual CC count (branches in function)                   |
 
 Without an automated per-function score, compute manually.
 CC = 1 + (number of `if` / `case` / `while` / `for` / `&&` / `||` branches in the function).

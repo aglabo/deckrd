@@ -15,6 +15,9 @@ overrides:
   # @astrojs/astro2tsx が @emnapi/runtime 2.0.0-beta を引き、@emnapi/core 1.x と混ざると
   # 'this.bridge.setLastError is not a function' でビルドが落ちる。core に合わせて 1 系に固定する。
   "@emnapi/runtime": ^1.11.3
+  # ただし @astrojs/astro2tsx は 2.0.0-beta.3 の wasm でビルドされており、1 系では関数が空になって
+  # 'blume check' が 'convertToTsx is not a function' で落ちる。ここだけ要求どおりの版にする。
+  "@astrojs/astro2tsx>@emnapi/runtime": 2.0.0-beta.3
   # Dependabot #5 (GHSA-g3hv-75wg-m249): minimatch >=7 <11.0.1。glob@13 が ^10 で引くため 11 系に上げる。
   minimatch@>=7.0.0 <11.0.1: ^11.0.5
   # Dependabot #3 (GHSA-rj75-hqrm-r3gf): @tailwindcss/typography が 6.0.10 に固定しているため、6 系の修正版に上げる。

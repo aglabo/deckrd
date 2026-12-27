@@ -258,4 +258,18 @@ Describe "T-LIB-RASI: ai-runner.lib.sh run_ai stdin guard"
       End
     End
   End
+
+  Describe "Given: stdin is not a terminal"
+    # _stdin_is_tty_on_dev_null - call the real terminal check with stdin fixed to /dev/null
+    _stdin_is_tty_on_dev_null() {
+      _ai_stdin_is_tty </dev/null
+    }
+
+    Describe "When: _ai_stdin_is_tty is called"
+      It "Then: [Normal] T-LIB-RASI-10: /dev/null is not a terminal"
+        When call _stdin_is_tty_on_dev_null
+        The status should equal 1
+      End
+    End
+  End
 End

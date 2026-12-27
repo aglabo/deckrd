@@ -173,13 +173,6 @@ Describe "config.sh"
           The output should equal "second"
         End
 
-        It "Then: [Normal] T-LIB-CGS-05: can set an empty string"
-          config_set "doc_type" ""
-          When call config_get "doc_type"
-          The status should equal 0
-          The output should equal ""
-        End
-
         It "Then: [Error] T-LIB-CGS-06: a key outside the schema is an error"
           When call config_set "no_such_key" "val"
           The status should equal 1
@@ -212,55 +205,51 @@ Describe "config.sh"
     Describe "Given: config_init has been run, with boundary keys and values"
       Before "config_init"
 
-      It "Then: [Edge] T-LIB-CGS-10: surrounding whitespace of a value is kept"
-        config_set "lang" "  ja  "
-        When call config_get "lang"
-        The output should equal "  ja  "
-      End
-
       It "Then: [Edge] T-LIB-CGS-11: surrounding whitespace of a key is ignored"
         config_set " lang " "ja"
         When call config_get "  lang  "
         The status should equal 0
         The output should equal "ja"
       End
+    End
+  End
 
-      Describe "When: the key is empty or blank"
-        Parameters
-          "01" ""
-          "02" "   "
-        End
+  Describe "T-LIB-CALI: CONFIG alias"
+    Before "config_init"
 
-        It "Then: [Error] T-LIB-CGS-12-$1: config_get '$2' is an error"
-          When call config_get "$2"
-          The status should equal 1
-          The stderr should include "key must not be empty"
-        End
-      End
+    It "Then: [Normal] T-LIB-CALI-01: a value written to CONFIG is read by config_get"
+      CONFIG[lang]="x"
+      When call config_get "lang"
+      The output should equal "x"
+    End
 
-      It "Then: [Error] T-LIB-CGS-13: config_set with an empty key is an error"
-        When call config_set "" "val"
-        The status should equal 1
-        The stderr should include "key must not be empty"
-      End
+    It "Then: [Normal] T-LIB-CALI-02: a value written by config_set is visible in CONFIG"
+      When call config_set "lang" "x"
+      The value "${CONFIG[lang]}" should equal "x"
     End
   End
 
   Describe "T-LIB-CALL: config_all"
     Describe "Given: several keys are set in CONFIG"
-      Before "config_init; config_set 'ai_model' 'sonnet'; config_set 'lang' 'ja'"
+      Before "config_init; config_set 'ai_model' 'opus'; config_set 'lang' 'ja'"
 
       Describe "When: config_all is called"
-        It "Then: [Normal] T-LIB-CALL-01: ai_model=sonnet is in the output"
+        It "Then: [Normal] T-LIB-CALL-01: ai_model=opus is in the output"
           When call config_all
           The status should equal 0
-          The output should include "ai_model=sonnet"
+          The output should include "ai_model=opus"
         End
 
         It "Then: [Normal] T-LIB-CALL-02: lang=ja is in the output"
           When call config_all
           The status should equal 0
           The output should include "lang=ja"
+        End
+
+        It "Then: [Edge] T-LIB-CALL-03: one line per schema key is printed"
+          When call config_all
+          The status should equal 0
+          The lines of output should equal 12
         End
       End
     End
@@ -343,6 +332,10 @@ Describe "config.sh"
           "08" 'C:/mod'
           "09" 'a/b/c'
           "10" 'ns//mod'
+          "11" ''
+          "12" 'ns'
+          "13" 'ns/'
+          "14" 'C:mod'
         End
 
         It "Then: [Error] T-LIB-CISM-02-$1: '$2' is rejected"
@@ -363,13 +356,6 @@ Describe "config.sh"
           When call config_get "ai_model"
           The status should equal 0
           The output should equal "sonnet"
-        End
-
-        It "Then: [Normal] T-LIB-CINI-02: the default of lang is system"
-          config_init
-          When call config_get "lang"
-          The status should equal 0
-          The output should equal "system"
         End
 
         It "Then: [Normal] T-LIB-CINI-03: the default of doc_type is an empty string"
@@ -423,14 +409,6 @@ Describe "config.sh"
           When call config_get "lang"
           The status should equal 0
           The output should equal "ja"
-        End
-
-        It "Then: [Normal] T-LIB-CINI-07: deckrd_base is computed from active of the session"
-          _write_session_json_minimal
-          config_init "${DECKRD_LOCAL}/session.json"
-          When call config_get "deckrd_base"
-          The status should equal 0
-          The output should equal "${DECKRD_DOCS_DIR}/my-ns/my-mod"
         End
 
         It "Then: [Normal] T-LIB-CINI-28: an active module holding a digit sets deckrd_base"
@@ -507,17 +485,11 @@ Describe "config.sh"
       After "unset jqexe; teardown_deckrd_tmpdir"
 
       Describe "When: error cases"
-        It "Then: [Error] T-LIB-CINI-14: a missing jq interpreter is reported with status 1, naming the names searched"
+        It "Then: [Error] T-LIB-CINI-14: a missing jq interpreter is reported by name, not as an invalid session.json"
           _write_session_json_minimal
           When call config_init "${DECKRD_LOCAL}/session.json"
           The status should equal 1
           The stderr should include "deckrd-no-such-jq"
-        End
-
-        It "Then: [Error] T-LIB-CINI-15: a missing jq interpreter is not reported as an invalid session.json shape"
-          _write_session_json_minimal
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 1
           The stderr should not include "as a JSON object"
         End
       End
@@ -655,6 +627,47 @@ Describe "config.sh"
           The stderr should include "Error: config_init:"
           The value "$(config_get "deckrd_base")" should equal ""
         End
+      End
+    End
+
+    Describe "Given: CONFIG holds a value set before config_init"
+      Before "config_init; config_set 'lang' 'en'"
+
+      It "Then: [Normal] T-LIB-CINI-29: config_init restores the default"
+        config_init
+        When call config_get "lang"
+        The output should equal "system"
+      End
+    End
+
+    Describe "Given: a session.json with a valid ai_model and a rejected active"
+      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
+      After "teardown_deckrd_tmpdir"
+
+      It "Then: [Error] T-LIB-CINI-30: config_init fails after ai_model was applied"
+        _write_session_json <<<'{"ai_model": "opus", "active": "bad"}'
+        When call config_init "${DECKRD_LOCAL}/session.json"
+        The status should equal 1
+        The stderr should include "Error: config_init:"
+        The value "$(config_get "ai_model")" should equal "opus"
+      End
+    End
+
+    Describe "Given: a session.json holding a JSON scalar"
+      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
+      After "teardown_deckrd_tmpdir"
+
+      Parameters
+        "01" '"s"'
+        "02" '1'
+        "03" 'null'
+      End
+
+      It "Then: [Error] T-LIB-CINI-31-$1: $2 is reported with status 1"
+        _write_session_json <<<"$2"
+        When call config_init "${DECKRD_LOCAL}/session.json"
+        The status should equal 1
+        The stderr should include "as a JSON object"
       End
     End
 

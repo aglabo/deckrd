@@ -19,8 +19,6 @@ Include "${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scripts/__t
 _SKILL_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder"
 # The deckrd skill (source of truth) the copies come from. Used by the T-SHR-SCL comparison
 _SOURCE_SKILL_DIR="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd"
-# The library only deckrd has. _compare_shared leaves it out of the comparison
-_DECKRD_ONLY_LIB='path.lib.sh'
 
 # Functions
 # Creates an empty fixture directory and sets the two paths to compare. Does not create those directories
@@ -51,6 +49,12 @@ _write_a_lib() {
   done
 }
 
+# @description points the two skill directories at the fixture
+_use_fixture_skill_dirs() {
+  _SOURCE_SKILL_DIR="$_SRC"
+  _SKILL_DIR="$_DST"
+}
+
 # @description checks that the copy matches the source of truth. Does not compare the source side __tests__.
 #   Assumes the copy is a real directory (not a symlink) with no __tests__ directly under it
 # @arg $1 string source directory
@@ -69,14 +73,13 @@ _compare_copy() {
 }
 
 # @description compares the shared copy in the real tree with the source at the same location in deckrd.
-#   Does not compare _DECKRD_ONLY_LIB
 # @arg $1 string path relative to the skill directory
 # @stdout mismatch reason and paths that differ
 # @stderr diff error when the source does not exist
 # @exitcode 0 match
 # @exitcode >0 mismatch, or the comparison is not possible
 _compare_shared() {
-  _compare_copy "${_SOURCE_SKILL_DIR}/$1" "${_SKILL_DIR}/$1" -x "$_DECKRD_ONLY_LIB"
+  _compare_copy "${_SOURCE_SKILL_DIR}/$1" "${_SKILL_DIR}/$1"
 }
 
 # @description lists symlinks under the given directory, including dangling ones
@@ -243,17 +246,29 @@ Describe 'Shared copies of bdd-coder'
       End
     End
 
-    Describe 'When: a source-only library besides path.lib.sh exists'
-      # Point the two skill directories at the fixture, with b.lib.sh only in the source
-      Before '_SOURCE_SKILL_DIR="$_SRC"' '_SKILL_DIR="$_DST"' \
+    Describe 'When: source-only libraries exist'
+      # path.lib.sh and b.lib.sh exist only in the source
+      Before '_use_fixture_skill_dirs' \
         '_write_a_lib src/scripts/libs dst/scripts/libs' \
         '_write_file src/scripts/libs/path.lib.sh p' '_write_file src/scripts/libs/b.lib.sh b'
 
-      It '[Error] T-SHR-SCL-07: scripts/libs -> non-zero, prints b.lib.sh and not path.lib.sh'
+      It '[Error] T-SHR-SCL-07: scripts/libs -> non-zero, prints path.lib.sh and b.lib.sh'
         When call _compare_shared scripts/libs
         The status should not equal 0
         The output should include 'b.lib.sh'
-        The output should not include 'path.lib.sh'
+        The output should include 'path.lib.sh'
+      End
+    End
+
+    Describe 'When: path.lib.sh differs from the source'
+      # path.lib.sh has different content on each side
+      Before '_use_fixture_skill_dirs' \
+        '_write_file src/scripts/libs/path.lib.sh p' '_write_file dst/scripts/libs/path.lib.sh q'
+
+      It '[Error] T-SHR-SCL-08: scripts/libs -> non-zero, prints path.lib.sh'
+        When call _compare_shared scripts/libs
+        The status should not equal 0
+        The output should include 'path.lib.sh'
       End
     End
 

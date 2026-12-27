@@ -321,10 +321,14 @@ MSYS2.
 
 On Linux, macOS, or inside WSL the entry point runs the body directly. If it detects
 Windows but `wsl.exe` is unavailable it stops with an error rather than falling back to
-the slow path. Set `SHELLSPEC_NO_WSL=1` to force execution on the current shell:
+the slow path.
+
+WSL is required on Windows. Do not set `SHELLSPEC_NO_WSL`, even though the runner's error
+message names it. The only tests that run in Git Bash are the specs listed in the
+`test:sh:gitbash` script, which need what WSL does not provide:
 
 ```bash
-SHELLSPEC_NO_WSL=1 pnpm run test:sh   # skip WSL, run on this shell
+pnpm run test:sh:gitbash   # exception specs only, in addition to the WSL run
 ```
 
 The WSL distro needs the same command-line tools the specs shell out to — `bash`, `git`,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# asset-diff.lib.unit.spec.sh - ShellSpec tests for asset-diff.lib.sh
+# asset-diff.lib.list.unit.spec.sh - ShellSpec tests for asset-diff.lib.sh - list_asset_files
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -19,54 +19,6 @@ SCRIPT="${DECKRD_LIB_DIR}/asset-diff.lib.sh"
 . "$SCRIPT"
 
 Describe "asset-diff.lib.sh"
-  # Helper: write <content> to <dir>/<name>, creating <dir>
-  put_file() {
-    mkdir -p "$1"
-    printf '%s\n' "$3" >"$1/$2"
-  }
-
-  # Helper: set the mtime of <path> to the past, so the other side is newer
-  make_old() {
-    touch -d '2000-01-01 00:00:00' "$1"
-  }
-
-  # Helper: create symlink <link> pointing at <target>, creating the parent of <link>
-  # MSYS=winsymlinks:nativestrict lets Git Bash create a native (even dangling) symlink; harmless elsewhere.
-  put_symlink() {
-    mkdir -p "$(dirname "$2")"
-    MSYS=winsymlinks:nativestrict ln -s "$1" "$2"
-  }
-
-  # Helper: succeed when <path> still has the past mtime set by make_old
-  is_old() {
-    [[ "$(stat -c %Y "$1")" == "$(date -d '2000-01-01 00:00:00' +%s)" ]]
-  }
-
-  # Helper: report whether this host cannot create a dangling symlink
-  # Keeps the negation inside the function so that `Skip if` works.
-  # @return 0 if a dangling symlink cannot be created, 1 if it can
-  dangling_symlink_unsupported() {
-    local probe_dir rc=1
-    probe_dir="$(make_spec_tmpdir)" || return 0
-    { MSYS=winsymlinks:nativestrict ln -s "${probe_dir}/missing" "${probe_dir}/link" 2>/dev/null &&
-      [[ -L "${probe_dir}/link" ]]; } || rc=0
-    rm -rf "$probe_dir"
-    return "$rc"
-  }
-
-  # Helper: report whether this host cannot create a symlink to a regular file
-  # Keeps the negation inside the function so that `Skip if` works.
-  # @return 0 if a symlink to a regular file cannot be created, 1 if it can
-  symlink_unsupported() {
-    local probe_dir rc=1
-    probe_dir="$(make_spec_tmpdir)" || return 0
-    { : >"${probe_dir}/target" &&
-      MSYS=winsymlinks:nativestrict ln -s "${probe_dir}/target" "${probe_dir}/link" 2>/dev/null &&
-      [[ -L "${probe_dir}/link" ]]; } || rc=0
-    rm -rf "$probe_dir"
-    return "$rc"
-  }
-
   # Helper: report whether this host cannot create a symlink, or its filesystem is case-sensitive
   # A case-variant path names the same directory only on a case-insensitive filesystem.
   # @return 0 if a case-variant symlink cannot name the source, 1 if it can
@@ -82,7 +34,7 @@ Describe "asset-diff.lib.sh"
 
   # Note: the case-variant (T-LIB-LAF-46) and drive-letter (T-LIB-LAF-50, 51) cases need
   # a case-insensitive filesystem and `cygpath`, so they are skipped under the default WSL runner and
-  # only run natively on Windows Git Bash: `SHELLSPEC_NO_WSL=1 pnpm run test:sh <this spec>`.
+  # only run natively on Windows Git Bash: `pnpm run test:sh:gitbash`.
 
   # Helper: report whether this host cannot spell paths with a drive letter, or cannot create a symlink
   # Drive-letter paths (`C:/...`) come from `cygpath -m`, which only Git Bash / Cygwin provide.
@@ -110,137 +62,6 @@ Describe "asset-diff.lib.sh"
     fi
   }
 
-  Describe "T-LIB-LALF: _list_all_files"
-    Before "setup_tmpdir"
-    After "teardown_tmpdir"
-
-    Describe "Given: files were created in a nested source directory in unsorted order"
-      setup_nested() {
-        put_file "${NAMING_TMPDIR}/src" "z.md" "z"
-        put_file "${NAMING_TMPDIR}/src" "a.md" "a"
-        put_file "${NAMING_TMPDIR}/src/rules" "b.md" "b"
-      }
-      Before "setup_nested"
-
-      Describe "When: _list_all_files is called"
-        It "Then: [Normal] T-LIB-LALF-01: prints relative paths recursively, sorted"
-          When call _list_all_files "${NAMING_TMPDIR}/src"
-          The status should equal 0
-          The output should equal "$(printf '%s\n' a.md rules/b.md z.md)"
-        End
-      End
-    End
-
-    Describe "Given: only a dotfile exists in the source directory"
-      setup_dotfile_only() {
-        put_file "${NAMING_TMPDIR}/src" ".gitignore.org" "ignore"
-      }
-      Before "setup_dotfile_only"
-
-      Describe "When: _list_all_files is called"
-        It "Then: [Normal] T-LIB-LALF-02: prints dotfiles too"
-          When call _list_all_files "${NAMING_TMPDIR}/src"
-          The status should equal 0
-          The output should equal ".gitignore.org"
-        End
-      End
-    End
-
-    Describe "Given: the source directory does not exist"
-      Describe "When: _list_all_files is called"
-        It "Then: [Error] T-LIB-LALF-03: prints nothing and ends with status 0"
-          When call _list_all_files "${NAMING_TMPDIR}/no-such-src"
-          The status should equal 0
-          The output should equal ""
-          The stderr should equal ""
-        End
-      End
-    End
-
-    Describe "Given: the source directory is empty"
-      setup_empty_src() {
-        mkdir -p "${NAMING_TMPDIR}/src"
-      }
-      Before "setup_empty_src"
-
-      Describe "When: _list_all_files is called"
-        It "Then: [Edge] T-LIB-LALF-04: prints nothing"
-          When call _list_all_files "${NAMING_TMPDIR}/src"
-          The status should equal 0
-          The output should equal ""
-        End
-      End
-    End
-
-    Describe "Given: only an empty subdirectory exists in the source directory"
-      setup_empty_subdir() {
-        mkdir -p "${NAMING_TMPDIR}/src/rules"
-      }
-      Before "setup_empty_subdir"
-
-      Describe "When: _list_all_files is called"
-        It "Then: [Edge] T-LIB-LALF-05: does not print directories"
-          When call _list_all_files "${NAMING_TMPDIR}/src"
-          The status should equal 0
-          The output should equal ""
-        End
-      End
-    End
-
-    Describe "Given: the source directory has a file, and the path is given with a trailing slash"
-      setup_single_file() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "a"
-      }
-      Before "setup_single_file"
-
-      Describe "When: _list_all_files is called"
-        It "Then: [Edge] T-LIB-LALF-06: prints relative paths without a leading /"
-          When call _list_all_files "${NAMING_TMPDIR}/src/"
-          The status should equal 0
-          The output should equal "a.md"
-        End
-      End
-    End
-
-    Describe "Given: the source directory has a file, and the path is given with backslash separators and a trailing backslash"
-      setup_backslash_src() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "a"
-        put_file "${NAMING_TMPDIR}/src/rules" "b.md" "b"
-        bs="${NAMING_TMPDIR//\//\\}"
-      }
-      Before "setup_backslash_src"
-
-      Describe "When: _list_all_files is called"
-        It "Then: [Edge] T-LIB-LALF-07: prints relative paths separated by /"
-          When call _list_all_files "${bs}\\src\\"
-          The status should equal 0
-          The output should equal "$(printf '%s\n' a.md rules/b.md)"
-        End
-      End
-    End
-
-    Describe "Given: find prints a relative path containing a backslash"
-      # Helper: create the empty src dir the -d guard requires
-      setup_empty_src_for_stub() {
-        mkdir -p "${NAMING_TMPDIR}/src"
-      }
-      Before "setup_empty_src_for_stub"
-
-      # Helper: stub find; a real `a\b.md` cannot be created on Windows/MSYS
-      find() {
-        printf '%s\n' './sub/a\b.md' './z.md'
-      }
-
-      Describe "When: _list_all_files is called"
-        It "Then: [Edge] T-LIB-LALF-08: normalizes \ to / in the output"
-          When call _list_all_files "${NAMING_TMPDIR}/src"
-          The status should equal 0
-          The output should equal "$(printf '%s\n' sub/a/b.md z.md)"
-        End
-      End
-    End
-  End
-
   Describe "T-LIB-LAF: list_asset_files"
     BeforeEach "setup_tmpdir"
     AfterEach "teardown_tmpdir"
@@ -258,6 +79,7 @@ Describe "asset-diff.lib.sh"
           The status should equal 0
           The output should equal "$(printf '%s\n' rules/a.md top.md)"
           The stderr should equal ""
+          The path "${NAMING_TMPDIR}/dest" should not be exist
         End
       End
     End
@@ -291,23 +113,6 @@ Describe "asset-diff.lib.sh"
           The status should equal 0
           The output should equal "a.md"
           The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "old"
-        End
-      End
-    End
-
-    Describe "Given: a file with the same name, newer than the source and with the same content, exists at the destination"
-      setup_dest_up_to_date() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "same"
-        make_old "${NAMING_TMPDIR}/src/a.md"
-        put_file "${NAMING_TMPDIR}/dest" "a.md" "same"
-      }
-      BeforeEach "setup_dest_up_to_date"
-
-      Describe "When: list_asset_files is called"
-        It "Then: [Normal] T-LIB-LAF-04: prints nothing because the file is already placed and up to date"
-          When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal ""
         End
       End
     End
@@ -354,39 +159,6 @@ Describe "asset-diff.lib.sh"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
           The output should equal ""
-        End
-      End
-    End
-
-    Describe "Given: an older file with different content that matches a keep pattern exists at the destination"
-      setup_dest_keep_outdated() {
-        put_file "${NAMING_TMPDIR}/src/rules" ".gitignore.org" "upstream"
-        put_file "${NAMING_TMPDIR}/dest/rules" ".gitignore" "user"
-        make_old "${NAMING_TMPDIR}/dest/rules/.gitignore"
-      }
-      BeforeEach "setup_dest_keep_outdated"
-
-      Describe "When: list_asset_files is called with the keep pattern '*/.gitignore'"
-        It "Then: [Edge] T-LIB-LAF-08: prints nothing for keep matches and leaves the destination unchanged"
-          When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" '*/.gitignore'
-          The status should equal 0
-          The output should equal ""
-          The contents of file "${NAMING_TMPDIR}/dest/rules/.gitignore" should equal "user"
-        End
-      End
-    End
-
-    Describe "Given: the source has a dotfile that matches a keep pattern and the destination does not exist"
-      setup_keep_src_only() {
-        put_file "${NAMING_TMPDIR}/src/rules" ".gitignore.org" "upstream"
-      }
-      BeforeEach "setup_keep_src_only"
-
-      Describe "When: list_asset_files is called with the keep pattern '*/.gitignore'"
-        It "Then: [Edge] T-LIB-LAF-09: prints src_rel even for a keep match because it is not yet placed"
-          When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" '*/.gitignore'
-          The status should equal 0
-          The output should equal "rules/.gitignore.org"
         End
       End
     End
@@ -450,22 +222,6 @@ Describe "asset-diff.lib.sh"
           The output should equal ""
           The stderr should equal ""
           The path "${NAMING_TMPDIR}/dest/a.md" should be symlink
-        End
-      End
-    End
-
-    Describe "Given: the source has a nested file and the destination directory does not exist"
-      setup_nested_src_no_dest() {
-        put_file "${NAMING_TMPDIR}/src/rules" "a.md" "A"
-      }
-      BeforeEach "setup_nested_src_no_dest"
-
-      Describe "When: list_asset_files is called"
-        It "Then: [Edge] T-LIB-LAF-13: prints src_rel but does not create the destination directory"
-          When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal "rules/a.md"
-          The path "${NAMING_TMPDIR}/dest" should not be exist
         End
       End
     End
@@ -542,8 +298,8 @@ Describe "asset-diff.lib.sh"
       BeforeEach "setup_dest_gitignores_missing"
 
       Describe "When: list_asset_files is called with ASSET_KEEP_PATTERNS"
-        # Differs from T-LIB-LAF-09 (nested only, pattern '*/.gitignore', no dest dir):
-        # covers the top-level `.gitignore` with the real ASSET_KEEP_PATTERNS and an existing dest dir.
+        # The keep patterns do not hide a file that is not placed yet:
+        # top-level and nested `.gitignore` with the real ASSET_KEEP_PATTERNS and an existing dest dir.
         It "Then: [Edge] T-LIB-LAF-17: prints .gitignore.org and rules/.gitignore.org for unplaced protected files"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
@@ -564,17 +320,8 @@ Describe "asset-diff.lib.sh"
       }
       BeforeEach "setup_force_dest_up_to_date"
 
-      Describe "When: list_asset_files is called with --force"
-        # Differs from T-LIB-LAF-04: --force ignores dest mtime and content.
-        It "Then: [Normal] T-LIB-LAF-18: prints src_rel even if placed and up to date"
-          When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal "a.md"
-        End
-      End
-
       Describe "When: list_asset_files is called with --force as the third argument"
-        # Differs from T-LIB-LAF-18: --force is recognized only as $1; elsewhere it does not enable force mode.
+        # --force is recognized only as $1; elsewhere it does not enable force mode.
         It "Then: [Edge] T-LIB-LAF-19: does not enter force mode and prints nothing"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" --force
           The status should equal 0
@@ -644,7 +391,7 @@ Describe "asset-diff.lib.sh"
       BeforeEach "setup_force_dest_keep_exists"
 
       Describe "When: list_asset_files is called with --force and ASSET_KEEP_PATTERNS"
-        # Differs from T-LIB-LAF-08: --force ignores keep patterns.
+        # Differs from T-LIB-LAF-16: --force ignores keep patterns.
         It "Then: [Edge] T-LIB-LAF-23: prints .gitignore.org even for a keep match and leaves the destination unchanged"
           When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
@@ -675,21 +422,6 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: the source directory is empty and the destination does not exist (force mode)"
-      setup_force_empty_src() {
-        mkdir -p "${NAMING_TMPDIR}/src"
-      }
-      BeforeEach "setup_force_empty_src"
-
-      Describe "When: list_asset_files is called with --force"
-        It "Then: [Edge] T-LIB-LAF-25: prints nothing and ends with status 0"
-          When call list_asset_files --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal ""
-        End
-      End
-    End
-
     Describe "Given: the source has top-level and nested files and the destination does not exist (missing-only mode)"
       setup_missing_only_no_dest() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
@@ -703,26 +435,6 @@ Describe "asset-diff.lib.sh"
           The status should equal 0
           The output should equal "$(printf '%s\n' a.md sub/b.md)"
           The path "${NAMING_TMPDIR}/dest" should not be exist
-        End
-      End
-    End
-
-    Describe "Given: an older file with the same name and different content exists at the destination (missing-only mode)"
-      setup_missing_only_dest_outdated() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "new"
-        put_file "${NAMING_TMPDIR}/dest" "a.md" "old"
-        make_old "${NAMING_TMPDIR}/dest/a.md"
-      }
-      BeforeEach "setup_missing_only_dest_outdated"
-
-      Describe "When: list_asset_files is called with --missing-only"
-        # Differs from T-LIB-LAF-03: --missing-only ignores dest mtime and content.
-        It "Then: [Normal] T-LIB-LAF-27: prints nothing because it is placed and leaves the destination content and mtime unchanged"
-          When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal ""
-          The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "old"
-          Assert is_old "${NAMING_TMPDIR}/dest/a.md"
         End
       End
     End
@@ -760,44 +472,7 @@ Describe "asset-diff.lib.sh"
           The output should equal "$(printf '%s\n' b.md sub/c.md)"
           The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "old-a"
           The contents of file "${NAMING_TMPDIR}/dest/sub/d.md" should equal "old-d"
-        End
-      End
-    End
-
-    Describe "Given: a file with the same name, newer than the source and with different content (user edit), exists at the destination (missing-only mode)"
-      setup_missing_only_dest_user_edited() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "upstream"
-        make_old "${NAMING_TMPDIR}/src/a.md"
-        put_file "${NAMING_TMPDIR}/dest" "a.md" "user"
-      }
-      BeforeEach "setup_missing_only_dest_user_edited"
-
-      Describe "When: list_asset_files is called with --missing-only"
-        It "Then: [Normal] T-LIB-LAF-30: prints nothing because it is placed and leaves the destination unchanged"
-          When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal ""
-          The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "user"
-        End
-      End
-    End
-
-    Describe "Given: the destination is a symlink to a file outside the project (missing-only mode)"
-      Skip if "symlinks are not supported on this host" symlink_unsupported
-      setup_missing_only_dest_symlink() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "NEW"
-        put_file "${NAMING_TMPDIR}/outside" "a.md" "OLD"
-        put_symlink "${NAMING_TMPDIR}/outside/a.md" "${NAMING_TMPDIR}/dest/a.md"
-      }
-      BeforeEach "setup_missing_only_dest_symlink"
-
-      Describe "When: list_asset_files is called with --missing-only"
-        It "Then: [Edge] T-LIB-LAF-31: treats a link as placed, prints nothing, and leaves the link target unchanged"
-          When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal ""
-          The path "${NAMING_TMPDIR}/dest/a.md" should be symlink
-          The contents of file "${NAMING_TMPDIR}/outside/a.md" should equal "OLD"
+          Assert is_old "${NAMING_TMPDIR}/dest/a.md"
         End
       End
     End
@@ -906,15 +581,6 @@ Describe "asset-diff.lib.sh"
         End
       End
 
-      Describe "When: list_asset_files is called with --missing-only and ASSET_KEEP_PATTERNS"
-        It "Then: [Edge] T-LIB-LAF-37: in missing-only mode too, excludes files that would be placed onto themselves and prints nothing"
-          When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
-          The status should equal 0
-          The output should equal ""
-          The path "${NAMING_TMPDIR}/src/.gitignore" should not be exist
-        End
-      End
-
       Describe "When: list_asset_files is called with --force"
         # Differs from T-LIB-LAF-24: --force also skips self-deploy, since copying a file onto itself fails.
         It "Then: [Edge] T-LIB-LAF-38: in force mode too, excludes files that would be placed onto themselves and prints nothing"
@@ -940,15 +606,6 @@ Describe "asset-diff.lib.sh"
         # Differs from T-LIB-LAF-36: only the files under the linked subdirectory are self-deploys.
         It "Then: [Edge] T-LIB-LAF-39: excludes files under the linked subdirectory and prints only top.md"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
-          The status should equal 0
-          The output should equal "top.md"
-          The path "${NAMING_TMPDIR}/src/rules/.gitignore" should not be exist
-        End
-      End
-
-      Describe "When: list_asset_files is called with --missing-only and ASSET_KEEP_PATTERNS"
-        It "Then: [Edge] T-LIB-LAF-40: in missing-only mode too, excludes files under the linked subdirectory and prints only top.md"
-          When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal "top.md"
           The path "${NAMING_TMPDIR}/src/rules/.gitignore" should not be exist
@@ -983,14 +640,6 @@ Describe "asset-diff.lib.sh"
         # Differs from T-LIB-LAF-39: the link points to the source root, one level above the matching subdirectory.
         It "Then: [Edge] T-LIB-LAF-42: excludes files under the link to a different level and prints only a.md and top.md"
           When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
-          The status should equal 0
-          The output should equal "$(printf '%s\n' a.md top.md)"
-        End
-      End
-
-      Describe "When: list_asset_files is called with --missing-only and ASSET_KEEP_PATTERNS"
-        It "Then: [Edge] T-LIB-LAF-43: in missing-only mode too, excludes files under the link to a different level and prints only a.md and top.md"
-          When call list_asset_files --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
           The status should equal 0
           The output should equal "$(printf '%s\n' a.md top.md)"
         End
@@ -1228,262 +877,91 @@ Describe "asset-diff.lib.sh"
       End
     End
 
-    Describe "Given: the destination is an older 0-byte file"
-      setup_zero_byte_dest() {
+    Describe "Given: the source has files inside and outside rules/ and ASSET_EXCLUDE is set"
+      setup_exclude_src() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
-        mkdir -p "${NAMING_TMPDIR}/dest"
-        : >"${NAMING_TMPDIR}/dest/a.md"
-        make_old "${NAMING_TMPDIR}/dest/a.md"
+        put_file "${NAMING_TMPDIR}/src/rules" "b.md" "B"
+        put_file "${NAMING_TMPDIR}/src/rules/s" "c.md" "C"
       }
-      BeforeEach "setup_zero_byte_dest"
+      BeforeEach "setup_exclude_src"
 
-      It "Then: [Edge] T-LIB-LAF-56: lists it as outdated"
-        When call list_asset_files "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-        The status should equal 0
-        The output should equal "a.md"
-      End
-    End
-  End
-
-  Describe "T-LIB-IAD: init_asset_dirs"
-    # Helper: clear asset variables so each case starts from an unset state
-    unset_asset_vars() {
-      unset INITS_DIR RULES_SRC_DIR RULES_INDEX_SRC_DIR CLAUDE_RULES_SRC_DIR DOCS_SRC_DIR \
-        LOCAL_SRC_DIR DECKRD_RULES_DIR DOCS_RULES_ROOT_DIR CLAUDE_RULES_DIR CLAUDE_RULES_INDEX_DIR \
-        ASSET_TARGETS
-    }
-    Before "unset_asset_vars"
-
-    Describe "Given: the asset variables are unset"
-      Describe "When: init_asset_dirs is called"
-        It "Then: [Normal] T-LIB-IAD-01: ASSET_TARGETS has 5 entries in the defined order"
-          When call init_asset_dirs
-          The status should equal 0
-          The value "${#ASSET_TARGETS[@]}" should equal 5
-          The value "${ASSET_TARGETS[0]}" should equal "claude-rules|${CLAUDE_RULES_SRC_DIR}|${CLAUDE_RULES_DIR}"
-          The value "${ASSET_TARGETS[1]}" should equal "deckrd-rules-index|${RULES_INDEX_SRC_DIR}|${CLAUDE_RULES_INDEX_DIR}"
-          The value "${ASSET_TARGETS[2]}" should equal "docs|${DOCS_SRC_DIR}|${DECKRD_DOCS_DIR}|rules/*"
-          The value "${ASSET_TARGETS[3]}" should equal "docs|${DOCS_SRC_DIR}|${PROJECT_ROOT}/docs/.deckrd|!(rules/*)"
-          The value "${ASSET_TARGETS[4]}" should equal "local-deckrd|${LOCAL_SRC_DIR}|${DECKRD_LOCAL_DATA}"
+      Describe "When: list_asset_files is called with ASSET_EXCLUDE='rules/*'"
+        Parameters
+          "01" "default"
+          "02" "--missing-only"
+          "03" "--force"
         End
 
-        It "Then: [Normal] T-LIB-IAD-02: default values are set"
-          When call init_asset_dirs
+        It "Then: [Normal] T-LIB-LAF-57-$1: $2 excludes everything under rules/ at any depth"
+          ASSET_EXCLUDE='rules/*'
+          When call list_in_mode "$2" "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
-          The variable CLAUDE_RULES_SRC_DIR should equal "${DECKRD_ROOT}/assets/inits/claude-rules"
-          The variable CLAUDE_RULES_DIR should equal "${PROJECT_ROOT}/.claude/rules/claude-rules"
-          The variable CLAUDE_RULES_INDEX_DIR should equal "${PROJECT_ROOT}/.claude/rules/deckrd-rules"
-          The value "${ASSET_TARGETS[0]}" should equal "claude-rules|${DECKRD_ROOT}/assets/inits/claude-rules|${PROJECT_ROOT}/.claude/rules/claude-rules"
-        End
-
-        It "Then: [Normal] T-LIB-IAD-03: RULES_SRC_DIR and DECKRD_RULES_DIR are not set"
-          When call init_asset_dirs
-          The status should equal 0
-          The variable RULES_SRC_DIR should be undefined
-          The variable DECKRD_RULES_DIR should be undefined
+          The output should equal "a.md"
         End
       End
-    End
 
-    Describe "Given: CLAUDE_RULES_SRC_DIR and CLAUDE_RULES_DIR are preset"
-      preset_claude_rules_dirs() {
-        CLAUDE_RULES_SRC_DIR="/tmp/src/claude-rules"
-        CLAUDE_RULES_DIR="/tmp/dst/claude-rules"
-      }
-      Before "preset_claude_rules_dirs"
-
-      Describe "When: init_asset_dirs is called"
-        It "Then: [Normal] T-LIB-IAD-04: the preset values are reflected in ASSET_TARGETS"
-          When call init_asset_dirs
-          The status should equal 0
-          The value "${ASSET_TARGETS[0]}" should equal "claude-rules|/tmp/src/claude-rules|/tmp/dst/claude-rules"
+      Describe "When: list_asset_files is called with ASSET_EXCLUDE='!(rules/*)'"
+        Parameters
+          "01" "default"
+          "02" "--missing-only"
+          "03" "--force"
         End
-      End
-    End
 
-    Describe "Given: CLAUDE_RULES_SRC_DIR is set to an empty string"
-      preset_empty_claude_rules_src() {
-        CLAUDE_RULES_SRC_DIR=""
-      }
-      Before "preset_empty_claude_rules_src"
-
-      Describe "When: init_asset_dirs is called"
-        It "Then: [Error] T-LIB-IAD-05: an empty variable falls back to its default"
-          When call init_asset_dirs
+        It "Then: [Normal] T-LIB-LAF-58-$1: $2 lists only the files under rules/"
+          ASSET_EXCLUDE='!(rules/*)'
+          When call list_in_mode "$2" "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 0
-          The variable CLAUDE_RULES_SRC_DIR should equal "${DECKRD_ROOT}/assets/inits/claude-rules"
-        End
-      End
-    End
-
-    Describe "Given: only INITS_DIR is preset"
-      preset_inits_dir() {
-        # shellcheck disable=SC2034  # read by init_asset_dirs
-        INITS_DIR="/tmp/inits"
-      }
-      Before "preset_inits_dir"
-
-      Describe "When: init_asset_dirs is called"
-        It "Then: [Edge] T-LIB-IAD-06: each source directory is under INITS_DIR"
-          When call init_asset_dirs
-          The status should equal 0
-          The value "${ASSET_TARGETS[2]}" should equal "docs|/tmp/inits/docs|${DECKRD_DOCS_DIR}|rules/*"
-          The variable LOCAL_SRC_DIR should equal "/tmp/inits/local-deckrd"
-        End
-      End
-    End
-
-    Describe "Given: after init_asset_dirs has been called once"
-      Before "init_asset_dirs"
-
-      Describe "When: init_asset_dirs is called again"
-        It "Then: [Edge] T-LIB-IAD-07: ASSET_TARGETS stays at 5 entries after a repeated call"
-          When call init_asset_dirs
-          The status should equal 0
-          The value "${#ASSET_TARGETS[@]}" should equal 5
+          The output should equal "$(printf '%s\n' rules/b.md rules/s/c.md)"
         End
       End
     End
   End
 
-  Describe "T-LIB-WRM: workspaces_rule_missing"
-    # Test data: gitignore contents passed as the argument (the function reads no file)
-    _GITIGNORE_NO_RULE=$'*\n!README*\n!.gitignore'
-    _GITIGNORE_NO_RULE_CRLF=$'*\r\n!README*\r\n!.gitignore\r\n'
-    _GITIGNORE_NEAR_MISS=$'!/workspaces/**\n# !/workspaces/\n !/workspaces/'
-    _GITIGNORE_RULE=$'*\n!/workspaces/'
-    _GITIGNORE_RULE_CRLF=$'*\r\n!/workspaces/\r\n'
-
-    Describe "Given: gitignore content without a !/workspaces/ line"
-      Describe "When: normal cases"
-        It "Then: [Normal] T-LIB-WRM-01: LF content is judged as missing the rule and ends with status 0"
-          When call workspaces_rule_missing "$_GITIGNORE_NO_RULE"
-          The status should equal 0
-        End
-
-        It "Then: [Normal] T-LIB-WRM-02: CRLF content is also judged as missing the rule and ends with status 0"
-          When call workspaces_rule_missing "$_GITIGNORE_NO_RULE_CRLF"
-          The status should equal 0
-        End
-      End
-    End
-
-    Describe "Given: content with only lines that resemble !/workspaces/ but do not match exactly"
-      Describe "When: error cases"
-        It "Then: [Error] T-LIB-WRM-03: partial matches, comments and lines with leading spaces are not treated as the rule and end with status 0"
-          When call workspaces_rule_missing "$_GITIGNORE_NEAR_MISS"
-          The status should equal 0
-        End
-      End
-    End
-
-    Describe "Given: content with a !/workspaces/ line, or empty content"
-      Describe "When: edge cases"
-        It "Then: [Edge] T-LIB-WRM-04: an LF rule line is judged as having the rule and ends with status 1"
-          When call workspaces_rule_missing "$_GITIGNORE_RULE"
-          The status should equal 1
-        End
-
-        It "Then: [Edge] T-LIB-WRM-05: ignores a trailing CR, is judged as having the rule, prints nothing, and ends with status 1"
-          When call workspaces_rule_missing "$_GITIGNORE_RULE_CRLF"
-          The status should equal 1
-          The output should equal ""
-          The stderr should equal ""
-        End
-
-        It "Then: [Edge] T-LIB-WRM-06: empty content is judged as missing the rule and ends with status 0"
-          When call workspaces_rule_missing ""
-          The status should equal 0
-        End
-      End
-    End
-
-    Describe "Given: a rule line with trailing whitespace"
-      It "Then: [Edge] T-LIB-WRM-07: is not treated as the rule and ends with status 0"
-        When call workspaces_rule_missing "!/workspaces/ "
-        The status should equal 0
-      End
-    End
-  End
-
-  Describe "T-LIB-WRB: workspaces_rule_block"
-    # Test data: template contents passed as the argument (the function reads no file)
-    _TEMPLATE_TWO_SECTIONS=$'*
-## ---- ##
-##  Unrelated section ##
-## ---- ##
-!README*
-## ---- ##
-##  Shared notes layer: track workspaces/ only ##
-## ---- ##
-!/workspaces/
-!/workspaces/**'
-    _BLOCK_OF_TWO_SECTIONS=$'## ---- ##
-##  Shared notes layer: track workspaces/ only ##
-## ---- ##
-!/workspaces/
-!/workspaces/**'
-    _TEMPLATE_MARKERLESS=$'*
-!README*'
-    _TEMPLATE_MARKER_NO_BANNER=$'*
-##  Shared notes layer: track workspaces/ only ##'
-
-    # Helper: print a template file from the line just above its first marker line through EOF
-    # Computed with grep/tail from the file, independently of the sed in workspaces_rule_block
-    _expected_rule_block() {
-      local marker_line
-      marker_line="$(grep -n -m 1 -F 'Shared notes layer' "$1" | cut -d: -f1)"
-      tail -n "+$((marker_line - 1))" "$1"
+  Describe "T-LIB-ANDR: _asset_nearest_dir"
+    # Helper: run _asset_nearest_dir and print REPLY
+    print_nearest_dir() {
+      local REPLY
+      _asset_nearest_dir "$1"
+      printf '%s\n' "$REPLY"
     }
 
-    Describe "Given: template content with a marker line and the banner line just above it"
-      TEMPLATE="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/assets/inits/local-deckrd/.gitignore.org"
-      read_bundled_template() {
-        TEMPLATE_CONTENT="$(cat -- "$TEMPLATE")"
-      }
-      Before "read_bundled_template"
+    BeforeEach "setup_tmpdir"
+    AfterEach "teardown_tmpdir"
 
-      Describe "When: normal cases"
-        It "Then: [Normal] T-LIB-WRB-01: prints a block that exactly matches the bundled template from the banner line above the marker to the end"
-          When call workspaces_rule_block "$TEMPLATE_CONTENT"
-          The status should equal 0
-          The output should equal "$(_expected_rule_block "$TEMPLATE")"
-        End
+    Describe "Given: no directory of the path exists"
+      It "Then: [Edge] T-LIB-ANDR-01: an absolute path walks up to /"
+        When call print_nearest_dir "/deckrd-nonexist/x/y"
+        The status should equal 0
+        The output should equal "/"
+      End
 
-        It "Then: [Normal] T-LIB-WRB-02: prints from the banner line above the marker to the end, without the unrelated preceding section"
-          When call workspaces_rule_block "$_TEMPLATE_TWO_SECTIONS"
-          The status should equal 0
-          The output should equal "$_BLOCK_OF_TWO_SECTIONS"
-          The output should not include "Unrelated section"
-        End
+      It "Then: [Edge] T-LIB-ANDR-02: a relative path stops at ./"
+        cd "${NAMING_TMPDIR}" || return 1
+        When call print_nearest_dir "deckrd-nonexist/b"
+        The status should equal 0
+        The output should equal "./"
       End
     End
+  End
 
-    Describe "Given: template content without a marker line"
-      Describe "When: error cases"
-        It "Then: [Error] T-LIB-WRB-03: prints nothing and ends with status 1"
-          When call workspaces_rule_block "$_TEMPLATE_MARKERLESS"
-          The status should equal 1
-          The output should equal ""
-        End
+  Describe "T-LIB-ARPT: _asset_rooted_path"
+    # Helper: run _asset_rooted_path and print REPLY
+    print_rooted_path() {
+      local REPLY
+      _asset_rooted_path "$1"
+      printf '%s\n' "$REPLY"
+    }
+
+    Describe "Given: paths of each form"
+      Parameters
+        "01" "C:/x" "C:/x"
+        "02" "-s" "./-s"
       End
-    End
 
-    Describe "Given: template content with a marker line but no banner line above it"
-      Describe "When: edge cases"
-        It "Then: [Edge] T-LIB-WRB-04: prints nothing and ends with status 1 because there is no block start"
-          When call workspaces_rule_block "$_TEMPLATE_MARKER_NO_BANNER"
-          The status should equal 1
-          The output should equal ""
-        End
-      End
-    End
-
-    Describe "Given: empty template content"
-      It "Then: [Edge] T-LIB-WRB-05: prints nothing and ends with status 1"
-        When call workspaces_rule_block ""
-        The status should equal 1
-        The output should equal ""
+      It "Then: [Edge] T-LIB-ARPT-01-$1: '$2' is rooted as '$3'"
+        When call print_rooted_path "$2"
+        The status should equal 0
+        The output should equal "$3"
       End
     End
   End

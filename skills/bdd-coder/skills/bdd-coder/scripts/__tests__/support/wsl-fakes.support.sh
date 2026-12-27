@@ -21,6 +21,7 @@
 #   Contract: the functions read only these names and call no function of a spec.
 #   - _FIXTURE: the fixture directory of the spec. The fakes go to ${_FIXTURE}/.bin
 #   - FAKE_DIR: the directory where the fake wsl.exe writes wsl.log (normally _FIXTURE)
+#     wslfx_enter_windows sets it and the FAKE_ variables below to their defaults
 #   - FAKE_UNAME: what the fake uname prints for -s
 #   - FAKE_WSL_STATUS, FAKE_WSL_OUT, FAKE_WSL_ERR: exit status, stdout and stderr of the fake wsl.exe
 #
@@ -46,6 +47,8 @@ WSLFX_FUNCTIONS=(
   wslfx_read_argv
   wslfx_script_and_args
   wslfx_commands
+  wslfx_enter_windows
+  wslfx_leave_windows
 )
 
 #
@@ -159,4 +162,25 @@ wslfx_commands() {
   local -a argv
   wslfx_read_argv
   printf '%s\n' "${argv[@]:2:$((1 + argv[2]))}"
+}
+
+#
+# @description Turn the fixture into a Windows host with a working fake wsl.exe: a private TMPDIR, the
+#   defaults of the FAKE_ variables, the fakes of wslfx_write_wsl_fakes, and the marker DECKRD_IN_WSL
+#   removed so that a run reaches the WSL re-run. wslfx_leave_windows restores TMPDIR
+#
+wslfx_enter_windows() {
+  _WSLFX_ORIG_TMPDIR="${TMPDIR-}"
+  unset DECKRD_IN_WSL
+  mkdir -p "${_FIXTURE}/tmp"
+  export TMPDIR="${_FIXTURE}/tmp" FAKE_DIR="$_FIXTURE"
+  export FAKE_UNAME=MINGW64_NT-10.0-26300 FAKE_WSL_STATUS=0 FAKE_WSL_OUT='' FAKE_WSL_ERR=''
+  wslfx_write_wsl_fakes
+}
+
+#
+# @description Restore the TMPDIR that wslfx_enter_windows replaced
+#
+wslfx_leave_windows() {
+  if [[ -n $_WSLFX_ORIG_TMPDIR ]]; then export TMPDIR="$_WSLFX_ORIG_TMPDIR"; else unset TMPDIR; fi
 }

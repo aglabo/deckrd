@@ -1,7 +1,7 @@
 ---
 title: "Role: explorer (bdd-coder)"
 description: "Procedure for read-only detection of the development environment (language, test framework, tool commands); writes only env-profile.md. Canonical steps for the bdd-coder explore-agent"
-version: 1.0.0
+version: 1.1.0
 ---
 
 ## Role: explorer
@@ -115,6 +115,7 @@ directory: <directory>
 | Tool       | Command   |
 | ---------- | --------- |
 | test       | <command> |
+| test-file  | <command> |
 | lint       | <command> |
 | type-check | <command> |
 | build      | <command> |
@@ -124,6 +125,8 @@ directory: <directory>
 
 <Any relevant observations about the environment>
 ```
+
+- `test` runs the whole suite. `test-file` runs only the named test files; write `<files>` where they go.
 
 Return the **Commands table** and language name to the main session.
 

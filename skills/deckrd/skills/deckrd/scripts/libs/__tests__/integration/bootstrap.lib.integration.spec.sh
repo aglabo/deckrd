@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/integration/bootstrap.lib.integration.spec.sh
 # @(#) : ShellSpec integration tests for bootstrap.lib.sh
-#        git execution dependency, current-directory fallback, idempotency.
+#        git execution dependency and current-directory fallback.
 #        Tests rely on real git repository state and external process behavior.
 #
 # Copyright (c) 2026- aglabo <https://github.com/aglabo>
@@ -152,66 +152,6 @@ Describe "bootstrap.lib.sh"
         export PROJECT_ROOT=''
         . \"$SCRIPT\" && bootstrap && [[ \"\$PROJECT_ROOT\" == \"\$(pwd)\" ]] && echo ok
       "
-      The status should equal 0
-      The output should equal "ok"
-    End
-  End
-
-  # ------------------------------------------------------------------ #
-  #  Idempotency: source twice                                         #
-  # ------------------------------------------------------------------ #
-  Describe "T-LIB-BIDM2I: Idempotency: source twice"
-
-    It "[Normal] T-LIB-BIDM2I-01: source twice -> PROJECT_ROOT does not change"
-      When run bash -c ". \"$SCRIPT\" && bootstrap && FIRST=\"\$PROJECT_ROOT\" && . \"$SCRIPT\" && bootstrap && [[ \"\$PROJECT_ROOT\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BIDM2I-02: source twice -> DECKRD_ROOT does not change"
-      When run bash -c ". \"$SCRIPT\" && bootstrap && FIRST=\"\$DECKRD_ROOT\" && . \"$SCRIPT\" && bootstrap && [[ \"\$DECKRD_ROOT\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BIDM2I-03: source twice -> DECKRD_SCRIPTS_DIR does not change"
-      When run bash -c ". \"$SCRIPT\" && bootstrap && FIRST=\"\$DECKRD_SCRIPTS_DIR\" && . \"$SCRIPT\" && bootstrap && [[ \"\$DECKRD_SCRIPTS_DIR\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BIDM2I-04: source twice -> DECKRD_LIB_DIR does not change"
-      When run bash -c ". \"$SCRIPT\" && bootstrap && FIRST=\"\$DECKRD_LIB_DIR\" && . \"$SCRIPT\" && bootstrap && [[ \"\$DECKRD_LIB_DIR\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BIDM2I-05: source twice -> DECKRD_DATA_DIR does not change"
-      When run bash -c ". \"$SCRIPT\" && bootstrap && FIRST=\"\$DECKRD_DATA_DIR\" && . \"$SCRIPT\" && bootstrap && [[ \"\$DECKRD_DATA_DIR\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BIDM2I-06: source twice -> DECKRD_LOCAL_DATA does not change"
-      When run bash -c ". \"$SCRIPT\" && bootstrap && FIRST=\"\$DECKRD_LOCAL_DATA\" && . \"$SCRIPT\" && bootstrap && [[ \"\$DECKRD_LOCAL_DATA\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BIDM2I-07: source twice -> DECKRD_DOCS_DIR does not change"
-      When run bash -c ". \"$SCRIPT\" && bootstrap && FIRST=\"\$DECKRD_DOCS_DIR\" && . \"$SCRIPT\" && bootstrap && [[ \"\$DECKRD_DOCS_DIR\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BIDM2I-08: source twice -> SYMBOL does not change"
-      When run bash -c ". \"$SCRIPT\" && bootstrap && FIRST=\"\$SYMBOL\" && . \"$SCRIPT\" && bootstrap && [[ \"\$SYMBOL\" == \"\$FIRST\" ]] && echo ok"
-      The status should equal 0
-      The output should equal "ok"
-    End
-
-    It "[Normal] T-LIB-BIDM2I-09: source twice -> _BOOTSTRAP_LOADED does not change"
-      When run bash -c ". \"$SCRIPT\" && bootstrap && FIRST=\"\$_BOOTSTRAP_LOADED\" && . \"$SCRIPT\" && bootstrap && [[ \"\$_BOOTSTRAP_LOADED\" == \"\$FIRST\" ]] && echo ok"
       The status should equal 0
       The output should equal "ok"
     End

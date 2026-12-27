@@ -24,6 +24,8 @@ It manages the following documents as separate, distinct layers:
 - tasks (implementation tasks)
 
 > Prerequisites: AI execution environment (Claude Code, etc.) and access to a compatible LLM
+>
+> Windows users need WSL with `bash`, `git`, `rg`, and `jq` to run shell tests and the test check scripts
 
 ## The Three Components
 

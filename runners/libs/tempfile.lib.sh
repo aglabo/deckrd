@@ -14,19 +14,20 @@
 if [[ -n ${_LIB_TEMPFILE_LOADED:-} ]]; then
   return 0
 fi
-readonly _LIB_TEMPFILE_LOADED=1
 
 # normalize_path(); init-vars.lib.sh of this directory also loads path.lib.sh
 # shellcheck source=runners/libs/init-vars.lib.sh disable=SC1091 # init-vars.lib.sh is in the same directory as this file
-. "$(dirname "${BASH_SOURCE[0]}")/init-vars.lib.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/init-vars.lib.sh" || return 1
+# Set only after the load above succeeded, so that a later source tries a failed one again
+readonly _LIB_TEMPFILE_LOADED=1
 
 # _temp_dir - Print the directory for temp files
 #
 # Picks TMPDIR, else TEMP, else /tmp; an unset or empty variable is skipped.
 # Prints it in the bash form ("C:\dir" as "/c/dir") made by normalize_path(), with
 # the directory itself as the allowed directory, and without a trailing "/", so
-# that "/" is printed as an empty line. A relative directory, or one holding a name
-# normalize_path() does not allow, is an error.
+# that "/" is printed as an empty line. A relative directory, or one normalize_path()
+# rejects (spaces and non-ASCII names are not supported), is an error.
 #
 # @noargs
 #

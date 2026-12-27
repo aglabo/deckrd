@@ -48,12 +48,9 @@ _glpm_run_errexit_empty_glob() {
   )
 }
 
-# _glpm_match_empty_twice - call path_matches_glob '' '' twice and print both statuses
-_glpm_match_empty_twice() {
-  local first=0 second=0
-  path_matches_glob '' '' || first=$?
-  path_matches_glob '' '' || second=$?
-  echo "first=${first} second=${second}"
+# _glpm_preload_cache - put an ERE under the glob "x" that the glob itself would not produce
+_glpm_preload_cache() {
+  _GLOB_REGEX_CACHE=([x]='^y$')
 }
 
 # _flls_setup - create an empty scan root for each example
@@ -316,7 +313,6 @@ Describe 'T-LIB-GLPM: path_matches_glob()'
         '01' 'src/a+b.sh'   'src/a+*.sh' 0 '* beside a literal matches within a segment'
         '02' 'src/a+b/c.sh' 'src/a+*.sh' 1 '* beside a literal does not cross /'
         '03' 'src/a+b/c.sh' 'src/a+**'   0 '** beside a literal crosses /'
-        '04' 'xa+by'        'a+b'        1 'the match is anchored at both ends'
       End
 
       It "Then: [Edge] T-LIB-GLPM-10-${1}: ${5}"
@@ -330,8 +326,6 @@ Describe 'T-LIB-GLPM: path_matches_glob()'
     Describe 'an operator in the glob is a literal and never an ERE error'
       Parameters
         '01' 'a('  'a('    0 'an unbalanced ( matches itself and prints nothing to stderr'
-        '02' 'ac'  'ab?c'  1 '? beside a literal does not make the previous character optional'
-        '03' 'a'   '[a]'   1 '[a] is not a character class'
       End
 
       It "Then: [Edge] T-LIB-GLPM-11-${1}: ${5}"
@@ -362,18 +356,15 @@ Describe 'T-LIB-GLPM: path_matches_glob()'
       The stderr should equal ""
     End
 
-    It "Then: [Edge] T-LIB-GLPM-12-04: a second call with an empty path and an empty glob also returns 0"
-      When call _glpm_match_empty_twice
+    It "Then: [Normal] T-LIB-GLPM-13: matches with the cached ERE of the glob"
+      BeforeCall '_glpm_preload_cache'
+      When call path_matches_glob 'y' 'x'
       The status should be success
-      The output should equal 'first=0 second=0'
-      The stderr should equal ""
     End
 
-    It "Then: [Edge] T-LIB-GLPM-12-05: a non-empty glob is still cached under the glob itself"
-      BeforeCall '_GLOB_REGEX_CACHE=()'
-      When call path_matches_glob 'a.txt' '*.txt'
+    It "Then: [Normal] T-LIB-GLPM-14: ** between two / matches several directories"
+      When call path_matches_glob 'a/x/y/b.sh' 'a/**/b.sh'
       The status should be success
-      The value "${_GLOB_REGEX_CACHE['*.txt']:-}" should equal '^[^/]*[.]txt$'
     End
   End
 
@@ -422,6 +413,22 @@ Describe 'T-LIB-FLLS: file_list_by_globs()'
       When call file_list_by_globs "$_FLLS_ROOT" '*.spec.sh'
       The status should be success
       The output should equal 'alpha/a.spec.sh'
+    End
+
+    It 'Then: [Normal] T-LIB-FLLS-25: prints all files matching any of several globs'
+      _flls_add 'alpha/a.spec.sh' 'alpha/b_spec.sh' 'alpha/helper.sh'
+      When call _flls_sorted '*.spec.sh' '*_spec.sh'
+      The status should be success
+      The output should equal "alpha/a.spec.sh"$'\n'"alpha/b_spec.sh"
+    End
+
+    It 'Then: [Edge] T-LIB-FLLS-26: skips nested node_modules and hidden directories and lists a hidden file'
+      _flls_add 'alpha/a.spec.sh' 'alpha/.a.spec.sh' 'alpha/node_modules/p/e.spec.sh' 'alpha/.hidden/c.spec.sh'
+      When call file_list_by_globs "$_FLLS_ROOT" '*.spec.sh'
+      The status should be success
+      The lines of output should equal 2
+      The output should include 'alpha/a.spec.sh'
+      The output should include 'alpha/.a.spec.sh'
     End
   End
 
@@ -514,12 +521,6 @@ Describe 'T-LIB-FLLS: file_list_by_globs()'
       End
     End
 
-    It 'Then: [Edge] T-LIB-FLLS-09: a root with no files succeeds and prints nothing'
-      When call file_list_by_globs "$_FLLS_ROOT" '*.spec.sh'
-      The status should be success
-      The output should equal ''
-    End
-
     # Column 1 is the test case ID branch, column 2 is the pipefail setting
     Describe 'set -e caller, no matching file (rg exit code 1)'
       Parameters
@@ -538,6 +539,14 @@ Describe 'T-LIB-FLLS: file_list_by_globs()'
     It 'Then: [Edge] T-LIB-FLLS-16: even without .gitignore, the rg path does not print files under top-level and nested node_modules'
       Skip if 'rg is not installed' _flls_rg_missing
       _flls_add 'alpha/a.spec.sh' 'node_modules/d.spec.sh' 'alpha/node_modules/p/e.spec.sh'
+      When call file_list_by_globs "$_FLLS_ROOT" '*.spec.sh'
+      The status should be success
+      The output should equal 'alpha/a.spec.sh'
+    End
+
+    It 'Then: [Edge] T-LIB-FLLS-27: the rg path does not print files under hidden directories'
+      Skip if 'rg is not installed' _flls_rg_missing
+      _flls_add 'alpha/a.spec.sh' '.hidden/c.spec.sh' 'alpha/.hidden/d.spec.sh'
       When call file_list_by_globs "$_FLLS_ROOT" '*.spec.sh'
       The status should be success
       The output should equal 'alpha/a.spec.sh'

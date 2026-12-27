@@ -80,7 +80,14 @@ unset _SCRIPT_DIR
 # @description SUBCOMMAND is reset on every call
 # @description AWK is unset: doc.lib.sh runs "${AWK:-awk}" as one command name,
 #   so an inherited value such as "gawk --posix" would fail every read; this script always uses awk
+# @description An empty PROJECT_ROOT is rejected before any variable is set
+# @stderr `Error: PROJECT_ROOT is required` when PROJECT_ROOT is empty or unset
+# @return 0 on success, 1 if PROJECT_ROOT is empty or unset
 init_vars() {
+  if [[ -z ${PROJECT_ROOT:-} ]]; then
+    echo "Error: PROJECT_ROOT is required" >&2
+    return 1
+  fi
   unset AWK
   SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
   SUBDIRS=("requirements" "specifications" "implementation" "tasks" "workspaces")
@@ -714,19 +721,19 @@ switch_session() {
 # @description The test scope is resolved before anything is created, so a rejected scope leaves no directory,
 #   module.md or session.json change (also under --force)
 # @description --test-scope on an existing module.md without frontmatter is also rejected before anything is created
-# @description Every exit of the script happens here; the other functions only return
+# @description Every exit of the script happens here (a failed init_vars returns instead); the other functions only return
 # @arg $@ Command-line arguments
 # @stdout Usage (on --help or argument errors), progress messages, and the session or switch summary
 # @stderr Error message on failure
 # @exitcode 0 Success, or usage shown by --help
-# @exitcode 1 Missing jq/jaq, invalid arguments, a module creation/scope resolution failure, a session.json write failure,
+# @exitcode 1 Empty PROJECT_ROOT, missing jq/jaq, invalid arguments, a module creation/scope resolution failure, a session.json write failure,
 #           switch mode with --test-scope, no session.json, or no module entry,
 #           or, without --force, a registered module with no directory or an unreadable session.json
 main() {
   local normalized scope prog
 
   validate_env || exit 1
-  init_vars
+  init_vars || return 1
 
   # Only the first argument can be the "create" subcommand; it is shifted off
   # before parsing, so a later "create" is an unexpected positional argument

@@ -34,16 +34,20 @@ is_wsl_available() {
 }
 
 #
-# @description Run a script inside WSL, starting from a Windows working directory.
-#              wsl.exe --cd takes the Windows path as-is, so no path conversion is needed.
+# @description Run a script inside WSL, starting from a Windows host working directory.
+#              The directory may be a Git Bash path ("/c/...", as PROJECT_ROOT is): this
+#              function does not convert it, MSYS converts it to a Windows path when it
+#              passes the argument to wsl.exe.
+#              Restriction: MSYS_NO_PATHCONV=1 must not be set. It turns that conversion
+#              off, and wsl.exe then cannot change to a "/c/..." directory
 #              Only the test mode variables cross the boundary: SKIP_INTEGRATION_TESTS
-#              (default 1) and, when set and non-empty, INTEGRATION_TEST. Each is one
-#              argv element of `env`, passed verbatim; the WSL side decides what the
-#              value means. PROJECT_ROOT and friends hold Windows paths, so the WSL
-#              side re-derives them instead.
+#              (default 1) and, when set and non-empty, INTEGRATION_TEST and
+#              SHELLSPEC_KEEP_DIR. Each is one argv element of `env`, passed verbatim;
+#              the WSL side decides what the value means. PROJECT_ROOT and friends hold
+#              host paths, so the WSL side re-derives them instead.
 #              wsl.exe is called by plain name (not via `command`) so that tests can
 #              replace it with a shell function; its stderr is passed through untouched
-# @arg $1 string Windows working directory handed to `wsl.exe --cd`
+# @arg $1 string Host working directory handed to `wsl.exe --cd`
 # @arg $2 string Script path to run, relative to that working directory
 # @arg $@ Arguments forwarded to the script
 # @exitcode Exit code of wsl.exe
@@ -55,6 +59,7 @@ exec_in_wsl() {
 
   local -a __mode_env=("SKIP_INTEGRATION_TESTS=${SKIP_INTEGRATION_TESTS:-1}")
   [[ -n ${INTEGRATION_TEST:-} ]] && __mode_env+=("INTEGRATION_TEST=${INTEGRATION_TEST}")
+  [[ -n ${SHELLSPEC_KEEP_DIR:-} ]] && __mode_env+=("SHELLSPEC_KEEP_DIR=${SHELLSPEC_KEEP_DIR}")
 
   wsl.exe --cd "$__win_cwd" -e env "${__mode_env[@]}" bash "$__script" "$@"
 }

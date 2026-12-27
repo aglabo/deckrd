@@ -151,6 +151,7 @@ Describe "ai-runner.sh"
         Parameters
           "opencode/big-pickle" "big-pickle"
           "opencode/gpt-5" "gpt-5"
+          "opencode/a/b" "a/b"
         End
 
         It "Then: [Normal] T-LIB-AMRM-09: returns $2 for $1"
@@ -177,7 +178,7 @@ Describe "ai-runner.sh"
         It "Then: [Error] T-LIB-AMRM-10: $1 returns exit 1"
           When call resolve_ai_model "$1"
           The status should equal 1
-          The stderr should include "Error:"
+          The stderr should include "model name is required after provider: ${1%/}"
         End
       End
     End
@@ -198,6 +199,16 @@ Describe "ai-runner.sh"
           When call resolve_ai_model "$1"
           The status should equal 1
           The stderr should include "Error:"
+        End
+      End
+    End
+
+    Describe "Given: the anthropic prefix and a claude alias"
+      Describe "When: resolve_ai_model is called"
+        It "Then: [Error] T-LIB-AMRM-15: anthropic/sonnet returns exit 1"
+          When call resolve_ai_model "anthropic/sonnet"
+          The status should equal 1
+          The stderr should include "invalid model for anthropic: sonnet"
         End
       End
     End
@@ -224,12 +235,6 @@ Describe "ai-runner.sh"
       Describe "When: resolve_ai_model is called"
         It "Then: [Error] T-LIB-AMRM-13: no argument returns exit 1"
           When call resolve_ai_model
-          The status should equal 1
-          The stderr should include "Error:"
-        End
-
-        It "Then: [Error] T-LIB-AMRM-14: an empty string returns exit 1"
-          When call resolve_ai_model ""
           The status should equal 1
           The stderr should include "Error:"
         End

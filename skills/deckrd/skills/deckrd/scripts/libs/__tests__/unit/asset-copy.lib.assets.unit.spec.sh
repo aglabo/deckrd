@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# asset-copy.lib.unit.spec.sh - ShellSpec tests for asset-copy.lib.sh
+# asset-copy.lib.assets.unit.spec.sh - ShellSpec tests for asset-copy.lib.sh - copy_assets
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -19,219 +19,6 @@ SCRIPT="${DECKRD_LIB_DIR}/asset-copy.lib.sh"
 . "$SCRIPT"
 
 Describe "T-LIB-ASCP: asset-copy.lib.sh"
-  # Helper: write <content> to <dir>/<name>, creating <dir>
-  put_file() {
-    mkdir -p "$1"
-    printf '%s\n' "$3" >"$1/$2"
-  }
-
-  # Helper: set the mtime of <path> to the past, so the other side is newer
-  make_old() {
-    touch -d '2000-01-01 00:00:00' "$1"
-  }
-
-  # Helper: succeed when <a> and <b> have the same mtime (in seconds)
-  same_mtime() {
-    [[ "$(stat -c %Y "$1")" == "$(stat -c %Y "$2")" ]]
-  }
-
-  # Helper: succeed when <path> still has the past mtime set by make_old
-  is_old() {
-    [[ "$(stat -c %Y "$1")" == "$(date -d '2000-01-01 00:00:00' +%s)" ]]
-  }
-
-  # Helper: succeed when <a> is newer than <b>
-  is_newer() {
-    [[ "$1" -nt "$2" ]]
-  }
-
-  # Helper: create a symlink <link> pointing to <target>, creating the parent of <link>
-  # MSYS=winsymlinks:nativestrict makes Git Bash create a native link; harmless elsewhere.
-  put_symlink() {
-    mkdir -p "$(dirname "$2")"
-    MSYS=winsymlinks:nativestrict ln -s "$1" "$2"
-  }
-
-  # Helper: report whether this host cannot create a dangling symlink
-  # Keeps the negation inside the function so that `Skip if` works.
-  # @return 0 if a dangling symlink cannot be created, 1 if it can
-  dangling_symlink_unsupported() {
-    local probe_dir rc=1
-    probe_dir="$(make_spec_tmpdir)" || return 0
-    { MSYS=winsymlinks:nativestrict ln -s "${probe_dir}/missing" "${probe_dir}/link" 2>/dev/null &&
-      [[ -L "${probe_dir}/link" ]]; } || rc=0
-    rm -rf "$probe_dir"
-    return "$rc"
-  }
-
-  # Helper: report whether this host cannot create a symlink to a regular file
-  # Keeps the negation inside the function so that `Skip if` works.
-  # @return 0 if a symlink to a regular file cannot be created, 1 if it can
-  symlink_unsupported() {
-    local probe_dir rc=1
-    probe_dir="$(make_spec_tmpdir)" || return 0
-    { : >"${probe_dir}/target" &&
-      MSYS=winsymlinks:nativestrict ln -s "${probe_dir}/target" "${probe_dir}/link" 2>/dev/null &&
-      [[ -L "${probe_dir}/link" ]]; } || rc=0
-    rm -rf "$probe_dir"
-    return "$rc"
-  }
-
-  Describe "copy_asset_file"
-    BeforeEach "setup_tmpdir"
-    AfterEach "teardown_tmpdir"
-
-    Describe "Given: the source file exists and the parent directory of the destination exists"
-      setup_parent_exists() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "alpha"
-        mkdir -p "${NAMING_TMPDIR}/dest"
-      }
-      BeforeEach "setup_parent_exists"
-
-      Describe "When: copy_asset_file is called"
-        It "Then: [Normal] T-LIB-ASCP-01: creates the destination file with the source content"
-          When call copy_asset_file "${NAMING_TMPDIR}/src/a.md" "${NAMING_TMPDIR}/dest/a.md"
-          The status should equal 0
-          The output should equal ""
-          The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "alpha"
-        End
-      End
-    End
-
-    Describe "Given: the source file exists and the parent directory of the destination does not exist"
-      setup_parent_missing() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "alpha"
-      }
-      BeforeEach "setup_parent_missing"
-
-      Describe "When: copy_asset_file is called with a multi-level destination path"
-        It "Then: [Normal] T-LIB-ASCP-02: creates the parent directories and copies"
-          When call copy_asset_file "${NAMING_TMPDIR}/src/a.md" "${NAMING_TMPDIR}/dest/x/y/a.md"
-          The status should equal 0
-          The output should equal ""
-          The contents of file "${NAMING_TMPDIR}/dest/x/y/a.md" should equal "alpha"
-        End
-      End
-    End
-
-    Describe "Given: the source file does not exist"
-      Describe "When: copy_asset_file is called"
-        It "Then: [Error] T-LIB-ASCP-03: returns non-zero and does not create the destination file"
-          When call copy_asset_file "${NAMING_TMPDIR}/src/missing.md" "${NAMING_TMPDIR}/dest/a.md"
-          The status should be failure
-          The output should equal ""
-          The stderr should be present
-          The path "${NAMING_TMPDIR}/dest/a.md" should not be exist
-        End
-      End
-    End
-
-    Describe "Given: a file with old content exists at the destination"
-      setup_dest_exists() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "new"
-        put_file "${NAMING_TMPDIR}/dest" "a.md" "old"
-      }
-      BeforeEach "setup_dest_exists"
-
-      Describe "When: copy_asset_file is called"
-        It "Then: [Edge] T-LIB-ASCP-04: overwrites with the source content"
-          When call copy_asset_file "${NAMING_TMPDIR}/src/a.md" "${NAMING_TMPDIR}/dest/a.md"
-          The status should equal 0
-          The output should equal ""
-          The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "new"
-        End
-      End
-    End
-
-    Describe "Given: a source file with a past modification time exists"
-      setup_old_src() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "alpha"
-        make_old "${NAMING_TMPDIR}/src/a.md"
-      }
-      BeforeEach "setup_old_src"
-
-      Describe "When: copy_asset_file is called"
-        It "Then: [Normal] T-LIB-ASCP-32: sets the destination modification time to the source's"
-          When call copy_asset_file "${NAMING_TMPDIR}/src/a.md" "${NAMING_TMPDIR}/dest/a.md"
-          The status should equal 0
-          The output should equal ""
-          Assert same_mtime "${NAMING_TMPDIR}/src/a.md" "${NAMING_TMPDIR}/dest/a.md"
-        End
-      End
-    End
-
-    # Differs from T-LIB-ASCP-04: dest is a symlink to a file outside dest, so the
-    # link itself is replaced instead of writing through it.
-    Describe "Given: the destination is a symlink to a file outside the project"
-      Skip if "symlinks are not supported on this host" symlink_unsupported
-      setup_file_dest_symlink() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "NEW"
-        put_file "${NAMING_TMPDIR}/outside" "a.md" "OLD"
-        put_symlink "${NAMING_TMPDIR}/outside/a.md" "${NAMING_TMPDIR}/dest/a.md"
-      }
-      BeforeEach "setup_file_dest_symlink"
-
-      Describe "When: copy_asset_file is called"
-        # Characterization: passes since the -L guard in copy_asset_file;
-        # without it `cp -p` writes through the link and overwrites outside/a.md.
-        It "Then: [Normal] T-LIB-ASCP-54: removes the destination link, copies as a regular file, and leaves the link target unchanged"
-          When call copy_asset_file "${NAMING_TMPDIR}/src/a.md" "${NAMING_TMPDIR}/dest/a.md"
-          The status should equal 0
-          The output should equal ""
-          The path "${NAMING_TMPDIR}/dest/a.md" should not be symlink
-          The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "NEW"
-          The contents of file "${NAMING_TMPDIR}/outside/a.md" should equal "OLD"
-        End
-      End
-    End
-
-    # Same Given style as T-LIB-ASCP-03, but dest is a symlink to a file outside dest.
-    Describe "Given: the source file does not exist and the destination is a symlink to a file outside the project"
-      Skip if "symlinks are not supported on this host" symlink_unsupported
-      setup_missing_src_dest_symlink() {
-        put_file "${NAMING_TMPDIR}/outside" "a.md" "OLD"
-        put_symlink "${NAMING_TMPDIR}/outside/a.md" "${NAMING_TMPDIR}/dest/a.md"
-      }
-      BeforeEach "setup_missing_src_dest_symlink"
-
-      Describe "When: copy_asset_file is called"
-        # Characterization: `cp` fails on the missing source before writing anything,
-        # so the link target stays as is with or without the -L guard (verified by a
-        # mutation that truncates dest before `cp`: the test then fails).
-        # Whether dest/a.md is still a link is implementation-dependent and not checked.
-        It "Then: [Error] T-LIB-ASCP-55: returns non-zero without a source and leaves the link target unchanged"
-          When call copy_asset_file "${NAMING_TMPDIR}/src/a.md" "${NAMING_TMPDIR}/dest/a.md"
-          The status should be failure
-          The output should equal ""
-          The stderr should be present
-          The contents of file "${NAMING_TMPDIR}/outside/a.md" should equal "OLD"
-        End
-      End
-    End
-
-    Describe "Given: the destination is a dangling symlink"
-      Skip if "dangling symlinks are not supported on this host" dangling_symlink_unsupported
-      setup_file_dest_dangling_symlink() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "NEW"
-        put_symlink "${NAMING_TMPDIR}/missing-target.md" "${NAMING_TMPDIR}/dest/a.md"
-      }
-      BeforeEach "setup_file_dest_dangling_symlink"
-
-      Describe "When: copy_asset_file is called"
-        # Characterization: passes since the -L guard in copy_asset_file;
-        # without it `cp` follows the dangling link and creates missing-target.md.
-        It "Then: [Edge] T-LIB-ASCP-56: removes the dangling destination, creates a regular file, and does not create the link target"
-          When call copy_asset_file "${NAMING_TMPDIR}/src/a.md" "${NAMING_TMPDIR}/dest/a.md"
-          The status should equal 0
-          The output should equal ""
-          The path "${NAMING_TMPDIR}/dest/a.md" should not be symlink
-          The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "NEW"
-          The path "${NAMING_TMPDIR}/missing-target.md" should not be exist
-        End
-      End
-    End
-  End
-
   Describe "copy_assets"
     BeforeEach "setup_tmpdir"
     AfterEach "teardown_tmpdir"
@@ -324,32 +111,6 @@ Describe "T-LIB-ASCP: asset-copy.lib.sh"
       End
     End
 
-    Describe "Given: the destination has a link to an older file with different content, and another file is not yet placed"
-      Skip if "symlinks are not supported on this host" symlink_unsupported
-      setup_copy_symlink_and_missing() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "NEW"
-        put_file "${NAMING_TMPDIR}/src" "b.md" "B"
-        put_file "${NAMING_TMPDIR}/outside" "a.md" "OLD"
-        make_old "${NAMING_TMPDIR}/outside/a.md"
-        put_symlink "${NAMING_TMPDIR}/outside/a.md" "${NAMING_TMPDIR}/dest/a.md"
-      }
-      BeforeEach "setup_copy_symlink_and_missing"
-
-      Describe "When: copy_assets is called"
-        # Characterization: passes since the -L guard in _asset_can_update (T-01);
-        # without it a.md is listed too and the link is replaced by a regular file
-        # (output becomes "a.md\nb.md").
-        It "Then: [Edge] T-LIB-ASCP-50: skips the link destination and copies only the unplaced b.md"
-          When call copy_assets "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal "b.md"
-          The contents of file "${NAMING_TMPDIR}/dest/b.md" should equal "B"
-          The contents of file "${NAMING_TMPDIR}/outside/a.md" should equal "OLD"
-          The path "${NAMING_TMPDIR}/dest/a.md" should be symlink
-        End
-      End
-    End
-
     Describe "Given: an older file with different content that matches a keep pattern exists at the destination"
       setup_dest_keep_outdated() {
         put_file "${NAMING_TMPDIR}/src/rules" ".gitignore.org" "upstream"
@@ -402,23 +163,6 @@ Describe "T-LIB-ASCP: asset-copy.lib.sh"
           The status should equal 1
           The output should equal ""
           The stderr should include "Error: failed to create directory: ${NAMING_TMPDIR}/blocker/dest"
-        End
-      End
-    End
-
-    Describe "Given: a regular file exists where a destination subdirectory should be"
-      setup_dest_subdir_blocked() {
-        put_file "${NAMING_TMPDIR}/src/rules" "a.md" "A"
-        put_file "${NAMING_TMPDIR}/dest" "rules" "file"
-      }
-      BeforeEach "setup_dest_subdir_blocked"
-
-      Describe "When: copy_assets is called"
-        It "Then: [Error] T-LIB-ASCP-27: reports a copy error and returns 1"
-          When call copy_assets "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 1
-          The output should equal ""
-          The stderr should include "Error: failed to copy file: ${NAMING_TMPDIR}/dest/rules/a.md"
         End
       End
     End
@@ -616,22 +360,6 @@ Describe "T-LIB-ASCP: asset-copy.lib.sh"
       End
     End
 
-    Describe "Given: the source has a.md and the destination does not"
-      setup_dest_missing() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "new"
-      }
-      BeforeEach "setup_dest_missing"
-
-      Describe "When: copy_assets is called with --missing-only as the first argument"
-        It "Then: [Normal] T-LIB-ASCP-57: copies the unplaced a.md and prints dst_rel"
-          When call copy_assets --missing-only "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal "a.md"
-          The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "new"
-        End
-      End
-    End
-
     # sync_asset_mtimes is replaced inside each It by a stub that records its
     # arguments to sync.log (or fails, in T-LIB-ASCP-63), so the tests observe
     # whether copy_assets calls it and how it handles a failure.
@@ -681,6 +409,7 @@ Describe "T-LIB-ASCP: asset-copy.lib.sh"
           The status should equal 0
           The output should equal "a.md"
           The contents of file "${NAMING_TMPDIR}/sync.log" should equal "${NAMING_TMPDIR}/src ${NAMING_TMPDIR}/dest"
+          The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "NEW"
         End
       End
     End
@@ -859,237 +588,55 @@ Describe "T-LIB-ASCP: asset-copy.lib.sh"
         The contents of file "${NAMING_TMPDIR}/dest/ a.md " should equal "A"
       End
     End
-  End
 
-  Describe "sync_asset_mtimes"
-    BeforeEach "setup_tmpdir"
-    AfterEach "teardown_tmpdir"
-
-    Describe "Given: the source directory does not exist"
-      Describe "When: sync_asset_mtimes is called"
-        It "Then: [Edge] T-LIB-ASCP-37: returns 0 with no output"
-          When call sync_asset_mtimes "${NAMING_TMPDIR}/missing" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal ""
-          The stderr should equal ""
-        End
-      End
-    End
-
-    Describe "Given: an older file with the same content exists at the destination and touch fails"
-      setup_sync_target() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "same"
-        put_file "${NAMING_TMPDIR}/dest" "a.md" "same"
-        make_old "${NAMING_TMPDIR}/dest/a.md"
+    Describe "Given: a destination subdirectory is a regular file (sync_asset_mtimes call check)"
+      setup_copy_failure_src() {
+        put_file "${NAMING_TMPDIR}/src/rules" "a.md" "A"
+        put_file "${NAMING_TMPDIR}/dest" "rules" "file"
       }
-      BeforeEach "setup_sync_target"
+      BeforeEach "setup_copy_failure_src"
 
-      Describe "When: sync_asset_mtimes is called"
-        It "Then: [Error] T-LIB-ASCP-38: reports a modification time error and returns 1"
-          touch() { return 1; }
-          When call sync_asset_mtimes "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
+      Describe "When: copy_assets is called"
+        It "Then: [Error] T-LIB-ASCP-73: returns 1 and does not call sync_asset_mtimes"
+          # shellcheck disable=SC2329 # called indirectly from copy_assets
+          sync_asset_mtimes() { printf '%s\n' "$*" >>"${NAMING_TMPDIR}/sync.log"; }
+          When call copy_assets "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
           The status should equal 1
-          The output should equal ""
-          The stderr should equal "Error: failed to update timestamp: ${NAMING_TMPDIR}/dest/a.md"
+          The stderr should include "Error: failed to copy file: "
+          The path "${NAMING_TMPDIR}/sync.log" should not be exist
         End
       End
     End
 
-    Describe "Given: older files with the same content, one matching a keep pattern and one not, exist at the destination"
-      setup_sync_keep_and_plain() {
-        put_file "${NAMING_TMPDIR}/src" ".gitignore.org" "same"
-        put_file "${NAMING_TMPDIR}/src" "a.md" "same"
-        put_file "${NAMING_TMPDIR}/dest" ".gitignore" "same"
-        put_file "${NAMING_TMPDIR}/dest" "a.md" "same"
-        make_old "${NAMING_TMPDIR}/dest/.gitignore"
-        make_old "${NAMING_TMPDIR}/dest/a.md"
+    Describe "Given: the source path is a regular file"
+      setup_src_is_file() {
+        put_file "${NAMING_TMPDIR}" "src" "A"
       }
-      BeforeEach "setup_sync_keep_and_plain"
+      BeforeEach "setup_src_is_file"
 
-      Describe "When: sync_asset_mtimes is called with ASSET_KEEP_PATTERNS"
-        It "Then: [Edge] T-LIB-ASCP-39: leaves the modification time of the protected file and aligns the unprotected file to the source"
-          When call sync_asset_mtimes "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "${ASSET_KEEP_PATTERNS[@]}"
-          The status should equal 0
-          The output should equal ""
-          The stderr should equal ""
-          Assert is_old "${NAMING_TMPDIR}/dest/.gitignore"
-          Assert same_mtime "${NAMING_TMPDIR}/src/a.md" "${NAMING_TMPDIR}/dest/a.md"
-        End
+      It "Then: [Edge] T-LIB-ASCP-78: returns 0 with no output"
+        When call copy_assets "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
       End
     End
 
-    Describe "Given: the destination is a symlink to an older file outside the project with the same content"
+    Describe "Given: the destination is a symlink to its own source file"
       Skip if "symlinks are not supported on this host" symlink_unsupported
-      setup_sync_dest_symlink() {
+      setup_dest_link_to_src() {
         put_file "${NAMING_TMPDIR}/src" "a.md" "A"
-        put_file "${NAMING_TMPDIR}/outside" "a.md" "A"
-        make_old "${NAMING_TMPDIR}/outside/a.md"
-        put_symlink "${NAMING_TMPDIR}/outside/a.md" "${NAMING_TMPDIR}/dest/a.md"
+        put_symlink "${NAMING_TMPDIR}/src/a.md" "${NAMING_TMPDIR}/dest/a.md"
       }
-      BeforeEach "setup_sync_dest_symlink"
+      BeforeEach "setup_dest_link_to_src"
 
-      Describe "When: sync_asset_mtimes is called"
-        It "Then: [Normal] T-LIB-ASCP-45: skips the link destination and does not change the link target's modification time"
-          When call sync_asset_mtimes "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal ""
-          The stderr should equal ""
-          Assert is_old "${NAMING_TMPDIR}/outside/a.md"
-          The path "${NAMING_TMPDIR}/dest/a.md" should be symlink
-        End
-      End
-    End
-
-    Describe "Given: the destination is a dangling symlink"
-      Skip if "dangling symlinks are not supported on this host" dangling_symlink_unsupported
-      setup_sync_dest_dangling_symlink() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "A"
-        put_symlink "${NAMING_TMPDIR}/missing-target.md" "${NAMING_TMPDIR}/dest/a.md"
-      }
-      BeforeEach "setup_sync_dest_dangling_symlink"
-
-      Describe "When: sync_asset_mtimes is called"
-        # Characterization: passes without the -L guard too (`! -f` already skips a
-        # dangling link); without both guards `touch -r` would create the target.
-        It "Then: [Error] T-LIB-ASCP-46: skips a dangling destination and does not create the link target"
-          When call sync_asset_mtimes "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal ""
-          The stderr should equal ""
-          The path "${NAMING_TMPDIR}/dest/a.md" should be symlink
-          The path "${NAMING_TMPDIR}/missing-target.md" should not be exist
-        End
-      End
-    End
-
-    Describe "Given: the destination has both a link and a regular file, both older with the same content"
-      Skip if "symlinks are not supported on this host" symlink_unsupported
-      setup_sync_symlink_and_plain() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "A"
-        put_file "${NAMING_TMPDIR}/src" "b.md" "B"
-        put_file "${NAMING_TMPDIR}/outside" "a.md" "A"
-        make_old "${NAMING_TMPDIR}/outside/a.md"
-        put_symlink "${NAMING_TMPDIR}/outside/a.md" "${NAMING_TMPDIR}/dest/a.md"
-        put_file "${NAMING_TMPDIR}/dest" "b.md" "B"
-        make_old "${NAMING_TMPDIR}/dest/b.md"
-      }
-      BeforeEach "setup_sync_symlink_and_plain"
-
-      Describe "When: sync_asset_mtimes is called"
-        It "Then: [Edge] T-LIB-ASCP-47: skips the link and aligns only the regular file's modification time to the source"
-          When call sync_asset_mtimes "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 0
-          The output should equal ""
-          The stderr should equal ""
-          Assert is_old "${NAMING_TMPDIR}/outside/a.md"
-          Assert same_mtime "${NAMING_TMPDIR}/src/b.md" "${NAMING_TMPDIR}/dest/b.md"
-          The path "${NAMING_TMPDIR}/dest/b.md" should not be symlink
-        End
-      End
-    End
-  End
-
-  Describe "sync_asset_mtimes with SIGPIPE ignored"
-    BeforeEach "setup_tmpdir"
-    AfterEach "teardown_tmpdir"
-
-    Describe "Given: touch fails while the candidate list is still being written"
-      setup_sync_slow_list() {
-        put_file "${NAMING_TMPDIR}/src" "a.md" "same"
-        put_file "${NAMING_TMPDIR}/dest" "a.md" "same"
-        make_old "${NAMING_TMPDIR}/dest/a.md"
-      }
-      BeforeEach "setup_sync_slow_list"
-
-      # _sync_ignoring_pipe - Run sync_asset_mtimes with SIGPIPE ignored, merging stderr into stdout
-      #   (cat also waits for the output of the process substitution)
-      _sync_ignoring_pipe() {
-        (
-          trap '' PIPE
-          sync_asset_mtimes "$@"
-        ) 2>&1 | cat
-        return "${PIPESTATUS[0]}"
-      }
-
-      Describe "When: sync_asset_mtimes is called"
-        It "Then: [Error] T-LIB-ASCP-72: returns 1 with one error line and no 'Broken pipe'"
-          touch() { return 1; }
-          # The second name is written after the reader has seen the first one
-          _list_candidate_files() {
-            printf '%s\n' a.md
-            sleep 0.3
-            printf '%s\n' b.md
-          }
-          When call _sync_ignoring_pipe "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-          The status should equal 1
-          The output should equal "Error: failed to update timestamp: ${NAMING_TMPDIR}/dest/a.md"
-        End
-      End
-    End
-  End
-
-  Describe "_copy_listed_assets"
-    BeforeEach "setup_tmpdir"
-    AfterEach "teardown_tmpdir"
-
-    # Helper: succeed when <dir> exists and has no entries
-    is_empty_dir() {
-      [[ -d "$1" && -z "$(ls -A "$1")" ]]
-    }
-
-    Describe "Given: the source and the destination exist as empty directories"
-      setup_empty_dirs() {
-        mkdir -p "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
-      }
-      BeforeEach "setup_empty_dirs"
-
-      Describe "When: _copy_listed_assets is called with an empty list"
-        It "Then: [Normal] T-LIB-ASCP-66: copies nothing and returns 0 with no output"
-          When call _copy_listed_assets "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" ""
-          The status should equal 0
-          The output should equal ""
-          The stderr should equal ""
-          Assert is_empty_dir "${NAMING_TMPDIR}/dest"
-        End
-      End
-    End
-
-    Describe "Given: the source has .gitignore.org and b.md, and the destination is empty"
-      setup_org_and_plain() {
-        put_file "${NAMING_TMPDIR}/src" ".gitignore.org" "IGNORE"
-        put_file "${NAMING_TMPDIR}/src" "b.md" "B"
-        mkdir -p "${NAMING_TMPDIR}/dest"
-      }
-      BeforeEach "setup_org_and_plain"
-
-      Describe "When: _copy_listed_assets is called with a two-item list"
-        It "Then: [Normal] T-LIB-ASCP-67: copies under the name without .org and prints each dst_rel"
-          When call _copy_listed_assets "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" $'.gitignore.org\nb.md'
-          The status should equal 0
-          The line 1 of output should equal ".gitignore"
-          The line 2 of output should equal "b.md"
-          The lines of output should equal 2
-          The contents of file "${NAMING_TMPDIR}/dest/.gitignore" should equal "IGNORE"
-          The contents of file "${NAMING_TMPDIR}/dest/b.md" should equal "B"
-          The path "${NAMING_TMPDIR}/dest/.gitignore.org" should not be exist
-        End
-      End
-    End
-
-    Describe "Given: the source has sub/a.md and a regular file exists where the destination subdirectory should be"
-      setup_listed_dest_subdir_blocked() {
-        put_file "${NAMING_TMPDIR}/src/sub" "a.md" "A"
-        put_file "${NAMING_TMPDIR}/dest" "sub" "file"
-      }
-      BeforeEach "setup_listed_dest_subdir_blocked"
-
-      Describe "When: _copy_listed_assets is called with a list of sub/a.md"
-        It "Then: [Error] T-LIB-ASCP-68: reports a copy error and returns 1"
-          When call _copy_listed_assets "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest" "sub/a.md"
-          The status should equal 1
-          The output should equal ""
-          The stderr should include "Error: failed to copy file: ${NAMING_TMPDIR}/dest/sub/a.md"
-        End
+      It "Then: [Edge] T-LIB-ASCP-79: in force mode, replaces the link with a regular file and keeps the source"
+        When call copy_assets --force "${NAMING_TMPDIR}/src" "${NAMING_TMPDIR}/dest"
+        The status should equal 0
+        The output should equal "a.md"
+        The path "${NAMING_TMPDIR}/dest/a.md" should not be symlink
+        The contents of file "${NAMING_TMPDIR}/dest/a.md" should equal "A"
+        The contents of file "${NAMING_TMPDIR}/src/a.md" should equal "A"
       End
     End
   End

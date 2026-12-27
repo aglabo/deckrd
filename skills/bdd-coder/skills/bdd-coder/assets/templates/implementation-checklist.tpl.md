@@ -131,7 +131,7 @@ T-01: {{TEST_TARGET_NAME}}
 
 > Run after all Scenarios (T-01-01 to T-01-03) are done
 
-- [ ] **[T-01-CF] Code Refactor**: Review all implementation code. Remove duplication. Improve names and structure. Confirm all tests still pass.
+- [ ] **[T-01-CF] Code Refactor**: Review all implementation code. Remove duplication. Improve names and structure. Confirm the Target's tests still pass.
 
 ---
 

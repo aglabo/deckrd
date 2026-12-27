@@ -53,13 +53,15 @@ Read the list yourself and spawn no Role.
 - Phase 0 runs once. Split the queue into [groups](#groups) and run them in queue order.
 - For each group, run [Phase 1b](tasklist-checklist.md#phase-1b-checklist-build) for **every item** (one
   checklist per task). Then spawn **one** bdd-coder agent with all the checklists.
-  After that, run the gates of [Phase 4](quality-gate.md) except the code review.
-- After the last group, run the code review **once**, over every file the run changed.
+  After that, run the gates of [Phase 4](quality-gate.md) except Tests and the code review.
+- After the last group, run the Tests gate (whole suite) **once**.
+  Then run the code review **once**, over every file the run changed.
   Then run Phase 5 for all items and end the session (Phase 6).
 - A group is complete when every Case is `DONE` / `DONE_WITH_CONCERNS` and its gates passed.
   Then advance `index` and `item` past the group, and set `checklist` to `null` in the same write.
   Items are marked `done` in Phase 5, after the code review passes.
-- **Fail-fast.** Stop at the first group that does not complete, or at a `BLOCKED` code review.
+- **Fail-fast.** Stop at the first failure.
+  That is an incomplete group, a failed whole suite, or a `BLOCKED` code review.
   That means a `BLOCKED` report, a failed quality gate, or an unfinished Case. Do not run the remaining groups, and
   do not offer "skip".
 - Also check `git status --short` / `git diff --stat`.
@@ -67,6 +69,7 @@ Read the list yourself and spawn no Role.
 - On a stop, keep `status: in-progress`, `queue`, and `index`. Report the stopped group and its cause,
   the completed groups, and the items not run. Tell the user to fix the cause and run
   `/bdd-coder:bdd-coder --resume`.
+- When `index` equals the queue length, `--resume` runs only the steps after the last group.
 - `--resume` passes the recorded checklist of the group at `queue[index]` unchanged. This keeps its Progress.
   The other items of the group reuse their recorded checklists. Build only the missing ones.
 - Never commit or push, not even between groups. All changes stay in the working tree.
@@ -80,5 +83,5 @@ A group is a run of consecutive queue items with the same `Target`. It is one de
 - Pass the agent all checklists of the group, in queue order, and nothing of other groups.
   Record the checklist of the group's first item in the session entry before the spawn.
 - Every Case keeps its own RED → GREEN → REFACTOR cycle. Grouping never merges Cases.
-- Per Case the agent runs the affected test files only. The orchestrator runs the full suite once per group.
+- The agent runs the [task's test files](../roles/implementer.md#test-scope) only. The whole suite runs once per run.
 - Split a group of 30 or more Cases as in [dispatch.md](dispatch.md#splitting-a-large-target).

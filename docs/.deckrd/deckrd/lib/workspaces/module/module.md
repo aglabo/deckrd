@@ -2,7 +2,6 @@
 title: lib
 test_scope: LIB
 owns:
-  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/functional/ai-runner.functional.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/functional/bootstrap.lib.functional.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/functional/kv-store.lib.functional.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/integration/ai-runner.integration.spec.sh
@@ -16,19 +15,35 @@ owns:
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-stderr-separation.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-stdin-guard.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-stdout-contract.unit.spec.sh
-  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/args.lib.unit.spec.sh
-  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-copy.lib.unit.spec.sh
-  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.unit.spec.sh
-  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/bootstrap.lib.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/args.lib.declare.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/args.lib.parse.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/args.lib.rest.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-copy.lib.assets.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-copy.lib.file.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-copy.lib.sync.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.list-all.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.list.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.workspaces.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/bootstrap.lib.dirs.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/bootstrap.lib.docs.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/bootstrap.lib.finalize.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/bootstrap.lib.run.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/config.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/frontmatter.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/glob.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.path.unit.spec.sh
-  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.access.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.init.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.load.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.save.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/module-decl.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/naming.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/normalize-doc-type.unit.spec.sh
-  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/path.lib.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/path.lib.allow-dirs.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/path.lib.environ.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/path.lib.normalize.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/path.lib.shell.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/path.lib.to-unix-path.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/session.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/spec-helper.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/tempfile.lib.unit.spec.sh
@@ -52,13 +67,17 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `AINI`    | `args_init` (args.lib.sh)                                                  |
 | `AMLD`    | Loading ai-runner.lib.sh (model resolution spec)                           |
 | `AMRM`    | `resolve_ai_model` (ai-runner.lib.sh)                                      |
+| `ANDR`    | `_asset_nearest_dir` (asset-diff.lib.sh)                                   |
+| `ARPT`    | `_asset_rooted_path` (asset-diff.lib.sh)                                   |
 | `APAS`    | `args_passthrough` (args.lib.sh)                                           |
 | `APEX`    | `_args_positional`, via `parse_args` (args.lib.sh)                         |
 | `APOS`    | `args_positional` (args.lib.sh)                                            |
 | `ARLD`    | Loading ai-runner.lib.sh (CLI resolution spec)                             |
 | `ARRC`    | `resolve_ai_cli` (ai-runner.lib.sh)                                        |
 | `ARVM`    | `validate_ai_model` (ai-runner.lib.sh)                                     |
-| `ASCP`    | asset-copy.lib.sh                                                          |
+| `ASCF`    | `copy_asset_file` (asset-copy.lib.sh)                                      |
+| `ASCP`    | `copy_assets` (asset-copy.lib.sh)                                          |
+| `ASCS`    | `sync_asset_mtimes` and `_copy_listed_assets` (asset-copy.lib.sh)          |
 | `ASPL`    | `--name=value` split: `_args_option` (args.lib.sh)                         |
 | `ATKV`    | `_args_take_value`, via `parse_args` (args.lib.sh)                         |
 | `AVAL`    | `args_value` (args.lib.sh)                                                 |
@@ -106,6 +125,7 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `GLPM`    | `path_matches_glob` (glob.lib.sh)                                          |
 | `GLRE`    | `glob_to_regex` (glob.lib.sh)                                              |
 | `IAD`     | `init_asset_dirs` (asset-diff.lib.sh)                                      |
+| `IPE`     | `init_path_environ` (path.lib.sh)                                          |
 | `KLOADF`  | `kv_load` (kv-store.lib.sh, functional)                                    |
 | `KLOADI`  | `kv_load` (kv-store.lib.sh, integration)                                   |
 | `KMSF`    | Independence of multiple stores (kv-store.lib.sh, functional)              |
@@ -143,7 +163,10 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `NPTH`    | `normalize_path` (path.lib.sh)                                             |
 | `NTCC`    | `_try_create_cache_file` (naming.lib.sh)                                   |
 | `PARG`    | `parse_args` (args.lib.sh)                                                 |
-| `RAF`     | `run_ai` (ai-runner.lib.sh, functional)                                    |
+| `PJL`     | `_path_join_allow_dirs` (path.lib.sh)                                      |
+| `PLED`    | `_path_list_environ_dirs` (path.lib.sh)                                    |
+| `PUD`     | `_path_under_dirs` (path.lib.sh)                                           |
+| `PRE`     | `_path_resolve_environ` (path.lib.sh)                                      |
 | `RAI`     | `run_ai` (ai-runner.lib.sh, integration)                                   |
 | `RAIT`    | `resolve_ai_timeout` (ai-runner.lib.sh)                                    |
 | `RAS`     | `run_ai` (ai-runner.lib.sh, system)                                        |
@@ -151,12 +174,15 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `RASE`    | `run_ai` stdout/stderr separation (ai-runner.lib.sh)                       |
 | `RASI`    | `run_ai` stdin guard (ai-runner.lib.sh)                                    |
 | `RATW`    | `run_ai` timeout resolution wiring (ai-runner.lib.sh)                      |
+| `RCF`     | `resolve_configs` (utils.lib.sh)                                           |
 | `SGS`     | `session_get` / `session_set` (session.lib.sh)                             |
 | `SHCT`    | `setup_coder_tmpscript` (spec_helper.sh of libs)                           |
+| `SHFD`    | `make_fixture_dir` (spec_helper.sh of libs)                                |
 | `SHNC`    | `setup_naming_cache` (spec_helper.sh of libs)                              |
 | `SINI`    | `session_init` (session.lib.sh)                                            |
 | `SLD`     | Loading session.lib.sh                                                     |
 | `SLMN`    | `session_lang_migration_needed` (session.lib.sh)                           |
+| `SSTP`    | `session_stored_prog` (session.lib.sh)                                     |
 | `SLOAD`   | `session_load` (session.lib.sh)                                            |
 | `SMIG`    | `session_migrate_lang_to_prog` (session.lib.sh)                            |
 | `SSAVE`   | `session_save` (session.lib.sh)                                            |

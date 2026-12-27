@@ -46,6 +46,19 @@ The final output is **tasks.md**, your **direct starting point for coding**. It 
 
 ## Getting Started
 
+### Requirements on Windows
+
+Windows users need WSL with `bash`, `git`, `rg`, and `jq`.
+Shell tests and the bdd-coder test check scripts run in WSL.
+They do not fall back to Git Bash.
+
+### Commands That May Stall
+
+Agents run them through `scripts/run-watched.sh`.
+It stops a command at a time limit (default 600 seconds).
+The test check scripts of bdd-coder print `[progress]` lines during a long scan.
+See [run-watched.md](skills/deckrd/references/run-watched.md).
+
 ### Installation
 
 Enable the plugin from the Claude Code Marketplace:

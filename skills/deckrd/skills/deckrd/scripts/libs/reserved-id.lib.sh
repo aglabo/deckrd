@@ -434,18 +434,25 @@ _index_create() {
 # An existing index is left as it is, even when it is broken or stale (DR-62).
 # An invalid DECKRD_LOCK_WAIT is refused by validate_environment before anything
 # is created (DR-71).
+# A missing or empty module directory is refused before anything is created:
+# the paths under it would start at the filesystem root.
 #
 # @arg $1 string Module directory
 # @env DECKRD_LOCK_WAIT Seconds to wait for each lock (default 180)
-# @stderr The invalid DECKRD_LOCK_WAIT, the directory that cannot be created,
+# @stderr The invalid DECKRD_LOCK_WAIT, the missing module directory,
+#   the directory that cannot be created,
 #   the index file that cannot be written,
 #   or the index file and the lock file of a lock that is not obtained
-# @return 0 on success, 1 on an invalid DECKRD_LOCK_WAIT,
+# @return 0 on success, 1 on an invalid DECKRD_LOCK_WAIT or a missing module directory,
 #   2 when a directory cannot be created, an index cannot be written,
 #   or a lock is not obtained within the wait limit
 create_index_files() {
   local kind
   validate_environment || return 1
+  if [[ -z ${1:-} ]]; then
+    echo "Error: missing module directory: '${1:-}'" >&2
+    return 1
+  fi
   for kind in task-file task-id n-id; do
     _index_create "$1" "$kind" || return
   done

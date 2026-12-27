@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: Test and Lint Execution Path"
 description: "Run tests, lint, and formatting through project-defined scripts"
-version: 2.0.1
+version: 2.4.0
 ---
 
 ## Deckrd Rule: Test and Lint Execution Path
@@ -11,6 +11,45 @@ version: 2.0.1
 Direct runs drop script settings and differ from CI.
 
 To run one file, narrow it via script arguments.
+
+## Which tests to run
+
+- While implementing (Red, Green, Refactor), run only the changed or added test files.
+- Run the whole suite once per run, in the Phase 4 quality gate of bdd-coder.
+  That run covers changes to shared libraries and scripts.
+
+## Commands that may stall
+
+Run every command that may stall through `run-watched.sh`.
+The script is in the `scripts/` directory of the deckrd and bdd-coder skills.
+
+```bash
+bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] [--stdin-file FILE] -- <command> [args...]
+```
+
+- The default time limit is 600 seconds, on total run time.
+  Pick a limit longer than a healthy run.
+- Run a command that can exceed the time limit of your shell tool in the background.
+- Never wait on a command silently.
+  Do not abandon a background run that keeps printing before its limit.
+- Retry a command stopped at the limit (exit code 124 or 137) at most once.
+- Without `--stdin-file`, the command reads stdin from `/dev/null`.
+  With `--stdin-file FILE`, it reads the contents of FILE.
+- `generate-doc.sh` has its own time limit and reads stdin: do not wrap it.
+
+## Windows: WSL required
+
+On Windows, these runs require WSL:
+
+- shell tests
+- the check scripts `check-test-ids.sh` and `check-test-abbrs.sh`
+- modified or added shell scripts, when you run them to verify their behavior
+
+The check scripts re-run themselves in WSL.
+Start modified or added scripts in WSL yourself.
+When WSL does not work, the run fails. Fix WSL. Never fall back to Git Bash.
+Do not set `SHELLSPEC_NO_WSL`.
+AI calls, such as `codex exec`, do not require WSL.
 
 ## Project commands
 

@@ -71,7 +71,7 @@ _ZZ_PLUGIN=(
 # Also clears git environment variables so the repository of the caller is neither read nor initialized
 _setup_fixture() {
   _FIXTURE="$(make_spec_tmpdir)"
-  unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE DECKRD_NO_WSL DECKRD_PROGRESS_INTERVAL
+  unset TEST_ID_CHECK_ROOT GIT_DIR GIT_WORK_TREE DECKRD_PROGRESS_INTERVAL
   export DECKRD_IN_WSL=1 # never reach the real wsl.exe
 }
 
@@ -262,23 +262,16 @@ _run_tool_in_own_dir() {
   cd "$_TOOL" && bash check-test-ids.sh
 }
 
-# Creates the fixture of a run through a fake wsl.exe: fakes in .bin, a private TMPDIR, and the marker
-# DECKRD_IN_WSL removed so that the run reaches the WSL re-run (the only place that removes it).
-# $_ORIG_TMPDIR keeps the caller TMPDIR for _teardown_wsi_fixture
+# Creates the fixture of a run through a fake wsl.exe on a fake Windows host
 _setup_wsi_fixture() {
-  _ORIG_TMPDIR="${TMPDIR-}"
   _setup_fixture
-  unset DECKRD_IN_WSL DECKRD_NO_WSL
-  mkdir -p "${_FIXTURE}/tmp"
-  export TMPDIR="${_FIXTURE}/tmp" FAKE_DIR="$_FIXTURE"
-  export FAKE_UNAME=MINGW64_NT-10.0-26300 FAKE_WSL_STATUS=0 FAKE_WSL_OUT='' FAKE_WSL_ERR=''
-  wslfx_write_wsl_fakes
+  wslfx_enter_windows
 }
 
-# Removes the fixture directory and restores TMPDIR
+# Restores TMPDIR and removes the fixture directory
 _teardown_wsi_fixture() {
+  wslfx_leave_windows
   _teardown_fixture
-  if [[ -n $_ORIG_TMPDIR ]]; then export TMPDIR="$_ORIG_TMPDIR"; else unset TMPDIR; fi
 }
 
 # Creates two spec files that declare the same group, so the check really fails with a duplicate ID
@@ -876,6 +869,17 @@ Describe 'T-RUN-PRI: check-test-ids.sh progress'
       End
     End
   End
+
+  Describe 'Given: no test file and a progress line at every tick'
+    Describe 'When: check-test-ids.sh is run'
+      It 'Then: [Edge] T-RUN-PRI-06: prints no ids progress line, only the no test file error'
+        export DECKRD_PROGRESS_INTERVAL=0
+        When run _run_check --lang sh
+        The status should equal 1
+        The stderr should equal 'Error: sh: no test file'
+      End
+    End
+  End
 End
 
 # check-test-ids.sh runs itself inside WSL on a Windows host (fake uname, cygpath and wsl.exe, no real WSL)
@@ -909,11 +913,11 @@ Describe 'T-RUN-WSI: check-test-ids.sh runs in WSL on Windows'
     BeforeEach '_write_one_each'
 
     Describe 'When: check-test-ids.sh is run'
-      It 'Then: [Normal] T-RUN-WSI-03: runs the check in the current shell with one notice on stderr'
+      It 'Then: [Error] T-RUN-WSI-03: exits 1 with only the error and does not run the check'
         When run _run_check_without_wsl
-        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
-        The output should equal "$(_run_check_with_marker 2>/dev/null)"
-        The stderr should equal '[progress] wsl: WSL is unavailable (wsl.exe not found on PATH), running in the current shell'
+        The status should equal 1
+        The output should equal ''
+        The stderr should equal 'Error: wsl.exe not found on PATH: install WSL or add wsl.exe to PATH'
         The result of function wslfx_found_without_wsl should equal ''
         The result of function wslfx_calls should equal 0
       End
@@ -924,13 +928,13 @@ Describe 'T-RUN-WSI: check-test-ids.sh runs in WSL on Windows'
     BeforeEach '_write_one_each'
 
     Describe 'When: check-test-ids.sh is run'
-      It 'Then: [Normal] T-RUN-WSI-04: runs in the current shell, never calls wsl.exe and prints no notice'
+      It 'Then: [Normal] T-RUN-WSI-04: calls wsl.exe once, the switch having no effect'
         export DECKRD_NO_WSL=1
         When run _run_check_wsi
-        The status should equal "$(_run_check_with_marker >/dev/null 2>&1; echo $?)"
-        The output should equal "$(_run_check_with_marker 2>/dev/null)"
+        The status should be success
+        The output should equal ''
         The stderr should equal ''
-        The result of function wslfx_calls should equal 0
+        The result of function wslfx_calls should equal 1
       End
     End
   End

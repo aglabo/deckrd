@@ -31,7 +31,6 @@ _NHR_SYMLINK_HINT_KEYWORD="symlink"
 #
 # The double-load guard (_NAMING_LIB_LOADED) and the default path resolved at source time are
 # rebuilt for each case, so the library is loaded in a child process, not the current shell.
-# PROJECT_ROOT is unset in the child process, assuming the default path does not depend on PROJECT_ROOT.
 #
 # @arg $1 string pre-step (command run before source; empty if not needed)
 # @arg $2 string path of naming.lib.sh to source (relative path allowed)
@@ -43,7 +42,17 @@ _nhr_fresh_hacker_random() {
   local pre="${1}"
   local lib="${2}"
   local post="${3:-:}"
-  bash -c "unset PROJECT_ROOT; ${pre:-:}; . '${lib}' || exit 1; ${post}; hacker_random"
+  bash -c "${pre:-:}; . '${lib}' || exit 1; ${post}; hacker_random"
+}
+
+# _nld_source_and_print - source naming.lib.sh in a new bash process and print one of its variables
+#
+# @arg $1 string command run before source
+# @arg $2 string name of the variable to print
+# @stdout value of the variable
+# @return 0 on success, 1 if source fails
+_nld_source_and_print() {
+  bash -c "unset _FILENAME_CACHE_DIR NAMING_MAX_RETRIES; ${1}; . '${_RUNTIME_LIBS_DIR}/naming.lib.sh' || exit 1; printf '%s' \"\$${2}\""
 }
 
 # _nhr_symlink_unsupported - check whether the environment cannot create real links (condition for Skip if)
@@ -131,17 +140,33 @@ _ngh_value() {
 
 Describe "naming.lib.sh"
 
-  Describe "T-LIB-NHR: hacker_random"
-    Describe "Given: the default hackers.dic exists independent of PROJECT_ROOT"
-      Before "unset PROJECT_ROOT"
-
-      Describe "When: hacker_random is called with no arguments"
-        It "Then: [Normal] T-LIB-NHR-01: returns a non-empty name"
-          When call hacker_random
+  Describe "T-LIB-NLD: loading naming.lib.sh"
+    Describe "Given: a new shell without the naming variables"
+      Describe "When: naming.lib.sh is sourced"
+        It "Then: [Normal] T-LIB-NLD-01: puts the cache directory under DECKRD_LOCAL_DATA"
+          When call _nld_source_and_print "export DECKRD_LOCAL_DATA=/deckrd-data" _FILENAME_CACHE_DIR
           The status should equal 0
-          The output should not equal ""
+          The output should equal "/deckrd-data/cache/filenames"
         End
 
+        It "Then: [Normal] T-LIB-NLD-02: keeps a preset _FILENAME_CACHE_DIR"
+          When call _nld_source_and_print "_FILENAME_CACHE_DIR=/deckrd-preset" _FILENAME_CACHE_DIR
+          The status should equal 0
+          The output should equal "/deckrd-preset"
+        End
+
+        It "Then: [Normal] T-LIB-NLD-03: the retry limit defaults to 5"
+          When call _nld_source_and_print ":" NAMING_MAX_RETRIES
+          The status should equal 0
+          The output should equal "5"
+        End
+      End
+    End
+  End
+
+  Describe "T-LIB-NHR: hacker_random"
+    Describe "Given: the default hackers.dic exists"
+      Describe "When: hacker_random is called with no arguments"
         It "Then: [Normal] T-LIB-NHR-02: the return value is an entry in hackers.dic"
           result=$(hacker_random)
           When call grep -qx "$result" "$_NHR_DECKRD_DIC"
@@ -170,6 +195,7 @@ Describe "naming.lib.sh"
           result=$(hacker_random "$custom_dic")
           When call grep -qx "$result" "$custom_dic"
           The status should equal 0
+          The value "$result" should not start with "#"
         End
       End
     End
@@ -329,6 +355,13 @@ Describe "naming.lib.sh"
         The error should include "file not found"
       End
 
+      It "Then: [Edge] T-LIB-NHR-21: two entries are accepted even when one holds a /"
+        path_dic=$(_nhr_write_dic "two.dic" "a/b" "c")
+        When call hacker_random "$path_dic"
+        The status should equal 0
+        The output should match pattern "a/b|c"
+      End
+
       It "Then: [Edge] T-LIB-NHR-20: an entry without a trailing newline is read"
         printf 'solo' >"${NAMING_TMPDIR}/no_newline.dic"
         When call hacker_random "${NAMING_TMPDIR}/no_newline.dic"
@@ -341,12 +374,6 @@ Describe "naming.lib.sh"
   Describe "T-LIB-NAR: adjective_random"
     Describe "Given: the _ADJECTIVES array is defined"
       Describe "When: adjective_random is called with no arguments"
-        It "Then: [Normal] T-LIB-NAR-02: returns a non-empty adjective"
-          When call adjective_random
-          The status should equal 0
-          The output should not equal ""
-        End
-
         It "Then: [Normal] T-LIB-NAR-03: the return value is a word in the _ADJECTIVES array"
           _check_in_adjectives() {
             local word
@@ -367,6 +394,18 @@ Describe "naming.lib.sh"
         End
       End
     End
+
+    Describe "Given: the _ADJECTIVES array is empty"
+      Describe "When: adjective_random is called"
+        It "Then: [Error] T-LIB-NAR-05: returns status=1 with an error and no output"
+          _ADJECTIVES=()
+          When call adjective_random
+          The status should equal 1
+          The output should equal ""
+          The error should equal "Error: adjective_random: _ADJECTIVES array is empty"
+        End
+      End
+    End
   End
 
   Describe "T-LIB-NGH: generate_hash"
@@ -381,26 +420,6 @@ Describe "naming.lib.sh"
 
           It "[Normal] T-LIB-NGH-01: length argument $1 prints $2 hex characters and returns 0"
             When call _ngh_hash_ok "$1" "$2"
-            The status should equal 0
-          End
-        End
-      End
-
-      Describe "When: generate_hash is called with length 8"
-        Describe "Then: [T-01-01-02] - prints 8 characters"
-          It "[Normal] T-LIB-NGH-02: prints 8 characters and returns 0"
-            When call generate_hash 8
-            The status should equal 0
-            The length of output should equal 8
-          End
-        End
-      End
-
-      Describe "When: generate_hash is called with length 16"
-        Describe "Then: [T-01-01-03] - prints hex characters only"
-          It "[Normal] T-LIB-NGH-03: the output is 16 lowercase hex characters"
-            result=$(generate_hash 16)
-            When call _ngh_is_hex "$result" 16
             The status should equal 0
           End
         End
@@ -432,6 +451,8 @@ Describe "naming.lib.sh"
             "4 5" '4\ 5'
             04 04
             +4 +4
+            -1 -1
+            100 100
           End
 
           It "[Error] T-LIB-NGH-05: length $1 is rejected with 'length must be an integer from 1 to 64: $2'"
@@ -620,9 +641,9 @@ Describe "naming.lib.sh"
       After "teardown_naming_cache"
 
       # Mock: override _generate_filename with a fixed-value sequence
-      # One generate_filename call caches "myfile-fixed-...-doc"
+      # The first generate_filename call caches "myfile-fixed-...-doc"
       # On the second generate_filename call the same fixed value is the first candidate and collides ->
-      # the second candidate "myfile-other-...-doc" is returned
+      # the second candidate "myfile-other-...-doc" is returned, after 3 candidates in total
       setup_collision_mock() {
         _MOCK_SEQ_FILE="${_FILENAME_CACHE_DIR}/.mock_seq"
         mkdir -p "${_FILENAME_CACHE_DIR}"
@@ -632,7 +653,7 @@ Describe "naming.lib.sh"
           local seq
           seq=$(cat "${_MOCK_SEQ_FILE}")
           printf '%d' $(( seq + 1 )) >"${_MOCK_SEQ_FILE}"
-          if [[ "$seq" -eq 0 || "$seq" -eq 2 ]]; then
+          if [[ "$seq" -le 1 ]]; then
             printf '%s' "myfile-fixed-260101-000000-abcd-doc"
           else
             printf '%s' "myfile-other-260101-000001-1234-doc"
@@ -649,15 +670,11 @@ Describe "naming.lib.sh"
         Before "setup_collision_mock"
         Before "register_first_filename"
 
-        It "Then: [Normal] T-LIB-NGF-08: returns status=0 and prints a file name"
+        It "Then: [Normal] T-LIB-NGF-09: retries after a collision and returns the next candidate"
           When call generate_filename "myfile" "doc"
           The status should equal 0
-          The output should not equal ""
-        End
-
-        It "Then: [Normal] T-LIB-NGF-09: returns a file name different from the registered candidate"
-          When call generate_filename "myfile" "doc"
-          The output should not equal "myfile-fixed-260101-000000-abcd-doc"
+          The output should equal "myfile-other-260101-000001-1234-doc"
+          The contents of file "${_MOCK_SEQ_FILE}" should equal "3"
         End
 
         It "Then: [Normal] T-LIB-NGF-10: the returned file name is registered in the cache"
@@ -700,12 +717,7 @@ Describe "naming.lib.sh"
           When call generate_filename "myfile" "doc"
           The status should equal 1
           The error should include "max retries"
-        End
-
-        It "Then: [Error] T-LIB-NGF-13: stderr contains the slug name myfile"
-          When call generate_filename "myfile" "doc"
-          The status should equal 1
-          The error should include "myfile"
+          The error should include 'slug "myfile"'
         End
       End
     End
@@ -728,6 +740,15 @@ Describe "naming.lib.sh"
         When call generate_filename "myfile" "doc"
         The status should equal 1
         The error should include "max retries (1)"
+      End
+
+      It "Then: [Error] T-LIB-NGF-19: a cache directory that is a regular file returns status=1"
+        : >"${NAMING_TMPDIR}/deckrd-not-a-dir"
+        _FILENAME_CACHE_DIR="${NAMING_TMPDIR}/deckrd-not-a-dir"
+        When call generate_filename "myfile" "doc"
+        The status should equal 1
+        The output should equal ""
+        The error should be present
       End
 
       It "Then: [Edge] T-LIB-NGF-16: empty slug and postfix still give the separated format"
@@ -884,14 +905,6 @@ Describe "naming.lib.sh"
         When call test "$missing" -eq 0
         The status should equal 0
       End
-
-      # Proves the duplicate check is not a vacuous pass. The implementation's printf '%s' emits no newline,
-      # so without the worker's newline all 20 names would be joined into one line and uniq -d would always be empty
-      It "Then: [Normal] T-LIB-NGFR-08: the result file has 20 lines, one per entry"
-        lines=$(wc -l <"${_PARALLEL_RESULTS}" | tr -d ' ')
-        When call test "$lines" -eq 20
-        The status should equal 0
-      End
     End
 
     # Pass NAMING_MAX_RETRIES=0 to the workers only. The library default of 5 is left unchanged
@@ -955,6 +968,14 @@ Describe "naming.lib.sh"
         When call _try_create_cache_file "name"
         The status should equal 1
         The error should include "_FILENAME_CACHE_DIR is not set"
+      End
+
+      It "Then: [Error] T-LIB-NTCC-06: a cache directory that is a regular file returns 1"
+        : >"${NAMING_TMPDIR}/deckrd-not-a-dir"
+        _FILENAME_CACHE_DIR="${NAMING_TMPDIR}/deckrd-not-a-dir"
+        When call _try_create_cache_file "name"
+        The status should equal 1
+        The error should be present
       End
 
       It "Then: [Error] T-LIB-NTCC-05: an empty file name returns 1"

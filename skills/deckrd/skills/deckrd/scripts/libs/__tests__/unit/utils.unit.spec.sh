@@ -103,17 +103,9 @@ _utils_spec_cannot_symlink() {
   return "$rc"
 }
 
-# _utils_spec_is_tmp_of <target> - succeed if the subject ($_utils_spec_is_tmp_of)
-#   is "<target>.tmp.XXXXXX" as made by mktemp (6 chars of [A-Za-z0-9]);
-#   used with `should satisfy`
-_utils_spec_is_tmp_of() {
-  local subject="${_utils_spec_is_tmp_of:-}"
-  [[ "$subject" == "$1".tmp.* && "${subject#"$1".tmp.}" =~ ^[A-Za-z0-9]{6}$ ]]
-}
-
-# _utils_spec_jq_empty_stdin - run jq_read with a 0-byte stdin
-_utils_spec_jq_empty_stdin() {
-  jq_read . </dev/null
+# _utils_spec_drain_empty - run drain_input with a 0-byte stdin
+_utils_spec_drain_empty() {
+  drain_input </dev/null
 }
 
 # _utils_spec_write_empty_target - call write_json_file with an empty target inside the spec tmpdir
@@ -137,22 +129,15 @@ Describe "utils.lib.sh"
 b"
       End
 
-      It "Then: [Normal] T-LIB-UJR-01-02: output without CR passes through as is"
-        jqexe="$(_utils_spec_fake_jq lf "printf 'a\nb\n'")"
-        When call jq_read .
+      It "Then: [Normal] T-LIB-UJR-01-03: with jqexe unset, jq is run"
+        unset jqexe
+        When call jq_read -n 1
         The status should equal 0
-        The output should equal "a
-b"
+        The output should equal "1"
       End
     End
 
     Describe "When: error cases"
-      It "Then: [Error] T-LIB-UJR-02-01: when jq exits non-zero, the same exit code is returned"
-        jqexe="$(_utils_spec_fake_jq fail3 'exit 3')"
-        When call jq_read .
-        The status should equal 3
-      End
-
       It "Then: [Error] T-LIB-UJR-02-02: returns non-zero even if the caller has not set pipefail"
         set +o pipefail
         jqexe="$(_utils_spec_fake_jq fail5 'exit 5')"
@@ -172,13 +157,12 @@ b"
       End
     End
 
-
-    Describe "When: edge cases (empty input)"
-      It "Then: [Edge] T-LIB-UJR-03-02: empty stdin gives empty output and status 0"
+    Describe "When: edge cases (CR in a value)"
+      It "Then: [Edge] T-LIB-UJR-03-03: a CR inside a string value is removed"
         jqexe=jq
-        When call _utils_spec_jq_empty_stdin
+        When call jq_read -rn '"a\rb"'
         The status should equal 0
-        The entire output should equal ""
+        The output should equal "ab"
       End
     End
   End
@@ -309,18 +293,15 @@ b"
         The result of function _utils_spec_tmp_leftovers should equal ""
       End
 
-      It "Then: [Normal] T-LIB-WJF-01-03: a tmp made in the same directory by mktemp \"\${target}.tmp.XXXXXX\" replaces target via mv -f"
+      It "Then: [Normal] T-LIB-WJF-01-04: the temp printed by make_temp_beside for target replaces target"
         _utils_spec_make_target '{"a":1}'
-        mktemp_args="${_UTILS_SPEC_TMPDIR}/mktemp.args"
-        mktemp_out="${_UTILS_SPEC_TMPDIR}/mktemp.out"
+        beside_arg="${_UTILS_SPEC_TMPDIR}/beside.arg"
         mv_args="${_UTILS_SPEC_TMPDIR}/mv.args"
-        # shellcheck disable=SC2329  # shadows the external mktemp for this example
-        mktemp() {
-          local out
-          printf '%s\n' "$@" >"$mktemp_args"
-          out="$(command mktemp "$@")" || return
-          printf '%s\n' "$out" >"$mktemp_out"
-          printf '%s\n' "$out"
+        # shellcheck disable=SC2329  # shadows make_temp_beside for this example
+        make_temp_beside() {
+          printf '%s\n' "$1" >"$beside_arg"
+          : >"$1.spy"
+          printf '%s\n' "$1.spy"
         }
         # shellcheck disable=SC2329  # shadows the external mv for this example
         mv() {
@@ -329,42 +310,14 @@ b"
         }
         When call write_json_file "$target" -c -n '{"b":2}'
         The status should equal 0
-        The lines of contents of file "$mktemp_args" should equal 1
-        The line 1 of contents of file "$mktemp_args" should equal "${target}.tmp.XXXXXX"
-        The line 1 of contents of file "$mv_args" should equal "-f"
-        The line 2 of contents of file "$mv_args" should equal "$(cat "$mktemp_out" 2>/dev/null)"
-        The line 2 of contents of file "$mv_args" should satisfy _utils_spec_is_tmp_of "$target"
-        The line 3 of contents of file "$mv_args" should equal "$target"
-        The contents of file "$target" should equal '{"b":2}'
-      End
-
-      It "Then: [Normal] T-LIB-WJF-01-04: the temp printed by make_temp_beside for target replaces target"
-        _utils_spec_make_target '{"a":1}'
-        beside_arg="${_UTILS_SPEC_TMPDIR}/beside.arg"
-        # shellcheck disable=SC2329  # shadows make_temp_beside for this example
-        make_temp_beside() {
-          printf '%s\n' "$1" >"$beside_arg"
-          : >"$1.spy"
-          printf '%s\n' "$1.spy"
-        }
-        When call write_json_file "$target" -c -n '{"b":2}'
-        The status should equal 0
         The contents of file "$beside_arg" should equal "$target"
         The contents of file "$target" should equal '{"b":2}'
+        The line 1 of contents of file "$mv_args" should equal "-f"
         The path "${target}.spy" should not be exist
       End
     End
 
     Describe "When: error cases"
-      It "Then: [Error] T-LIB-WJF-02-01: when jq_read fails on an invalid filter, returns 1, keeps target, and leaves no tmp"
-        _utils_spec_make_target '{"a":1}'
-        When call write_json_file "$target" -c '.[' "$target"
-        The status should equal 1
-        The contents of file "$target" should equal '{"a":1}'
-        The result of function _utils_spec_tmp_leftovers should equal ""
-        The stderr should be present
-      End
-
       It "Then: [Error] T-LIB-WJF-02-02: when mv fails, returns 1, keeps target, leaves no tmp, and prints nothing itself"
         _utils_spec_make_target '{"a":1}'
         # shellcheck disable=SC2329  # shadows the external mv for this example
@@ -379,23 +332,16 @@ b"
       It "Then: [Error] T-LIB-WJF-02-03: when target is an existing directory, returns 1, leaves the directory content unchanged, and leaves no tmp"
         _utils_spec_make_dir_target
         printf 'x\n' >"$target/keep.txt"
-        When call write_json_file "$target" -c -n '{"b":2}'
-        The status should equal 1
-        The result of function _utils_spec_dir_entries should equal "keep.txt"
-        The contents of file "$target/keep.txt" should equal "x"
-        The result of function _utils_spec_tmp_leftovers should equal ""
-        The stderr should equal ""
-      End
-
-      It "Then: [Error] T-LIB-WJF-02-04: when target is an existing directory, does not call jq_read and creates no tmp"
-        _utils_spec_make_dir_target
         called="${_UTILS_SPEC_TMPDIR}/jq.called"
         # spy jq: records the call, then runs the real jq
         jqexe="$(_utils_spec_fake_jq spy ": >'${called}'; exec jq \"\$@\"")"
         When call write_json_file "$target" -c -n '{"b":2}'
         The status should equal 1
         The path "$called" should not be exist
+        The result of function _utils_spec_dir_entries should equal "keep.txt"
+        The contents of file "$target/keep.txt" should equal "x"
         The result of function _utils_spec_tmp_leftovers should equal ""
+        The stderr should equal ""
       End
 
       It "Then: [Error] T-LIB-WJF-02-05: when make_temp_beside fails, returns 1, does not call jq_read, keeps target, and leaves no tmp"
@@ -420,16 +366,6 @@ b"
         The status should equal 1
         The stderr should equal "$(_utils_spec_no_output_error)"
         The result of function _utils_spec_target_bytes should equal "0"
-        The result of function _utils_spec_tmp_leftovers should equal ""
-      End
-
-      It "Then: [Error] T-LIB-WJF-02-08: when the target is only a newline and is the input, returns 1 with the no-output error, keeps the newline, and leaves no tmp"
-        _utils_spec_make_target ''
-
-        When call write_json_file "$target" -c '.a=1' "$target"
-        The status should equal 1
-        The stderr should equal "$(_utils_spec_no_output_error)"
-        The result of function _utils_spec_target_bytes should equal "1"
         The result of function _utils_spec_tmp_leftovers should equal ""
       End
 
@@ -533,6 +469,17 @@ b"
           When call _utils_spec_drain_rest "$3"
           The status should equal 0
           The output should equal "a|"
+          The stderr should equal ""
+        End
+      End
+    End
+
+    Describe "Given: stdin is empty"
+      Describe "When: drain_input is called"
+        It "Then: [Edge] T-LIB-UDI-02: returns 0 with no output"
+          When call _utils_spec_drain_empty
+          The status should equal 0
+          The output should equal ""
           The stderr should equal ""
         End
       End

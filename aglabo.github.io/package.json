@@ -18,7 +18,8 @@
   "type": "module",
   "scripts": {
     "docs:dev": "pnpm exec blume dev",
-    "docs:build": "pnpm exec blume build"
+    "docs:build": "pnpm exec blume build",
+    "typecheck": "pnpm exec blume check"
   },
   "devDependencies": {
     "blume": "~1.5.3",

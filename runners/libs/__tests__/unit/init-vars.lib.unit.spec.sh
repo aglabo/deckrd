@@ -9,41 +9,72 @@
 
 # shellcheck shell=bash
 
-# Script line printing "readonly" or "writable" for SCRIPT_ROOT
+# --- helpers ---
+Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
+
+# --- internal helpers ---
+# constants
+# @description Script line printing "readonly" or "writable" for SCRIPT_ROOT.
 PRINT_ATTRIBUTE='if [[ ${SCRIPT_ROOT@a} == *r* ]]; then echo readonly; else echo writable; fi'
 
-# Script lines loading the libraries; LIBS is expanded by the script itself
+# @description Script line sourcing init-vars.lib.sh; the script itself expands LIBS.
 SOURCE_INIT_VARS='. "$LIBS/init-vars.lib.sh"'
+
+# @description Script line sourcing tempfile.lib.sh; the script itself expands LIBS.
 SOURCE_TEMPFILE='. "$LIBS/tempfile.lib.sh"'
 
-# Each example runs a script file in a fresh bash, so that source guards, readonly variables,
-# and inherited values do not leak between examples
+# @description Script line printing the names of the defined temp functions on one line.
+PRINT_TEMP_FUNCTIONS='echo "defined:$(declare -F _temp_dir _check_prefix temp_name make_temp | tr "\n" " ")"'
+
+# functions
+# @description Make the fixture directory and export LIBS. Each example runs a script file in a fresh
+#              bash, so that source guards, readonly variables and inherited values do not leak.
+# @noargs
+# @set FIXTURE_DIR string Fixture directory
+# @set LIBS string Directory of the runners libraries
 setup_fixture() {
-  FIXTURE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/deckrd-tmp.XXXXXX")"
-  FIXTURE_DIR="$(cd "$FIXTURE_DIR" && pwd)"
+  make_fixture_dir || return
   export LIBS="${SHELLSPEC_PROJECT_ROOT}/runners/libs"
 }
 
-cleanup_fixture() {
-  rm -rf "$FIXTURE_DIR"
-}
-
-# Writes the arguments as the lines of a script and runs it without arguments
+# @description Write the arguments as the lines of a script and run it without arguments.
+# @arg $@ string Lines of the script
+# @stdout Output of the script
+# @exitcode * Exit status of the script
 run_fixture() {
   printf '%s\n' "$@" > "${FIXTURE_DIR}/fixture.sh"
   env -u SCRIPT_ROOT -u PROJECT_ROOT bash "${FIXTURE_DIR}/fixture.sh"
 }
 
-# Writes the arguments as the lines of s/s.sh in the fixture directory, and runs it by that relative path
+# @description Write the arguments as the lines of s/s.sh in the fixture directory, and run it by
+#              that relative path.
+# @arg $@ string Lines of the script
+# @stdout Output of the script
+# @exitcode * Exit status of the script
 run_relative_fixture() {
   mkdir -p "${FIXTURE_DIR}/s"
   printf '%s\n' "$@" > "${FIXTURE_DIR}/s/s.sh"
   (cd "$FIXTURE_DIR" && env -u SCRIPT_ROOT -u PROJECT_ROOT bash s/s.sh)
 }
 
+# @description Make the repository <fixture>/real/proj holding the libraries, and the link
+#              <fixture>/link -> real.
+# @noargs
+# @exitcode 0 The project is made
+setup_linked_project() {
+  mkdir -p "${FIXTURE_DIR}/real/proj/runners/libs"
+  cp "${LIBS}/init-vars.lib.sh" "${LIBS}/path.lib.sh" "${FIXTURE_DIR}/real/proj/runners/libs/"
+  git -C "${FIXTURE_DIR}/real/proj" init -q
+  make_link "${FIXTURE_DIR}/real" "${FIXTURE_DIR}/link"
+}
+
+# --- test body ---
+# @description init-vars.lib.sh initializes the variables of a runner script: SCRIPT_ROOT, PROJECT_ROOT and
+#              the registered directories. Scenarios: preset, late and repeated sources, loads that cannot
+#              complete, projects reached through a link, and unusable environment variables.
 Describe "T-RUN-INI: init-vars.lib.sh"
   BeforeEach 'setup_fixture'
-  AfterEach 'cleanup_fixture'
+  AfterEach 'cleanup_fixture_dir'
 
   Describe "Given: a script that sets SCRIPT_ROOT itself"
     Describe "When: init-vars.lib.sh is sourced"
@@ -187,9 +218,9 @@ Describe "T-RUN-INI: init-vars.lib.sh"
   Describe "Given: a script that already sourced init-vars.lib.sh"
     Describe "When: it is sourced again"
       Describe "Then: [T-01-07] - nothing is initialized again"
-        It "[Normal] T-RUN-INI-17: second source leaves PATH_ENVIRON and SCRIPT_ROOT untouched"
-          When call run_fixture "$SOURCE_INIT_VARS --no-finalize" "SCRIPT_ROOT=''" 'PATH_ENVIRON[Marker]=/m' \
-            "$SOURCE_INIT_VARS --no-finalize" 'echo "[$SCRIPT_ROOT] ${PATH_ENVIRON[Marker]-gone}"'
+        It "[Normal] T-RUN-INI-17: second source leaves _PATH_ENVIRON and SCRIPT_ROOT untouched"
+          When call run_fixture "$SOURCE_INIT_VARS --no-finalize" "SCRIPT_ROOT=''" '_PATH_ENVIRON[Marker]=/m' \
+            "$SOURCE_INIT_VARS --no-finalize" 'echo "[$SCRIPT_ROOT] ${_PATH_ENVIRON[Marker]-gone}"'
           The status should be success
           The output should eq "[] /m"
         End
@@ -201,8 +232,8 @@ Describe "T-RUN-INI: init-vars.lib.sh"
         End
 
         It "[Normal] T-RUN-INI-19: a library sourced after the script does not initialize"
-          When call run_fixture "$SOURCE_INIT_VARS --no-finalize" 'PATH_ENVIRON[Marker]=/m' \
-            "$SOURCE_TEMPFILE" 'echo "${PATH_ENVIRON[Marker]-gone}"'
+          When call run_fixture "$SOURCE_INIT_VARS --no-finalize" '_PATH_ENVIRON[Marker]=/m' \
+            "$SOURCE_TEMPFILE" 'echo "${_PATH_ENVIRON[Marker]-gone}"'
           The status should be success
           The output should eq "/m"
         End
@@ -277,6 +308,100 @@ Describe "T-RUN-INI: init-vars.lib.sh"
           When call run_relative_fixture "$SOURCE_TEMPFILE" 'cd other' '. s/inc.sh' 'echo "$SCRIPT_ROOT"'
           The status should be success
           The output should eq "${FIXTURE_DIR}/other/s"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a git project reached through a symlinked directory"
+    # The scripts preset SCRIPT_ROOT, as the fixture directory would otherwise be allowed as a whole
+    BeforeEach 'setup_linked_project'
+
+    Describe "When: init-vars.lib.sh is sourced through the link without PROJECT_ROOT"
+      Describe "Then: [T-01-10] - the project is known by the link name"
+        It "[Normal] T-RUN-INI-27: PROJECT_ROOT keeps the link name"
+          Skip if "a real symlink cannot be created" not_a_symlink "${FIXTURE_DIR}/link"
+          When call run_fixture 'unset TMP TEMP' 'SCRIPT_ROOT=/no-such-deckrd-dir' '. "${0%/*}/link/proj/runners/libs/init-vars.lib.sh"' \
+            'echo "$PROJECT_ROOT"'
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/link/proj"
+          The stderr should eq ""
+        End
+
+        It "[Normal] T-RUN-INI-28: normalize_path puts a relative path under the link name"
+          Skip if "a real symlink cannot be created" not_a_symlink "${FIXTURE_DIR}/link"
+          When call run_fixture 'unset TMP TEMP' 'SCRIPT_ROOT=/no-such-deckrd-dir' '. "${0%/*}/link/proj/runners/libs/init-vars.lib.sh"' \
+            'normalize_path a.md'
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/link/proj/a.md"
+          The stderr should eq ""
+        End
+
+        It "[Normal] T-RUN-INI-29: normalize_path accepts a path written with the link name"
+          Skip if "a real symlink cannot be created" not_a_symlink "${FIXTURE_DIR}/link"
+          When call run_fixture 'unset TMP TEMP' 'SCRIPT_ROOT=/no-such-deckrd-dir' '. "${0%/*}/link/proj/runners/libs/init-vars.lib.sh"' \
+            'normalize_path "${0%/*}/link/proj/a.md"'
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/link/proj/a.md"
+          The stderr should eq ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: an environment variable that is not usable"
+    Describe "When: init_vars is called"
+      Describe "Then: [T-01-11] - the failure is returned"
+        It "[Error] T-RUN-INI-30: init_vars returns 1"
+          When call run_fixture "$SOURCE_INIT_VARS" 'TEMP=rel' 'init_vars' 'echo "$?"'
+          The status should be success
+          The output should eq "1"
+          The stderr should eq "Error: invalid environ: TEMP"
+        End
+      End
+    End
+
+    Describe "When: a script with set -euo pipefail sources init-vars.lib.sh"
+      Describe "Then: [T-01-12] - the script stops"
+        It "[Error] T-RUN-INI-31: runs no line after the source"
+          When call run_fixture 'set -euo pipefail' 'TEMP=rel' "$SOURCE_INIT_VARS" 'echo reached'
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid environ: TEMP"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a script without set -e and an environment variable that is not usable"
+    Describe "When: tempfile.lib.sh is sourced"
+      Describe "Then: [T-01-13] - the load fails"
+        It "[Error] T-RUN-INI-32: returns 1 and defines no temp function"
+          When call run_fixture 'TEMP=rel' "$SOURCE_TEMPFILE" 'echo "$?"' "$PRINT_TEMP_FUNCTIONS"
+          The status should be success
+          The line 1 of output should eq "1"
+          The line 2 of output should eq "defined:"
+          The stderr should eq "Error: invalid environ: TEMP"
+        End
+      End
+    End
+
+    Describe "When: tempfile.lib.sh is sourced again after the failure"
+      Describe "Then: [T-01-14] - the failed load is not taken as loaded"
+        It "[Error] T-RUN-INI-33: fails again while the value is not usable"
+          When call run_fixture 'TEMP=rel' "$SOURCE_TEMPFILE" "$SOURCE_TEMPFILE" 'echo "$?"' "$PRINT_TEMP_FUNCTIONS"
+          The status should be success
+          The line 1 of output should eq "1"
+          The line 2 of output should eq "defined:"
+          The stderr should include "Error: invalid environ: TEMP"
+        End
+
+        It "[Normal] T-RUN-INI-34: loads after the value is corrected"
+          When call run_fixture 'TEMP=rel' "$SOURCE_TEMPFILE" 'TEMP=/tmp' "$SOURCE_TEMPFILE" 'echo "$?"' "$PRINT_TEMP_FUNCTIONS"
+          The status should be success
+          The line 1 of output should eq "0"
+          The line 2 of output should eq "defined:_temp_dir _check_prefix temp_name make_temp "
+          The stderr should eq "Error: invalid environ: TEMP"
         End
       End
     End

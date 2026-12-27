@@ -24,10 +24,8 @@ Describe "ai-runner.sh"
       Describe "When: _build_ai_command is called"
         Parameters
           "claude" "claude-3-opus" "--model" "claude-3-opus"
-          "claude" "sonnet" "--model" "sonnet"
           "claude" "opus" "--model" "opus"
           "claude" "haiku" "--model" "haiku"
-          "claude" "opusplan" "--model" "opusplan"
         End
 
         It "Then: [Normal] T-LIB-ABC-01: cmd contains $3 $4"
@@ -92,6 +90,29 @@ Describe "ai-runner.sh"
       End
     End
 
+    Describe "Given: the copilot CLI and every supported model family"
+      Parameters
+        '01' 'github/claude-x' 'copilot --model claude-x'
+        '02' 'copilot/gemini-2.0' 'copilot --model gemini-2.0'
+        '03' 'github/grok-x' 'copilot --model grok-x'
+      End
+
+      It "Then: [Normal] T-LIB-ABC-19-$1: $2 builds '$3'"
+        _cmd=()
+        When call _build_ai_command "copilot" "$2" _cmd
+        The status should equal 0
+        The variable '_cmd[*]' should equal "$3"
+      End
+    End
+
+    Describe "Given: the copilot CLI and a prefix with an empty model"
+      It "Then: [Edge] T-LIB-ABC-20: github/ returns exit 1"
+        _cmd=()
+        When call _build_ai_command "copilot" "github/" _cmd
+        The status should equal 1
+      End
+    End
+
     Describe "Given: the copilot CLI and an unsupported model name"
       Describe "When: _build_ai_command is called"
         It "Then: [Error] T-LIB-ABC-06: returns exit 1"
@@ -118,39 +139,24 @@ Describe "ai-runner.sh"
 
     Describe "Given: the claude CLI and every model branch"
       Describe "When: _build_ai_command is called"
+        # The exact match covers every flag, and that no permission flag is added
         Parameters
-          "default"
-          "sonnet"
-          "sonnet-1m"
-          "opusplan"
-          "claude-3-opus"
+          '01' 'default' ''
+          '02' 'sonnet' ' --model sonnet'
+          '03' 'sonnet-1m' ' --model sonnet[1m]'
+          '04' 'opusplan' ' --model opusplan'
+          '05' 'claude-3-opus' ' --model claude-3-opus'
         End
 
-        It "Then: [Normal] T-LIB-ABC-07: $1 does not include --permission-mode"
+        It "Then: [Normal] T-LIB-ABC-18-$1: the $2 argv matches exactly"
           _cmd=()
-          When call _build_ai_command "claude" "$1" _cmd
+          When call _build_ai_command "claude" "$2" _cmd
           The status should equal 0
-          The variable '_cmd[*]' should not include "--permission-mode"
-          The variable '_cmd[*]' should not include "acceptEdits"
-        End
-
-        It "Then: [Normal] T-LIB-ABC-08: $1 keeps --strict-mcp-config and the MCP block setting"
-          _cmd=()
-          When call _build_ai_command "claude" "$1" _cmd
-          The status should equal 0
-          The variable '_cmd[*]' should include "--strict-mcp-config"
-          The variable '_cmd[*]' should include "--mcp-config"
-          The variable '_cmd[*]' should include '{"mcpServers":{}}'
-        End
-
-        It "Then: [Normal] T-LIB-ABC-09: $1 keeps -p for non-interactive execution"
-          _cmd=()
-          When call _build_ai_command "claude" "$1" _cmd
-          The status should equal 0
-          The variable '_cmd[*]' should include "-p"
+          The variable '_cmd[*]' should equal "claude$3 --strict-mcp-config --mcp-config {\"mcpServers\":{}} -p"
         End
       End
     End
+
 
     Describe "Given: the gemini and opencode CLIs"
       It "Then: [Normal] T-LIB-ABC-14: the gemini argv matches exactly"
@@ -172,7 +178,6 @@ Describe "ai-runner.sh"
       Parameters
         '01' ''
         '02' 'unknown-cli'
-        '03' ' claude '
       End
 
       It "Then: [Error] T-LIB-ABC-16-$1: CLI '$2' returns exit 1"

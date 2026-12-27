@@ -9,23 +9,132 @@
 
 # shellcheck shell=bash
 
-# Make an empty fixture directory and set FIXTURE_DIR to it.
-# BAD_DIR is a path in it that normalize_path() rejects; it is not created.
+# --- helpers ---
+Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
+
+# --- internal helpers ---
+# @description Make an empty fixture directory. BAD_DIR is a path in it that normalize_path rejects;
+#              it is not created.
+# @noargs
+# @set FIXTURE_DIR string Fixture directory
+# @set BAD_DIR string Rejected path
 setup_fixture() {
-  FIXTURE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/deckrd-tmp.XXXXXX")
-  BAD_DIR="${FIXTURE_DIR}/bad(name)"
+  make_fixture_dir || return
+  BAD_DIR="${FIXTURE_DIR}/./bad(name)"
 }
 
-# Remove the fixture directory.
-cleanup_fixture() {
-  rm -rf "${FIXTURE_DIR}"
+# @description Succeed when the subject is a regular file.
+# @noargs
+# @exitcode 0 The subject is a regular file
+# @exitcode 1 It is not
+is_regular_file() {
+  [ -f "${is_regular_file:?}" ]
 }
 
+# @description Succeed when the subject is a directory.
+# @noargs
+# @exitcode 0 The subject is a directory
+# @exitcode 1 It is not
+is_directory() {
+  [ -d "${is_directory:?}" ]
+}
+
+# @description Succeed when the subject is a regular file, and remove it; for files made outside
+#              FIXTURE_DIR.
+# @noargs
+# @exitcode 0 The file existed and is removed
+# @exitcode 1 It is not a regular file
+is_regular_file_then_remove() {
+  [ -f "${is_regular_file_then_remove:?}" ] && rm -f "${is_regular_file_then_remove}"
+}
+
+# @description Succeed when the subject is a directory, and remove it; for directories made outside
+#              FIXTURE_DIR.
+# @noargs
+# @exitcode 0 The directory existed and is removed
+# @exitcode 1 It is not an empty directory
+is_directory_then_remove() {
+  [ -d "${is_directory_then_remove:?}" ] && rmdir "${is_directory_then_remove}"
+}
+
+# @description Set a directory variable and create the directory.
+# @arg $1 string Variable name (TMPDIR or TEMP)
+# @arg $2 string Directory
+# @exitcode * Exit status of mkdir
+setup_dir_var() {
+  printf -v "$1" '%s' "$2"
+  mkdir "$2"
+}
+
+# @description Define a temp_name that prints the marker path in the fixture directory.
+# @noargs
+# @exitcode 0 The stub is defined
+stub_temp_name() {
+  temp_name() {
+    echo "${FIXTURE_DIR}/marker"
+  }
+}
+
+# @description Define a mktemp that appends its arguments to <fixture>/mktemp.log, then runs the
+#              command.
+# @noargs
+# @exitcode 0 The spy is defined
+record_mktemp() {
+  mktemp() {
+    printf '%s\n' "$*" >>"${FIXTURE_DIR}/mktemp.log"
+    command mktemp "$@"
+  }
+}
+
+# @description Define a mktemp that only prints its arguments, for a directory that does not exist.
+# @noargs
+# @exitcode 0 The stub is defined
+print_mktemp_args() {
+  mktemp() {
+    printf '%s\n' "$*"
+  }
+}
+
+# @description Set TEMP to the fixture directory in the backslash form with a trailing backslash.
+# @noargs
+# @set TEMP string Backslash form of FIXTURE_DIR
+setup_trailing_backslash_temp() {
+  unset TMPDIR
+  TEMP="${FIXTURE_DIR//\//\\}\\"
+}
+
+# @description Enter the fixture directory and set TMPDIR to the existing relative directory rel.
+# @noargs
+# @set TMPDIR string rel
+# @exitcode 1 The fixture directory cannot be entered
+setup_relative_tmpdir() {
+  cd "${FIXTURE_DIR}" || return 1
+  mkdir rel
+  TMPDIR=rel
+}
+
+# @description Go back to the project root.
+# @noargs
+# @exitcode 1 The project root cannot be entered
+leave_fixture_dir() {
+  cd "${SHELLSPEC_PROJECT_ROOT}" || return 1
+}
+
+# @description Print the names in the fixture directory.
+# @noargs
+# @stdout Names, including hidden ones
+list_fixture_dir() {
+  ls -A "${FIXTURE_DIR}"
+}
+
+# --- test body ---
+# @description temp_name prints a candidate temp path and creates nothing.
+#              Scenarios: prefixes, the order of TMPDIR, TEMP and /tmp, and unusable directories.
 Describe "T-RUN-TMP: temp_name"
   Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/tempfile.lib.sh"
 
   BeforeEach 'setup_fixture'
-  AfterEach 'cleanup_fixture'
+  AfterEach 'cleanup_fixture_dir'
 
   Describe "Given: TMPDIR is a fixture directory"
     BeforeEach 'TMPDIR="${FIXTURE_DIR}"'
@@ -224,7 +333,7 @@ Describe "T-RUN-TMP: temp_name"
   End
 
   Describe "Given: TMPDIR is in the Windows form"
-    BeforeEach "TMPDIR='W:\\deckrd-tmp\\tmpdir'"
+    BeforeEach "TMPDIR='W:\\deckrd-tmp\\tmpdir'" 'use_wsl_uname'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-01] - prints the directory in the bash form"
@@ -232,7 +341,7 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should be success
           The lines of output should eq 1
-          The output should match pattern "/w/deckrd-tmp/tmpdir/agla-temp.??????"
+          The output should match pattern "/mnt/w/deckrd-tmp/tmpdir/agla-temp.??????"
         End
       End
     End
@@ -247,28 +356,28 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: deckrd-tmp/rel"
+          The stderr should eq "Error: invalid path: deckrd-tmp/rel"
         End
       End
     End
   End
 
-  Describe "Given: TMPDIR holds a name that is not allowed"
+  Describe "Given: TMPDIR holds a "." segment"
     BeforeEach 'TMPDIR="${BAD_DIR}"'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-02] - fails with the normalize_path message"
-        It "[Error] T-RUN-TMP-12: rejects the name and prints no path"
+        It "[Error] T-RUN-TMP-12: rejects the "." segment and prints no path"
           When call temp_name
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
         End
       End
     End
   End
 
-  Describe "Given: TMPDIR is unset and TEMP holds a name that is not allowed"
+  Describe "Given: TMPDIR is unset and TEMP holds a "." segment"
     BeforeEach 'unset TMPDIR' 'TEMP="${BAD_DIR}"'
 
     Describe "When: temp_name is called"
@@ -277,14 +386,14 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${FIXTURE_DIR}" should be empty directory
         End
       End
     End
   End
 
-  Describe "Given: TMPDIR holds a name that is not allowed and TEMP is usable"
+  Describe "Given: TMPDIR holds a "." segment and TEMP is usable"
     BeforeEach 'TMPDIR="${BAD_DIR}"' 'TEMP="${FIXTURE_DIR}"'
 
     Describe "When: temp_name is called"
@@ -293,7 +402,7 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${FIXTURE_DIR}" should be empty directory
         End
       End
@@ -301,7 +410,7 @@ Describe "T-RUN-TMP: temp_name"
   End
 
   Describe "Given: TEMP is in the Windows form"
-    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'"
+    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'use_wsl_uname'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-03] - prints the directory in the bash form"
@@ -309,14 +418,14 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should be success
           The lines of output should eq 1
-          The output should match pattern "/w/deckrd-tmp/temp/agla-temp.??????"
+          The output should match pattern "/mnt/w/deckrd-tmp/temp/agla-temp.??????"
         End
       End
     End
   End
 
   Describe "Given: TEMP is in the Windows form with a trailing backslash"
-    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp\\'"
+    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp\\'" 'use_wsl_uname'
 
     Describe "When: temp_name is called"
       Describe "Then: [T-01-03] - leaves no trailing separator before the name"
@@ -324,7 +433,7 @@ Describe "T-RUN-TMP: temp_name"
           When call temp_name
           The status should be success
           The lines of output should eq 1
-          The output should match pattern "/w/deckrd-tmp/temp/agla-temp.??????"
+          The output should match pattern "/mnt/w/deckrd-tmp/temp/agla-temp.??????"
         End
       End
     End
@@ -334,12 +443,12 @@ Describe "T-RUN-TMP: temp_name"
     BeforeEach 'TMPDIR="${FIXTURE_DIR}/with space"'
 
     Describe "When: temp_name is called"
-      Describe "Then: [T-01-03] - keeps the space in one path"
-        It "[Edge] T-RUN-TMP-14: prints one path under the directory with a space"
+      Describe "Then: [T-01-03] - rejects the space"
+        It "[Error] T-RUN-TMP-14: rejects a directory whose name holds a space"
           When call temp_name
-          The status should be success
-          The lines of output should eq 1
-          The output should match pattern "${FIXTURE_DIR}/with space/agla-temp.??????"
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid path: ${FIXTURE_DIR}/with space"
         End
       End
     End
@@ -377,44 +486,14 @@ Describe "T-RUN-TMP: temp_name"
   End
 End
 
+# @description make_temp creates a temp file or directory and prints its path.
+#              Scenarios: prefixes and options, mktemp failures, the order of TMPDIR, TEMP and /tmp, and
+#              unusable directories.
 Describe "T-RUN-MT: make_temp"
   Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/tempfile.lib.sh"
 
   BeforeEach 'setup_fixture'
-  AfterEach 'cleanup_fixture'
-
-  # Succeed when the subject is a regular file.
-  is_regular_file() {
-    [ -f "${is_regular_file:?}" ]
-  }
-
-  # Succeed when the subject is a directory.
-  is_directory() {
-    [ -d "${is_directory:?}" ]
-  }
-
-  # Succeed when the subject is a regular file, and remove it; for files made outside FIXTURE_DIR.
-  is_regular_file_then_remove() {
-    [ -f "${is_regular_file_then_remove:?}" ] && rm -f "${is_regular_file_then_remove}"
-  }
-
-  # Succeed when the subject is a directory, and remove it; for directories made outside FIXTURE_DIR.
-  is_directory_then_remove() {
-    [ -d "${is_directory_then_remove:?}" ] && rmdir "${is_directory_then_remove}"
-  }
-
-  # Set the variable $1 (TMPDIR or TEMP) to the directory $2 and create it.
-  setup_dir_var() {
-    printf -v "$1" '%s' "$2"
-    mkdir "$2"
-  }
-
-  # Redefine temp_name to print the marker path in the fixture directory.
-  stub_temp_name() {
-    temp_name() {
-      echo "${FIXTURE_DIR}/marker"
-    }
-  }
+  AfterEach 'cleanup_fixture_dir'
 
   Describe "Given: TMPDIR is a fixture directory"
     BeforeEach 'TMPDIR="${FIXTURE_DIR}"'
@@ -571,13 +650,6 @@ Describe "T-RUN-MT: make_temp"
     End
 
     Describe "When: make_temp is called with a prefix and mktemp calls are recorded"
-      # Redefine mktemp to append its arguments to mktemp.log, then run the real one.
-      record_mktemp() {
-        mktemp() {
-          printf '%s\n' "$*" >>"${FIXTURE_DIR}/mktemp.log"
-          command mktemp "$@"
-        }
-      }
       BeforeEach 'record_mktemp'
 
       Describe "Then: [T-01-04] - names and creates in one mktemp call without temp_name"
@@ -674,13 +746,13 @@ Describe "T-RUN-MT: make_temp"
     BeforeEach 'setup_dir_var TMPDIR "${FIXTURE_DIR}/with space"'
 
     Describe "When: make_temp is called"
-      Describe "Then: [T-02-03] - creates the file under that directory"
-        It "[Edge] T-RUN-MT-07: prints one path when TMPDIR contains a space"
+      Describe "Then: [T-02-03] - creates nothing under that directory"
+        It "[Error] T-RUN-MT-07: rejects a directory whose name holds a space"
           When call make_temp
-          The status should be success
-          The lines of output should eq 1
-          The output should match pattern "${FIXTURE_DIR}/with space/agla-temp.??????"
-          The output should satisfy is_regular_file
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid path: ${FIXTURE_DIR}/with space"
+          The path "${FIXTURE_DIR}/with space" should be empty directory
         End
       End
     End
@@ -759,30 +831,20 @@ Describe "T-RUN-MT: make_temp"
   End
 
   Describe "Given: TMPDIR is unset and TEMP is a drive-letter path"
-    # Redefine mktemp to print its arguments; the directory does not exist.
-    print_mktemp_args() {
-      mktemp() {
-        printf '%s\n' "$*"
-      }
-    }
-    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'print_mktemp_args'
+    BeforeEach 'unset TMPDIR' "TEMP='W:\\deckrd-tmp\\temp'" 'print_mktemp_args' 'use_wsl_uname'
 
     Describe "When: make_temp is called"
       Describe "Then: [T-01-01] - passes the bash form to mktemp"
-        It "[Normal] T-RUN-MT-23: gives mktemp the /w form of TEMP"
+        It "[Normal] T-RUN-MT-23: gives mktemp the /mnt/w form of TEMP"
           When call make_temp
           The status should be success
-          The output should eq "/w/deckrd-tmp/temp/agla-temp.XXXXXX"
+          The output should eq "/mnt/w/deckrd-tmp/temp/agla-temp.XXXXXX"
         End
       End
     End
   End
 
   Describe "Given: TMPDIR is unset and TEMP is in the backslash form with a trailing backslash"
-    setup_trailing_backslash_temp() {
-      unset TMPDIR
-      TEMP="${FIXTURE_DIR//\//\\}\\"
-    }
     BeforeEach 'setup_trailing_backslash_temp'
 
     Describe "When: make_temp is called"
@@ -798,7 +860,7 @@ Describe "T-RUN-MT: make_temp"
     End
   End
 
-  Describe "Given: TMPDIR is an existing directory with a name that is not allowed"
+  Describe "Given: TMPDIR is an existing directory whose path holds a "." segment"
     BeforeEach 'TMPDIR="${BAD_DIR}"' 'mkdir "${BAD_DIR}"'
 
     Describe "When: make_temp is called"
@@ -807,7 +869,7 @@ Describe "T-RUN-MT: make_temp"
           When call make_temp
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${BAD_DIR}" should be empty directory
         End
 
@@ -815,14 +877,14 @@ Describe "T-RUN-MT: make_temp"
           When call make_temp -d
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${BAD_DIR}" should be empty directory
         End
       End
     End
   End
 
-  Describe "Given: TMPDIR is unset and TEMP is an existing directory with a name that is not allowed"
+  Describe "Given: TMPDIR is unset and TEMP is an existing directory whose path holds a "." segment"
     BeforeEach 'unset TMPDIR' 'TEMP="${BAD_DIR}"' 'mkdir "${BAD_DIR}"'
 
     Describe "When: make_temp is called"
@@ -831,7 +893,7 @@ Describe "T-RUN-MT: make_temp"
           When call make_temp
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${BAD_DIR}" should be empty directory
         End
       End
@@ -839,14 +901,6 @@ Describe "T-RUN-MT: make_temp"
   End
 
   Describe "Given: TMPDIR is an existing relative directory"
-    setup_relative_tmpdir() {
-      cd "${FIXTURE_DIR}" || return 1
-      mkdir rel
-      TMPDIR=rel
-    }
-    leave_fixture_dir() {
-      cd "${SHELLSPEC_PROJECT_ROOT}" || return 1
-    }
     BeforeEach 'setup_relative_tmpdir'
     AfterEach 'leave_fixture_dir'
 
@@ -856,20 +910,15 @@ Describe "T-RUN-MT: make_temp"
           When call make_temp
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: rel"
+          The stderr should eq "Error: invalid path: rel"
           The path "${FIXTURE_DIR}/rel" should be empty directory
         End
       End
     End
   End
 
-  Describe "Given: TMPDIR holds a name that is not allowed and TEMP is usable"
+  Describe "Given: TMPDIR holds a "." segment and TEMP is usable"
     BeforeEach 'TMPDIR="${BAD_DIR}"' 'TEMP="${FIXTURE_DIR}"' 'mkdir "${BAD_DIR}"'
-
-    # Print the names in the fixture directory.
-    list_fixture_dir() {
-      ls -A "${FIXTURE_DIR}"
-    }
 
     Describe "When: make_temp is called"
       Describe "Then: [T-01-02] - does not fall back to TEMP"
@@ -877,7 +926,7 @@ Describe "T-RUN-MT: make_temp"
           When call make_temp
           The status should eq 1
           The output should eq ""
-          The stderr should eq "Error: path not accessible: ${BAD_DIR}"
+          The stderr should eq "Error: invalid path: ${BAD_DIR}"
           The path "${BAD_DIR}" should be empty directory
           The result of function list_fixture_dir should eq "bad(name)"
         End
@@ -885,17 +934,17 @@ Describe "T-RUN-MT: make_temp"
     End
   End
 
-  Describe "Given: TMPDIR is an existing directory with a name starting with "~""
-    BeforeEach 'setup_dir_var TMPDIR "${FIXTURE_DIR}/~bad"'
+  Describe "Given: TMPDIR is an existing directory with a name holding ~ and ()"
+    BeforeEach 'setup_dir_var TMPDIR "${FIXTURE_DIR}/~a(b)"'
 
     Describe "When: make_temp is called"
-      Describe "Then: [T-01-02] - fails and creates nothing"
-        It "[Edge] T-RUN-MT-36: rejects a leading ~ and creates nothing"
+      Describe "Then: [T-01-02] - creates the file in it"
+        It "[Edge] T-RUN-MT-36: creates a file in a directory named with ~ and ()"
           When call make_temp
-          The status should eq 1
-          The output should eq ""
-          The stderr should eq "Error: path not accessible: ${FIXTURE_DIR}/~bad"
-          The path "${FIXTURE_DIR}/~bad" should be empty directory
+          The status should be success
+          The lines of output should eq 1
+          The output should match pattern "${FIXTURE_DIR}/~a(b)/agla-temp.??????"
+          The output should satisfy is_regular_file
         End
       End
     End

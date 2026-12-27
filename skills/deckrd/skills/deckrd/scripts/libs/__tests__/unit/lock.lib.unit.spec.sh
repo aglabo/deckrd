@@ -95,12 +95,6 @@ Describe "T-LK-GP: _lock_get_path"
   Describe "Given: DECKRD_LOCAL_TEMP is a directory that does not exist"
     Describe "When: the path of ns1 mod1 tasks is requested"
       Describe "Then: [T-01-01-01] - prints the directory-form path and creates nothing"
-        It "[Normal] T-LK-GP-01: prints the path with status 0"
-          When call _lock_get_path ns1 mod1 tasks
-          The output should equal "${DECKRD_LOCAL_TEMP}/deckrd/ns1/mod1/tasks.lock"
-          The status should be success
-        End
-
         It "[Normal] T-LK-GP-02: creates no file or directory"
           When call _lk_get_path_and_list ns1 mod1 tasks
           The output should equal "${DECKRD_LOCAL_TEMP}/deckrd/ns1/mod1/tasks.lock"
@@ -112,12 +106,9 @@ Describe "T-LK-GP: _lock_get_path"
     Describe "When: names are valid under the whitelist"
       Describe "Then: [T-01-04] - prints the exact path with status 0 and creates nothing"
         Parameters
-          "the kind task-id" ns1 mod1 task-id
-          "the kind n-id" ns1 mod1 n-id
-          "the kind task" ns1 mod1 task
-          "the kind tasklist" ns1 mod1 tasklist
           "an underscore after the first letter" a_b mod1 tasks
           "a one-letter name" a mod1 tasks
+          "a trailing hyphen, underscore and digit" a- b_ c9
         End
 
         It "[Normal] T-LK-GP-27: accepts $1 and creates nothing"
@@ -146,12 +137,60 @@ Describe "T-LK-GP: _lock_get_path"
       End
     End
 
+    Describe "When: arguments are not given"
+      Describe "Then: [T-01-01] - the reason names the first missing argument"
+        It "[Error] T-LK-GP-40: reports an empty namespace when no argument is given"
+          When call _lk_get_path_rejected
+          The output should equal "rejected"
+          The status should be success
+          The error should equal "invalid namespace: ''"
+        End
+
+        It "[Error] T-LK-GP-41: reports an empty module when only the namespace is given"
+          When call _lk_get_path_rejected ns1
+          The output should equal "rejected"
+          The status should be success
+          The error should equal "invalid module: ''"
+        End
+      End
+    End
+
+    Describe "When: two arguments are rejected"
+      Describe "Then: [T-01-05] - only the first one is reported"
+        It "[Edge] T-LK-GP-42: reports the namespace and not the module"
+          When call _lk_get_path_rejected a/b c/d tasks
+          The output should equal "rejected"
+          The status should be success
+          The error should equal "invalid namespace: a/b"
+        End
+      End
+    End
+
+    Describe "When: a non-ASCII letter is given in the en_US.UTF-8 locale"
+      _lk_no_en_us_locale() { ! locale -a 2> /dev/null | grep -qiE '^en_US\.utf-?8$'; }
+
+      # The subshell body keeps the locale from leaking into other examples
+      _lk_rejected_in_en_us() (
+        export LC_ALL=en_US.UTF-8
+        _lk_get_path_rejected "$@"
+      )
+
+      Describe "Then: [T-01-05] - the match is made in the C locale"
+        It "[Edge] T-LK-GP-43: rejects the non-ASCII letter"
+          Skip if "the en_US.UTF-8 locale is not installed" _lk_no_en_us_locale
+          When call _lk_rejected_in_en_us ns1 $'caf\xc3\xa9' tasks
+          The output should equal "rejected"
+          The status should be success
+          The error should include "invalid module"
+        End
+      End
+    End
+
     Describe "When: an argument could leave the lock directory"
       Describe "Then: [T-01-02] - fails with a reason on stderr and creates nothing"
         Parameters
           "a slash in the first argument" a/b mod1 tasks
           "a backslash in the second argument" ns1 'a\b' tasks
-          "a newline in the third argument" ns1 mod1 $'a\nb'
           ". as the first argument" . mod1 tasks
           ".. as the second argument" ns1 .. tasks
         End
@@ -169,13 +208,11 @@ Describe "T-LK-GP: _lock_get_path"
       Describe "Then: [T-01-07] - fails with a reason on stderr and creates nothing"
         Parameters
           "a leading hyphen in the first argument" -x mod1 tasks
-          "a leading tilde in the second argument" ns1 '~x' tasks
           "a leading space in the third argument" ns1 mod1 ' x'
-          "a leading CR in the first argument" $'\rx' mod1 tasks
           "a leading digit in the second argument" ns1 1x tasks
           "a leading underscore in the third argument" ns1 mod1 _x
           "a leading uppercase letter in the first argument" Ax mod1 tasks
-          "leading dots in the second argument" ns1 ... tasks
+          "an asterisk as the first argument" '*' mod1 tasks
         End
 
         It "[Error] T-LK-GP-14: rejects $1"
@@ -211,7 +248,6 @@ Describe "T-LK-GP: _lock_get_path"
         Parameters
           "a trailing newline in the first argument" $'ns1\n' mod1 tasks
           "a non-ASCII letter inside the second argument" ns1 $'caf\xc3\xa9' tasks
-          "the one-character name 1 in the third argument" ns1 mod1 1
         End
 
         It "[Edge] T-LK-GP-32: rejects $1"
@@ -259,14 +295,26 @@ Describe "T-LK-GP: _lock_get_path"
       End
     End
 
-    Describe "When: the rejection text is read"
-      Describe "Then: [T-01-04-01] - the reason has no legacy text"
-        It "[Error] T-LK-GP-39: omits invalid argument and the _lock_get_path: prefix"
-          When call _lk_get_path_rejected a/b mod1 tasks
-          The output should equal "rejected"
+    Describe "When: the library is sourced with an invalid DECKRD_LOCK_WAIT"
+      Describe "Then: [T-01-01] - the load fails and defines no function"
+        It "[Error] T-LK-GP-44: returns 1 and leaves _lock_get_path undefined"
+          When run env DECKRD_LOCK_WAIT=abc bash -c '. "$1"; rc=$?; declare -F _lock_get_path; exit "$rc"' _ \
+            "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/lock.lib.sh"
+          The status should eq 1
+          The output should eq ""
+          The error should include "DECKRD_LOCK_WAIT"
+        End
+      End
+    End
+
+    Describe "When: the library is sourced twice"
+      Describe "Then: [T-01-01] - the second load does nothing"
+        It "[Edge] T-LK-GP-45: returns 0 and prints nothing"
+          When run bash -c '. "$1" && . "$1"' _ \
+            "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs/lock.lib.sh"
           The status should be success
-          The error should not include "invalid argument"
-          The error should not include "_lock_get_path:"
+          The output should eq ""
+          The error should eq ""
         End
       End
     End

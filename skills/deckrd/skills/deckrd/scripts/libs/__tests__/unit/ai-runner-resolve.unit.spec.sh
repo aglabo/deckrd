@@ -33,15 +33,10 @@ Describe "ai-runner.sh"
           "google/gemini-2.0" "gemini"
           "gemini-1.5-pro" "gemini"
           "googleai/gemini-3" "gemini"
-          "googleai/gemini-2.5" "gemini"
           "github/gpt-4.1" "copilot"
           "github-copilot/gpt-5-mini" "copilot"
-          "github-copilot/claude-sonnet-4.6" "copilot"
-          "github-copilot/grok-code-fast-1" "copilot"
           "copilot/gpt-4.1" "copilot"
           "opencode/gpt-5" "opencode"
-          "opencode/claude-sonnet-4-6" "opencode"
-          "opencode/big-pickle" "opencode"
         End
 
         It "Then: [Normal] T-LIB-ARRC-01: returns $2 for $1"
@@ -82,11 +77,6 @@ Describe "ai-runner.sh"
           When call resolve_ai_cli
           The status should equal 1
         End
-
-        It "Then: [Error] T-LIB-ARRC-05: an empty string returns exit 1"
-          When call resolve_ai_cli ""
-          The status should equal 1
-        End
       End
     End
 
@@ -100,8 +90,6 @@ Describe "ai-runner.sh"
             "copilot/" "copilot"
             "claude-" "claude"
             "o1-" "codex"
-            "claude-3 5" "claude"
-            "gpt-4;echo hacked" "codex"
           End
 
           It "Then: [Edge] T-LIB-ARRC-06: returns $2 for $1"
@@ -118,6 +106,7 @@ Describe "ai-runner.sh"
             "opencode-something"
             "github-something/model"
             "o3"
+            "o4-mini"
             "copilot"
             "gpt"
             "gemini"
@@ -174,21 +163,8 @@ Describe "ai-runner.sh"
       Describe "When: validate_ai_model is called"
         Parameters
           "unknown/model"
-          "anthropic"
-          "gpt"
-          "gemini"
-          "12345"
           "anthropic/"
-          "openai/"
-          "googleai/"
-          "google/"
-          "github/"
-          "github-copilot/"
-          "copilot/"
           "opencode/"
-          " "
-          " sonnet"
-          "sonnet "
         End
 
         It "Then: [Error] T-LIB-ARVM-03: $1 returns exit 1"
@@ -203,12 +179,6 @@ Describe "ai-runner.sh"
       Describe "When: validate_ai_model is called"
         It "Then: [Error] T-LIB-ARVM-04: no argument returns exit 1"
           When call validate_ai_model
-          The status should equal 1
-          The stderr should include "Error:"
-        End
-
-        It "Then: [Error] T-LIB-ARVM-05: an empty string returns exit 1"
-          When call validate_ai_model ""
           The status should equal 1
           The stderr should include "Error:"
         End

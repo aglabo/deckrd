@@ -27,6 +27,8 @@ mtimes
 mypy
 nogit
 noqa
+PATHCONV
+pgid
 pnpx
 proxieddb
 pylint

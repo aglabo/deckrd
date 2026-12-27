@@ -1,7 +1,7 @@
 ---
 title: "Role: code-reviewer"
 description: "Procedure for the post-implementation review: CC / CRAP scores per function, then a Codex CLI second opinion. Canonical steps for the code-reviewer agent"
-version: 1.0.0
+version: 1.2.0
 ---
 
 ## Role: code-reviewer
@@ -53,6 +53,8 @@ Deleted paths in either list:
 
 ### Phase 1: Collect Metrics
 
+Run the coverage command and `codex exec` through `run-watched.sh` ([run-watched.md](../run-watched.md)).
+
 #### 1.1 Run coverage with per-function output
 
 Run the coverage command from `env_profile` and capture per-function data:
@@ -62,7 +64,7 @@ Run the coverage command from `env_profile` and capture per-function data:
 | TypeScript | `vitest run --coverage --reporter=json` | `coverage-summary.json`    |
 | Go         | `go test -coverprofile=cover.out ./...` | parse with `go tool cover` |
 | Rust       | `cargo llvm-cov --json`                 | JSON output                |
-| Shell      | `shellspec --format documentation`      | manual count               |
+| Shell      | the `test-file` command of ENV PROFILE  | manual count               |
 
 #### 1.2 Compute Cyclomatic Complexity (CC) per function
 
@@ -107,7 +109,8 @@ cat >"$PROMPT_FILE" <<'CODEX_PROMPT'
 <the prompt below, with every <placeholder> already filled in>
 CODEX_PROMPT
 
-if codex exec -s read-only --color never -o "$REVIEW_OUT" - <"$PROMPT_FILE" &&
+if bash "<skill_dir>/scripts/run-watched.sh" --stdin-file "$PROMPT_FILE" -- \
+  codex exec -s read-only --color never -o "$REVIEW_OUT" - &&
   [[ -s "$REVIEW_OUT" ]]; then
   cat "$REVIEW_OUT"
 else
@@ -116,6 +119,9 @@ fi
 ```
 
 - Keep `-s read-only` and `-o` (final message only; no JSONL parsing).
+- Keep `--stdin-file "$PROMPT_FILE"`: it gives the command the contents of that file as stdin.
+  Without it, `run-watched.sh` gives its command `/dev/null`.
+- Exit code 124 or 137 means the time limit was reached. Retry once at most, then treat Codex as unavailable.
 - **Never `cat "$REVIEW_OUT"` unconditionally.** A failed run leaves an empty file that reads as success.
   Keep the exit-status and `-s` guard.
 - **Use plain `codex exec`.** Do not use `codex exec review`.

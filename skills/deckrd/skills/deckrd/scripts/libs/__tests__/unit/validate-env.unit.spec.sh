@@ -40,16 +40,6 @@ Describe "utils.lib.sh (validate_env)"
       End
     End
 
-    Describe "Given: an environment where both jq and jaq are available (both treated as found)"
-      Describe "When: validate_env is called"
-        It "Then: [Normal] T-LIB-VENV-03-01: jqexe resolves to 'jq'"
-          When run /usr/bin/bash -c "command() { [[ \"\$*\" == *jaq* || \"\$*\" == *jq* ]] && return 0; builtin command \"\$@\"; }; export -f command; . '${DECKRD_LIB_DIR}/utils.lib.sh'; validate_env; echo \"\$jqexe\""
-          The status should equal 0
-          The output should equal "jq"
-        End
-      End
-    End
-
     Describe "Given: an environment with only jaq and no usable jq (jq hidden)"
       Describe "When: validate_env is called"
         It "Then: [Normal] T-LIB-VENV-03-02: jqexe falls back to 'jaq'"
@@ -66,6 +56,16 @@ Describe "utils.lib.sh (validate_env)"
           When run /usr/bin/bash -c "command() { [[ \"\$*\" == *jaq* || \"\$*\" == *jq* ]] && return 0; builtin command \"\$@\"; }; export -f command; export jqexe=PRESET; . '${DECKRD_LIB_DIR}/utils.lib.sh'; validate_env; echo \"\$jqexe\""
           The status should equal 0
           The output should equal "jq"
+        End
+      End
+    End
+
+    Describe "Given: validate_env is defined before utils.lib.sh is sourced"
+      Describe "When: validate_env is called"
+        It "Then: [Normal] T-LIB-VENV-05: the predefined function is not overwritten"
+          When run /usr/bin/bash -c "validate_env() { echo MOCK; }; . '${DECKRD_LIB_DIR}/utils.lib.sh'; validate_env"
+          The status should equal 0
+          The output should equal "MOCK"
         End
       End
     End

@@ -23,21 +23,33 @@ _SUPPORT_FILE="${SHELLSPEC_PROJECT_ROOT}/skills/bdd-coder/skills/bdd-coder/scrip
 _SUPPORT_FUNCTIONS=(
   wslfx_write_command wslfx_write_wsl_fakes wslfx_write_wsl_runner wslfx_path_without_wsl
   wslfx_found_without_wsl wslfx_calls wslfx_read_argv wslfx_script_and_args wslfx_commands
+  wslfx_enter_windows wslfx_leave_windows
 )
 
 # --- Internal helpers ---
 
+# Constants
+# The error line for a Windows host without wsl.exe
+_NOT_FOUND_ERROR='Error: wsl.exe not found on PATH: install WSL or add wsl.exe to PATH'
+# The host variables that the script in WSL reads
+_PASSED_VARS=(DECKRD_DOCS DECKRD_DOCS_DIR MODULE_DOCS_SUBDIR TEST_ID_CHECK_ROOT DECKRD_PROGRESS_INTERVAL)
+
 # Functions
+# Print the error line for a wsl.exe that did not run the check. $1: its exit status
+_not_run_error() {
+  printf 'Error: wsl.exe did not run the check, status %s: install a WSL distribution and check that "wsl.exe -e bash -c true" works\n' "$1"
+}
+
 # Create the fixture: fake commands in .bin, a private TMPDIR, and the working fake wsl.exe
 _setup_fixture() {
   _ORIG_PATH="$PATH"
   _ORIG_PWD="$PWD"
   _ORIG_TMPDIR="${TMPDIR-}"
-  _FIXTURE="$(mktemp -d)"
+  _FIXTURE="$(mktemp -d "${TMPDIR:-/tmp}/deckrd-wrl.XXXXXX")"
   mkdir -p "${_FIXTURE}/.bin" "${_FIXTURE}/tmp"
   export TMPDIR="${_FIXTURE}/tmp" FAKE_DIR="$_FIXTURE"
   export FAKE_UNAME=MINGW64_NT-10.0-26300 FAKE_WSL_STARTED=1 FAKE_WSL_STATUS=0 FAKE_WSL_OUT='' FAKE_WSL_ERR=''
-  unset DECKRD_IN_WSL DECKRD_NO_WSL WSL_RERUN_STATUS
+  unset DECKRD_IN_WSL WSL_RERUN_STATUS "${_PASSED_VARS[@]}"
   declare -ga WSL_REQUIRED_COMMANDS=(bash git)
   _write_fakes
   cd "$_FIXTURE" || return 1
@@ -157,9 +169,44 @@ _run_wrl_argv() {
   _wsl_argv "$from"
 }
 
+# Run wsl_rerun and print the sentinel argument of the wsl.exe call (element 9, 0-based). $@: wsl_rerun arguments
+_run_wrl_sentinel() {
+  local -a argv
+  _run_wrl "$@"
+  mapfile -d '' -t argv <"${_FIXTURE}/wsl.argv.1"
+  echo "${argv[9]}"
+}
+
 # Write the fake check script x.sh: it logs its arguments, one [ ] per line, and exits with 1
 _write_check_script() {
   printf '%s\n' 'printf "[%s]\n" "$@" >"$(dirname "$0")/script.log"' 'exit 1' >"${_FIXTURE}/x.sh"
+}
+
+# Fake a WSL that runs the wrapper and x.sh. It drops the host values of the passed variables, as WSL
+# does not inherit them, and its wslpath puts /mnt/wsl before every path but the sentinel and the script.
+# x.sh writes the variables that it reads to script.log
+_write_env_runner() {
+  local drop='' name
+  for name in "${_PASSED_VARS[@]}"; do drop+=" -u ${name}"; done
+  wslfx_write_command wslpath \
+    'path=${2#WIN-M:}' \
+    'case $path in */started | */x.sh) echo "$path" ;; *) echo "/mnt/wsl${path}" ;; esac'
+  wslfx_write_command wsl.exe \
+    'while [[ $1 != -e ]]; do shift; done' \
+    'shift' \
+    "exec env${drop} \"\$@\""
+  printf '%s\n' "for name in DECKRD_IN_WSL ${_PASSED_VARS[*]}; do" \
+    '  printf "%s=%s\n" "$name" "${!name-<unset>}"' \
+    'done >"$(dirname "$0")/script.log"' >"${_FIXTURE}/x.sh"
+}
+
+# Print what x.sh reads: DECKRD_IN_WSL=1, then the passed variables. $@: the expected value of each one
+_env_lines() {
+  local i
+  echo 'DECKRD_IN_WSL=1'
+  for i in "${!_PASSED_VARS[@]}"; do
+    printf '%s=%s\n' "${_PASSED_VARS[i]}" "${@:i+1:1}"
+  done
 }
 
 # Run the wrapper text of the library as WSL would. $1: sentinel, $2: script, $3: N, $4 onward: N commands, then arguments
@@ -169,9 +216,10 @@ _run_wrapper() {
 
 # --- Tests ---
 
-# Retired IDs (never reused). Their examples became rows of a Parameters table:
+# Retired IDs (never reused). Their examples became rows of a Parameters table or merged into another example:
 #   T-RUN-WRL-02, T-RUN-WRL-03 -> rows MSYS_NT and CYGWIN_NT of T-RUN-WRL-01
-#   T-RUN-WRL-25               -> row 111 of T-RUN-WRL-24
+#   T-RUN-WRL-25               -> the status 111 of T-RUN-WRL-24
+#   T-RUN-WRL-31               -> same class as T-RUN-WRL-29 (no special value of DECKRD_NO_WSL)
 
 # wsl_rerun in wsl-rerun.lib.sh: re-runs a check script inside WSL with one wsl.exe call
 Describe 'T-RUN-WRL: wsl_rerun'
@@ -207,6 +255,12 @@ Describe 'T-RUN-WRL: wsl_rerun'
         The output should equal "$(printf '%s\n' --cd "WIN-W:${PWD}" -e env DECKRD_IN_WSL=1 bash -c '<wrapper>' bash '<sentinel>' WIN-M:/s/x.sh 2 bash git)"
       End
 
+      It 'Then: [Normal] T-RUN-WRL-45: puts the sentinel in a deckrd temp dir under TMPDIR and removes it'
+        When call _run_wrl_sentinel /s/x.sh
+        The output should match pattern "WIN-M:${TMPDIR}/deckrd-temp.??????/started"
+        The result of function _tmp_entries should equal ''
+      End
+
       It 'Then: [Normal] T-RUN-WRL-06: turns the MSYS argument conversion off for the call only'
         unset MSYS2_ARG_CONV_EXCL
         When call _run_wrl /s/x.sh
@@ -237,6 +291,15 @@ Describe 'T-RUN-WRL: wsl_rerun'
         The variable WSL_RERUN_STATUS should equal 0
       End
 
+      It 'Then: [Normal] T-RUN-WRL-35: passes the exit status 127 of the check through without a message'
+        FAKE_WSL_STATUS=127
+        When call _run_wrl /s/x.sh
+        The status should be success
+        The variable WSL_RERUN_STATUS should equal 127
+        The output should equal ''
+        The stderr should equal ''
+      End
+
       It 'Then: [Normal] T-RUN-WRL-10: leaves the stdout of the check unchanged'
         FAKE_WSL_OUT='OK: 1 files, 1 group IDs, 1 case IDs'
         When call _run_wrl /s/x.sh
@@ -248,6 +311,24 @@ Describe 'T-RUN-WRL: wsl_rerun'
         When call _run_wrl /s/x.sh
         The output should equal ''
         The stderr should equal 'Error: x'
+      End
+    End
+
+    Describe 'When: a path variable holds a forward-slash drive-letter path'
+      It 'Then: [Edge] T-RUN-WRL-49: passes it converted and lists it in DECKRD_WSL_PATHS'
+        export TEST_ID_CHECK_ROOT='C:/x'
+        When call _run_wrl_argv 4 /s/x.sh
+        The line 2 of output should equal 'TEST_ID_CHECK_ROOT=WIN-M:C:/x'
+        The line 3 of output should equal 'DECKRD_WSL_PATHS=TEST_ID_CHECK_ROOT'
+      End
+    End
+
+    Describe 'When: a path variable holds a backslash drive-letter path'
+      It 'Then: [Edge] T-RUN-WRL-50: passes it converted and lists it in DECKRD_WSL_PATHS'
+        export TEST_ID_CHECK_ROOT='C:\x'
+        When call _run_wrl_argv 4 /s/x.sh
+        The line 2 of output should equal 'TEST_ID_CHECK_ROOT=WIN-M:C:\x'
+        The line 3 of output should equal 'DECKRD_WSL_PATHS=TEST_ID_CHECK_ROOT'
       End
     End
 
@@ -287,34 +368,162 @@ Describe 'T-RUN-WRL: wsl_rerun'
     End
 
     Describe 'When: a needed command is missing'
-      It 'Then: [Error] T-RUN-WRL-17: exits 111 without the sentinel and without running the script'
+      It 'Then: [Error] T-RUN-WRL-17: names it on stderr, creates the sentinel and returns 1 without running the script'
         When call _run_wrapper "WIN-M:${_FIXTURE}/tmp/started" "WIN-M:${_FIXTURE}/x.sh" 2 bash no-such-cmd-wrl-test
-        The status should equal 111
-        The path "${_FIXTURE}/tmp/started" should not be exist
+        The status should equal 1
+        The stderr should equal 'Error: not found in WSL: no-such-cmd-wrl-test: install it in WSL'
+        The path "${_FIXTURE}/tmp/started" should be file
+        The path "${_FIXTURE}/script.log" should not be exist
+      End
+
+      It 'Then: [Error] T-RUN-WRL-36: names every missing command and returns 1 without running the script'
+        When call _run_wrapper "WIN-M:${_FIXTURE}/tmp/started" "WIN-M:${_FIXTURE}/x.sh" 3 no-such-cmd-wrl-a bash no-such-cmd-wrl-b
+        The status should equal 1
+        The stderr should equal 'Error: not found in WSL: no-such-cmd-wrl-a no-such-cmd-wrl-b: install it in WSL'
         The path "${_FIXTURE}/script.log" should not be exist
       End
     End
 
+    Describe 'When: a path variable cannot be converted'
+      It 'Then: [Error] T-RUN-WRL-48: exits 111 with one error that names the variable, without running the script'
+        wslfx_write_command wslpath \
+          'case $2 in */deckrd-bad) echo "wslpath: $2" >&2; exit 1 ;; *) echo "${2#WIN-M:}" ;; esac'
+        export TEST_ID_CHECK_ROOT='//host/deckrd-bad' DECKRD_WSL_PATHS=TEST_ID_CHECK_ROOT
+        When call _run_wrapper "WIN-M:${_FIXTURE}/tmp/started" "WIN-M:${_FIXTURE}/x.sh" 2 bash git
+        The status should equal 111
+        The path "${_FIXTURE}/tmp/started" should not be exist
+        The path "${_FIXTURE}/script.log" should not be exist
+        The stderr should equal 'Error: WSL cannot convert TEST_ID_CHECK_ROOT=//host/deckrd-bad: set it to a path that WSL can see'
+      End
+    End
+
     Describe 'When: the sentinel cannot be written'
-      It 'Then: [Error] T-RUN-WRL-18: exits 111 without running the script'
+      It 'Then: [Error] T-RUN-WRL-18: exits 111 with one error that names the temp dir, without running the script'
         When call _run_wrapper "WIN-M:${_FIXTURE}/no-such-dir/started" "WIN-M:${_FIXTURE}/x.sh" 2 bash git
         The status should equal 111
         The path "${_FIXTURE}/script.log" should not be exist
-        The stderr should be present
+        The stderr should equal "Error: WSL cannot write to the temp dir WIN-M:${_FIXTURE}/no-such-dir: set TMPDIR to a directory that WSL can see"
+      End
+    End
+  End
+
+  Describe 'Given: a Windows host and a wsl.exe that runs the wrapper'
+    BeforeEach '_write_check_script' 'wslfx_write_wsl_runner'
+
+    Describe 'When: a needed command is missing in WSL'
+      It 'Then: [State] T-RUN-WRL-37: returns 0 with the status 1 and only the missing command error'
+        WSL_REQUIRED_COMMANDS=(bash no-such-cmd-wrl-test)
+        When call _run_wrl "${_FIXTURE}/x.sh"
+        The status should be success
+        The variable WSL_RERUN_STATUS should equal 1
+        The output should equal ''
+        The stderr should equal 'Error: not found in WSL: no-such-cmd-wrl-test: install it in WSL'
+        The path "${_FIXTURE}/script.log" should not be exist
+      End
+    End
+  End
+
+  Describe 'Given: a Windows host with variables set for the check'
+    BeforeEach '_write_env_runner'
+
+    Describe 'When: the path variables are set'
+      It 'Then: [Normal] T-RUN-WRL-38: the script reads each one as one WSL path'
+        export DECKRD_DOCS=/h/docs DECKRD_DOCS_DIR='/h/docs dir' MODULE_DOCS_SUBDIR=/h/docs/ns/mod TEST_ID_CHECK_ROOT=/h/root
+        When call _run_wrl "${_FIXTURE}/x.sh"
+        The variable WSL_RERUN_STATUS should equal 0
+        The contents of file "${_FIXTURE}/script.log" should equal "$(_env_lines /mnt/wsl/h/docs '/mnt/wsl/h/docs dir' /mnt/wsl/h/docs/ns/mod /mnt/wsl/h/root '<unset>')"
+      End
+    End
+
+    Describe 'When: DECKRD_PROGRESS_INTERVAL is set'
+      It 'Then: [Normal] T-RUN-WRL-39: the script reads it unchanged'
+        export DECKRD_PROGRESS_INTERVAL=3
+        When call _run_wrl "${_FIXTURE}/x.sh"
+        The contents of file "${_FIXTURE}/script.log" should equal "$(_env_lines '<unset>' '<unset>' '<unset>' '<unset>' 3)"
+      End
+    End
+
+    Describe 'When: only TEST_ID_CHECK_ROOT is set'
+      It 'Then: [Edge] T-RUN-WRL-40: the other variables stay unset for the script'
+        export TEST_ID_CHECK_ROOT=/h/root
+        When call _run_wrl "${_FIXTURE}/x.sh"
+        The contents of file "${_FIXTURE}/script.log" should equal "$(_env_lines '<unset>' '<unset>' '<unset>' /mnt/wsl/h/root '<unset>')"
+      End
+    End
+
+    Describe 'When: the path variables hold absolute paths with a space'
+      It 'Then: [Normal] T-RUN-WRL-41: converts each one and keeps it one value'
+        export DECKRD_DOCS='/c/deckrd a/docs' DECKRD_DOCS_DIR='/c/deckrd a/docs-dir'
+        export MODULE_DOCS_SUBDIR='/c/deckrd a/module' TEST_ID_CHECK_ROOT='/c/deckrd a/root'
+        When call _run_wrl "${_FIXTURE}/x.sh"
+        The contents of file "${_FIXTURE}/script.log" should equal "$(_env_lines '/mnt/wsl/c/deckrd a/docs' '/mnt/wsl/c/deckrd a/docs-dir' '/mnt/wsl/c/deckrd a/module' '/mnt/wsl/c/deckrd a/root' '<unset>')"
+      End
+    End
+
+    Describe 'When: DECKRD_PROGRESS_INTERVAL is 5'
+      It 'Then: [Normal] T-RUN-WRL-42: the script reads 5'
+        export DECKRD_PROGRESS_INTERVAL=5
+        When call _run_wrl "${_FIXTURE}/x.sh"
+        The contents of file "${_FIXTURE}/script.log" should equal "$(_env_lines '<unset>' '<unset>' '<unset>' '<unset>' 5)"
+      End
+    End
+
+    Describe 'When: a path variable holds a relative path'
+      It 'Then: [Edge] T-RUN-WRL-43: the script reads the same relative path'
+        export TEST_ID_CHECK_ROOT='deckrd sub/root'
+        When call _run_wrl "${_FIXTURE}/x.sh"
+        The contents of file "${_FIXTURE}/script.log" should equal "$(_env_lines '<unset>' '<unset>' '<unset>' 'deckrd sub/root' '<unset>')"
+      End
+    End
+
+    Describe 'When: the variables are unset or empty'
+      It 'Then: [Edge] T-RUN-WRL-44: the script reads each one as unset or empty'
+        export DECKRD_DOCS_DIR='' MODULE_DOCS_SUBDIR='' TEST_ID_CHECK_ROOT='' DECKRD_PROGRESS_INTERVAL=''
+        When call _run_wrl "${_FIXTURE}/x.sh"
+        The variable WSL_RERUN_STATUS should equal 0
+        The contents of file "${_FIXTURE}/script.log" should equal "$(_env_lines '<unset>' '' '' '' '')"
+      End
+    End
+  End
+
+  Describe 'Given: a Windows host where the sentinel dir cannot be made'
+    Describe 'When: TMPDIR is relative'
+      It 'Then: [Error] T-RUN-WRL-46: returns 0 with the status 1, an error about TMPDIR and no call'
+        export TMPDIR=tmp
+        When call _run_wrl /s/x.sh
+        The status should be success
+        The variable WSL_RERUN_STATUS should equal 1
+        The output should equal ''
+        The stderr should include 'set TMPDIR to an existing absolute directory'
+        The result of function _wsl_calls should equal 0
+      End
+    End
+
+    Describe 'When: TMPDIR does not exist'
+      It 'Then: [Edge] T-RUN-WRL-47: returns 0 with the status 1, an error about TMPDIR and no call'
+        export TMPDIR="${_FIXTURE}/no-such-dir"
+        When call _run_wrl /s/x.sh
+        The status should be success
+        The variable WSL_RERUN_STATUS should equal 1
+        The output should equal ''
+        The stderr should include 'set TMPDIR to an existing absolute directory'
+        The result of function _wsl_calls should equal 0
       End
     End
   End
 
   Describe 'Given: wsl.exe did not run the check'
     Describe 'When: wsl.exe fails before the wrapper ran'
-      It 'Then: [State] T-RUN-WRL-19: returns 1 with no status and no output'
+      It 'Then: [Error] T-RUN-WRL-19: returns 0 with the status 1 and the error for the wsl.exe status 127'
         FAKE_WSL_STARTED=0
         FAKE_WSL_STATUS=127
         WSL_RERUN_STATUS=stale
         When call _run_wrl /s/x.sh
-        The status should equal 1
-        The variable WSL_RERUN_STATUS should equal ''
+        The status should be success
+        The variable WSL_RERUN_STATUS should equal 1
         The output should equal ''
+        The stderr should equal "$(_not_run_error 127)"
+        The result of function _wsl_calls should equal 1
         The result of function _tmp_entries should equal ''
       End
     End
@@ -339,39 +548,46 @@ Describe 'T-RUN-WRL: wsl_rerun'
     End
 
     Describe 'When: wsl.exe is not on PATH'
-      It 'Then: [State] T-RUN-WRL-20: returns 1 without any call or any temp dir'
+      It 'Then: [State] T-RUN-WRL-20: returns 0 with the status 1 and no call or temp dir'
         When call _run_wrl_without_wsl /s/x.sh
-        The status should equal 1
+        The status should be success
+        The variable WSL_RERUN_STATUS should equal 1
         The output should equal ''
+        The stderr should equal "$_NOT_FOUND_ERROR"
         The result of function _wsl_calls should equal 0
         The result of function _tmp_entries should equal ''
       End
 
-      It 'Then: [Error] T-RUN-WRL-23: prints one notice line that wsl.exe was not found'
+      It 'Then: [Error] T-RUN-WRL-23: prints one error line that says how to fix it'
         When call _run_wrl_without_wsl /s/x.sh
-        The status should equal 1
-        The output should equal ''
-        The stderr should equal '[progress] wsl: WSL is unavailable (wsl.exe not found on PATH), running in the current shell'
+        The status should be success
+        The stderr should equal "$_NOT_FOUND_ERROR"
       End
     End
 
-    Describe 'When: wsl.exe exits non-zero and the wrapper never ran'
-      # Status of wsl.exe (111: a missing command in WSL; replaces the retired T-RUN-WRL-25)
-      Parameters
-        127
-        111
-      End
-
-      It "Then: [Error] T-RUN-WRL-24: prints one notice line with the status $1"
+    Describe 'When: the wrapper exits 111 before the check'
+      It 'Then: [Error] T-RUN-WRL-24: returns 0 with the status 1 and only the error of the wrapper for the status 111'
         FAKE_WSL_STARTED=0
-        FAKE_WSL_STATUS=$1
+        FAKE_WSL_STATUS=111
+        FAKE_WSL_ERR='Error: from the wrapper'
         When call _run_wrl /s/x.sh
-        The status should equal 1
+        The status should be success
+        The variable WSL_RERUN_STATUS should equal 1
         The output should equal ''
-        The stderr should equal "[progress] wsl: WSL is unavailable (wsl.exe did not run the check, status $1), running in the current shell"
-        The variable WSL_RERUN_STATUS should equal ''
-        The result of function _tmp_entries should equal ''
+        The stderr should equal 'Error: from the wrapper'
         The result of function _wsl_calls should equal 1
+        The result of function _tmp_entries should equal ''
+      End
+    End
+
+    Describe 'When: wsl.exe exits 0 without running the check'
+      It 'Then: [Edge] T-RUN-WRL-34: returns 0 with the status 1 and the error'
+        FAKE_WSL_STARTED=0
+        FAKE_WSL_STATUS=0
+        When call _run_wrl /s/x.sh
+        The status should be success
+        The variable WSL_RERUN_STATUS should equal 1
+        The stderr should equal "$(_not_run_error 0)"
       End
     End
 
@@ -389,6 +605,7 @@ Describe 'T-RUN-WRL: wsl_rerun'
         The output should equal ''
         The stderr should equal ''
         The result of function _wsl_calls should equal 0
+        The result of function _tmp_entries should equal ''
       End
     End
 
@@ -416,47 +633,9 @@ Describe 'T-RUN-WRL: wsl_rerun'
   End
 
   Describe 'Given: DECKRD_NO_WSL is 1 on a Windows host'
-    Describe 'When: wsl.exe is on PATH'
-      It 'Then: [Normal] T-RUN-WRL-29: returns 1 with no call, no output and no temp dir'
-        FAKE_UNAME=MINGW64_NT-10.0-26300
+    Describe 'When: wsl.exe works'
+      It 'Then: [Normal] T-RUN-WRL-29: runs the script in WSL with one call, the switch having no effect'
         DECKRD_NO_WSL=1
-        When call _run_wrl /s/x.sh
-        The status should equal 1
-        The output should equal ''
-        The stderr should equal ''
-        The variable WSL_RERUN_STATUS should be undefined
-        The result of function _wsl_calls should equal 0
-        The result of function _tmp_entries should equal ''
-      End
-    End
-
-    Describe 'When: wsl.exe is not on PATH'
-      It 'Then: [Edge] T-RUN-WRL-30: returns 1 with no notice, no call and no temp dir'
-        FAKE_UNAME=MINGW64_NT-10.0-26300
-        DECKRD_NO_WSL=1
-        When call _run_wrl_without_wsl /s/x.sh
-        The status should equal 1
-        The output should equal ''
-        The stderr should equal ''
-        The result of function _wsl_calls should equal 0
-        The result of function _tmp_entries should equal ''
-      End
-    End
-  End
-
-  Describe 'Given: DECKRD_NO_WSL is not exactly 1 on a Windows host'
-    Describe 'When: wsl.exe is on PATH'
-      # Row name, value (the row unset leaves the variable unset)
-      Parameters
-        unset ''
-        empty ''
-        zero 0
-        true true
-      End
-
-      It "Then: [Edge] T-RUN-WRL-31: DECKRD_NO_WSL as $1 still runs the script in WSL"
-        FAKE_UNAME=MINGW64_NT-10.0-26300
-        if [[ $1 == unset ]]; then unset DECKRD_NO_WSL; else DECKRD_NO_WSL="$2"; fi
         When call _run_wrl /s/x.sh
         The status should be success
         The variable WSL_RERUN_STATUS should equal 0
@@ -466,13 +645,25 @@ Describe 'T-RUN-WRL: wsl_rerun'
         The result of function _tmp_entries should equal ''
       End
     End
+
+    Describe 'When: wsl.exe is not on PATH'
+      It 'Then: [Edge] T-RUN-WRL-30: fails with the same error, the switch having no effect'
+        DECKRD_NO_WSL=1
+        When call _run_wrl_without_wsl /s/x.sh
+        The status should be success
+        The variable WSL_RERUN_STATUS should equal 1
+        The output should equal ''
+        The stderr should equal "$_NOT_FOUND_ERROR"
+        The result of function _wsl_calls should equal 0
+        The result of function _tmp_entries should equal ''
+      End
+    End
   End
 
-  Describe 'Given: DECKRD_NO_WSL and DECKRD_IN_WSL are both set'
+  Describe 'Given: a run inside WSL (DECKRD_IN_WSL is set)'
     Describe 'When: wsl.exe is not on PATH'
-      It 'Then: [State] T-RUN-WRL-32: returns 1 with no notice, no call and no temp dir'
-        FAKE_UNAME=MINGW64_NT-10.0-26300
-        DECKRD_NO_WSL=1
+      It 'Then: [State] T-RUN-WRL-32: returns 1 silently with no call or temp dir, even without wsl.exe'
+        DECKRD_NO_WSL=1 # an ignored value
         DECKRD_IN_WSL=1
         When call _run_wrl_without_wsl /s/x.sh
         The status should equal 1
