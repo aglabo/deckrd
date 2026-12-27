@@ -41,7 +41,7 @@ It reads a task from `tasks.md` and implements it with strict Red-Green-Refactor
 Agents run them through `scripts/run-watched.sh`, which stops a command at a time limit:
 
 ```bash
-bash run-watched.sh [--timeout SEC] -- <command> [args...]
+bash run-watched.sh [--timeout SEC] [--stdin-file FILE] -- <command> [args...]
 ```
 
 The default limit is 600 seconds.
