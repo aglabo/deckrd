@@ -13,6 +13,7 @@
 # --- Test base ---
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
+Include "${SHELLSPEC_SPECFILE%/*}/../helpers/run-watched.helper.sh"
 
 # --- Code under test ---
 
@@ -20,6 +21,8 @@ _SCRIPT="${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/run-watch
 _USAGE='Usage: run-watched.sh [--timeout SEC] [--stdin-file FILE] -- <command> [args...]'
 # shell code recording its process under "$1": the pid, and 4242 as its Windows pid
 _RECORD='echo $$ >"$1/pid"; mkdir "$1/proc/$$" && echo 4242 >"$1/proc/$$/winpid"'
+# a command printing on both streams, then exiting with status "$1"
+_OUT_ERR='echo out; echo err >&2; exit "$1"'
 # a command that records itself, then sleeps past the limit
 _RECORD_SLEEP="$_RECORD"'; exec sleep 30'
 # a command with a child of its own; it records itself once the child runs
@@ -33,14 +36,8 @@ _RECORD_GROUP='sleep 30 & mkdir "$1/proc/$!" "$1/proc/999999"
 
 # --- Internal helpers ---
 
-# setup_tmp - create the per-example directory the wrapper runs in
-setup_tmp() { _TMP=$(make_spec_tmpdir); }
-
 # make_adir - create a directory to be named where a file is expected
 make_adir() { mkdir "$_TMP/adir"; }
-
-# cleanup_tmp - remove the per-example directory
-cleanup_tmp() { rm -rf "$_TMP"; }
 
 # run_wrapper - run the wrapper with "$_TMP" as its working directory
 #
@@ -75,7 +72,7 @@ write_fake() {
   mkdir -p "$_TMP/bin" && printf '%s\n' '#!/bin/sh' "$@" >"$file" && chmod +x "$file"
 }
 
-# run_grandchild - run a shell that starts a background sleep and waits for it, then report on that sleep
+# run_grandchild - run a shell that starts a background sleep and waits for it, then report on that sleep as on a Linux host
 #
 # The sleep writes nowhere, so a survivor cannot hold the output open; a survivor is stopped here after it was reported
 #
@@ -84,7 +81,7 @@ write_fake() {
 # @exitcode * The status of run_bounded
 run_grandchild() {
   local pidfile="$_TMP/grandchild" rc=0 pid
-  run_bounded --timeout 1 -- bash -c "$1"'
+  run_on_host Linux --timeout 1 -- bash -c "$1"'
     sleep 30 >/dev/null 2>&1 & echo $! >"$1"; wait' _ "$pidfile" || rc=$?
   if [[ -s $pidfile ]]; then
     pid=$(<"$pidfile")
@@ -94,16 +91,6 @@ run_grandchild() {
     echo 'no pid'
   fi
   return "$rc"
-}
-
-# run_with_fake_gnutimeout - run_wrapper with a fake gnutimeout, which only prints its arguments, first on PATH
-#
-# @arg $@ string The wrapper arguments
-# @stdout The arguments the fake gnutimeout received
-# @exitcode * The status of the wrapper
-run_with_fake_gnutimeout() {
-  write_fake gnutimeout 'echo "$*"' || return
-  PATH="$_TMP/bin:$PATH" run_wrapper "$@"
 }
 
 # run_on_host - run_bounded as on a host whose uname prints "$1", with a fake taskkill.exe first on PATH
@@ -166,7 +153,8 @@ report_left() {
 
 # signal_on_host - start the wrapper as on host "$1", send it signal "$2" once the command recorded its pid
 #
-# Job control is on while it starts, so that INT is not ignored by the wrapper
+# Job control is on while it starts, and env resets INT, so that INT is not ignored by the wrapper: under ShellSpec
+# on Git Bash job control alone leaves it ignored
 #
 # @arg $1 string What the fake uname prints
 # @arg $2 string The signal name; 0 sends none, and the command ends by itself
@@ -180,7 +168,7 @@ signal_on_host() {
   shift 2
   fake_host "$host" || return
   set -m
-  (cd "$_TMP" && PATH="$_TMP/bin:$PATH" RUN_WATCHED_PROC_DIR="$_TMP/proc" exec bash "$_SCRIPT" "$@") >"$_TMP/out" 2>/dev/null &
+  (cd "$_TMP" && PATH="$_TMP/bin:$PATH" RUN_WATCHED_PROC_DIR="$_TMP/proc" exec env --default-signal=INT bash "$_SCRIPT" "$@") >"$_TMP/out" 2>/dev/null &
   wrapper=$!
   set +m
   for ((i = 0; i < 100; i++)); do
@@ -200,14 +188,16 @@ signal_on_host() {
   return "$rc"
 }
 
-# run_with_fake_timeout - run_on_host Linux with a fake timeout, which only prints its arguments, first on PATH
+# run_with_echo_fake - run a runner with a fake time limit command, which only prints its arguments, first on PATH
 #
-# @arg $@ string The wrapper arguments
-# @stdout The arguments the fake timeout received
-# @exitcode * The status of the wrapper
-run_with_fake_timeout() {
-  write_fake timeout 'echo "$*"' || return
-  run_on_host Linux "$@"
+# @arg $1 string Name of the fake: gnutimeout or timeout
+# @arg $@ string The runner and its arguments
+# @stdout The arguments the fake received
+# @exitcode * The status of the runner
+run_with_echo_fake() {
+  write_fake "$1" 'echo "$*"' || return
+  shift
+  PATH="$_TMP/bin:$PATH" "$@"
 }
 
 # gnutimeout_on_path - succeed when the host has its own gnutimeout, which would be chosen over timeout
@@ -232,7 +222,7 @@ Describe "T-NL-RWD: run-watched.sh"
         End
 
         It "[Normal] T-NL-RWD-01-$1: status $2 -> prints out on stdout and err on stderr, exits $2"
-          When run run_wrapper -- sh -c 'echo out; echo err >&2; exit "$1"' _ "$2"
+          When run run_wrapper -- sh -c "$_OUT_ERR" _ "$2"
           The status should equal "$2"
           The output should equal 'out'
           The stderr should equal 'err'
@@ -294,7 +284,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: the command reads its stdin"
       Describe "Then: [T-01-10] - the command receives the file contents, not the caller's stdin"
         It "[Normal] T-NL-RWD-25: Linux, --stdin-file in.txt -- cat -> prints the file contents, exits 0"
-          printf 'line1\nline2\n' >"$_TMP/in.txt"
+          write_input 'line1\nline2\n'
           Data "from-caller"
           When run run_on_host Linux --timeout 5 --stdin-file in.txt -- cat
           The status should equal 0
@@ -411,7 +401,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: it ignores TERM"
       Describe "Then: [T-03-03] - KILL stops it"
         It "[Edge] T-NL-RWD-10: sleep 30 ignoring TERM under --timeout 1 -> exits 137 in under 20 s"
-          When run run_bounded --timeout 1 -- bash -c 'trap "" TERM; exec sleep 30'
+          When run run_on_host Linux --timeout 1 -- bash -c 'trap "" TERM; exec sleep 30'
           The status should equal 137
           The stderr should be defined
         End
@@ -439,7 +429,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: a command runs under run-watched.sh"
       Describe "Then: [T-04-01] - gnutimeout is the command that runs the time limit"
         It "[Normal] T-NL-RWD-12: --timeout 7 -- echo hello -> gnutimeout receives -k 5 7 echo hello, exits 0"
-          When run run_with_fake_gnutimeout --timeout 7 -- echo hello
+          When run run_with_echo_fake gnutimeout run_on_host Linux --timeout 7 -- echo hello
           The status should equal 0
           The output should equal '-k 5 7 echo hello'
           The stderr should equal ''
@@ -511,7 +501,7 @@ Describe "T-NL-RWD: run-watched.sh"
         End
 
         It "[Normal] T-NL-RWD-17-$1: $2, status $3 -> prints out on stdout and err on stderr, exits $3"
-          When run run_on_host "$2" -- sh -c 'echo out; echo err >&2; exit "$1"' _ "$3"
+          When run run_on_host "$2" -- sh -c "$_OUT_ERR" _ "$3"
           The status should equal "$3"
           The output should equal 'out'
           The stderr should equal 'err'
@@ -538,7 +528,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: the command reads its stdin"
       Describe "Then: [T-01-11] - the command receives the file contents up to EOF"
         It "[Normal] T-NL-RWD-26: MINGW, --stdin-file in.txt -- cat -> prints the file contents, exits 0"
-          printf 'line1\nline2' >"$_TMP/in.txt"
+          write_input 'line1\nline2'
           Data "from-caller"
           When run run_on_host MINGW64_NT-10.0 --timeout 5 --stdin-file "$_TMP/in.txt" -- cat
           The status should equal 0
@@ -613,7 +603,7 @@ Describe "T-NL-RWD: run-watched.sh"
       Describe "Then: [T-04-02] - timeout is the command that runs the time limit"
         It "[Normal] T-NL-RWD-23: Linux, --timeout 7 -- echo hello -> timeout receives -k 5 7 echo hello, exits 0"
           Skip if "gnutimeout is on PATH" gnutimeout_on_path
-          When run run_with_fake_timeout --timeout 7 -- echo hello
+          When run run_with_echo_fake timeout run_on_host Linux --timeout 7 -- echo hello
           The status should equal 0
           The output should equal '-k 5 7 echo hello'
           The stderr should equal ''
@@ -627,8 +617,8 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: the command ends within the time limit"
       Describe "Then: [T-01-12] - stdout, stderr and the exit status pass through"
         It "[Normal] T-NL-RWD-28: Linux, --stdin-file, exit 3 -> prints out on stdout and err on stderr, exits 3"
-          printf 'from-file' >"$_TMP/in.txt"
-          When run run_on_host Linux --stdin-file "$_TMP/in.txt" -- sh -c 'echo out; echo err >&2; exit 3'
+          write_input 'from-file'
+          When run run_on_host Linux --stdin-file "$_TMP/in.txt" -- sh -c "$_OUT_ERR" _ 3
           The status should equal 3
           The output should equal 'out'
           The stderr should equal 'err'
@@ -641,7 +631,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: the time limit is reached"
       Describe "Then: [T-01-13] - the command is stopped with status 124"
         It "[Error] T-NL-RWD-29: Linux, --stdin-file, sleep 30 under --timeout 1 -> exits 124 in under 20 s"
-          printf 'from-file' >"$_TMP/in.txt"
+          write_input 'from-file'
           When run run_on_host Linux --timeout 1 --stdin-file "$_TMP/in.txt" -- sleep 30
           The status should equal 124
           The output should equal ''
@@ -655,8 +645,8 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: it ends within the time limit"
       Describe "Then: [T-01-14] - stdout, stderr and the exit status pass through"
         It "[Normal] T-NL-RWD-30: MINGW, --stdin-file, exit 3 -> prints out on stdout and err on stderr, exits 3"
-          printf 'from-file' >"$_TMP/in.txt"
-          When run run_on_host MINGW64_NT-10.0 --stdin-file "$_TMP/in.txt" -- sh -c 'echo out; echo err >&2; exit 3'
+          write_input 'from-file'
+          When run run_on_host MINGW64_NT-10.0 --stdin-file "$_TMP/in.txt" -- sh -c "$_OUT_ERR" _ 3
           The status should equal 3
           The output should equal 'out'
           The stderr should equal 'err'
@@ -669,7 +659,7 @@ Describe "T-NL-RWD: run-watched.sh"
     Describe "When: the time limit is reached"
       Describe "Then: [T-01-15] - the process tree is ended while it is alive"
         It "[Error] T-NL-RWD-31: MINGW, --stdin-file, sleep 30 under --timeout 1 -> exits 124, taskkill.exe /T /F"
-          printf 'from-file' >"$_TMP/in.txt"
+          write_input 'from-file'
           When run run_on_host MINGW64_NT-10.0 --timeout 1 --stdin-file "$_TMP/in.txt" -- bash -c "$_RECORD_SLEEP" _ "$_TMP"
           The status should equal 124
           The stderr should equal ''
