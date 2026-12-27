@@ -76,19 +76,19 @@ Describe "T-LIB-IPE: init_path_environ"
           The stderr should eq ""
         End
 
-        It "[Normal] T-LIB-IPE-08: accepts a Japanese directory name"
-          TEMP='/w/一時'
-          When call init_path_environ
-          The status should be success
-          The value "${_PATH_ENVIRON[TEMP]}" should eq '/w/一時'
-          The stderr should eq ""
+      End
+
+      Describe "Then: [T-01-01] - stores every allow-listed character"
+        Parameters
+          "01" "of every class" '/w/Az09+_.~:()@-/x' '/w/Az09+_.~:()@-/x'
+          "02" 'after "\" and drive conversion' 'W:\a_b+1.~(x)\@y-z' '/w/a_b+1.~(x)/@y-z'
         End
 
-        It "[Normal] T-LIB-IPE-09: accepts a directory name holding a space"
-          TEMP='W:\Program Files'
+        It "[Normal] T-LIB-IPE-21-$1: accepts allow-listed characters $2"
+          TEMP="$3"
           When call init_path_environ
           The status should be success
-          The value "${_PATH_ENVIRON[TEMP]}" should eq '/w/Program Files'
+          The value "${_PATH_ENVIRON[TEMP]}" should eq "$4"
           The stderr should eq ""
         End
       End
@@ -188,6 +188,23 @@ Describe "T-LIB-IPE: init_path_environ"
           When call init_path_environ
           The status should eq 1
           The stderr should eq "Error: invalid environ: HOME"
+          The value "${#_PATH_ENVIRON[@]}" should eq 0
+        End
+      End
+
+      Describe "Then: [T-01-02] - rejects a character outside the allow-list"
+        Parameters
+          "01" "a Japanese directory name" '/w/一時'
+          "02" "a directory name holding a space" 'W:\Program Files'
+          "03" '"&"' '/w/a&b'
+          "04" "\"'\"" "/w/a'b"
+        End
+
+        It "[Error] T-LIB-IPE-08-$1: rejects $2"
+          TEMP="$3"
+          When call init_path_environ
+          The status should eq 1
+          The stderr should eq "Error: invalid environ: TEMP"
           The value "${#_PATH_ENVIRON[@]}" should eq 0
         End
       End

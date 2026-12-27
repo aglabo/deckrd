@@ -261,30 +261,39 @@ Describe "T-LIB-TUP: to_unix_path"
     End
   End
 
-  Describe "Given: the uname values of Git Bash and names with spaces or non-ASCII characters"
+  Describe "Given: the uname values of Git Bash and names to accept or reject by the allow-list"
     Describe "When: to_unix_path is called with a drive letter path"
-      Describe "Then: [T-01-05] - keeps every character literally"
+      Describe "Then: [T-01-05] - converts an allow-listed path"
+        It '[Normal] T-LIB-TUP-35: converts a path with "_" and "()"'
+          When call to_unix_path 'C:\Users\a_b(1)\x' "$_GITBASH_S" "$_GITBASH_R"
+          The status should be success
+          The output should eq '/c/Users/a_b(1)/x'
+          The stderr should eq ""
+        End
+      End
+
+      Describe "Then: [T-01-05] - rejects a space or a non-ASCII character"
         Parameters
-          "01" "keeps a space" 'C:\Program Files\x' "/c/Program Files/x"
-          "02" "keeps a Japanese name" 'C:\Users\ユーザー' "/c/Users/ユーザー"
-          "03" "reads a non-ASCII letter before :/ as a relative name" 'é:\x' "/c/proj/é:/x"
+          "01" "a space" 'C:\Program Files\x'
+          "02" "a Japanese name" 'C:\Users\ユーザー'
+          "03" "a non-ASCII letter before :/" 'é:\x'
         End
 
-        It "[Edge] T-LIB-TUP-33-$1: $2"
+        It "[Error] T-LIB-TUP-33-$1: rejects $2"
           When call to_unix_path "$3" "$_GITBASH_S" "$_GITBASH_R"
-          The status should be success
-          The output should eq "$4"
+          The status should eq 1
+          The output should eq ""
           The stderr should eq ""
         End
       End
     End
 
     Describe "When: to_unix_path is called with a literal variable name that is set"
-      Describe "Then: [T-01-05] - does not expand it"
-        It '[Edge] T-LIB-TUP-05: keeps a literal ${HOME}'
+      Describe "Then: [T-01-05] - rejects it"
+        It '[Error] T-LIB-TUP-05: rejects a literal ${HOME}'
           When call to_unix_path 'C:\a\${HOME}' "$_GITBASH_S" "$_GITBASH_R"
-          The status should be success
-          The output should eq '/c/a/${HOME}'
+          The status should eq 1
+          The output should eq ""
           The stderr should eq ""
         End
       End
@@ -294,34 +303,34 @@ Describe "T-LIB-TUP: to_unix_path"
       BeforeEach 'setup_glob_dir'
       AfterEach 'cleanup_fixture_dir'
 
-      Describe "Then: [T-01-05] - does not expand it"
-        It '[Edge] T-LIB-TUP-06: keeps a literal * without glob expansion'
+      Describe "Then: [T-01-05] - rejects it"
+        It '[Error] T-LIB-TUP-06: rejects a literal *'
           When call to_unix_path_in_fixture '*' "$_GITBASH_S" "$_GITBASH_R"
-          The status should be success
-          The output should eq '/c/proj/*'
+          The status should eq 1
+          The output should eq ""
           The stderr should eq ""
         End
       End
     End
 
     Describe "When: to_unix_path is called with shell special characters"
-      Describe "Then: [T-01-05] - keeps them without running them"
-        It "[Edge] T-LIB-TUP-07: keeps ; & \$() '"
+      Describe "Then: [T-01-05] - rejects them without running them"
+        It "[Error] T-LIB-TUP-07: rejects ; & \$() '"
           When call to_unix_path 'C:\a;b&c$(d)'\''e' "$_GITBASH_S" "$_GITBASH_R"
-          The status should be success
-          The output should eq '/c/a;b&c$(d)'\''e'
+          The status should eq 1
+          The output should eq ""
           The stderr should eq ""
         End
       End
     End
 
     Describe "When: realpath prints a name holding \"\\\""
-      Describe "Then: [T-01-05] - prints the resolved name"
-        It '[Edge] T-LIB-TUP-28: keeps a "\" in the resolved name'
+      Describe "Then: [T-01-05] - rejects the resolved name"
+        It '[Error] T-LIB-TUP-28: rejects a "\" in the resolved name'
           realpath() { printf '%s\n' '/a\b'; }
           When call to_unix_path '/a' "$_GITBASH_S" "$_GITBASH_R"
-          The status should be success
-          The output should eq '/a\b'
+          The status should eq 1
+          The output should eq ""
           The stderr should eq ""
         End
       End
