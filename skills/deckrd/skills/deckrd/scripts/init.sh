@@ -410,8 +410,6 @@ _run_init_steps() {
 #   failing init step
 # @stderr Usage and `Error:` lines, plus the progress messages of the init steps
 main() {
-  local ai_model_errmsg
-
   init_vars || return 1
 
   args_init
@@ -444,10 +442,7 @@ main() {
 
   require_language "${OPTIONS[prog]}" || exit 1
 
-  ai_model_errmsg=$(validate_ai_model "${OPTIONS[ai_model]}") || {
-    echo "$ai_model_errmsg" >&2
-    exit 1
-  }
+  validate_ai_model "${OPTIONS[ai_model]}" > /dev/null || exit 1
 
   _run_init_steps || exit 1
 }

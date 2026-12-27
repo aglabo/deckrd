@@ -697,6 +697,7 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     It "[Normal] T-CLI-MAINI-23: --ai-model claude-sonnet-4-5"
       When run bash "$SCRIPT" myapp webapp --ai-model claude-sonnet-4-5
       The status should equal 0
+      The output should be blank
       The stderr should include "claude-sonnet-4-5"
     End
 
@@ -713,6 +714,20 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
       The output should be blank
       The stderr should include "AI model"
       The stderr should include "Error:"
+    End
+
+    It "[Error] T-CLI-MAINI-26: --ai-model foo prints exactly one error line"
+      When run bash "$SCRIPT" myapp webapp --ai-model foo
+      The status should equal 1
+      The output should be blank
+      The entire stderr should equal "Error: unknown AI model: foo${SHELLSPEC_LF}"
+    End
+
+    It "[Edge] T-CLI-MAINI-29: --ai-model openai/ (empty model) prints exactly one error line"
+      When run bash "$SCRIPT" myapp webapp --ai-model openai/
+      The status should equal 1
+      The output should be blank
+      The entire stderr should equal "Error: unknown AI model: openai/${SHELLSPEC_LF}"
     End
   End
 
