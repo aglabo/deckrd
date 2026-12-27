@@ -36,8 +36,8 @@ _RECORD_GROUP='sleep 30 & mkdir "$1/proc/$!" "$1/proc/999999"
 
 # --- Internal helpers ---
 
-# make_adir - create a directory to be named where a file is expected
-make_adir() { mkdir "$_TMP/adir"; }
+# make_input_dir - create a directory to pass where a file is expected
+make_input_dir() { mkdir "$_TMP/input-dir"; }
 
 # run_wrapper - run the wrapper with "$_TMP" as its working directory
 #
@@ -298,7 +298,7 @@ Describe "T-NL-RWD: run-watched.sh"
   Describe "Given: arguments for run-watched.sh"
     Describe "When: the wrapper does not accept them"
       Describe "Then: [T-02-01] - they are rejected with status 2, and nothing is run"
-        Before 'make_adir'
+        Before 'make_input_dir'
 
         Parameters
           # an unknown option
@@ -325,7 +325,7 @@ Describe "T-NL-RWD: run-watched.sh"
           # a missing or bad --stdin-file value
           "18" "--stdin-file requires a value" --stdin-file
           "19" "invalid value for --stdin-file: no-such-file" --stdin-file no-such-file -- touch ran.mark
-          "20" "invalid value for --stdin-file: adir" --stdin-file adir -- touch ran.mark
+          "20" "invalid value for --stdin-file: input-dir" --stdin-file input-dir -- touch ran.mark
           "21" "invalid value for --stdin-file: ''" --stdin-file "" -- touch ran.mark
           "22" 'invalid value for --stdin-file: no\ such' --stdin-file "no such" -- touch ran.mark
           "23" "invalid value for --stdin-file: /dev/null" --stdin-file /dev/null -- touch ran.mark
