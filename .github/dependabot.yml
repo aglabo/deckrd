@@ -30,7 +30,9 @@ updates:
 
   # npm: security updates only
   - package-ecosystem: npm
-    directory: "/"
+    directories:
+      - "/"
+      - "/aglabo.github.io/"
 
     schedule:
       interval: weekly
