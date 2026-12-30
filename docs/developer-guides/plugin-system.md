@@ -137,7 +137,6 @@ bdd-coder bundles real copies of them, because `gh skill` and `npx skills` do no
 | Source (in `skills/deckrd/skills/deckrd/`) | Copy (in `skills/bdd-coder/skills/bdd-coder/`) |
 | ------------------------------------------ | ---------------------------------------------- |
 | `scripts/libs/` without `__tests__/`       | `scripts/libs/`                                |
-| `assets/dic/`                              | `assets/dic/`                                  |
 
 Update the copies in the same change as the sources.
 `shared-copies.integration.spec.sh` in bdd-coder fails when they differ.
@@ -148,7 +147,7 @@ Update the copies in the same change as the sources.
 - `libs/utils.lib.sh` — jq helpers, `validate_env`, and the supported programming languages
 - `libs/doc.lib.sh` — frontmatter reader, module declarations, and document-type names
 - `libs/kv-store.lib.sh` — key-value state management
-- `libs/naming.lib.sh` — filename generation utilities
+- `libs/naming.lib.sh` — random adjectives
 - `libs/__tests__/` — unit and functional tests
 
 ## Command Implementation
