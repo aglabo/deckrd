@@ -22,6 +22,7 @@ owns:
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-copy.lib.file.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-copy.lib.sync.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.list-all.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.list-gitbash.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.list.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.workspaces.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/bootstrap.lib.dirs.unit.spec.sh
@@ -31,11 +32,15 @@ owns:
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/config.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/frontmatter.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/glob.lib.unit.spec.sh
-  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.path.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.access.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.delete-gitbash.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.delete.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.has-gitbash.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.has.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.init.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.load.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.save.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.unset.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/module-decl.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/naming.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/normalize-doc-type.unit.spec.sh
@@ -129,15 +134,15 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `KLOADF`  | `kv_load` (kv-store.lib.sh, functional)                                    |
 | `KLOADI`  | `kv_load` (kv-store.lib.sh, integration)                                   |
 | `KMSF`    | Independence of multiple stores (kv-store.lib.sh, functional)              |
-| `KPFP`    | `_kv_file_path` (kv-store.lib.sh)                                          |
-| `KPLD`    | Loading kv-store.lib.sh                                                    |
-| `KPNF`    | `_kv_normalize_filename` (kv-store.lib.sh)                                 |
-| `KPSP`    | `kv_store_path` (kv-store.lib.sh)                                          |
 | `KRTF`    | `kv_save` → `kv_load` round trip (functional)                              |
 | `KSAL`    | `kv_all` (kv-store.lib.sh)                                                 |
 | `KSAVEF`  | `kv_save` (kv-store.lib.sh, functional)                                    |
 | `KSAVEI`  | `kv_save` (kv-store.lib.sh, integration)                                   |
+| `KSDG`    | `kv_delete`, Git Bash path conversion (kv-store.lib.sh)                    |
+| `KSDL`    | `kv_delete` (kv-store.lib.sh)                                              |
 | `KSGT`    | `kv_get` (kv-store.lib.sh)                                                 |
+| `KSHG`    | `kv_has`, Git Bash path conversion (kv-store.lib.sh)                       |
+| `KSHS`    | `kv_has` (kv-store.lib.sh)                                                 |
 | `KSIN`    | `kv_init` (kv-store.lib.sh)                                                |
 | `KSJB`    | `_kv_json_to_buff` (kv-store.lib.sh)                                       |
 | `KSLD`    | `kv_load` (kv-store.lib.sh)                                                |
@@ -145,7 +150,9 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `KSRS`    | `kv_reset` (kv-store.lib.sh)                                               |
 | `KSST`    | `kv_set` (kv-store.lib.sh)                                                 |
 | `KSSV`    | `kv_save` (kv-store.lib.sh)                                                |
+| `KSUS`    | `kv_unset` (kv-store.lib.sh)                                               |
 | `LAF`     | `list_asset_files` (asset-diff.lib.sh)                                     |
+| `LAFG`    | `list_asset_files`, Git Bash paths (asset-diff.lib.sh)                     |
 | `LALF`    | `_list_all_files` (asset-diff.lib.sh)                                      |
 | `MDFL`    | `module_decl_file_of` (doc.lib.sh)                                         |
 | `MDLS`    | `module_decl_list` (doc.lib.sh)                                            |

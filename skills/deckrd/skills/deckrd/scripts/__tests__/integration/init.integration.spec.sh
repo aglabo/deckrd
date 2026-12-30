@@ -622,71 +622,72 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     Before "setup_old_project_json"
     After "teardown_deckrd_tmpdir"
 
-    It "[Edge] T-CLI-MAINI-72: Should: replace the language key with prog and keep created_at"
+    It "[Edge] T-CLI-MAINI-72: Should: add prog, keep the language key and created_at"
       When run bash "$SCRIPT" myapp webapp --prog rust
       The status should equal 0
       The stderr should include "Project written"
       The value "$(project_query '.prog')" should equal "rust"
-      The value "$(project_query 'has("language")')" should equal "false"
+      The value "$(project_query '.language')" should equal "go"
       The value "$(project_query '.created_at')" should equal "2026-01-01T00:00:00Z"
       The value "$(project_query '.project')" should equal "myapp"
     End
   End
 
-  Describe "Given: a legacy language key and --prog omitted"
+  Describe "Given: a broken .project.json and no session.json"
+    setup_broken_project_json() {
+      setup_deckrd_tmpdir
+      mkdir -p "$DECKRD_LOCAL_DATA"
+      printf '%s\n' 'not json' >"${DECKRD_LOCAL_DATA}/.project.json"
+    }
+    Before "setup_broken_project_json"
+    After "teardown_deckrd_tmpdir"
+
+    It "[Error] T-CLI-MAINI-99: Should: exit 1, keep .project.json and not create session.json"
+      When run bash "$SCRIPT" myapp webapp
+      The status should equal 1
+      The output should be blank
+      The stderr should include "Error: write_project: failed to read: ${DECKRD_LOCAL_DATA}/.project.json"
+      The stderr should not include "Project written"
+      The contents of file "${DECKRD_LOCAL_DATA}/.project.json" should equal "not json"
+      The path "${DECKRD_LOCAL_DATA}/session.json" should not be exist
+    End
+  End
+
+  Describe "Given: a language key and --prog omitted"
     Before "setup_deckrd_tmpdir"
     After "teardown_deckrd_tmpdir"
 
-    # Session carrying only the legacy `language` key, shared by the T-CLI-MAINI-97 / 98 cases
+    # Session carrying only a `language` key, shared by the T-CLI-MAINI-97 / 98 cases
     SESSION_LANGUAGE_GO='{"active":null,"language":"go"}'
 
     # _prog_and_language - Print "<prog>,<has language>" of session.json
     _prog_and_language() { session_query '[.prog, has("language")] | join(",")'; }
 
-    It "[Normal] T-CLI-MAINI-96: Should: carry .project.json language to prog without language, keeping created_at"
+    It "[Normal] T-CLI-MAINI-96: Should: not read .project.json language: default prog, created_at kept"
       printf '%s\n' '{"project":"old","project_type":"lib","language":"go","created_at":"2026-01-01T00:00:00Z"}' \
         >"${DECKRD_LOCAL_DATA}/.project.json"
       When run bash "$SCRIPT" myapp webapp
       The status should equal 0
       The stderr should include "Project written"
-      The value "$(project_query '.prog')" should equal "go"
-      The value "$(project_query 'has("language")')" should equal "false"
+      The value "$(project_query '.prog')" should equal "typescript"
+      The value "$(project_query '.language')" should equal "go"
       The value "$(project_query '.created_at')" should equal "2026-01-01T00:00:00Z"
     End
 
-    It "[Normal] T-CLI-MAINI-97: Should: carry session.json language to prog without language"
+    It "[Normal] T-CLI-MAINI-97: Should: leave a session.json with only language go unchanged"
       write_session_fixture "$SESSION_LANGUAGE_GO"
       When run bash "$SCRIPT" myapp webapp
       The status should equal 0
       The stderr should include "Session preserved"
-      The value "$(_prog_and_language)" should equal "go,false"
+      The value "$(_prog_and_language)" should equal ",true"
     End
 
-    It "[Normal] T-CLI-MAINI-98: Should: let --prog rust win over session language go and drop language"
+    It "[Normal] T-CLI-MAINI-98: Should: set prog rust and keep the session language key"
       write_session_fixture "$SESSION_LANGUAGE_GO"
       When run bash "$SCRIPT" myapp webapp --prog rust
       The status should equal 0
       The stderr should include "Session preserved"
-      The value "$(_prog_and_language)" should equal "rust,false"
-    End
-
-    It "[State] T-CLI-MAINI-99: Should: keep active, lang and modules while language moves to prog"
-      write_session_fixture '{"active":"ns/mod","lang":"ja","modules":{"ns/mod":{}},"language":"go"}'
-      When run bash "$SCRIPT" myapp webapp
-      The status should equal 0
-      The stderr should include "Session preserved"
-      The value "$(_prog_and_language)" should equal "go,false"
-      The value "$(session_query '.active')" should equal "ns/mod"
-      The value "$(session_query '.lang')" should equal "ja"
-      The value "$(session_query '.modules | has("ns/mod")')" should equal "true"
-    End
-
-    It "[Edge] T-CLI-MAINI-99-01: Should: ignore a non-string .project.json language and keep the default prog"
-      printf '%s\n' '{"project":"old","language":5}' >"${DECKRD_LOCAL_DATA}/.project.json"
-      When run bash "$SCRIPT" myapp webapp
-      The status should equal 0
-      The stderr should include "Project written"
-      The value "$(project_query '.prog')" should equal "typescript"
+      The value "$(_prog_and_language)" should equal "rust,true"
     End
   End
 
@@ -697,6 +698,7 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
     It "[Normal] T-CLI-MAINI-23: --ai-model claude-sonnet-4-5"
       When run bash "$SCRIPT" myapp webapp --ai-model claude-sonnet-4-5
       The status should equal 0
+      The output should be blank
       The stderr should include "claude-sonnet-4-5"
     End
 
@@ -713,6 +715,20 @@ Describe "T-CLI-MAINI: init.sh: main() integration"
       The output should be blank
       The stderr should include "AI model"
       The stderr should include "Error:"
+    End
+
+    It "[Error] T-CLI-MAINI-26: --ai-model foo prints exactly one error line"
+      When run bash "$SCRIPT" myapp webapp --ai-model foo
+      The status should equal 1
+      The output should be blank
+      The entire stderr should equal "Error: unknown AI model: foo${SHELLSPEC_LF}"
+    End
+
+    It "[Edge] T-CLI-MAINI-29: --ai-model openai/ (empty model) prints exactly one error line"
+      When run bash "$SCRIPT" myapp webapp --ai-model openai/
+      The status should equal 1
+      The output should be blank
+      The entire stderr should equal "Error: unknown AI model: openai/${SHELLSPEC_LF}"
     End
   End
 

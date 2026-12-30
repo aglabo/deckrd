@@ -232,66 +232,86 @@ init_directories() {
 }
 
 ##
+# @description Put the values stored in .project.json into OPTIONS where no option
+#   was given: a non-empty string `prog` without --prog (see session_stored_prog),
+#   and a non-empty string `ai_model` without --ai-model. A missing file changes nothing.
+# @arg $1 string JSON text of the stored `ai_model` (empty when there is none)
+# @return 0 always
+_keep_stored_project_options() {
+  if [[ ${OPTIONS_SET[prog]:-false} != true ]]; then
+    local prog
+    prog=$(session_stored_prog "$PROJECT_FILE")
+    [[ -n $prog ]] && OPTIONS[prog]="$prog"
+  fi
+
+  # A plain key decodes the JSON string
+  if [[ ${OPTIONS_SET[ai_model]:-false} != true && $1 == '"'?*'"' ]]; then
+    local ai_model
+    session_init _project_ai_model ai_model
+    session_load "$PROJECT_FILE" _project_ai_model 2> /dev/null
+    ai_model=$(session_get _project_ai_model ai_model)
+    [[ -n $ai_model ]] && OPTIONS[ai_model]="$ai_model"
+  fi
+  return 0
+}
+
+##
 # @description Write .project.json with project settings.
 #   Keys: project, project_type, prog (programming language), ai_model,
 #   created_at (kept from an existing file, or the current time when missing),
 #   updated_at.
-#   The whole object is regenerated, so an older `language` key is dropped.
-#   Without --prog, `prog` is kept from the existing file, falling back to a supported
-#   older `language`, normalized (OPTIONS[prog] is set to it; see session_stored_prog).
+#   A missing, null, empty or JSON false `created_at` counts as no value; the string
+#   "false" is kept. Only a ":json" key tells the two apart, and it would accept an
+#   object, so the file is loaded twice.
+#   These keys are merged into an existing file (session_save); other keys are kept.
+#   A missing file is created. An existing file that session_load rejects (empty, not
+#   one JSON object, a literal such as NaN, not a regular file, or an object or array
+#   `created_at`) is an error and is left unchanged.
+#   Without --prog, a non-empty string `prog` is kept from the existing file
+#   (OPTIONS[prog] is set to it; see session_stored_prog).
 #   Without --ai-model, a non-empty string `ai_model` is kept from the existing file
 #   (OPTIONS[ai_model] is set to it, so init_session writes it to a new session.json);
 #   otherwise the default is written. With --ai-model, the given value replaces it.
-#   The write goes through a temporary file and mv (write_json_file), so a
-#   failure leaves neither a partial file nor a temporary file.
-# @stderr Progress messages, or an `Error:` line when the write fails
+#   The write goes through a temporary file and mv (kv_save), so a failure leaves
+#   neither a partial file nor a temporary file. A missing parent directory is a
+#   failure and is not created.
+# @stderr Progress messages, or an `Error:` line when the read or the write fails
 #         ("Project written" is not printed then)
-# @return 0 on success, 1 if jq or mv fails
+# @return 0 on success, 1 if the existing file cannot be loaded, the parent directory
+#         is missing or the write fails
 write_project() {
   local timestamp
   timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-  # Keep created_at from an existing file; fall back to the current time when
-  # the file is missing, is not valid JSON, or has no created_at.
-  local created_at=""
-  if [[ -f $PROJECT_FILE ]]; then
-    created_at=$(jq_read -r '.created_at // empty' "$PROJECT_FILE" 2> /dev/null)
+  # A missing file loads the defaults
+  local read_store=_project_read json_store=_project_read_json created_at stored_ai_model
+  session_init "$read_store" $'created_at\nai_model:json'
+  session_init "$json_store" created_at:json
+  if ! session_load "$PROJECT_FILE" "$read_store" 2> /dev/null ||
+    ! session_load "$PROJECT_FILE" "$json_store" 2> /dev/null; then
+    echo "Error: write_project: failed to read: ${PROJECT_FILE}" >&2
+    return 1
   fi
+  created_at=$(session_get "$read_store" created_at)
+  [[ $(session_get "$json_store" created_at) != false ]] || created_at=""
   created_at="${created_at:-$timestamp}"
+  stored_ai_model=$(session_get "$read_store" ai_model)
 
-  # Without --prog, keep the stored language instead of resetting it to the default
-  if [[ ${OPTIONS_SET[prog]:-false} != true && -f $PROJECT_FILE ]]; then
-    local existing_prog
-    existing_prog=$(session_stored_prog "$PROJECT_FILE")
-    [[ -n $existing_prog ]] && OPTIONS[prog]="$existing_prog"
+  _keep_stored_project_options "$stored_ai_model"
+
+  local store=_project_write key
+  session_init "$store" $'project\nproject_type\nprog\nai_model\ncreated_at\nupdated_at'
+  for key in project project_type prog ai_model; do
+    session_set "$store" "$key" "${OPTIONS[$key]}"
+  done
+  session_set "$store" created_at "$created_at"
+  session_set "$store" updated_at "$timestamp"
+
+  # session_save would create a missing parent directory
+  if [[ ! -d $(dirname "$PROJECT_FILE") ]] || ! session_save "$PROJECT_FILE" "$store" 2> /dev/null; then
+    echo "Error: write_project: failed to write: ${PROJECT_FILE}" >&2
+    return 1
   fi
-
-  # Without --ai-model, keep the stored model
-  if [[ ${OPTIONS_SET[ai_model]:-false} != true && -f $PROJECT_FILE ]]; then
-    local existing_ai_model
-    existing_ai_model=$(jq_read -r '.ai_model | strings' "$PROJECT_FILE" 2> /dev/null)
-    [[ -n $existing_ai_model ]] && OPTIONS[ai_model]="$existing_ai_model"
-  fi
-
-  # shellcheck disable=SC2016
-  write_json_file "$PROJECT_FILE" -n \
-    --arg project "${OPTIONS[project]}" \
-    --arg project_type "${OPTIONS[project_type]}" \
-    --arg prog "${OPTIONS[prog]}" \
-    --arg ai_model "${OPTIONS[ai_model]}" \
-    --arg created_at "$created_at" \
-    --arg updated_at "$timestamp" \
-    '{
-      project:      $project,
-      project_type: $project_type,
-      prog:         $prog,
-      ai_model:     $ai_model,
-      created_at:   $created_at,
-      updated_at:   $updated_at
-    }' || {
-      echo "Error: write_project: failed to write: ${PROJECT_FILE}" >&2
-      return 1
-    }
 
   echo "" >&2
   echo "Project written: ${PROJECT_FILE}" >&2
@@ -304,11 +324,10 @@ write_project() {
 ##
 # @description Keep an existing session.json (the existing-file path of init_session).
 #   Moves an older programming-language `lang` to `prog`
-#   (session_migrate_lang_to_prog), then sets `prog` (and drops `language`) when
-#   --prog was given, or carries an older `language` to `prog` when it was not
-#   (session_migrate_language_to_prog), sets `ai_model` when --ai-model was given
+#   (session_migrate_lang_to_prog), then sets `prog` when --prog was given,
+#   sets `ai_model` when --ai-model was given
 #   (session_set_ai_model; without it the stored `ai_model` is kept), and sets
-#   `lang` when --lang was given.
+#   `lang` when --lang was given. Each write is a session_save of the written keys.
 # @arg $1 string `true` when --lang was given (init_session reads OPTIONS_SET[lang])
 # @stderr Migration notice, "Session preserved", or an `Error:` line on failure
 # @return 0 on success, 1 if the migration or the ai_model or lang write fails
@@ -317,38 +336,40 @@ _init_session_preserve() {
   session_migrate_lang_to_prog "$SESSION_FILE" || return 1
   if [[ ${OPTIONS_SET[prog]:-false} == true ]]; then
     session_set_prog "$SESSION_FILE" "${OPTIONS[prog]}" || return 1
-  else
-    session_migrate_language_to_prog "$SESSION_FILE" || return 1
   fi
   if [[ ${OPTIONS_SET[ai_model]:-false} == true ]]; then
     session_set_ai_model "$SESSION_FILE" "${OPTIONS[ai_model]}" || return 1
   fi
   if [[ $lang_given == true ]]; then
-    # shellcheck disable=SC2016
-    write_json_file "$SESSION_FILE" --arg lang "${OPTIONS[lang]}" '.lang = $lang' "$SESSION_FILE" || {
+    local store=_session_lang
+    session_init "$store" lang
+    session_set "$store" lang "${OPTIONS[lang]}"
+    if ! session_save "$SESSION_FILE" "$store" 2> /dev/null; then
       echo "Error: init_session: failed to write lang: ${SESSION_FILE}" >&2
       return 1
-    }
+    fi
   fi
   echo "" >&2
   echo "Session preserved: ${SESSION_FILE}" >&2
 }
 
 ##
-# @description Initialize session.json.
-#   A new file records the programming language in `prog`, and `lang` (document
-#   language) only when --lang was given.
-#   An existing file is kept; an older `lang` holding a programming language is
-#   moved to `prog` (session_migrate_lang_to_prog). --prog, --ai-model and --lang
-#   then set `prog`, `ai_model` and `lang` (other keys kept). Without them the file
-#   is otherwise untouched.
-#   Writes go through write_json_file, so a failure leaves no partial or temp file.
+# @description Initialize session.json through kv_* / session_* only.
+#   A new file records `active` (null), the programming language in `prog`, `lang`
+#   (document language) only when --lang was given, `ai_model`, `modules` ({}),
+#   `created_at` and `updated_at`.
+#   An existing file is kept (see _init_session_preserve): an older `lang` holding a
+#   programming language is moved to `prog`, and --prog, --ai-model and --lang set
+#   `prog`, `ai_model` and `lang`. Each save declares only the keys it writes, so
+#   other keys keep their values. Without them the file is otherwise untouched.
+#   Every write goes through a temporary file and mv (kv_save), so a failure leaves
+#   neither a partial file nor a temporary file. A missing parent directory is a
+#   failure and is not created.
 # @stderr Progress messages; an `Error:` line when creating the new file, the
-#         migration, or the ai_model or lang write fails ("Session created" is not printed
-#         when the new file cannot be written)
-# @return 0 on success, 1 if session.json cannot be created (write or mv
-#         fails), the existing file cannot be migrated, or `ai_model` or `lang`
-#         cannot be written to it
+#         migration, or the ai_model or lang write fails ("Session created" /
+#         "Session preserved" is not printed then)
+# @return 0 on success, 1 if session.json cannot be created, the existing file cannot
+#         be migrated, or `prog`, `ai_model` or `lang` cannot be written to it
 init_session() {
   local lang_given="${OPTIONS_SET[lang]:-false}"
   if [[ -f $SESSION_FILE ]]; then
@@ -359,24 +380,24 @@ init_session() {
   local timestamp
   timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-  # shellcheck disable=SC2016
-  write_json_file "$SESSION_FILE" -n \
-    --arg prog "${OPTIONS[prog]}" \
-    --arg lang "${OPTIONS[lang]}" \
-    --arg lang_given "$lang_given" \
-    --arg ai_model "${OPTIONS[ai_model]}" \
-    --arg timestamp "$timestamp" \
-    '{active: null, prog: $prog}
-      + (if $lang_given == "true" then {lang: $lang} else {} end)
-      + {
-        ai_model:   $ai_model,
-        modules:    {},
-        created_at: $timestamp,
-        updated_at: $timestamp
-      }' || {
-      echo "Error: init_session: failed to write: ${SESSION_FILE}" >&2
-      return 1
-    }
+  local store=_session_new
+  local schema=$'active:json\nprog\nai_model\nmodules:json\ncreated_at\nupdated_at'
+  [[ $lang_given != true ]] || schema+=$'\nlang'
+
+  session_init "$store" "$schema"
+  session_set "$store" active null
+  session_set "$store" prog "${OPTIONS[prog]}"
+  [[ $lang_given != true ]] || session_set "$store" lang "${OPTIONS[lang]}"
+  session_set "$store" ai_model "${OPTIONS[ai_model]}"
+  session_set "$store" modules '{}'
+  session_set "$store" created_at "$timestamp"
+  session_set "$store" updated_at "$timestamp"
+
+  # session_save would create a missing parent directory
+  if [[ ! -d $(dirname "$SESSION_FILE") ]] || ! session_save "$SESSION_FILE" "$store" 2> /dev/null; then
+    echo "Error: init_session: failed to write: ${SESSION_FILE}" >&2
+    return 1
+  fi
 
   echo "" >&2
   echo "Session created: ${SESSION_FILE}" >&2
@@ -410,8 +431,6 @@ _run_init_steps() {
 #   failing init step
 # @stderr Usage and `Error:` lines, plus the progress messages of the init steps
 main() {
-  local ai_model_errmsg
-
   init_vars || return 1
 
   args_init
@@ -444,10 +463,7 @@ main() {
 
   require_language "${OPTIONS[prog]}" || exit 1
 
-  ai_model_errmsg=$(validate_ai_model "${OPTIONS[ai_model]}") || {
-    echo "$ai_model_errmsg" >&2
-    exit 1
-  }
+  validate_ai_model "${OPTIONS[ai_model]}" > /dev/null || exit 1
 
   _run_init_steps || exit 1
 }

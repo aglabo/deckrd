@@ -7,7 +7,7 @@
 # https://opensource.org/licenses/MIT
 
 # shellcheck disable=SC1090,SC1091,SC2288,SC2289
-# cspell:words eqval uninit nofile emptyjson roundtrip noschema
+# cspell:words eqval uninit nofile emptyjson roundtrip noschema jsonx
 
 _RUNTIME_LIBS_DIR="$(cd "${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/scripts/libs" && pwd)"
 
@@ -195,15 +195,23 @@ Describe "kv-store.lib.sh (store)"
         End
       End
       Describe "When: kv_init is called with a schema containing an invalid key"
-        It "Then: [Error] T-LIB-KSIN-24: returns 1 and leaves the buffer and the schema unchanged"
+        Parameters
+          $'key1|new1\nmy-key|x' 'my-key'
+          'completed:yaml|x' 'completed:yaml'
+          $'key1|new1\nname:yaml|x' 'name:yaml'
+          'name :json|x' 'name :json'
+          $'name\t:json|x' $'name\t:json'
+        End
+
+        It "Then: [Error] T-LIB-KSIN-24: '$2' returns 1 and leaves the buffer and the schema unchanged"
           kv_init "rejected_store" $'key1|d1\nkey2|d2'
           _set_key1_key2 "rejected_store"
-          When call kv_init "rejected_store" $'key1|new1\nmy-key|x'
+          When call kv_init "rejected_store" "$1"
           The status should equal 1
-          The stderr should include "Error: _kv_normalize_key: invalid key: 'my-key'"
-          The value "$(_get_key1_key2 'rejected_store')" should equal "a,b"
+          The stderr should include "Error: _kv_normalize_key: invalid key: '$2'"
+          The value "$(_sorted_kv_all 'rejected_store')" should equal $'key1=a\nkey2=b'
           # kv_reset exposes the defaults of the registered schema
-          The value "$(kv_reset 'rejected_store' && _get_key1_key2 'rejected_store')" should equal "d1,d2"
+          The value "$(kv_reset 'rejected_store' && _sorted_kv_all 'rejected_store')" should equal $'key1=d1\nkey2=d2'
         End
       End
     End
@@ -213,6 +221,7 @@ Describe "kv-store.lib.sh (store)"
         Parameters
           "my-key|val"
           "|val"
+          ":json|[]"
         End
 
         It "Then: [Error] T-LIB-KSIN-14: '$1' returns 1 and prints Error: to stderr"
@@ -223,11 +232,17 @@ Describe "kv-store.lib.sh (store)"
       End
 
       Describe "When: kv_init is called (one invalid among multiple keys)"
-        It "Then: [Edge] T-LIB-KSIN-16: one invalid key among valid ones returns 1 and registers no schema"
-          When call kv_init "no_init_store" $'valid_key|val1\nmy-key|val2'
+        Parameters
+          $'valid_key|val1\nmy-key|val2'
+          $'valid_key|v1\nname:yaml|x'
+        End
+
+        It "Then: [Edge] T-LIB-KSIN-16: '$1' returns 1 and registers no schema and no entry"
+          When call kv_init "no_init_store" "$1"
           The status should equal 1
           The stderr should include "Error:"
           The value "${_KV_SCHEMA[no_init_store]+set}" should equal ""
+          The value "$(kv_all 'no_init_store')" should equal ""
         End
       End
     End
@@ -270,6 +285,93 @@ Describe "kv-store.lib.sh (store)"
         When call kv_get "dup_store" "key1"
         The status should equal 0
         The output should equal "2"
+      End
+    End
+
+    Describe "Given: a schema with a JSON-typed key"
+      Describe "When: kv_get is called after kv_init"
+        Parameters
+          'completed:json|[]' completed '[]'
+          'meta:json|{"a":1}' meta '{"a":1}'
+          'count:json|42' count '42'
+          'done:json|true' done 'true'
+          'last:json|null' last 'null'
+          'name:json|"abc"' name '"abc"'
+          'sep:json|"a|b"' sep '"a|b"'
+          ' completed:json |[]' completed '[]'
+          'key1|x:json' key1 'x:json'
+          'name: json|x' name 'x'
+          'name:  json |x' name 'x'
+          $'name:\tjson|x' name 'x'
+        End
+
+        It "Then: [Normal] T-LIB-KSIN-28: '$1' prints '$3' for the bare key '$2'"
+          kv_init "json_store" "$1"
+          When call kv_get "json_store" "$2"
+          The status should equal 0
+          The output should equal "$3"
+        End
+      End
+    End
+
+    Describe "Given: a store with a JSON-typed key"
+      Describe "When: kv_get is called after kv_set"
+        Parameters
+          'completed:json|[]' completed '[1,2]'
+          'completed:json|[]' completed 'not json'
+          'data:json' data '[1,2]'
+        End
+
+        It "Then: [Normal] T-LIB-KSIN-29: kv_set stores '$3' under the bare key '$2' of '$1'"
+          kv_init "typed_set_store" "$1"
+          kv_set "typed_set_store" "$2" "$3"
+          When call kv_get "typed_set_store" "$2"
+          The status should equal 0
+          The output should equal "$3"
+        End
+      End
+    End
+
+    Describe "Given: a schema with JSON-typed and untyped lines"
+      Describe "When: kv_init is called"
+        It "Then: [Normal] T-LIB-KSIN-30: every line declares its key under the bare name"
+          kv_init "mixed_store" $'completed:json|[]\nname|bob'
+          When call _sorted_kv_all "mixed_store"
+          The status should equal 0
+          The output should equal $'completed=[]\nname=bob'
+        End
+      End
+    End
+
+    Describe "Given: a schema line with an unsupported type suffix"
+      Describe "When: kv_init is called"
+        Parameters
+          'name:yaml|x' 'name:yaml'
+          'name:|x' 'name:'
+          'name:JSON|x' 'name:JSON'
+          'name:jsonx|x' 'name:jsonx'
+          'name:json:yaml|x' 'name:json:yaml'
+          'name:yaml' 'name:yaml'
+          'name : json|x' 'name : json'
+          'name: yaml|x' 'name: yaml'
+        End
+
+        It "Then: [Error] T-LIB-KSIN-31: '$1' returns 1 and reports the invalid key '$2'"
+          When call kv_init "typed_store" "$1"
+          The status should equal 1
+          The stderr should include "Error: _kv_normalize_key: invalid key: '$2'"
+        End
+      End
+    End
+
+    Describe "Given: a JSON-typed key declared without a default"
+      Describe "When: kv_init is called"
+        It "Then: [Edge] T-LIB-KSIN-32: it is accepted and the key reads as empty"
+          When call kv_init "bare_json_store" "data:json"
+          The status should equal 0
+          The stderr should equal ""
+          The value "$(kv_get 'bare_json_store' 'data' && echo ok)" should equal "ok"
+        End
       End
     End
 

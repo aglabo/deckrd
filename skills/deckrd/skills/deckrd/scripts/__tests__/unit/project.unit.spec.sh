@@ -28,6 +28,9 @@ Describe "T-CLI-PRJ: project.sh"
   _project_has_language() {
     jq 'has("language")' "${DECKRD_LOCAL_DATA}/.project.json"
   }
+  _project_language() {
+    jq -r '.language' "${DECKRD_LOCAL_DATA}/.project.json"
+  }
   _project_created_at() {
     jq -r '.created_at' "${DECKRD_LOCAL_DATA}/.project.json"
   }
@@ -37,19 +40,25 @@ Describe "T-CLI-PRJ: project.sh"
   _project_updated_at() {
     jq -r '.updated_at' "${DECKRD_LOCAL_DATA}/.project.json"
   }
-  # Fixture: an existing .project.json whose ai_model is "opus"
-  _setup_existing_opus_project() {
-    mkdir -p "$DECKRD_LOCAL_DATA"
-    cat >"${DECKRD_LOCAL_DATA}/.project.json" <<'JSON'
-{
-  "project": "oldapp",
-  "project_type": "",
-  "prog": "typescript",
-  "ai_model": "opus",
-  "created_at": "2025-01-01T00:00:00Z",
-  "updated_at": "2025-01-01T00:00:00Z"
-}
-JSON
+  _project_type_json() {
+    jq -c '.project_type' "${DECKRD_LOCAL_DATA}/.project.json"
+  }
+  # Fixture: an existing .project.json with every key
+  # @arg $1 string prog
+  # @arg $2 string ai_model
+  _write_full_project() {
+    write_project_fixture "{\"project\":\"oldapp\",\"project_type\":\"\",\"prog\":\"$1\",\"ai_model\":\"$2\",\"created_at\":\"2025-01-01T00:00:00Z\",\"updated_at\":\"2025-01-01T00:00:00Z\"}"
+  }
+  _list_session_tmp() { find "$DECKRD_LOCAL_DATA" -maxdepth 1 -name 'session.json.tmp*'; }
+
+  # Snapshot the local data directory, then report whether it still matches byte for byte
+  # (a file created, changed or removed since the snapshot makes diff fail)
+  _snapshot_local_files() {
+    mkdir -p "$DECKRD_LOCAL_DATA" "${DECKRD_TMPDIR}/snap"
+    cp -a "${DECKRD_LOCAL_DATA}/." "${DECKRD_TMPDIR}/snap/"
+  }
+  _local_files_unchanged() {
+    diff -r "${DECKRD_LOCAL_DATA}" "${DECKRD_TMPDIR}/snap" && echo unchanged
   }
 
   Describe "no arguments"
@@ -358,8 +367,7 @@ JSON
       jq -r '.project_type' "${DECKRD_LOCAL_DATA}/.project.json"
     }
     _setup_existing_lib_project() {
-      printf '%s' '{"project":"oldapp","project_type":"lib","created_at":"2025-01-01T00:00:00Z"}' \
-        >"${DECKRD_LOCAL_DATA}/.project.json"
+      write_project_fixture '{"project":"oldapp","project_type":"lib","created_at":"2025-01-01T00:00:00Z"}'
     }
     Before "_setup_existing_lib_project"
 
@@ -388,24 +396,58 @@ JSON
   Describe "updating an existing .project.json"
     Before "setup_existing_project"
     setup_existing_project() {
-      mkdir -p "$DECKRD_LOCAL"
-      cat >"${DECKRD_LOCAL}/.project.json" <<'JSON'
-{
-  "project": "oldapp",
-  "language": "go",
-  "created_at": "2025-01-01T00:00:00Z",
-  "updated_at": "2025-01-01T00:00:00Z"
-}
-JSON
+      write_project_fixture '{"project":"oldapp","language":"go","created_at":"2025-01-01T00:00:00Z","updated_at":"2025-01-01T00:00:00Z"}'
     }
 
-    It "[Normal] T-CLI-PRJ-39: replaces the legacy language key with prog and keeps created_at"
+    It "[Normal] T-CLI-PRJ-39: the updated file has prog, keeps language go and the same created_at"
       When run bash "$SCRIPT" --project newapp --prog typescript
       The status should equal 0
       The output should include "newapp"
       The result of function _project_prog should equal "typescript"
-      The result of function _project_has_language should equal "false"
+      The result of function _project_language should equal "go"
       The result of function _project_created_at should equal "2025-01-01T00:00:00Z"
+    End
+  End
+
+  Describe "updating an existing .project.json with an unrelated key"
+    _project_values() {
+      jq -r '[.project, .project_type, .prog, .ai_model, .team, .created_at] | join(",")' \
+        "${DECKRD_LOCAL_DATA}/.project.json"
+    }
+
+    It "[Normal] T-CLI-PRJ-42: given options replace the stored values, and team and created_at are kept"
+      write_project_fixture '{"project":"oldapp","project_type":"lib","prog":"python","ai_model":"opus","team":"core","created_at":"2025-01-01T00:00:00Z"}'
+      When run bash "$SCRIPT" --project newapp --project-type cli --prog go --ai-model sonnet
+      The status should equal 0
+      The output should include "newapp"
+      The result of function _project_values should equal "newapp,cli,go,sonnet,core,2025-01-01T00:00:00Z"
+      The result of function _project_updated_at should not equal ""
+      The result of function _project_updated_at should not equal "null"
+    End
+  End
+
+  Describe "values at the boundaries of the merge"
+    _project_meta() {
+      jq -c '.meta' "${DECKRD_LOCAL_DATA}/.project.json"
+    }
+
+    It "[Edge] T-CLI-PRJ-52: an unrelated nested value is kept unchanged"
+      write_project_fixture '{"project":"oldapp","meta":{"tags":["a","b"],"n":1,"x":null}}'
+      When run bash "$SCRIPT" --project newapp
+      The status should equal 0
+      The output should include "newapp"
+      The result of function _project_meta should equal '{"tags":["a","b"],"n":1,"x":null}'
+    End
+
+    _project_keys_and_type() {
+      jq -c '[keys, .project_type]' "${DECKRD_LOCAL_DATA}/.project.json"
+    }
+
+    It "[Edge] T-CLI-PRJ-53: a missing file gets exactly the six keys, with an empty project_type"
+      When run bash "$SCRIPT" --project myapp
+      The status should equal 0
+      The output should include "myapp"
+      The result of function _project_keys_and_type should equal '[["ai_model","created_at","prog","project","project_type","updated_at"],""]'
     End
   End
 
@@ -419,8 +461,7 @@ JSON
     End
 
     It "[$2] T-CLI-PRJ-74-${1}: $3 created_at is replaced by the timestamp of this run, equal to updated_at"
-      mkdir -p "$DECKRD_LOCAL_DATA"
-      printf '%s' "$4" >"${DECKRD_LOCAL_DATA}/.project.json"
+      write_project_fixture "$4"
       When run bash "$SCRIPT" --project newapp
       The status should equal 0
       The output should include "newapp"
@@ -428,6 +469,64 @@ JSON
       The result of function _project_created_at should not equal "null"
       The result of function _project_created_at should not equal "2025-01-01T00:00:00Z"
       The result of function _project_created_at should equal "$(_project_updated_at)"
+    End
+  End
+
+  Describe "a stored JSON false counts as absent"
+    It "[Normal] T-CLI-PRJ-05: a false created_at is replaced by the timestamp of this run, equal to updated_at"
+      write_project_fixture '{"project":"oldapp","created_at":false,"updated_at":"2025-01-01T00:00:00Z"}'
+      When run bash "$SCRIPT" --project newapp
+      The status should equal 0
+      The output should include "newapp"
+      The result of function _project_created_at should not equal "false"
+      The result of function _project_created_at should equal "$(_project_updated_at)"
+    End
+
+    It "[Normal] T-CLI-PRJ-07: a false project_type is written as an empty string, as a missing one"
+      write_project_fixture '{"project":"oldapp","project_type":false}'
+      When run bash "$SCRIPT" --project myapp
+      The status should equal 0
+      The output should include "myapp"
+      The result of function _project_type_json should equal '""'
+    End
+
+    It "[Normal] T-CLI-PRJ-08: a false ai_model is replaced by the default sonnet, as a missing one"
+      write_project_fixture '{"project":"oldapp","ai_model":false}'
+      When run bash "$SCRIPT" --project myapp
+      The status should equal 0
+      The output should include "  ai_model:     sonnet"
+      The result of function _project_ai_model should equal "sonnet"
+    End
+
+    It "[Normal] T-CLI-PRJ-19: --project-type and --ai-model win over a stored false"
+      write_project_fixture '{"project":"oldapp","project_type":false,"ai_model":false}'
+      When run bash "$SCRIPT" --project myapp --project-type cli --ai-model opus
+      The status should equal 0
+      The output should include "myapp"
+      The result of function _project_type_json should equal '"cli"'
+      The result of function _project_ai_model should equal "opus"
+    End
+  End
+
+  Describe "stored values other than JSON false are unchanged"
+    It "[Edge] T-CLI-PRJ-23: a stored string \"false\" is kept in all three keys"
+      write_project_fixture '{"project":"oldapp","project_type":"false","ai_model":"false","created_at":"false"}'
+      When run bash "$SCRIPT" --project myapp
+      The status should equal 0
+      The output should include "myapp"
+      The result of function _project_type_json should equal '"false"'
+      The result of function _project_ai_model should equal "false"
+      The result of function _project_created_at should equal "false"
+    End
+
+    It "[Edge] T-CLI-PRJ-30: a stored true is kept as the text true in all three keys"
+      write_project_fixture '{"project":"oldapp","project_type":true,"ai_model":true,"created_at":true}'
+      When run bash "$SCRIPT" --project myapp
+      The status should equal 0
+      The output should include "myapp"
+      The result of function _project_type_json should equal '"true"'
+      The result of function _project_ai_model should equal "true"
+      The result of function _project_created_at should equal "true"
     End
   End
 
@@ -469,7 +568,7 @@ JSON
   End
 
   Describe "ai_model carry-over from an existing .project.json"
-    Before "_setup_existing_opus_project"
+    Before "_write_full_project typescript opus"
 
     It "[Normal] T-CLI-PRJ-57: explicit --ai-model sonnet overrides the existing opus and writes sonnet"
       When run bash "$SCRIPT" --project myapp --ai-model sonnet
@@ -495,16 +594,6 @@ JSON
       The result of function _project_ai_model should equal "openai/gpt-4o"
     End
 
-    # Snapshot the local data directory, then report whether it still matches byte for byte
-    # (a file created, changed or removed since the snapshot makes diff fail)
-    _snapshot_local_files() {
-      mkdir -p "$DECKRD_LOCAL_DATA" "${DECKRD_TMPDIR}/snap"
-      cp -a "${DECKRD_LOCAL_DATA}/." "${DECKRD_TMPDIR}/snap/"
-    }
-    _local_files_unchanged() {
-      diff -r "${DECKRD_LOCAL_DATA}" "${DECKRD_TMPDIR}/snap" && echo unchanged
-    }
-
     It "[Error] T-CLI-PRJ-94: an unknown model exits 1 with the error and writes no file"
       _snapshot_local_files
       When run bash "$SCRIPT" --project myapp --ai-model unknown-model
@@ -515,7 +604,7 @@ JSON
     End
 
     It "[Error] T-CLI-PRJ-95: an unknown model leaves an existing .project.json and session.json byte-identical"
-      _setup_existing_opus_project
+      _write_full_project typescript opus
       write_session_fixture '{"active":null,"prog":"go","lang":"ja"}'
       _snapshot_local_files
       When run bash "$SCRIPT" --project myapp --ai-model bogus
@@ -564,20 +653,7 @@ JSON
   End
 
   Describe "prog carry-over from an existing .project.json"
-    _setup_existing_go_project() {
-      mkdir -p "$DECKRD_LOCAL_DATA"
-      cat >"${DECKRD_LOCAL_DATA}/.project.json" <<'JSON'
-{
-  "project": "oldapp",
-  "project_type": "",
-  "prog": "go",
-  "ai_model": "sonnet",
-  "created_at": "2025-01-01T00:00:00Z",
-  "updated_at": "2025-01-01T00:00:00Z"
-}
-JSON
-    }
-    Before "_setup_existing_go_project"
+    Before "_write_full_project go sonnet"
 
     It "[Normal] T-CLI-PRJ-63: omitting --prog keeps the existing go"
       When run bash "$SCRIPT" --project myapp
@@ -597,9 +673,11 @@ JSON
     _session_prog() {
       jq -r '.prog // "none"' "${DECKRD_LOCAL_DATA}/session.json"
     }
+    _session_lang() {
+      jq -r '.lang // "none"' "${DECKRD_LOCAL_DATA}/session.json"
+    }
     _setup_session() {
-      mkdir -p "$DECKRD_LOCAL_DATA"
-      printf '%s' '{"active":null,"prog":"go","lang":"ja"}' >"${DECKRD_LOCAL_DATA}/session.json"
+      write_session_fixture '{"active":null,"prog":"go","lang":"ja"}'
     }
 
     It "[Normal] T-CLI-PRJ-65: explicit --prog rust also sets prog in session.json, keeping other keys"
@@ -607,7 +685,7 @@ JSON
       When run bash "$SCRIPT" --project myapp --prog rust
       The status should equal 0
       The result of function _session_prog should equal "rust"
-      The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"lang": "ja"'
+      The result of function _session_lang should equal "ja"
     End
 
     It "[Normal] T-CLI-PRJ-66: omitting --prog leaves session.json untouched"
@@ -675,13 +753,12 @@ JSON
       The value "$(session_prog_and_lang)" should equal "go,none"
     End
 
-    _list_session_tmp() { find "$DECKRD_LOCAL_DATA" -maxdepth 1 -name 'session.json.tmp*'; }
-
-    It "[Error] T-CLI-PRJ-89: a non-object session.json with --prog go -> status 1, Error on stderr, file unchanged, no tmp"
+    It "[Error] T-CLI-PRJ-89: a non-object session.json with --prog go -> status 1, Error on stderr, .project.json written, session.json unchanged, no tmp"
       write_session_fixture '[]'
       When run bash "$SCRIPT" --project app --prog go
       The status should equal 1
       The stderr should include "Error:"
+      The result of function _project_prog should equal "go"
       The contents of file "${DECKRD_LOCAL_DATA}/session.json" should equal '[]'
       The value "$(_list_session_tmp)" should be blank
     End
@@ -697,8 +774,7 @@ JSON
     End
 
     It "[State] T-CLI-PRJ-90: without --prog a legacy lang python is left alone and no prog is added"
-      mkdir -p "$DECKRD_LOCAL_DATA"
-      printf '%s' '{"project":"oldapp","prog":"go"}' >"${DECKRD_LOCAL_DATA}/.project.json"
+      write_project_fixture '{"project":"oldapp","prog":"go"}'
       write_session_fixture '{"active":null,"lang":"python"}'
       When run bash "$SCRIPT" --project app
       The status should equal 0
@@ -707,114 +783,77 @@ JSON
     End
   End
 
-  Describe "language to prog migration without --prog"
-    _legacy_project_json() {
-      mkdir -p "$DECKRD_LOCAL_DATA"
-      printf '%s' '{"project":"oldapp","language":"go","created_at":"2025-01-01T00:00:00Z"}' >"${DECKRD_LOCAL_DATA}/.project.json"
-    }
+  Describe "a language key is not migrated"
+    _LEGACY_PROJECT='{"project":"oldapp","language":"go","created_at":"2025-01-01T00:00:00Z"}'
 
-    It "[Normal] T-CLI-PRJ-78: .project.json with only language go becomes prog go without language, created_at kept"
-      _legacy_project_json
+    It "[Normal] T-CLI-PRJ-78: .project.json with only language go gets the default prog, language and created_at kept"
+      write_project_fixture "$_LEGACY_PROJECT"
       When run bash "$SCRIPT" --project oldapp
       The status should equal 0
-      The output should include "  prog:         go"
-      The result of function _project_prog should equal "go"
-      The result of function _project_has_language should equal "false"
+      The output should include "  prog:         typescript"
+      The result of function _project_prog should equal "typescript"
+      The result of function _project_language should equal "go"
       The result of function _project_created_at should equal "2025-01-01T00:00:00Z"
     End
 
     # session_query / write_session_fixture come from spec_helper.sh
     _prog_and_language() { session_query '[.prog, has("language")] | join(",")'; }
 
-    It "[Normal] T-CLI-PRJ-79: session.json with only language go becomes prog go without language"
+    It "[Normal] T-CLI-PRJ-79: without --prog, a session.json with only language go is unchanged"
       write_session_fixture '{"active":null,"language":"go"}'
       When run bash "$SCRIPT" --project oldapp
       The status should equal 0
       The output should include "Deckrd project configured."
-      The value "$(_prog_and_language)" should equal "go,false"
+      The value "$(_prog_and_language)" should equal ",true"
     End
 
-    It "[Normal] T-CLI-PRJ-80: --prog rust wins over session language go, and language is removed"
+    It "[Normal] T-CLI-PRJ-80: --prog rust sets prog and keeps the session language key"
       write_session_fixture '{"active":null,"language":"go"}'
       When run bash "$SCRIPT" --project oldapp --prog rust
       The status should equal 0
       The output should include "Deckrd project configured."
-      The value "$(_prog_and_language)" should equal "rust,false"
+      The value "$(_prog_and_language)" should equal "rust,true"
     End
 
-    It "[State] T-CLI-PRJ-81: other session keys (active, lang) are kept while language moves to prog"
-      write_session_fixture '{"active":"ns/mod","lang":"ja","language":"go"}'
+    It "[Edge] T-CLI-PRJ-82: a missing session.json is not created"
+      write_project_fixture "$_LEGACY_PROJECT"
       When run bash "$SCRIPT" --project oldapp
       The status should equal 0
       The output should include "Deckrd project configured."
-      The value "$(_prog_and_language)" should equal "go,false"
-      The value "$(session_query '.active')" should equal "ns/mod"
-      The value "$(session_query '.lang')" should equal "ja"
-    End
-
-    It "[Edge] T-CLI-PRJ-82: a missing session.json is not created while .project.json language moves to prog"
-      _legacy_project_json
-      When run bash "$SCRIPT" --project oldapp
-      The status should equal 0
-      The output should include "Deckrd project configured."
-      The result of function _project_prog should equal "go"
+      The result of function _project_prog should equal "typescript"
       The path "${DECKRD_LOCAL_DATA}/session.json" should not be exist
     End
 
-    It "[Error] T-CLI-PRJ-83: a non-object session.json without --prog only warns, exit 0, session.json unchanged"
-      _legacy_project_json
+    It "[Edge] T-CLI-PRJ-83: without --prog a non-object session.json is not read: exit 0, no warning, unchanged"
+      write_project_fixture "$_LEGACY_PROJECT"
       write_session_fixture '[]'
       When run bash "$SCRIPT" --project oldapp
       The status should equal 0
       The output should include "Deckrd project configured."
-      The stderr should include "Warning:"
-      The result of function _project_prog should equal "go"
+      The stderr should equal ""
       The contents of file "${DECKRD_LOCAL_DATA}/session.json" should equal '[]'
     End
   End
 
-  Describe "Given: an existing .project.json with a legacy language key"
-    _legacy_fixture() {
-      mkdir -p "$DECKRD_LOCAL_DATA"
-      printf '%s' "$1" >"${DECKRD_LOCAL_DATA}/.project.json"
-    }
+  Describe "Given: an existing .project.json with a language key"
     _prog_and_language_key() {
-      jq -c '[.prog, has("language")]' "${DECKRD_LOCAL_DATA}/.project.json"
+      jq -c '[.prog, .language]' "${DECKRD_LOCAL_DATA}/.project.json"
     }
 
     Describe "When: project.sh updates the file (without --prog unless stated)"
-      Describe "Then: [T-02-01] - a supported language is adopted as prog"
-        It "[Normal] T-CLI-PRJ-47: language go -> prog go, no language key"
-          _legacy_fixture '{"project":"old","language":"go"}'
-          When run bash "$SCRIPT" --project myapp
-          The status should equal 0
-          The output should include "  prog:         go"
-          The result of function _prog_and_language_key should equal '["go",false]'
-        End
-
-        It "[Normal] T-CLI-PRJ-48: language bash (alias) -> prog shell, no language key"
-          _legacy_fixture '{"project":"old","language":"bash"}'
-          When run bash "$SCRIPT" --project myapp
-          The status should equal 0
-          The output should include "  prog:         shell"
-          The result of function _prog_and_language_key should equal '["shell",false]'
-        End
-      End
-
-      Describe "Then: [T-02-02] - an unsupported language is not adopted"
-        It "[Error] T-CLI-PRJ-49: language ja -> default prog kept, Warning names the value"
-          _legacy_fixture '{"project":"old","language":"ja"}'
+      Describe "Then: [T-02-01] - the language key is not read"
+        It "[Normal] T-CLI-PRJ-47: language go -> default prog, language go kept"
+          write_project_fixture '{"project":"old","language":"go"}'
           When run bash "$SCRIPT" --project myapp
           The status should equal 0
           The output should include "  prog:         typescript"
-          The stderr should match pattern "*Warning:*'ja'*"
-          The result of function _project_prog should equal "typescript"
+          The result of function _prog_and_language_key should equal '["typescript","go"]'
         End
       End
 
-      Describe "Then: [T-02-03] - prog wins and a non-string language is ignored"
+      Describe "Then: [T-02-03] - a stored or given prog is used"
         It "[Edge] T-CLI-PRJ-50: prog rust with language ja -> prog rust, language not evaluated"
-          _legacy_fixture '{"project":"old","prog":"rust","language":"ja"}'
+          write_project_fixture '{"project":"old","prog":"rust","language":"ja"}'
           When run bash "$SCRIPT" --project myapp
           The status should equal 0
           The output should include "  prog:         rust"
@@ -823,39 +862,30 @@ JSON
         End
 
         It "[Edge] T-CLI-PRJ-51: explicit --prog go with language ja -> prog go, language not evaluated"
-          _legacy_fixture '{"project":"old","language":"ja"}'
+          write_project_fixture '{"project":"old","language":"ja"}'
           When run bash "$SCRIPT" --project myapp --prog go
           The status should equal 0
           The output should include "  prog:         go"
           The stderr should not include "Warning:"
           The result of function _project_prog should equal "go"
         End
-
-        It "[Edge] T-CLI-PRJ-84: a non-string language is ignored, prog stays the default"
-          _legacy_fixture '{"project":"old","language":5}'
-          When run bash "$SCRIPT" --project myapp
-          The status should equal 0
-          The output should include "  prog:         typescript"
-          The stderr should not include "Warning:"
-          The result of function _project_prog should equal "typescript"
-        End
       End
     End
   End
 
-  # write_project writes through write_json_file; a failure is reported and stops main
-  Describe "write_json_file failure"
+  # write_project writes through session_save; a failure is reported and stops main
+  Describe "session_save failure"
     _EXISTING_PROJECT='{"project":"oldapp","created_at":"2025-01-01T00:00:00Z"}'
 
     # Run a snippet in a fresh bash that sources project.sh (main is guarded by
-    # BASH_SOURCE) with write_json_file stubbed to fail. PROJECT_FILE is readonly
+    # BASH_SOURCE) with session_save stubbed to fail. PROJECT_FILE is readonly
     # in project.sh, so this cannot be done in the spec shell.
     # @arg $1 string snippet to run after the stub is defined
     _run_with_failing_write() {
       SCRIPT="$SCRIPT" bash -c '
         . "$SCRIPT"
         validate_env() { return 0; }
-        write_json_file() { return 1; }
+        session_save() { return 1; }
         '"$1"'
       '
     }
@@ -871,11 +901,7 @@ JSON
     _list_project_tmp() {
       find "$DECKRD_LOCAL_DATA" -maxdepth 1 -name '.project.json.tmp*'
     }
-    _write_existing_project() {
-      mkdir -p "$DECKRD_LOCAL_DATA"
-      printf '%s' "$_EXISTING_PROJECT" >"${DECKRD_LOCAL_DATA}/.project.json"
-    }
-    It "[Error] T-CLI-PRJ-60: .project.json is missing and write_json_file fails -> Error on stderr, status 1, no file created, no tmp"
+    It "[Error] T-CLI-PRJ-60: .project.json is missing and session_save fails -> Error on stderr, status 1, no file created, no tmp"
       When call _write_project_with_failing_write
       The status should equal 1
       The stderr should include "Error: write_project: failed to write: ${DECKRD_LOCAL_DATA}/.project.json"
@@ -883,8 +909,8 @@ JSON
       The value "$(_list_project_tmp)" should be blank
     End
 
-    It "[Error] T-CLI-PRJ-61: an existing .project.json exists and write_json_file fails -> status 1, content unchanged, no tmp"
-      _write_existing_project
+    It "[Error] T-CLI-PRJ-61: an existing .project.json exists and session_save fails -> status 1, content unchanged, no tmp"
+      write_project_fixture "$_EXISTING_PROJECT"
       When call _write_project_with_failing_write
       The status should equal 1
       The stderr should include "Error: write_project: failed to write: ${DECKRD_LOCAL_DATA}/.project.json"
@@ -892,10 +918,9 @@ JSON
       The value "$(_list_project_tmp)" should be blank
     End
 
-    It "[Error] T-CLI-PRJ-77: an existing .project.json without created_at and write_json_file fails -> status 1, content unchanged, no tmp"
+    It "[Error] T-CLI-PRJ-77: an existing .project.json without created_at and session_save fails -> status 1, content unchanged, no tmp"
       _EXISTING_PROJECT_WITHOUT_CREATED_AT='{"project":"oldapp"}'
-      mkdir -p "$DECKRD_LOCAL_DATA"
-      printf '%s' "$_EXISTING_PROJECT_WITHOUT_CREATED_AT" >"${DECKRD_LOCAL_DATA}/.project.json"
+      write_project_fixture "$_EXISTING_PROJECT_WITHOUT_CREATED_AT"
       When call _write_project_with_failing_write
       The status should equal 1
       The stderr should include "Error: write_project: failed to write: ${DECKRD_LOCAL_DATA}/.project.json"
@@ -908,6 +933,50 @@ JSON
       The status should equal 1
       The stderr should include "Error: write_project: failed to write"
       The stdout should not include "Deckrd project configured."
+    End
+  End
+
+  Describe "a broken .project.json is not recreated"
+    # An existing session.json that --prog / --ai-model would change, then the snapshot
+    _snapshot_with_session() {
+      write_session_fixture '{"active":null,"prog":"go","ai_model":"sonnet"}'
+      _snapshot_local_files
+    }
+
+    Describe "with a broken content"
+      # Column 1 is the case number, column 2 the category, column 3 what the file holds, column 4 its content
+      Parameters
+        '01' 'Error' 'no byte' ''
+        '02' 'Error' 'invalid JSON' '{"project":'
+        '03' 'Error' 'several JSON values' '{}{}'
+        '04' 'Error' 'a top-level array' '[1]'
+        '05' 'Error' 'a NaN literal' '{"project":NaN}'
+        '06' 'Edge' 'an object created_at' '{"created_at":{}}'
+        '07' 'Error' 'a UTF-8 BOM before an object' $'\xef\xbb\xbf{"project":"old"}'
+        '08' 'Error' 'an array project_type' '{"project_type":["lib"]}'
+      End
+
+      It "[$2] T-CLI-PRJ-54-$1: .project.json holding $3 -> read error, exit 1, no file changed"
+        write_project_fixture "$4"
+        _snapshot_with_session
+        When run bash "$SCRIPT" --project myapp --prog rust --ai-model opus
+        The status should equal 1
+        The stderr should equal "Error: write_project: failed to read: ${DECKRD_LOCAL_DATA}/.project.json"
+        The output should be blank
+        The result of function _local_files_unchanged should equal "unchanged"
+      End
+    End
+
+    Describe "with a path that is not a regular file"
+      It "[Edge] T-CLI-PRJ-76: a directory at the .project.json path -> read error, exit 1, no file changed"
+        mkdir -p "${DECKRD_LOCAL_DATA}/.project.json"
+        _snapshot_with_session
+        When run bash "$SCRIPT" --project myapp --prog rust --ai-model opus
+        The status should equal 1
+        The stderr should equal "Error: write_project: failed to read: ${DECKRD_LOCAL_DATA}/.project.json"
+        The output should be blank
+        The result of function _local_files_unchanged should equal "unchanged"
+      End
     End
   End
 
@@ -937,7 +1006,6 @@ JSON
       Describe "Then: [N-084-01] - a failed ai_model write stops main"
         _snapshot_session() { cp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.before"; }
         _session_unchanged() { cmp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.before" && echo unchanged; }
-        _list_session_tmp() { find "$DECKRD_LOCAL_DATA" -maxdepth 1 -name 'session.json.tmp*'; }
 
         _write_session_raw() {
           write_session_fixture ''
@@ -951,12 +1019,13 @@ JSON
           "04" '' "a 0-byte"
         End
 
-        It "[Error] T-CLI-SSAM-03-$1: $3 session.json exits 1, stays byte-identical and leaves no tmp"
+        It "[Error] T-CLI-SSAM-03-$1: $3 session.json exits 1 after writing .project.json, stays byte-identical and leaves no tmp"
           _write_session_raw "$2"
           _snapshot_session
           When run bash "$SCRIPT" --project myapp --ai-model opus
           The status should equal 1
           The stderr should include "Error: session_set_ai_model"
+          The result of function _project_ai_model should equal "opus"
           The output should not include "Deckrd project configured."
           The result of function _session_unchanged should equal "unchanged"
           The value "$(_list_session_tmp)" should be blank
@@ -974,6 +1043,18 @@ JSON
       End
     End
 
+    Describe "When: project.sh is run with --ai-model and without --prog"
+      Describe "Then: [N-140-03] - nothing about prog changes"
+        It "[Edge] T-CLI-SSAM-10: --ai-model opus keeps a legacy lang python and adds no prog"
+          write_session_fixture '{"active":null,"lang":"python"}'
+          When run bash "$SCRIPT" --project app --ai-model opus
+          The status should equal 0
+          The output should include "Deckrd project configured."
+          The value "$(session_query '[.ai_model, .lang, has("prog")] | tojson')" should equal '["opus","python",false]'
+        End
+      End
+    End
+
     Describe "When: project.sh is run without --ai-model"
       Describe "Then: [N-084-02] - session.json ai_model is left as it was"
         It "[Normal] T-CLI-SSAM-05: without .project.json a session opus is kept and the default is not copied"
@@ -986,7 +1067,7 @@ JSON
         End
 
         It "[Normal] T-CLI-SSAM-07: a .project.json opus is not copied over a session sonnet"
-          _setup_existing_opus_project
+          _write_full_project typescript opus
           write_session_fixture '{"active":null,"prog":"go","ai_model":"sonnet"}'
           When run bash "$SCRIPT" --project myapp
           The status should equal 0
@@ -996,7 +1077,7 @@ JSON
         End
 
         It "[Edge] T-CLI-SSAM-08: a session.json without ai_model does not get the key"
-          _setup_existing_opus_project
+          _write_full_project typescript opus
           write_session_fixture '{"active":null,"prog":"go"}'
           When run bash "$SCRIPT" --project myapp
           The status should equal 0
@@ -1005,7 +1086,7 @@ JSON
         End
 
         It "[Edge] T-CLI-SSAM-09: --prog rust writes prog and leaves the session ai_model"
-          _setup_existing_opus_project
+          _write_full_project typescript opus
           write_session_fixture '{"active":null,"prog":"go","ai_model":"sonnet"}'
           When run bash "$SCRIPT" --project myapp --prog rust
           The status should equal 0

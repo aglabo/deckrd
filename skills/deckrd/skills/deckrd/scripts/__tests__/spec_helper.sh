@@ -135,6 +135,13 @@ write_session_fixture() {
   printf '%s\n' "$1" > "${DECKRD_LOCAL_DATA}/session.json"
 }
 
+# write_project_fixture - Write text to .project.json as is, creating the local data directory
+# @arg $1 string File content (no newline is added)
+write_project_fixture() {
+  mkdir -p "$DECKRD_LOCAL_DATA"
+  printf '%s' "$1" > "${DECKRD_LOCAL_DATA}/.project.json"
+}
+
 # Helper: report whether a command is absent from PATH
 #
 # Do NOT write `! command -v foo >/dev/null 2>&1` directly in a `Skip if` condition.
@@ -195,3 +202,19 @@ export SPEC_CODEX_MODEL
 # Callers add the `opencode/` prefix.
 SPEC_OPENCODE_MODEL='big-pickle'
 export SPEC_OPENCODE_MODEL
+
+# stub_kv_has - Replace kv_has with a stub that records its arguments and returns a status
+#
+# Call inside the example body, after the script under test is sourced.
+#
+# @arg $1 int Status to return
+# @set _KV_HAS_STATUS, _KV_HAS_ARGS
+stub_kv_has() {
+  _KV_HAS_STATUS="$1"
+  _KV_HAS_ARGS=""
+  # shellcheck disable=SC2329
+  kv_has() {
+    _KV_HAS_ARGS="$*"
+    return "$_KV_HAS_STATUS"
+  }
+}

@@ -182,7 +182,7 @@ Creates or updates `.local/deckrd/.project.json`:
 
 - Existing file: preserve `created_at`, update all other fields.
   Without `--prog` or `--ai-model`, keep the stored `prog` or `ai_model` (it is not reset to the default).
-- Language is stored in `prog`. A rewrite drops an older `language` key.
+- The programming language is stored in `prog`.
 
 ### Phase 3: Initialize session.json
 

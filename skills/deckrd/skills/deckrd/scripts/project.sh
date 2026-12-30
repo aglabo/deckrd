@@ -119,76 +119,88 @@ ensure_deckrd_dir() {
 }
 
 ##
-# @description Write project JSON file
-# @description On update, created_at is preserved (a missing, null or empty one becomes the
-#   timestamp of this run), and project_type / prog / ai_model are taken from the existing
-#   file when they were not given on the command line. An older `language` key is dropped;
-#   it is used as prog only when supported, normalized (see session_stored_prog)
+# @description Load created_at, project_type and ai_model of .project.json into a store.
+#   A missing file loads empty values. A JSON false is loaded as empty (absent), while the
+#   string "false" is kept. Only a ":json" key tells them apart, so the file is loaded twice.
+# @arg $1 string Store name to load into
+# @return 0 on success, 1 if session_load rejects the file
+_project_load() {
+  local store="$1" json_store=_project_read_json key
+  session_init "$store" $'created_at\nproject_type\nai_model'
+  session_init "$json_store" $'created_at:json\nproject_type:json\nai_model:json'
+  session_load "$PROJECT_FILE" "$store" 2> /dev/null || return 1
+  session_load "$PROJECT_FILE" "$json_store" 2> /dev/null || return 1
+
+  for key in created_at project_type ai_model; do
+    [[ $(session_get "$json_store" "$key") != false ]] || session_set "$store" "$key" ""
+  done
+}
+
+##
+# @description Write .project.json with project settings.
+#   Keys: project, project_type, prog, ai_model, created_at, updated_at.
+#   The file is read by _project_load and merged with session_save: these keys are
+#   replaced and all other keys are kept.
+#   A missing file is created. An existing file that session_load rejects (empty, not one
+#   JSON object, a literal such as NaN, an object or array value of created_at /
+#   project_type / ai_model, or not a regular file) is an error and is left unchanged.
+#   created_at is kept from the file (a missing, null, empty or false one becomes the
+#   timestamp of this run). project_type / prog / ai_model are taken from the file when they
+#   were not given on the command line (see session_stored_prog for the stored prog).
+#   A JSON false in created_at / project_type / ai_model counts as absent (see _project_load).
+#   The write goes through a temporary file and mv (kv_save), so a failure leaves the
+#   existing file as it was and no temporary file behind.
 # @var OPTIONS     project, project_type, prog, ai_model (project_type / prog / ai_model may be updated)
-#   The write goes through write_json_file (temporary file + mv), so a failure
-#   leaves the existing file as it was and no temporary file behind.
 # @var OPTIONS_SET ai_model / prog are `true` when --ai-model / --prog was given
-# @stderr An `Error:` line when the write fails
-# @return 0 on success, 1 if the write fails
+# @stderr An `Error:` line when the read or the write fails
+# @return 0 on success, 1 if the existing file cannot be loaded or the write fails
 write_project() {
   local timestamp
   timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-  local created_at existing_type existing_model existing_prog
-  if [[ -f $PROJECT_FILE ]]; then
-    # Update: preserve created_at, merge existing fields for omitted options
-    created_at=$(jq_read -r '.created_at // empty' "$PROJECT_FILE" 2> /dev/null || true)
-    existing_type=$(jq_read -r '.project_type // empty' "$PROJECT_FILE" 2> /dev/null || true)
-    existing_model=$(jq_read -r '.ai_model // empty' "$PROJECT_FILE" 2> /dev/null || true)
-    if [[ ${OPTIONS_SET[prog]:-false} != true ]]; then
-      existing_prog=$(session_stored_prog "$PROJECT_FILE")
-      [[ -n $existing_prog ]] && OPTIONS[prog]="$existing_prog"
-    fi
-    created_at="${created_at:-$timestamp}"
-    [[ -z ${OPTIONS[project_type]} ]] && OPTIONS[project_type]="$existing_type"
-    [[ ${OPTIONS_SET[ai_model]:-false} != true ]] && [[ -n $existing_model ]] && OPTIONS[ai_model]="$existing_model"
-  else
-    created_at="$timestamp"
+  local read_store=_project_read created_at existing_type existing_model
+  if ! _project_load "$read_store"; then
+    echo "Error: write_project: failed to read: ${PROJECT_FILE}" >&2
+    return 1
+  fi
+  created_at=$(session_get "$read_store" created_at)
+  created_at="${created_at:-$timestamp}"
+  existing_type=$(session_get "$read_store" project_type)
+  existing_model=$(session_get "$read_store" ai_model)
+
+  [[ -z ${OPTIONS[project_type]} ]] && OPTIONS[project_type]="$existing_type"
+  [[ ${OPTIONS_SET[ai_model]:-false} != true ]] && [[ -n $existing_model ]] && OPTIONS[ai_model]="$existing_model"
+  if [[ ${OPTIONS_SET[prog]:-false} != true ]]; then
+    local existing_prog
+    existing_prog=$(session_stored_prog "$PROJECT_FILE")
+    [[ -n $existing_prog ]] && OPTIONS[prog]="$existing_prog"
   fi
 
-  # shellcheck disable=SC2016
-  write_json_file "$PROJECT_FILE" -n \
-    --arg project "${OPTIONS[project]}" \
-    --arg project_type "${OPTIONS[project_type]}" \
-    --arg prog "${OPTIONS[prog]}" \
-    --arg ai_model "${OPTIONS[ai_model]}" \
-    --arg created_at "$created_at" \
-    --arg updated_at "$timestamp" \
-    '{
-      project:      $project,
-      project_type: $project_type,
-      prog:         $prog,
-      ai_model:     $ai_model,
-      created_at:   $created_at,
-      updated_at:   $updated_at
-    }' || {
-      echo "Error: write_project: failed to write: ${PROJECT_FILE}" >&2
-      return 1
-    }
+  local store=_project_write key
+  session_init "$store" $'project\nproject_type\nprog\nai_model\ncreated_at\nupdated_at'
+  for key in project project_type prog ai_model; do
+    session_set "$store" "$key" "${OPTIONS[$key]}"
+  done
+  session_set "$store" created_at "$created_at"
+  session_set "$store" updated_at "$timestamp"
+
+  if ! session_save "$PROJECT_FILE" "$store" 2> /dev/null; then
+    echo "Error: write_project: failed to write: ${PROJECT_FILE}" >&2
+    return 1
+  fi
 }
 
 ##
 # @description Copy an explicit --prog to an existing session.json
 #   (bdd-coder reads `prog` from session.json first). session_set_prog also drops a legacy
-#   programming-language `lang` when `prog` is absent. Without --prog only a legacy
-#   `language` key is migrated, best-effort: a failure there is a warning, not an error.
-#   Nothing happens when session.json does not exist.
+#   programming-language `lang` when `prog` is absent. Without --prog, or when
+#   session.json does not exist, nothing happens.
 # @var OPTIONS     prog
 # @var OPTIONS_SET `true` when --prog was given
-# @stderr An `Error:` line when the --prog write fails; a `Warning:` line when the
-#   migration fails
-# @return 0 on success, no-op or a failed migration, 1 if the --prog write fails
+# @stderr An `Error:` line when the write fails
+# @return 0 on success or no-op, 1 if the write fails
 sync_session_prog() {
-  if [[ ${OPTIONS_SET[prog]:-false} != true ]]; then
-    session_migrate_language_to_prog "${DECKRD_LOCAL_DATA}/session.json" \
-      || echo "Warning: session.json was not migrated from 'language' to 'prog'" >&2
-    return 0
-  fi
+  [[ ${OPTIONS_SET[prog]:-false} == true ]] || return 0
   session_set_prog "${DECKRD_LOCAL_DATA}/session.json" "${OPTIONS[prog]}"
 }
 
@@ -233,7 +245,8 @@ display_result() {
 # @stderr `Error:` lines on failure (`Error: unknown AI model: <value>` comes from validate_ai_model)
 # @exitcode 0 Success, or usage shown by --help
 # @exitcode 1 Missing jq/jaq, parse error, invalid arguments, unsupported language,
-#   unknown AI model, or a failure to write the project file or session.json
+#   unknown AI model, a project file that cannot be read,
+#   or a failure to write the project file or session.json
 main() {
   validate_env || exit 1
 
@@ -260,7 +273,7 @@ main() {
   require_language "${OPTIONS[prog]}" || exit 1
   validate_ai_model "${OPTIONS[ai_model]}" > /dev/null || exit 1
 
-  # Called without || so that set -e still applies inside these functions
+  # set -e does not apply inside a function called with ||, so each one returns its failures
   ensure_deckrd_dir
   write_project || exit 1
   sync_session_prog || exit 1
