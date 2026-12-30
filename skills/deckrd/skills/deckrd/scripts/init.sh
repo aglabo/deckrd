@@ -287,8 +287,8 @@ write_project() {
   local read_store=_project_read json_store=_project_read_json created_at stored_ai_model
   session_init "$read_store" $'created_at\nai_model:json'
   session_init "$json_store" created_at:json
-  if ! session_load "$PROJECT_FILE" "$read_store" 2> /dev/null ||
-    ! session_load "$PROJECT_FILE" "$json_store" 2> /dev/null; then
+  if ! session_load "$PROJECT_FILE" "$read_store" 2> /dev/null \
+    || ! session_load "$PROJECT_FILE" "$json_store" 2> /dev/null; then
     echo "Error: write_project: failed to read: ${PROJECT_FILE}" >&2
     return 1
   fi

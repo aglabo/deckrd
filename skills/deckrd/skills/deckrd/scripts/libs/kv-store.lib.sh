@@ -1020,8 +1020,8 @@ _kv_resolve_link() {
 _kv_merge_through_temp() {
   local old='{}'
   if ! {
-    { [[ ! -f $1 ]] || old="$(cat < "$1")"; } &&
-      MSYS2_ARG_CONV_EXCL='*' jq_read -nc --argjson path "$2" --argjson unset "$3" \
+    { [[ ! -f $1 ]] || old="$(cat < "$1")"; } \
+      && MSYS2_ARG_CONV_EXCL='*' jq_read -nc --argjson path "$2" --argjson unset "$3" \
         'input as $old | input as $new | $old | getpath($path) += $new | delpaths([$unset[] | $path + [.]])' \
         <<< "$old"$'\n'"$4" > "$5" && mv -f "$5" "$1"
   }; then

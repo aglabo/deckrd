@@ -44,7 +44,7 @@ _mock_jq_read_fail_on() {
   jq_read() {
     local arg
     for arg in "$@"; do
-      [[ "$arg" == "$_JQ_READ_FAIL_TOKEN" ]] && return 1
+      [[ $arg == "$_JQ_READ_FAIL_TOKEN" ]] && return 1
     done
     (
       set -o pipefail
