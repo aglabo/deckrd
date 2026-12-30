@@ -2,6 +2,8 @@
 title: natural-language
 test_scope: NL
 owns:
+  - skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/bdd-session.unit.spec.sh
+  - skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/bdd-session-gitbash.unit.spec.sh
   - skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/reserved-id.lib.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/reserved-id.lib.get.content.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/reserved-id.lib.get.correct.unit.spec.sh
@@ -48,3 +50,5 @@ owns:
 | `LKG`        | _lock_get_path          |
 | `RWD`        | run-watched.sh          |
 | `RWDG`       | run-watched.sh          |
+| `BDS`        | bdd-session.sh          |
+| `BDSG`       | bdd-session.sh (MSYS)   |

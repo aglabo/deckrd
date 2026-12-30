@@ -85,7 +85,8 @@ bdd-coder (orchestrator) -> tasklist-builder (decompose) -> id-manager -> taskli
 - Range (`T01-01..03`, `N-007-01..03`) or all (`T01-*`, `N-007-*`):
   [multi-task-run.md](references/phases/multi-task-run.md)
 - Writing the session entry, or `--resume`: [session-resume.md](references/session-resume.md).
-  Do not write `session.json` from memory.
+  Read and write the entry only with its `bdd-session.sh` commands.
+  Never open or edit `session.json` yourself.
 - Checklist path, `<scope>`, and what a rebuild discards: [checklist-path.md](references/checklist-path.md)
 
 ## Document Root (`<docs_dir>`)

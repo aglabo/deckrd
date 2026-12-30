@@ -59,6 +59,7 @@ Read the list yourself and spawn no Role.
   Then run Phase 5 for all items and end the session (Phase 6).
 - A group is complete when every Case is `DONE` / `DONE_WITH_CONCERNS` and its gates passed.
   Then advance `index` and `item` past the group, and set `checklist` to `null` in the same write.
+  That write passes [every value of the entry](../session-resume.md#session-entry), including the unchanged ones.
   Items are marked `done` in Phase 5, after the code review passes.
 - **Fail-fast.** Stop at the first failure.
   That is an incomplete group, a failed whole suite, or a `BLOCKED` code review.

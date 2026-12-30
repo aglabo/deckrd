@@ -107,9 +107,19 @@ Otherwise use the table below and **state in the report which rule was used**:
 Use the first available:
 
 1. The argument.
-2. Otherwise, take `bdd_coder.checklist` in `<local_dir>/session.json`.
-   Use the task ID in its file name (`.../T-01-02.checklist.md` → `T-01-02`).
-3. Otherwise `N/A`. This includes a missing `bdd_coder` or a `null` `checklist`.
+2. Otherwise, take `bdd_coder.checklist` from the output of this command:
+
+   ```bash
+   DECKRD_LOCAL_DATA="<local_dir>" bash "<skill_dir>/scripts/bdd-session.sh" get
+   ```
+
+   `<skill_dir>` is the bdd-coder skill directory (`../bdd-coder/` from this file), as an absolute path.
+   The command prints the entry as one line of JSON.
+   Use the task ID in the checklist file name (`.../T-01-02.checklist.md` → `T-01-02`).
+3. Otherwise `N/A`. This includes a `null` `checklist` and a missing `bdd_coder`,
+   where `get` exits 0 and prints nothing.
+   On exit 1 (a bad session file), also use `N/A`.
+   Show the command's error to the user and in the report.
 
 `N/A` is not an error.
 
