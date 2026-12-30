@@ -76,7 +76,8 @@ When splitting:
 - It is the `tasks_md` Phase 1a used, or that of the task list frontmatter.
 - `--checklist <path>`, and `--resume` without a task list, skip Phase 1a. Build the path from the active module as
   [Phase 1a](tasklist-checklist.md#phase-1a-tasklist-build) does. Do not search for another file.
-- If that file does not exist, pass no `tasks_md`: the implementer works from the task description.
+- If that file does not exist, or `active` prints nothing, pass no `tasks_md`.
+  The implementer then works from the task description.
 
 Do NOT pass any of these:
 

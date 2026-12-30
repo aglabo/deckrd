@@ -37,6 +37,15 @@ Then end the session (Phase 6).
    `operation: resolve`, `input` (the Task ID input as given), and `tasks_md`
    (`<docs_dir>/<namespace>/<module>/tasks/tasks.md` of the active module).
    [`<docs_dir>`](../../SKILL.md#document-root-docs_dir) defines how to resolve it and write the path.
+   Read the active module with:
+
+   ```bash
+   DECKRD_LOCAL_DATA="<local_dir>" bash "<skill_dir>/scripts/bdd-session.sh" active
+   ```
+
+   On exit 1, report the error. With no output, report that no module is active.
+   In both cases spawn no Role, and end the session (Phase 6).
+
 2. Spawn **tasklist-builder** ([Role](../roles/tasklist-builder.md)) with `skill_dir`, `local_dir`, `temp_dir`,
    `tasks` (the id-manager output, unchanged), and the same `tasks_md`.
 3. Handle the returned status, then select the item.

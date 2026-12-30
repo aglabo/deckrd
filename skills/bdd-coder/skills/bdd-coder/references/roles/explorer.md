@@ -1,7 +1,7 @@
 ---
 title: "Role: explorer (bdd-coder)"
 description: "Procedure for read-only detection of the development environment (language, test framework, tool commands); writes only env-profile.md. Canonical steps for the bdd-coder explore-agent"
-version: 1.1.0
+version: 1.2.0
 ---
 
 ## Role: explorer
@@ -21,7 +21,7 @@ Path resolution:
   The caller passes it: the bdd-coder skill directory.
 - Project files (`.deckrd/profile.json`, manifests, tool config) are under the input `directory`.
   Never resolve them against the skill directory.
-- Local data: under `local_dir` (absolute, from caller). Read `<local_dir>/session.json` and `<local_dir>/.project.json`, never a literal `.local/deckrd`.
+- Local data: under `local_dir` (absolute, from caller). Pass it to `bdd-session.sh` as `DECKRD_LOCAL_DATA`, never a literal `.local/deckrd`.
 - Temporary files: under `temp_dir` (absolute, from caller). Write `<temp_dir>/...`. Never build this path from `local_dir`.
 
 ## Responsibility
@@ -45,12 +45,22 @@ The main session then need not hold raw manifests.
 
 ### Step 1: Read Profile (if exists)
 
-First read `prog` (programming language, written by `/deckrd init`) from `<local_dir>/session.json`.
-If it is absent, read `prog` (from `/deckrd project --prog`) in `<local_dir>/.project.json`.
-If set, use it as primary language and load `assets/languages/<prog>.md`.
+First get `prog` (programming language) with:
+
+```bash
+DECKRD_LOCAL_DATA="<local_dir>" bash "<skill_dir>/scripts/bdd-session.sh" prog
+```
+
+It prints the session's `prog` (written by `/deckrd init`).
+Without one, it prints the `prog` of the project settings (from `/deckrd project --prog`).
+If it prints a value, use it as primary language and load `assets/languages/<prog>.md`.
 Never use the session's `lang` key: it is the document language (e.g. `ja`).
 
-If `prog` is absent, read `project` and `language` from `.deckrd/profile.json` in `directory`.
+On exit 1 (a bad settings file), do not treat it as no value.
+Put the error in `## Notes` of the profile and in your returned result.
+Then continue with the next paragraph.
+
+If it prints nothing, read `project` and `language` from `.deckrd/profile.json` in `directory`.
 If found, load `assets/languages/<language>.md`.
 
 ### Step 1.5: Semantic Code Search (if target symbols are known)
@@ -134,7 +144,7 @@ Return the **Commands table** and language name to the main session.
 
 - Read-only. MUST NOT use `Write` or `Edit` on any file except `<temp_dir>/deckrd-work/env-profile.md`.
   MAY write that one.
-- Session file. Read only `prog` from `session.json` (Step 1).
+- Session file. Get only `prog`, with `bdd-session.sh prog` (Step 1).
   MUST NOT write it, and MUST NOT use `bdd_coder`.
 - No side effects. MUST NOT run commands that modify the filesystem or network.
 - Allowed actions:
