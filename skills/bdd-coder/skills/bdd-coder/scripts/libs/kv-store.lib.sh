@@ -31,6 +31,13 @@ declare -g _KV_FAILED_TOOL=''
 # met on the way (null included) is returned as it is, so the caller only has to check the type of the result.
 readonly JQ_FUNC_AT_PATH='def at_path($p): if ($p | length) == 0 or type != "object" then . elif has($p[0]) then .[$p[0]] | at_path($p[1:]) else {} end;'
 
+# Name of the tool _kv_report_tool_failure reported last (empty: none)
+declare -g _KV_FAILED_TOOL=''
+
+# jq definition of at_path($p): the value at a path of object keys. A missing key reads as {}; a non-object value
+# met on the way (null included) is returned as it is, so the caller only has to check the type of the result.
+readonly JQ_FUNC_AT_PATH='def at_path($p): if ($p | length) == 0 or type != "object" then . elif has($p[0]) then .[$p[0]] | at_path($p[1:]) else {} end;'
+
 # _kv_reset_defaults - Set every schema key of a store to its default value
 #
 # @arg $1 string Store name
@@ -1020,8 +1027,8 @@ _kv_resolve_link() {
 _kv_merge_through_temp() {
   local old='{}'
   if ! {
-    { [[ ! -f $1 ]] || old="$(cat < "$1")"; } \
-      && MSYS2_ARG_CONV_EXCL='*' jq_read -nc --argjson path "$2" --argjson unset "$3" \
+    { [[ ! -f $1 ]] || old="$(cat < "$1")"; } &&
+      MSYS2_ARG_CONV_EXCL='*' jq_read -nc --argjson path "$2" --argjson unset "$3" \
         'input as $old | input as $new | $old | getpath($path) += $new | delpaths([$unset[] | $path + [.]])' \
         <<< "$old"$'\n'"$4" > "$5" && mv -f "$5" "$1"
   }; then

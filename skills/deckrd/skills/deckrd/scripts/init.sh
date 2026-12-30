@@ -256,6 +256,30 @@ _keep_stored_project_options() {
 }
 
 ##
+# @description Put the values stored in .project.json into OPTIONS where no option
+#   was given: a non-empty string `prog` without --prog (see session_stored_prog),
+#   and a non-empty string `ai_model` without --ai-model. A missing file changes nothing.
+# @arg $1 string JSON text of the stored `ai_model` (empty when there is none)
+# @return 0 always
+_keep_stored_project_options() {
+  if [[ ${OPTIONS_SET[prog]:-false} != true ]]; then
+    local prog
+    prog=$(session_stored_prog "$PROJECT_FILE")
+    [[ -n $prog ]] && OPTIONS[prog]="$prog"
+  fi
+
+  # A plain key decodes the JSON string
+  if [[ ${OPTIONS_SET[ai_model]:-false} != true && $1 == '"'?*'"' ]]; then
+    local ai_model
+    session_init _project_ai_model ai_model
+    session_load "$PROJECT_FILE" _project_ai_model 2> /dev/null
+    ai_model=$(session_get _project_ai_model ai_model)
+    [[ -n $ai_model ]] && OPTIONS[ai_model]="$ai_model"
+  fi
+  return 0
+}
+
+##
 # @description Write .project.json with project settings.
 #   Keys: project, project_type, prog (programming language), ai_model,
 #   created_at (kept from an existing file, or the current time when missing),
@@ -287,8 +311,8 @@ write_project() {
   local read_store=_project_read json_store=_project_read_json created_at stored_ai_model
   session_init "$read_store" $'created_at\nai_model:json'
   session_init "$json_store" created_at:json
-  if ! session_load "$PROJECT_FILE" "$read_store" 2> /dev/null \
-    || ! session_load "$PROJECT_FILE" "$json_store" 2> /dev/null; then
+  if ! session_load "$PROJECT_FILE" "$read_store" 2> /dev/null ||
+    ! session_load "$PROJECT_FILE" "$json_store" 2> /dev/null; then
     echo "Error: write_project: failed to read: ${PROJECT_FILE}" >&2
     return 1
   fi
