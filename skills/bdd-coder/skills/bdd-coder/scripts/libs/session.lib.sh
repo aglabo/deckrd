@@ -23,6 +23,12 @@ readonly _SESSION_PROG_STORE="_session_prog"
 readonly _SESSION_SET_PROG_STORE="_session_set_prog"
 # Private kv store of session_set_ai_model
 readonly _SESSION_SET_AI_MODEL_STORE="_session_set_ai_model"
+# Private kv store of session_save_module
+readonly _SESSION_MODULE_STORE="_session_module"
+# Private kv store of session_set_active
+readonly _SESSION_ACTIVE_STORE="_session_active"
+# Private kv store of the session_active_module / session_bdd_* reads
+readonly _SESSION_READ_STORE="_session_read"
 
 # shellcheck disable=SC1091
 . "${DECKRD_LIB_DIR}/kv-store.lib.sh"
@@ -307,4 +313,236 @@ session_set_ai_model() {
     echo "Error: session_set_ai_model: failed to write: ${file}" >&2
     return 1
   fi
+}
+
+# session_has_module - Tell whether session.json has an entry for a module under `modules`
+#
+# @arg $1 string session.json file path
+# @arg $2 string Module name
+# @stderr Error message of kv_has
+# @return The status of kv_has: 0 if registered, 1 if not, otherwise the file cannot be read
+session_has_module() {
+  kv_has "$1" "$2" modules
+}
+
+# _session_modules_with_entry - Print the `modules` object of session.json with a fresh entry for one module
+#
+# The only definition of a new module entry. A missing file and a missing or null `modules`
+# count as {}; any other non-object value fails.
+#
+# @arg $1 string session.json file path
+# @arg $2 string Module name
+# @arg $3 string Test scope
+# @stdout Compact JSON object
+# @stderr Messages of the library and jq on failure
+# @return 0 on success, 1 if session.json cannot be loaded or `modules` is not an object
+_session_modules_with_entry() {
+  local modules
+
+  session_init "$_SESSION_MODULE_STORE" modules:json
+  session_load "$1" "$_SESSION_MODULE_STORE" || return 1
+  modules="$(session_get "$_SESSION_MODULE_STORE" modules)"
+  # shellcheck disable=SC2016
+  jq_read -c --arg path "$2" --arg scope "$3" \
+    '.[$path] = {current_step: "module", completed: ["module"], documents: {}, test_scope: $scope}' \
+    <<< "${modules:-null}"
+}
+
+# session_save_module - Write the active module and its entry to session.json in one session_save
+#
+# The whole `modules` object is loaded and saved again, because kv_save merges top-level keys only.
+# The save schema declares only the keys written, so every other key of the file is kept.
+# `created_at` is declared, with its value as the default, only for a new file.
+# A legacy programming-language `lang` (see session_lang_migration_needed) is deleted when a prog
+# is given.
+#
+# @arg $1 string session.json file path
+# @arg $2 string Module name
+# @arg $3 string Test scope
+# @arg $4 string Programming language to set as `prog` (empty keeps the existing value)
+# @arg $5 string Timestamp of `updated_at`, and of `created_at` when the file is new
+# @stderr Messages of the library and jq on failure
+# @return 0 on success, 1 if session.json cannot be read or written
+session_save_module() {
+  local file="$1" path="$2" scope="$3" prog="$4" timestamp="$5"
+  local store="$_SESSION_MODULE_STORE"
+  local modules
+  modules="$(_session_modules_with_entry "$file" "$path" "$scope")" || return 1
+
+  local schema=$'active\nupdated_at\nmodules:json'
+  [[ -f $file ]] || schema+=$'\ncreated_at|'"$timestamp"
+  local drop_lang=false
+  if [[ -n $prog ]]; then
+    schema+=$'\nprog'
+    if session_lang_migration_needed "$file" 2> /dev/null; then
+      drop_lang=true
+      schema+=$'\nlang:json'
+    fi
+  fi
+
+  session_init "$store" "$schema"
+  session_set "$store" active "$path"
+  session_set "$store" updated_at "$timestamp"
+  session_set "$store" modules "$modules"
+  [[ -z $prog ]] || session_set "$store" prog "$prog"
+  [[ $drop_lang == false ]] || kv_unset "$store" lang
+
+  session_save "$file" "$store"
+}
+
+# session_set_active - Set `active` and `updated_at` of session.json, keeping every other key
+#
+# @arg $1 string session.json file path
+# @arg $2 string Module name
+# @arg $3 string Timestamp of `updated_at`
+# @stderr Messages of the library on failure
+# @return 0 on success, 1 if the write fails
+session_set_active() {
+  local store="$_SESSION_ACTIVE_STORE"
+  session_init "$store" $'active\nupdated_at'
+  session_set "$store" active "$2"
+  session_set "$store" updated_at "$3"
+  session_save "$1" "$store"
+}
+
+# session_create - Create a new session.json
+#
+# The file records `active` (null), `prog`, `lang` (document language, only when the argument is
+# given), `ai_model`, `modules` ({}), `created_at` and `updated_at`.
+# A missing parent directory is a failure and is not created.
+#
+# @arg $1 string session.json file path
+# @arg $2 string Programming language (`prog`)
+# @arg $3 string AI model (`ai_model`)
+# @arg $4 string (optional) Document language (`lang`), written even when empty
+# @stderr "Session created" notice
+# @return 0 on success, 1 if the file cannot be written
+session_create() {
+  local file="$1" store=_session_new timestamp
+  local schema=$'active:json\nprog\nai_model\nmodules:json\ncreated_at\nupdated_at'
+  (($# < 4)) || schema+=$'\nlang'
+  timestamp=$(utc_timestamp)
+
+  session_init "$store" "$schema"
+  session_set "$store" active null
+  session_set "$store" prog "$2"
+  session_set "$store" ai_model "$3"
+  (($# < 4)) || session_set "$store" lang "$4"
+  session_set "$store" modules '{}'
+  session_set "$store" created_at "$timestamp"
+  session_set "$store" updated_at "$timestamp"
+
+  # session_save would create a missing parent directory
+  [[ -d $(dirname "$file") ]] || return 1
+  session_save "$file" "$store" 2> /dev/null || return 1
+
+  echo "" >&2
+  echo "Session created: ${file}" >&2
+}
+
+# session_preserve - Keep an existing session.json, applying the given options
+#
+# Moves an older programming-language `lang` to `prog` (session_migrate_lang_to_prog), then sets
+# `prog`, `ai_model` and `lang` for each option given, in that order whatever the argument order.
+# Each write is a session_save of the written keys, so other keys keep their values. Without
+# options and without a legacy `lang` the file is not rewritten.
+#
+# @arg $1 string session.json file path
+# @arg $@ string (optional, from $2) `prog=<value>`, `ai_model=<value>`, `lang=<value>`;
+#         an empty value is written as an empty string
+# @stderr Migration notice and "Session preserved"; an `Error:` line when the migration or the
+#         `prog` or `ai_model` write fails
+# @return 0 on success, 1 if the migration or the `prog` or `ai_model` write fails, 2 if the
+#         `lang` write fails (no line is printed: the caller reports it)
+session_preserve() {
+  local file="$1" arg
+  local -A given=()
+  for arg in "${@:2}"; do
+    given["${arg%%=*}"]="${arg#*=}"
+  done
+
+  session_migrate_lang_to_prog "$file" || return 1
+  if [[ -n ${given[prog]+set} ]]; then
+    session_set_prog "$file" "${given[prog]}" || return 1
+  fi
+  if [[ -n ${given[ai_model]+set} ]]; then
+    session_set_ai_model "$file" "${given[ai_model]}" || return 1
+  fi
+  if [[ -n ${given[lang]+set} ]]; then
+    local store=_session_lang
+    session_init "$store" lang
+    session_set "$store" lang "${given[lang]}"
+    session_save "$file" "$store" 2> /dev/null || return 2
+  fi
+
+  echo "" >&2
+  echo "Session preserved: ${file}" >&2
+}
+
+# session_active_module - Print the active module (`active`) of session.json
+#
+# An empty file is not loaded: kv_load rejects it, and it has no active module.
+#
+# @arg $1 string session.json file path; a missing or empty file has no active module
+# @stdout Active module; empty without one
+# @stderr Error message of session_load
+# @return 0 on success, 1 if the session cannot be loaded
+session_active_module() {
+  [[ ! -f $1 || -s $1 ]] || return 0
+  session_init "$_SESSION_READ_STORE" active
+  session_load "$1" "$_SESSION_READ_STORE" || return 1
+  session_get "$_SESSION_READ_STORE" active
+}
+
+# session_bdd_path - Print one path recorded in the bdd_coder entry of session.json
+#
+# The key is loaded as ":json" first: kv_load rejects an array or object value of a plain key.
+# Only a string (JSON text starting with a double quote) is loaded again to decode it.
+#
+# @arg $1 string session.json file path
+# @arg $2 string Key of bdd_coder: tasklist or checklist
+# @stdout The path, or nothing when the value is not a string
+# @stderr Error message of session_load
+# @return 0 on success, 1 if the session cannot be read
+session_bdd_path() {
+  session_init "$_SESSION_READ_STORE" "$2:json"
+  session_load "$1" "$_SESSION_READ_STORE" bdd_coder || return 1
+  [[ $(session_get "$_SESSION_READ_STORE" "$2") == '"'* ]] || return 0
+
+  session_init "$_SESSION_READ_STORE" "$2"
+  session_load "$1" "$_SESSION_READ_STORE" bdd_coder || return 1
+  session_get "$_SESSION_READ_STORE" "$2"
+}
+
+# session_delete_bdd - Delete the bdd_coder entry of session.json, keeping every other key
+#
+# @arg $1 string session.json file path
+# @stderr Message of kv_delete on failure
+# @return 0 on success, 1 if the session cannot be updated
+session_delete_bdd() {
+  kv_delete "$1" bdd_coder
+}
+
+# session_bdd_entry - Print the bdd_coder entry of session.json as a whole
+#
+# Read from the top level: kv_load rejects a null value on a segment path.
+#
+# @arg $1 string session.json file path
+# @stdout Compact JSON text of bdd_coder; empty when the entry is absent
+# @stderr Error message of session_load
+# @return 0 on success, 1 if the session cannot be read
+session_bdd_entry() {
+  session_init "$_SESSION_READ_STORE" bdd_coder:json
+  session_load "$1" "$_SESSION_READ_STORE" || return 1
+  session_get "$_SESSION_READ_STORE" bdd_coder
+}
+
+# session_default_file - Give SESSION_FILE its default unless the caller set one
+#
+# The only definition of the default: a preset non-empty SESSION_FILE wins.
+#
+# @set SESSION_FILE string The preset value, else ${DECKRD_LOCAL_DATA}/session.json
+# @return 0 always
+session_default_file() {
+  SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
 }

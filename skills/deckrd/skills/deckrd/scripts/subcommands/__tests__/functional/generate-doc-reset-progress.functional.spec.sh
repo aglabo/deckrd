@@ -634,6 +634,24 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
     End
   End
 
+  Describe "Given: a session.json with no bdd_coder entry to remove"
+    Describe "When: clear_bdd_session is called"
+      Parameters
+        "01" "absent" '{ "active": "ns/mod" }'
+        "02" "null" '{ "active": "ns/mod", "bdd_coder": null }'
+      End
+
+      It "Then: [Edge] T-SUB-RTP-53-$1: $2 bdd_coder -> status 0, file unchanged, kv_delete not called"
+        _seed_session "$3"
+        cp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.orig"
+        When run _run_function_with "kv_delete() { echo 'kv_delete called' >&2; }" clear_bdd_session "$DECKRD_LOCAL_TEMP" ns/mod
+        The status should equal 0
+        The stderr should equal ""
+        The result of function _session_unchanged should be successful
+      End
+    End
+  End
+
   Describe "Given: a session.json whose bdd_coder is a string"
     Before '_seed_session "{ \"active\": \"ns/mod\", \"bdd_coder\": \"x\" }"'
 

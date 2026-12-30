@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# src: ./skills/deckrd/scripts/update.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/update.sh
 # @(#) : deckrd asset update listing and update script
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

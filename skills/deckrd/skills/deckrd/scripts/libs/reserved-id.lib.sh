@@ -487,7 +487,7 @@ normalize_module_path() {
 # @return 0 if the name matches the whole pattern, 1 otherwise
 validate_module_name() {
   local LC_ALL=C
-  if [[ ! $1 =~ ^${MODULE_SYMBOL}$ ]]; then
+  if ! is_name_format "$1" "$MODULE_SYMBOL"; then
     echo "Error: invalid module name: '$1'" >&2
     return 1
   fi

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# src: ./skills/deckrd/scripts/status.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/status.sh
 # @(#) : deckrd status display script
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
@@ -60,7 +60,7 @@ init_vars() {
     return 1
   fi
 
-  SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
+  session_default_file
   DECKRD_DOCS="$(resolve_deckrd_docs_dir)" || return 1
   WORKFLOW_STEPS=(module req spec impl tasks)
 }

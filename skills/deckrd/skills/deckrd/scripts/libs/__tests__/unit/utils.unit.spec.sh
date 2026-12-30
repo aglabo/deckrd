@@ -486,4 +486,22 @@ b"
     End
   End
 
+  Describe "T-LIB-UUTS: utc_timestamp"
+
+    Describe "Given: date is stubbed to print its arguments"
+      _utils_spec_stub_date() {
+        date() { printf '%s\n' "$*"; }
+      }
+      Before "_utils_spec_stub_date"
+
+      Describe "When: utc_timestamp is called"
+        It "Then: [Normal] T-LIB-UUTS-01: date is called in UTC with the ISO 8601 format"
+          When call utc_timestamp
+          The status should equal 0
+          The output should equal "-u +%Y-%m-%dT%H:%M:%SZ"
+        End
+      End
+    End
+  End
+
 End

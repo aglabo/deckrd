@@ -166,6 +166,16 @@ Describe "T-CLI-VAB: init.sh: validate_args boundaries"
     End
   End
 
+  Describe "Given: OPTIONS[project] with a digit"
+    It "[Error] T-CLI-VAB-05: Should: return 1 and report the whole error message"
+      OPTIONS["project"]="abc1"
+      OPTIONS["project_type"]="webapp"
+      When call validate_args
+      The status should equal 1
+      The variable VALIDATE_ARGS_ERROR should equal "project name 'abc1' contains invalid characters. Allowed: a-z, hyphen (-), underscore (_)"
+    End
+  End
+
 End
 
 Describe "T-CLI-VL: init.sh: validate_language"

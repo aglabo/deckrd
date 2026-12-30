@@ -272,4 +272,68 @@ Describe "T-LIB-RASI: ai-runner.lib.sh run_ai stdin guard"
       End
     End
   End
+
+  # Arguments that the claude CLI gets after the model
+  _CLAUDE_TAIL_ARGS='--strict-mcp-config --mcp-config {"mcpServers":{}} -p'
+
+  Describe "Given: a CLI that prints its arguments"
+    # shellcheck disable=SC2329
+    claude() { echo "$*"; }
+    # shellcheck disable=SC2329
+    opencode() { echo "$*"; }
+
+    Parameters
+      '01' 'opencode/' 'run --model opencode/'
+      '02' 'default' "$_CLAUDE_TAIL_ARGS"
+    End
+
+    Describe "When: edge cases"
+      It "Then: [Edge] T-LIB-RASI-11-$1: run_ai $2 starts the CLI with '$3'"
+        When call _run_ai_with_stdin_prompt "$2"
+        The status should equal 0
+        The output should equal "$3"
+      End
+    End
+
+    Describe "When: run_ai is called twice in one shell"
+      # shellcheck disable=SC2329
+      run_opus_then_default() {
+        _run_ai_with_stdin_prompt "opus" && _run_ai_with_stdin_prompt "default"
+      }
+
+      Describe "Then: [T-02-02-02] - each call builds its own argv"
+        It "Then: [Edge] T-LIB-RASI-13: --model of the first call is not in the second"
+          When call run_opus_then_default
+          The status should equal 0
+          The line 1 of output should equal "--model opus ${_CLAUDE_TAIL_ARGS}"
+          The line 2 of output should equal "$_CLAUDE_TAIL_ARGS"
+          The lines of output should equal 2
+        End
+      End
+    End
+  End
+End
+
+# _read_ai_prompt_with_text - call _read_ai_prompt with the given text on stdin
+#
+# @arg $1  stdin text
+# @arg $@  remaining arguments passed to _read_ai_prompt as is
+_read_ai_prompt_with_text() {
+  local text="$1"
+  shift
+  _read_ai_prompt "$@" <<<"$text"
+}
+
+Describe "T-LIB-RAP: ai-runner.lib.sh _read_ai_prompt"
+  # shellcheck disable=SC2329
+  _ai_stdin_is_tty() { return 1; }
+
+  Describe "Given: a piped prompt"
+    It "[Normal] T-LIB-RAP-01: the prompt is written to stdout"
+      When call _read_ai_prompt_with_text hello sonnet 5
+      The status should equal 0
+      The stdout should equal "hello"
+      The stderr should equal ""
+    End
+  End
 End

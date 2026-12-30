@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# src: ./skills/deckrd/scripts/subcommands/generate-doc.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/generate-doc.sh
 # @(#) : deckrd script for executing AI prompts with configurable models
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
@@ -91,15 +91,11 @@ validate_env || exit 1
 
 ##
 # @description Session file path
-SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
+session_default_file
 
 ##
 # @description Long doc-type name shared by the phases; set by resolve_asset_paths, empty without @
 ASSET_TYPE=""
-
-##
-# @description Private kv store for reading session.json
-_GENDOC_SESSION_STORE="_generate_doc_session"
 
 # ============================================================================
 # Functions
@@ -502,18 +498,13 @@ resolve_rev_template() {
 }
 
 ##
-# @description Print the active module (.active) of the session file
-#   The file is read with session_load into the private store _GENDOC_SESSION_STORE.
-#   An empty file is not loaded: kv_load rejects it, and it has no active module.
+# @description Print the active module (.active) of the session file (see session_active_module)
 # @var SESSION_FILE Session file; a missing or empty file has no active module
 # @stdout Active module; empty without one
 # @stderr Error message of session_load
 # @return 0 on success, 1 if the session cannot be loaded
 read_active_module() {
-  [[ ! -f $SESSION_FILE || -s $SESSION_FILE ]] || return 0
-  session_init "$_GENDOC_SESSION_STORE" active
-  session_load "$SESSION_FILE" "$_GENDOC_SESSION_STORE" || return 1
-  session_get "$_GENDOC_SESSION_STORE" active
+  session_active_module "$SESSION_FILE"
 }
 
 ##
@@ -593,10 +584,11 @@ remove_progress_files() {
 # @arg $1 string Path
 # @stdout Absolute path
 anchor_at_project_root() {
-  case "$1" in
-    /* | \\* | [A-Za-z]:/* | [A-Za-z]:\\*) printf "%s\n" "$1" ;;
-    *) printf "%s/%s\n" "$PROJECT_ROOT" "$1" ;;
-  esac
+  if is_rooted_path "$1"; then
+    printf "%s\n" "$1"
+  else
+    printf "%s/%s\n" "$PROJECT_ROOT" "$1"
+  fi
 }
 
 ##
@@ -614,28 +606,20 @@ is_progress_path() {
 }
 
 ##
-# @description Print one path recorded in the bdd_coder session entry
-#   The key is loaded as ":json" first: kv_load rejects an array or object value of a plain key.
-#   Only a string (JSON text starting with a double quote) is loaded again to decode it.
+# @description Print one path recorded in the bdd_coder session entry (see session_bdd_path)
 # @arg $1 string Key of bdd_coder: tasklist or checklist
 # @stdout The path, or nothing when the value is not a string
 # @stderr Error message of session_load
 # @return 0 on success, 1 if the session cannot be read
 read_bdd_session_path() {
-  session_init "$_GENDOC_SESSION_STORE" "$1:json"
-  session_load "$SESSION_FILE" "$_GENDOC_SESSION_STORE" bdd_coder || return 1
-  [[ $(session_get "$_GENDOC_SESSION_STORE" "$1") == '"'* ]] || return 0
-
-  session_init "$_GENDOC_SESSION_STORE" "$1"
-  session_load "$SESSION_FILE" "$_GENDOC_SESSION_STORE" bdd_coder || return 1
-  session_get "$_GENDOC_SESSION_STORE" "$1"
+  session_bdd_path "$SESSION_FILE" "$1"
 }
 
 ##
 # @description Remove the bdd_coder session entry when it records progress of the module
 #   Other session keys are kept. The session is not rewritten when the entry is not removed.
-#   The entry is loaded first as a whole: kv_load rejects a null value on a segment path, and
-#   an absent or null entry has nothing to remove. A tasklist or checklist that is not a string
+#   The entry is read first as a whole (session_bdd_entry): an absent or null entry has
+#   nothing to remove. A tasklist or checklist that is not a string
 #   records no progress; the other key is still checked.
 # @arg $1 string Temporary directory (absolute)
 # @arg $2 string Module name
@@ -643,9 +627,7 @@ read_bdd_session_path() {
 # @return 0 on success, 1 if the session cannot be read or written
 clear_bdd_session() {
   local entry
-  session_init "$_GENDOC_SESSION_STORE" bdd_coder:json
-  session_load "$SESSION_FILE" "$_GENDOC_SESSION_STORE" || return 1
-  entry=$(session_get "$_GENDOC_SESSION_STORE" bdd_coder)
+  entry=$(session_bdd_entry "$SESSION_FILE") || return 1
   [[ ${entry:-null} != null ]] || return 0
 
   local tasklist checklist
@@ -656,7 +638,7 @@ clear_bdd_session() {
     || is_progress_path "$checklist" "$1/checklist/$2" checklist \
     || return 0
 
-  if ! kv_delete "$SESSION_FILE" bdd_coder; then
+  if ! session_delete_bdd "$SESSION_FILE"; then
     echo "Error: failed to update the session: $SESSION_FILE" >&2
     return 1
   fi

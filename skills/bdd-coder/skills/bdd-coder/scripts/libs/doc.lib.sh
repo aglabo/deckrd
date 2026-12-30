@@ -54,38 +54,8 @@ _fm_is_unclosed() {
   return 0
 }
 
-# fm_read_scalar - Read a scalar field from a YAML frontmatter block
-#
-# jq cannot read frontmatter, so the block is parsed with awk (`$AWK` when set).
-# Only a matching pair of surrounding quotes is removed; an unbalanced quote stays in
-# the value. Empty quotes are a declared-but-invalid value, not an undeclared field, so
-# they are kept for the caller's format check to reject.
-#
-# awk output is followed by a sentinel `x`, which survives the newline stripping of
-# `$(...)`, so the cache replays exactly what awk wrote, trailing newline included. The
-# sentinel is chained with `&&` so that printf does not replace the status of a failed
-# awk, and a failed read returns before it can reach the cache.
-#
-# @arg $1 string Path to the Markdown file
-# @arg $2 string Field name
-# @stdout Field value with surrounding quotes stripped; empty when undeclared, the file
-#   is absent, the frontmatter is unclosed, or the read fails
-# @stderr `Error: unclosed frontmatter in <path>` when the file opens with `---` and no
-#   later line is exactly `---` followed by LF or CRLF, even if the field was found
-# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
-#   awk fails (not found, or unable to open or read the file); a failed read is not cached
-fm_read_scalar() {
-  local file="$1" field="$2"
-  local key="${field}"$'\037'"${file}"
-  if [[ -n ${_FM_SCALAR_CACHE[$key]+x} ]]; then
-    printf '%s' "${_FM_SCALAR_CACHE[$key]}"
-    return 0
-  fi
-  local value=''
-  if [[ -f $file ]]; then
-    # `x` keeps the trailing newline
-    value="$(
-      "${AWK:-awk}" -v key="$field" '
+# Field parser of fm_read_scalar, run with `-v key=<field>`
+readonly _FM_SCALAR_AWK='
     { sub(/\r$/, "") }
     NR == 1 && $0 == "---" { in_fm = 1; next }
     in_fm && $0 == "---" { exit }
@@ -100,17 +70,81 @@ fm_read_scalar() {
       print value
       exit
     }
-  ' "$file" \
-        && printf 'x'
-    )" || return 1
+  '
+
+# Field parser of fm_read_list, run with `-v key=<field>`
+readonly _FM_LIST_AWK='
+    { sub(/\r$/, "") }
+    NR == 1 && $0 == "---" { in_fm = 1; next }
+    in_fm && $0 == "---" { exit }
+    in_fm && index($0, key ":") == 1 && substr($0, length(key) + 2) ~ /^[[:space:]]*$/ { in_list = 1; next }
+    in_list && /^[[:space:]]*-[[:space:]]+/ {
+      value = $0
+      sub(/^[[:space:]]*-[[:space:]]+/, "", value)
+      gsub(/^[ \t]+|[ \t]+$/, "", value)
+      gsub(/^[\047"]|[\047"]$/, "", value)
+      print value
+      next
+    }
+    in_list { in_list = 0 }
+  '
+
+# _fm_read_cached - Read a frontmatter field with the given parser, memoized in the given cache
+#
+# awk output is followed by a sentinel `x`, which survives the newline stripping of
+# `$(...)`, so the cache replays exactly what awk wrote, trailing newline included. The
+# sentinel is chained with `&&` so that printf does not replace the status of a failed
+# awk, and a failed read returns before it can reach the cache.
+#
+# @arg $1 string Name of the cache array
+# @arg $2 string Path to the Markdown file
+# @arg $3 string Field name
+# @arg $4 string awk program that prints the field; receives the name as `key`
+# @stdout The awk output; empty when the file is absent, the frontmatter is unclosed, or
+#   the read fails
+# @stderr `Error: unclosed frontmatter in <path>`
+# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
+#   awk fails; a failed read is not cached
+_fm_read_cached() {
+  local -n _fm_cache="$1"
+  local file="$2" field="$3" program="$4"
+  local key="${field}"$'\037'"${file}"
+  if [[ -n ${_fm_cache[$key]+x} ]]; then
+    printf '%s' "${_fm_cache[$key]}"
+    return 0
+  fi
+  local value=''
+  if [[ -f $file ]]; then
+    # `x` keeps the trailing newline
+    value="$("${AWK:-awk}" -v key="$field" "$program" "$file" && printf 'x')" || return 1
     value="${value%x}"
     if _fm_is_unclosed "$file"; then
       echo "Error: unclosed frontmatter in ${file}" >&2
       return 1
     fi
   fi
-  _FM_SCALAR_CACHE[$key]="$value"
+  # shellcheck disable=SC2004  # the cache is associative: `$` is required
+  _fm_cache[$key]="$value"
   printf '%s' "$value"
+}
+
+# fm_read_scalar - Read a scalar field from a YAML frontmatter block
+#
+# jq cannot read frontmatter, so the block is parsed with awk (`$AWK` when set).
+# Only a matching pair of surrounding quotes is removed; an unbalanced quote stays in
+# the value. Empty quotes are a declared-but-invalid value, not an undeclared field, so
+# they are kept for the caller's format check to reject.
+#
+# @arg $1 string Path to the Markdown file
+# @arg $2 string Field name
+# @stdout Field value with surrounding quotes stripped; empty when undeclared, the file
+#   is absent, the frontmatter is unclosed, or the read fails
+# @stderr `Error: unclosed frontmatter in <path>` when the file opens with `---` and no
+#   later line is exactly `---` followed by LF or CRLF, even if the field was found
+# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
+#   awk fails (not found, or unable to open or read the file); a failed read is not cached
+fm_read_scalar() {
+  _fm_read_cached _FM_SCALAR_CACHE "$1" "$2" "$_FM_SCALAR_AWK"
 }
 
 # fm_read_list - Read a block-style list field from a YAML frontmatter block
@@ -126,40 +160,7 @@ fm_read_scalar() {
 # @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
 #   awk fails (not found, or unable to open or read the file); a failed read is not cached
 fm_read_list() {
-  local file="$1" field="$2"
-  local cache_key="${field}"$'\037'"${file}"
-  if [[ -n ${_FM_LIST_CACHE[$cache_key]+x} ]]; then
-    printf '%s' "${_FM_LIST_CACHE[$cache_key]}"
-    return 0
-  fi
-  local value=''
-  if [[ -f $file ]]; then
-    value="$(
-      "${AWK:-awk}" -v key="$field" '
-    { sub(/\r$/, "") }
-    NR == 1 && $0 == "---" { in_fm = 1; next }
-    in_fm && $0 == "---" { exit }
-    in_fm && index($0, key ":") == 1 && substr($0, length(key) + 2) ~ /^[[:space:]]*$/ { in_list = 1; next }
-    in_list && /^[[:space:]]*-[[:space:]]+/ {
-      value = $0
-      sub(/^[[:space:]]*-[[:space:]]+/, "", value)
-      gsub(/^[ \t]+|[ \t]+$/, "", value)
-      gsub(/^[\047"]|[\047"]$/, "", value)
-      print value
-      next
-    }
-    in_list { in_list = 0 }
-  ' "$file" \
-        && printf 'x'
-    )" || return 1
-    value="${value%x}"
-    if _fm_is_unclosed "$file"; then
-      echo "Error: unclosed frontmatter in ${file}" >&2
-      return 1
-    fi
-  fi
-  _FM_LIST_CACHE[$cache_key]="$value"
-  printf '%s' "$value"
+  _fm_read_cached _FM_LIST_CACHE "$1" "$2" "$_FM_LIST_AWK"
 }
 
 # fm_load_list - Load a frontmatter list field into _FM_LIST

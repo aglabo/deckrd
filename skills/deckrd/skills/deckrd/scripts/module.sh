@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# src: ./skills/deckrd/scripts/module.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/module.sh
 # @(#) : deckrd module directory initialization script
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
@@ -75,7 +75,7 @@ unset _SCRIPT_DIR
 
 ##
 # @description Initialize script configuration variables
-# @description SESSION_FILE uses ${VAR:-default} to allow external override (mock)
+# @description SESSION_FILE comes from session_default_file, which keeps an external override (mock)
 # @description OPTIONS / OPTIONS_SET are not declared here: args_init (libs/args.lib.sh) owns them
 # @description SUBCOMMAND is reset on every call
 # @description AWK is unset: doc.lib.sh runs "${AWK:-awk}" as one command name,
@@ -89,7 +89,7 @@ init_vars() {
     return 1
   fi
   unset AWK
-  SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
+  session_default_file
   SUBDIRS=("requirements" "specifications" "implementation" "tasks" "workspaces")
   MODULE_META_SUBPATH="$MODULE_FILE_SUFFIX"
   SUBCOMMAND=""
@@ -167,12 +167,12 @@ validate_and_normalize() {
     return 1
   fi
 
-  if [[ ! $namespace =~ ^${MODULE_SYMBOL}$ ]]; then
+  if ! is_name_format "$namespace" "$MODULE_SYMBOL"; then
     echo "Error: namespace '${namespace}' contains invalid characters" >&2
     echo "  Allowed: a-z, 0-9, hyphen (-), underscore (_), starting with a-z" >&2
     return 1
   fi
-  if [[ ! $module =~ ^${MODULE_SYMBOL}$ ]]; then
+  if ! is_name_format "$module" "$MODULE_SYMBOL"; then
     echo "Error: module '${module}' contains invalid characters" >&2
     echo "  Allowed: a-z, 0-9, hyphen (-), underscore (_), starting with a-z" >&2
     return 1
@@ -413,8 +413,8 @@ resolve_test_scope() {
 ##
 # @description Refuse to create a module that session.json already registers
 # @description Called when no switch happens, so that creating cannot reset the entry's progress
-# @description The entry is looked up with kv_has under `modules`. An empty (0-byte) file registers nothing
-#   and is not passed to kv_has, which would reject it
+# @description The entry is looked up with session_has_module. An empty (0-byte) file registers nothing
+#   and is not looked up, as kv_has would reject it
 # @arg $1 string Normalized module path (namespace/module)
 # @arg $2 string "true" skips the check (--force re-initialization)
 # @stderr Error message when the module is registered or session.json cannot be read
@@ -425,7 +425,7 @@ require_unregistered() {
 
   [[ $force != true && -f $SESSION_FILE && -s $SESSION_FILE ]] || return 0
   local status=0
-  kv_has "$SESSION_FILE" "$path" modules || status=$?
+  session_has_module "$SESSION_FILE" "$path" || status=$?
   case $status in
     0)
       printf 'Error: module %s is registered in %s but has no directory: %s\n' \
@@ -523,9 +523,7 @@ set_meta_scope() {
       { print }'
   fi
 
-  if SCOPE="$scope" EOL="$eol" awk "$program" "$file" > "$tmp"; then
-    mv "$tmp" "$file"
-  else
+  if ! SCOPE="$scope" EOL="$eol" awk "$program" "$file" > "$tmp" || ! mv "$tmp" "$file"; then
     rm -f "$tmp"
     return 1
   fi
@@ -556,6 +554,7 @@ check_meta_writable() {
 # @arg $3 string Explicit --test-scope value (optional, may be empty)
 # @stdout Path of the module metadata file
 # @exitcode 0 Success
+# @exitcode 1 module.md could not be created or rewritten
 create_module_meta() {
   local path="$1"
   local scope="$2"
@@ -572,8 +571,8 @@ create_module_meta() {
     return 0
   fi
 
-  mkdir -p "${meta_file%/*}"
-  cat > "$meta_file" << EOF
+  mkdir -p "${meta_file%/*}" || return 1
+  cat > "$meta_file" << EOF || return 1
 ---
 title: ${module}
 test_scope: ${scope}
@@ -616,75 +615,10 @@ resolve_prog() {
   session_stored_prog "${DECKRD_LOCAL_DATA}/.project.json"
 }
 
-# Private kv store of update_session
-readonly _MODULE_UPDATE_STORE="_module_update"
-
-##
-# @description Print the `modules` object of session.json with a fresh entry for one module
-# @description A missing file and a missing or null `modules` count as {}; any other non-object value fails
-# @arg $1 string Normalized module path
-# @arg $2 string Resolved test scope
-# @stdout Compact JSON object
-# @stderr Messages of the library and jq on failure
-# @return 0 on success, 1 if session.json cannot be loaded or `modules` is not an object
-_modules_with_entry() {
-  local modules
-
-  session_init "$_MODULE_UPDATE_STORE" modules:json
-  session_load "$SESSION_FILE" "$_MODULE_UPDATE_STORE" || return 1
-  modules="$(session_get "$_MODULE_UPDATE_STORE" modules)"
-  # shellcheck disable=SC2016
-  jq_read -c --arg path "$1" --arg scope "$2" \
-    '.[$path] = {current_step: "module", completed: ["module"], documents: {}, test_scope: $scope}' \
-    <<< "${modules:-null}"
-}
-
-##
-# @description Write the active module and its entry to session.json in one session_save
-# @description The whole `modules` object is loaded and saved again, because kv_save merges top-level keys only.
-#   The save schema declares only the keys written, so every other key of the file is kept.
-#   `created_at` is declared, with its value as the default, only for a new file.
-#   A legacy programming-language `lang` (see session_lang_migration_needed) is deleted when a prog is given
-# @arg $1 string Normalized module path
-# @arg $2 string Resolved test scope
-# @arg $3 string Programming language to set as `prog` (empty keeps the existing value)
-# @arg $4 string Timestamp of `updated_at`, and of `created_at` when the file is new
-# @stderr Messages of the library and jq on failure
-# @return 0 on success, 1 if session.json cannot be read or written
-_save_module_session() {
-  local path="$1"
-  local scope="$2"
-  local prog="$3"
-  local timestamp="$4"
-  local store="$_MODULE_UPDATE_STORE"
-  local modules
-  modules="$(_modules_with_entry "$path" "$scope")" || return 1
-
-  local schema=$'active\nupdated_at\nmodules:json'
-  [[ -f $SESSION_FILE ]] || schema+=$'\ncreated_at|'"$timestamp"
-  local drop_lang=false
-  if [[ -n $prog ]]; then
-    schema+=$'\nprog'
-    if session_lang_migration_needed "$SESSION_FILE" 2> /dev/null; then
-      drop_lang=true
-      schema+=$'\nlang:json'
-    fi
-  fi
-
-  session_init "$store" "$schema"
-  session_set "$store" active "$path"
-  session_set "$store" updated_at "$timestamp"
-  session_set "$store" modules "$modules"
-  [[ -z $prog ]] || session_set "$store" prog "$prog"
-  [[ $drop_lang == false ]] || kv_unset "$store" lang
-
-  session_save "$SESSION_FILE" "$store"
-}
-
 ##
 # @description Update session.json with active module
 # @description Records the module test scope alongside the workflow state
-# @description Writes once through the session library (see _save_module_session),
+# @description Writes once through the session library (see session_save_module),
 #   so a failed write leaves no partial change or temp file
 # @description When a prog is set, a legacy programming-language `lang` is dropped in the same write
 #   (only when `prog` is absent, i.e. missing, null, "" or not a string).
@@ -700,9 +634,9 @@ update_session() {
   local scope="$2"
   local prog="${3:-}"
   local timestamp
-  timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+  timestamp=$(utc_timestamp)
 
-  _save_module_session "$path" "$scope" "$prog" "$timestamp" || {
+  session_save_module "$SESSION_FILE" "$path" "$scope" "$prog" "$timestamp" || {
     echo "Error: update_session: failed to write: ${SESSION_FILE}" >&2
     return 1
   }
@@ -712,12 +646,9 @@ update_session() {
   echo "  active module: ${path}"
 }
 
-# Private kv store of switch_session
-readonly _MODULE_SWITCH_STORE="_module_switch"
-
 ##
 # @description Switch the active module of an existing session.json
-# @description Sets only .active and .updated_at through session_save; every other key and module entry is kept
+# @description Sets only .active and .updated_at through session_set_active; every other key and module entry is kept
 # @arg $1 string Normalized module path
 # @stdout "Switched active module" message (only when the write succeeds)
 # @stderr Error message when the session or the module entry is missing, or the write fails
@@ -725,23 +656,19 @@ readonly _MODULE_SWITCH_STORE="_module_switch"
 switch_session() {
   local path="$1"
   local timestamp
-  timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+  timestamp=$(utc_timestamp)
 
   if [[ ! -f $SESSION_FILE ]]; then
     echo "Error: switch_session: session not found: ${SESSION_FILE} (use --force to create the module)" >&2
     return 1
   fi
 
-  if ! kv_has "$SESSION_FILE" "$path" modules; then
+  if ! session_has_module "$SESSION_FILE" "$path"; then
     echo "Error: switch_session: no module entry for ${path} in ${SESSION_FILE} (use --force to create the module)" >&2
     return 1
   fi
 
-  local store="$_MODULE_SWITCH_STORE"
-  session_init "$store" $'active\nupdated_at'
-  session_set "$store" active "$path"
-  session_set "$store" updated_at "$timestamp"
-  session_save "$SESSION_FILE" "$store" || {
+  session_set_active "$SESSION_FILE" "$path" "$timestamp" || {
     echo "Error: switch_session: failed to write: ${SESSION_FILE}" >&2
     return 1
   }
@@ -750,29 +677,18 @@ switch_session() {
 }
 
 ##
-# @description Main entry point: parse arguments, then create the module or switch to an existing one
-# @description An existing module directory without --force switches the active module (progress is kept)
-# @description A missing directory, or --force, runs the create flow (re-initialization)
-# @description A missing directory without --force is an error when session.json already registers the module
-# @description The test scope is resolved before anything is created, so a rejected scope leaves no directory,
-#   module.md or session.json change (also under --force)
-# @description --test-scope on an existing module.md without frontmatter is also rejected before anything is created
-# @description Every exit of the script happens here (a failed init_vars returns instead); the other functions only return
+# @description Parse the command line into SUBCOMMAND and OPTIONS
+# @description Only the first argument can be the "create" subcommand; it is shifted off
+#   before parsing, so a later "create" is an unexpected positional argument.
+#   Options are declared on every call: args_init resets OPTIONS / OPTIONS_SET
 # @arg $@ Command-line arguments
-# @stdout Usage (on --help or argument errors), progress messages, and the session or switch summary
-# @stderr Error message on failure
-# @exitcode 0 Success, or usage shown by --help
-# @exitcode 1 Empty PROJECT_ROOT, missing jq/jaq, invalid arguments, a module creation/scope resolution failure, a session.json write failure,
-#           switch mode with --test-scope, no session.json, or no module entry,
-#           or, without --force, a registered module with no directory or an unreadable session.json
-main() {
-  local normalized scope prog
-
-  validate_env || exit 1
-  init_vars || return 1
-
-  # Only the first argument can be the "create" subcommand; it is shifted off
-  # before parsing, so a later "create" is an unexpected positional argument
+# @set SUBCOMMAND "create" or empty
+# @set OPTIONS module_path, force, test_scope, prog and SHOW_HELP
+# @description With --help the module path is not required; showing the usage is left to the caller
+# @stdout Usage (on argument errors)
+# @stderr Error message on an argument error or a missing module path
+# @return 0 on success, 1 on an argument error or a missing module path
+parse_module_args() {
   # shellcheck disable=SC2034 # SUBCOMMAND is informational; "create" is an alias for the default action
   if [[ ${1:-} == "create" ]]; then
     SUBCOMMAND="create"
@@ -781,7 +697,6 @@ main() {
     SUBCOMMAND=""
   fi
 
-  # Options are declared on every call: args_init resets OPTIONS / OPTIONS_SET
   args_init
   args_positional module_path
   args_flag force --force
@@ -791,49 +706,116 @@ main() {
   parse_args "$@" || {
     echo "Error: ${ARGS_ERROR}" >&2
     show_usage
-    exit 1
+    return 1
   }
+
+  [[ ${OPTIONS[SHOW_HELP]} != true ]] || return 0
+
+  if [[ -z ${OPTIONS[module_path]} ]]; then
+    echo "Error: <namespace>/<module> is required" >&2
+    show_usage
+    return 1
+  fi
+}
+
+##
+# @description Switch to an existing module, which keeps its progress
+# @description --test-scope and --prog are rejected: switching writes neither
+# @arg $1 string Normalized module path (namespace/module)
+# @var OPTIONS test_scope and prog
+# @stdout "Switched active module" message
+# @stderr Error message when an option is rejected or the switch fails
+# @return 0 on success, 1 otherwise
+switch_module() {
+  local normalized="$1"
+
+  if [[ -n ${OPTIONS[test_scope]} ]]; then
+    echo "Error: --test-scope cannot be changed by switching to an existing module: ${normalized}" >&2
+    echo "  Edit module.md directly, or use --force to re-initialize." >&2
+    return 1
+  fi
+  if [[ -n ${OPTIONS[prog]} ]]; then
+    echo "Error: --prog cannot be changed by switching to an existing module: ${normalized}" >&2
+    echo "  Use /deckrd project --prog, or --force to re-initialize." >&2
+    return 1
+  fi
+  switch_session "$normalized"
+}
+
+##
+# @description Create (or, with --force, re-initialize) a module and make it active
+# @description The test scope is resolved before anything is created, so a rejected scope leaves no directory,
+#   module.md or session.json change (also under --force)
+# @description --test-scope on an existing module.md without frontmatter is also rejected before anything is created
+# @arg $1 string Normalized module path (namespace/module)
+# @arg $2 string Programming language for session.json (may be empty)
+# @var OPTIONS force and test_scope
+# @stdout Progress messages and the session summary
+# @stderr Error message of the failed step
+# @return 0 on success, 1 on the first failed step
+create_module() {
+  local normalized="$1"
+  local prog="$2"
+  local scope
+
+  require_unregistered "$normalized" "${OPTIONS[force]}" || return 1
+
+  # Resolve before creating anything: a rejected scope must leave no trace
+  scope=$(resolve_test_scope "$normalized" "${OPTIONS[test_scope]}") || return 1
+
+  check_meta_writable "$normalized" "${OPTIONS[test_scope]}" || return 1
+
+  create_module_dirs "$normalized" "${OPTIONS[force]}" || return 1
+  create_module_meta "$normalized" "$scope" "${OPTIONS[test_scope]}" || return 1
+  update_session "$normalized" "$scope" "$prog"
+}
+
+##
+# @description An existing module directory without --force switches the active module (progress is kept).
+#   A missing directory, or --force, runs the create flow (re-initialization)
+# @var OPTIONS force
+# @arg $1 string Normalized module path (namespace/module)
+# @arg $2 string Programming language for session.json (may be empty)
+# @return 0 on success, 1 otherwise
+activate_module() {
+  local normalized="$1"
+  local prog="$2"
+
+  if [[ -d "${DECKRD_DOCS_DIR}/${normalized}" && ${OPTIONS[force]} != true ]]; then
+    switch_module "$normalized"
+  else
+    create_module "$normalized" "$prog"
+  fi
+}
+
+##
+# @description Main entry point: parse arguments, then create the module or switch to an existing one
+# @description See activate_module, switch_module and create_module for the two flows
+# @description Every exit of the script happens here (a failed init_vars returns instead); the other functions only return
+# @arg $@ Command-line arguments
+# @stdout Usage (on --help or argument errors), progress messages, and the session or switch summary
+# @stderr Error message on failure
+# @exitcode 0 Success, or usage shown by --help
+# @exitcode 1 Empty PROJECT_ROOT, missing jq/jaq, invalid arguments, a module creation/scope resolution failure, a session.json write failure,
+#           switch mode with --test-scope, no session.json, or no module entry,
+#           or, without --force, a registered module with no directory or an unreadable session.json
+main() {
+  local normalized prog
+
+  validate_env || exit 1
+  init_vars || return 1
+
+  parse_module_args "$@" || exit 1
 
   if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
     show_usage
     exit 0
   fi
 
-  if [[ -z ${OPTIONS[module_path]} ]]; then
-    echo "Error: <namespace>/<module> is required" >&2
-    show_usage
-    exit 1
-  fi
-
   normalized=$(validate_and_normalize_with_fallback "${OPTIONS[module_path]}") || exit 1
   prog=$(resolve_prog) || exit 1
 
-  # An existing module directory without --force means "switch to it", not "create it"
-  if [[ -d "${DECKRD_DOCS_DIR}/${normalized}" && ${OPTIONS[force]} != true ]]; then
-    if [[ -n ${OPTIONS[test_scope]} ]]; then
-      echo "Error: --test-scope cannot be changed by switching to an existing module: ${normalized}" >&2
-      echo "  Edit module.md directly, or use --force to re-initialize." >&2
-      exit 1
-    fi
-    if [[ -n ${OPTIONS[prog]} ]]; then
-      echo "Error: --prog cannot be changed by switching to an existing module: ${normalized}" >&2
-      echo "  Use /deckrd project --prog, or --force to re-initialize." >&2
-      exit 1
-    fi
-    switch_session "$normalized" || exit 1
-    return 0
-  fi
-
-  require_unregistered "$normalized" "${OPTIONS[force]}" || exit 1
-
-  # Resolve before creating anything: a rejected scope must leave no trace
-  scope=$(resolve_test_scope "$normalized" "${OPTIONS[test_scope]}") || exit 1
-
-  check_meta_writable "$normalized" "${OPTIONS[test_scope]}" || exit 1
-
-  create_module_dirs "$normalized" "${OPTIONS[force]}" || exit 1
-  create_module_meta "$normalized" "$scope" "${OPTIONS[test_scope]}"
-  update_session "$normalized" "$scope" "$prog" || exit 1
+  activate_module "$normalized" "$prog" || exit 1
 }
 
 # ============================================================================

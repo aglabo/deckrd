@@ -150,6 +150,47 @@ _given_list_cached_then_removed() {
   rm -f "$_DOC"
 }
 
+# Stand in for an awk that writes output and then fails
+_awk_partial_then_fail() {
+  printf 'PARTIAL\n'
+  return 2
+}
+
+# Read an unclosed document once in the current shell, then rewrite it as closed with another item
+_given_unclosed_list_read_then_closed() {
+  _given_unclosed_list_read_once
+  _write_frontmatter 'owns:' '  - b/**'
+}
+
+# Read the absent document once in the current shell, then create it
+_given_scalar_read_absent_then_created() {
+  fm_read_scalar "$_DOC" 'test_scope' > /dev/null
+  _given_scope 'ALP'
+}
+
+# Write a frontmatter whose owns has 1 glob item
+_given_one_glob() {
+  _write_frontmatter 'owns:' '  - a/**'
+}
+
+# Read owns as a list once in the current shell
+_given_list_read_of_owns() {
+  _given_one_glob
+  fm_read_list "$_DOC" 'owns' > /dev/null
+}
+
+# Read owns of the absent document once in the current shell, then create it
+_given_list_read_absent_then_created() {
+  fm_read_list "$_DOC" 'owns' > /dev/null
+  _given_one_glob
+}
+
+# Read owns as a scalar once in the current shell
+_given_scalar_read_of_owns() {
+  _given_one_glob
+  fm_read_scalar "$_DOC" 'owns' > /dev/null
+}
+
 # --- Tests ---
 
 #
@@ -297,6 +338,15 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
       The status should equal 1
       The output should equal ''
       The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Error] T-LIB-FMSC-43: gives no result when awk writes output and then fails'
+      _write_frontmatter 'test_scope: ALP'
+      AWK='_awk_partial_then_fail'
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal ''
     End
   End
 
@@ -462,6 +512,22 @@ Describe 'T-LIB-FMSC: fm_read_scalar()'
       When call fm_read_scalar "$_DOC" 'test_scope'
       The output should equal 'a: b'
     End
+
+    It 'Then: [Edge] T-LIB-FMSC-44: answers an absent file from the cache after the file is created'
+      _given_scalar_read_absent_then_created
+      When call fm_read_scalar "$_DOC" 'test_scope'
+      The status should be success
+      The output should equal ''
+      The stderr should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FMSC-45: does not return the list cached for the same field and file'
+      _given_list_read_of_owns
+      When call fm_read_scalar "$_DOC" 'owns'
+      The status should be success
+      The output should equal ''
+      The stderr should equal ''
+    End
   End
 End
 
@@ -557,6 +623,48 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       The output should equal ''
       The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
     End
+
+    It 'Then: [Error] T-LIB-FMLS-27: gives no result when awk writes output and then fails'
+      _given_two_globs
+      AWK='_awk_partial_then_fail'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal ''
+    End
+
+    It 'Then: [Error] T-LIB-FMLS-28: fails and reports the awk that is not found'
+      _given_two_globs
+      AWK="${NAMING_TMPDIR}/no-such-awk"
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The stderr should include 'no-such-awk'
+    End
+
+    It 'Then: [Error] T-LIB-FMLS-29: rejects a file holding only the opening delimiter'
+      _given_raw '---\n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Error] T-LIB-FMLS-30: rejects an unclosed frontmatter that does not declare the field'
+      _given_raw '---\ntitle: x\n'
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 1
+      The output should equal ''
+      The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
+    End
+
+    It 'Then: [Error] T-LIB-FMLS-31: reads the items once the file is closed after a failed read'
+      _given_unclosed_list_read_then_closed
+      When call fm_read_list "$_DOC" 'owns'
+      The status should equal 0
+      The output should equal 'b/**'
+      The stderr should equal ''
+    End
   End
 
   Describe 'When: edge cases'
@@ -630,6 +738,13 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       The output should equal ''
       The stderr should equal "Error: unclosed frontmatter in ${_DOC}"
     End
+
+    It 'Then: [Edge] T-LIB-FMLS-32: returns empty without an error for an absent file'
+      When call fm_read_list "${NAMING_TMPDIR}/absent.md" 'owns'
+      The status should be success
+      The output should equal ''
+      The stderr should equal ''
+    End
   End
 
   Describe 'When: cache and item boundaries'
@@ -656,6 +771,22 @@ Describe 'T-LIB-FMLS: fm_read_list()'
       _write_frontmatter 'owns:' '  - "a'
       When call fm_read_list "$_DOC" 'owns'
       The output should equal 'a'
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-33: answers an absent file from the cache after the file is created'
+      _given_list_read_absent_then_created
+      When call fm_read_list "$_DOC" 'owns'
+      The status should be success
+      The output should equal ''
+      The stderr should equal ''
+    End
+
+    It 'Then: [Edge] T-LIB-FMLS-34: does not return the scalar cached for the same field and file'
+      _given_scalar_read_of_owns
+      When call fm_read_list "$_DOC" 'owns'
+      The status should be success
+      The output should equal 'a/**'
+      The stderr should equal ''
     End
   End
 End
@@ -728,6 +859,32 @@ Describe 'T-LIB-FMLL: fm_load_list()'
       When call fm_load_list "$_DOC" 'owns'
       The value "${#_FM_LIST[@]}" should equal 1
       The value "${_FM_LIST[0]}" should equal ''
+    End
+  End
+End
+
+#
+# The cached reader shared by fm_read_scalar and fm_read_list
+#
+Describe 'T-LIB-FMRC: _fm_read_cached()'
+  BeforeEach '_setup_doc'
+  AfterEach 'teardown_tmpdir'
+
+  Describe 'When: normal cases'
+    It 'Then: [Normal] T-LIB-FMRC-01: reads with the scalar parser and stores it in _FM_SCALAR_CACHE'
+      _given_scope 'unit'
+      When call _fm_read_cached _FM_SCALAR_CACHE "$_DOC" 'test_scope' "$_FM_SCALAR_AWK"
+      The status should be success
+      The entire output should equal $'unit\n'
+      The value "${_FM_SCALAR_CACHE[test_scope$'\037'$_DOC]}" should equal $'unit\n'
+    End
+
+    It 'Then: [Normal] T-LIB-FMRC-02: reads with the list parser and stores it in _FM_LIST_CACHE'
+      _write_frontmatter 'owns:' '  - alpha' '  - beta'
+      When call _fm_read_cached _FM_LIST_CACHE "$_DOC" 'owns' "$_FM_LIST_AWK"
+      The status should be success
+      The entire output should equal $'alpha\nbeta\n'
+      The value "${_FM_LIST_CACHE[owns$'\037'$_DOC]}" should equal $'alpha\nbeta\n'
     End
   End
 End

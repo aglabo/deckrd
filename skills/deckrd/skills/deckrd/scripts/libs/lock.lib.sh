@@ -43,8 +43,8 @@ readonly _LOCK_LIB_LOADED=1
 # @return 0 on success, 1 when an argument is rejected
 _lock_get_path() {
   local LC_ALL=C
-  [[ ${1:-} =~ ^${MODULE_SYMBOL}$ ]] || { printf 'invalid namespace: %q\n' "${1:-}" >&2; return 1; }
-  [[ ${2:-} =~ ^${MODULE_SYMBOL}$ ]] || { printf 'invalid module: %q\n' "${2:-}" >&2; return 1; }
-  [[ ${3:-} =~ ^${MODULE_SYMBOL}$ ]] || { printf 'invalid lock-type: %q\n' "${3:-}" >&2; return 1; }
+  is_name_format "${1:-}" "$MODULE_SYMBOL" || { printf 'invalid namespace: %q\n' "${1:-}" >&2; return 1; }
+  is_name_format "${2:-}" "$MODULE_SYMBOL" || { printf 'invalid module: %q\n' "${2:-}" >&2; return 1; }
+  is_name_format "${3:-}" "$MODULE_SYMBOL" || { printf 'invalid lock-type: %q\n' "${3:-}" >&2; return 1; }
   echo "${DECKRD_LOCAL_TEMP}/deckrd/$1/$2/$3.lock"
 }

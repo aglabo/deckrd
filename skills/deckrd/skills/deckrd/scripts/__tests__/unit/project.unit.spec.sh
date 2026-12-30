@@ -61,6 +61,26 @@ Describe "T-CLI-PRJ: project.sh"
     diff -r "${DECKRD_LOCAL_DATA}" "${DECKRD_TMPDIR}/snap" && echo unchanged
   }
 
+  Describe "Given: a preset SESSION_FILE"
+    _run_project_with_session_file() {
+      env -u DECKRD_DOCS -u DECKRD_DOCS_DIR PROJECT_ROOT="$DECKRD_TMPDIR" \
+        SESSION_FILE="${DECKRD_TMPDIR}/custom.json" \
+        bash -c 'cd "$PROJECT_ROOT" && bash "$@"' _ "$SCRIPT" "$@"
+    }
+    _custom_session() { cat "${DECKRD_TMPDIR}/custom.json"; }
+
+    It "[Normal] T-CLI-PRJ-48: --prog writes session.json under DECKRD_LOCAL_DATA and leaves SESSION_FILE alone"
+      write_session_fixture '{"prog":"bash"}'
+      printf '%s' '{"prog":"bash"}' >"${DECKRD_TMPDIR}/custom.json"
+      When run _run_project_with_session_file --project myapp --prog python
+      The status should equal 0
+      The output should be present
+      The stderr should equal ""
+      The result of function session_prog_and_lang should equal "python,none"
+      The result of function _custom_session should equal '{"prog":"bash"}'
+    End
+  End
+
   Describe "no arguments"
     It "T-CLI-PRJ-01: prints an error message and exits 1"
       When run bash "$SCRIPT"

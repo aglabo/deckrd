@@ -226,16 +226,14 @@ _check_value() {
 }
 
 #
-# @description Check that a docs directory is absolute: `/...`, `\...`, `C:/...` or `C:\...`
+# @description Check that a docs directory is absolute (see is_rooted_path in bootstrap.lib.sh)
 # @arg $1 string Resolved docs directory
 # @stderr The rejected value
 # @exitcode 0 The value is absolute
 # @exitcode 1 The value is relative
 #
 _check_absolute() {
-  case "$1" in
-    /* | \\* | [A-Za-z]:/* | [A-Za-z]:\\*) return 0 ;;
-  esac
+  ! is_rooted_path "$1" || return 0
   echo "Error: the docs directory is not an absolute path: $1" >&2
   return 1
 }

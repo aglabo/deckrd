@@ -341,3 +341,36 @@ Describe "T-CLI-MPA: module.sh: main argument parsing"
     End
   End
 End
+
+# ============================================================================
+# module.sh: parse_module_args
+# ============================================================================
+
+##
+# parse_module_args declares the options and parses the command line into
+# SUBCOMMAND and OPTIONS. It only returns; main handles --help and the exit.
+Describe "T-CLI-PMA: module.sh: parse_module_args"
+  Before "load_script_with_mocks" "init_vars"
+
+  Describe "When: normal cases"
+    It "[Normal] T-CLI-PMA-01: create with every option -> status 0, no output, SUBCOMMAND and OPTIONS set"
+      When call parse_module_args create my-ns/my-mod --force --test-scope XY --prog go
+      The status should equal 0
+      The stdout should equal ""
+      The stderr should equal ""
+      The value "$SUBCOMMAND" should equal "create"
+      The value "${OPTIONS[module_path]}" should equal "my-ns/my-mod"
+      The value "${OPTIONS[force]}" should equal "true"
+      The value "${OPTIONS[test_scope]}" should equal "XY"
+      The value "${OPTIONS[prog]}" should equal "go"
+    End
+
+    It "[Normal] T-CLI-PMA-02: --help without a module path -> status 0, no output, SHOW_HELP=true"
+      When call parse_module_args --help
+      The status should equal 0
+      The stdout should equal ""
+      The stderr should equal ""
+      The value "${OPTIONS[SHOW_HELP]}" should equal "true"
+    End
+  End
+End
