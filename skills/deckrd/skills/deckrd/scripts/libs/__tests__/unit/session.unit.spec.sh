@@ -31,6 +31,16 @@ session_json_sorted() {
   jq -c -S . "${DECKRD_LOCAL}/session.json"
 }
 
+# Helper: write session.json and keep a copy to compare with
+_write_session() {
+  printf '%s' "$1" | tee "${DECKRD_LOCAL}/session.orig" >"${DECKRD_LOCAL}/session.json"
+}
+
+# Helper: succeed when session.json is byte-identical to what _write_session wrote
+_session_unchanged() {
+  cmp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.orig"
+}
+
 Describe "session.sh"
 
   Describe "T-LIB-SINI: session_init"
@@ -38,9 +48,9 @@ Describe "session.sh"
       Before "declare -gA BUF=()"
 
       Describe "When: session_init is called"
-        It "Then: [Normal] T-LIB-SINI-01: the schema is registered in SESSION_SCHEMA"
+        It "Then: [Normal] T-LIB-SINI-01: the schema is registered in _KV_SCHEMA"
           session_init BUF "$SESSION_SCHEMA_TEST"
-          When call test -n "${SESSION_SCHEMA[BUF]}"
+          When call test -n "${_KV_SCHEMA[BUF]}"
           The status should equal 0
         End
 
@@ -51,6 +61,11 @@ Describe "session.sh"
           The output should equal "false"
         End
 
+        It "Then: [Normal] T-LIB-SINI-03: the SESSION_SCHEMA name is not defined"
+          When call declare -p SESSION_SCHEMA
+          The status should equal 1
+          The stderr should include "not found"
+        End
       End
     End
   End
@@ -123,14 +138,22 @@ Describe "session.sh"
   End
 
   Describe "T-LIB-SLOAD: session_load"
-    Describe "Given: a buffer with no schema registered"
-      Before "declare -gA UNREGISTERED=()"
+    _load_then_get_active() { session_load "$1" BUF "${@:2}" && session_get BUF "active"; }
 
+    Describe "Given: a buffer with no schema registered"
+      Before "setup_deckrd_tmpdir; declare -gA UNREGISTERED=([active]=stale)"
+      After "teardown_deckrd_tmpdir"
+
+      _get_unregistered_active() { printf '%s\n' "${UNREGISTERED[active]}"; }
       Describe "When: session_load is called"
-        It "Then: [Error] T-LIB-SLOAD-01: returns exit 1 and prints Error: to stderr"
-          When call session_load "/tmp/any.json" UNREGISTERED
+        It "Then: [Error] T-LIB-SLOAD-01: returns exit 1, reports the missing schema and changes nothing [N-128-03]"
+          _write_session '{"active":"x"}'
+          When call session_load "${DECKRD_LOCAL}/session.json" UNREGISTERED
           The status should equal 1
           The stderr should include "Error:"
+          The stderr should include "schema not registered"
+          The result of function _get_unregistered_active should equal "stale"
+          The result of function _session_unchanged should be successful
         End
       End
     End
@@ -157,7 +180,7 @@ Describe "session.sh"
         It "Then: [Normal] T-LIB-SLOAD-05: the active key is loaded"
           printf '{"active":"my-project","ai_model":"opus","lang":"ja"}' \
             > "${DECKRD_LOCAL}/session.kv"
-          session_load "${DECKRD_LOCAL}/session" BUF
+          session_load "${DECKRD_LOCAL}/session.kv" BUF
           When call session_get BUF "active"
           The status should equal 0
           The output should equal "my-project"
@@ -166,30 +189,28 @@ Describe "session.sh"
         It "Then: [Normal] T-LIB-SLOAD-08: a key absent from the JSON becomes its default value"
           printf '{"active":"only-active"}' \
             > "${DECKRD_LOCAL}/session.kv"
-          session_load "${DECKRD_LOCAL}/session" BUF
+          session_load "${DECKRD_LOCAL}/session.kv" BUF
           When call session_get BUF "ai_model"
           The status should equal 0
           The output should equal "sonnet"
         End
       End
 
-      _load_then_get_active() { session_load "$1" BUF && session_get BUF "active"; }
-
       Describe "When: session_load is called with a .json-extension path"
-        It "Then: [Normal] T-LIB-SLOAD-10: the sibling .kv store is read and the .json file is ignored"
+        It "Then: [Normal] T-LIB-SLOAD-10: the .json file is read and the sibling .kv store is ignored"
           printf '{"active":"from-kv"}' > "${DECKRD_LOCAL}/session.kv"
           printf '{"active":"from-json"}' > "${DECKRD_LOCAL}/session.json"
           session_load "${DECKRD_LOCAL}/session.json" BUF
           When call session_get BUF "active"
           The status should equal 0
-          The output should equal "from-kv"
+          The output should equal "from-json"
         End
 
-        It "Then: [Edge] T-LIB-SLOAD-11: a .json file without a .kv store is not read and the defaults stay"
+        It "Then: [Edge] T-LIB-SLOAD-11: a .json file without a .kv store is read"
           printf '{"active":"from-json"}' > "${DECKRD_LOCAL}/session.json"
           When call _load_then_get_active "${DECKRD_LOCAL}/session.json"
           The status should equal 0
-          The output should equal "false"
+          The output should equal "from-json"
         End
       End
     End
@@ -202,10 +223,150 @@ Describe "session.sh"
 
       It "Then: [Error] T-LIB-SLOAD-09: loading returns 1 and keeps the current value"
         : >"${DECKRD_LOCAL}/session.kv"
-        When call session_load "${DECKRD_LOCAL}/session" BUF
+        When call session_load "${DECKRD_LOCAL}/session.kv" BUF
         The status should equal 1
         The stderr should equal "Error: kv_load: no JSON content in file '${DECKRD_LOCAL}/session.kv'"
         The result of function _get_empty_ai_model should equal "opus"
+      End
+    End
+
+    Describe "Given: a JSON file to load by segments"
+      Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\""
+      After "teardown_deckrd_tmpdir"
+
+      Describe "When: session_load is called with segments"
+        It "Then: [Normal] T-LIB-SLOAD-12: one segment selects a nested object"
+          printf '{"active":"top","m":{"active":"nested"}}' > "${DECKRD_LOCAL}/s.json"
+          When call _load_then_get_active "${DECKRD_LOCAL}/s.json" m
+          The status should equal 0
+          The output should equal "nested"
+        End
+
+        It "Then: [Normal] T-LIB-SLOAD-13: several segments are walked in the given order"
+          printf '{"a":{"b":{"active":"ab"}},"b":{"a":{"active":"ba"}}}' > "${DECKRD_LOCAL}/s.json"
+          When call _load_then_get_active "${DECKRD_LOCAL}/s.json" a b
+          The status should equal 0
+          The output should equal "ab"
+        End
+      End
+
+      Describe "When: session_load is called with a path without an extension"
+        It "Then: [Normal] T-LIB-SLOAD-14: the file is read, not its .kv sibling"
+          printf '{"active":"plain"}' > "${DECKRD_LOCAL}/state"
+          printf '{"active":"kv"}' > "${DECKRD_LOCAL}/state.kv"
+          When call _load_then_get_active "${DECKRD_LOCAL}/state"
+          The status should equal 0
+          The output should equal "plain"
+        End
+      End
+
+      Describe "When: session_load is called on a file with a key outside the schema"
+        It "Then: [Normal] T-LIB-SLOAD-15: the key is ignored and the load succeeds"
+          printf '{"active":"p","extra":"x"}' > "${DECKRD_LOCAL}/s.json"
+          When call _load_then_get_active "${DECKRD_LOCAL}/s.json"
+          The status should equal 0
+          The output should equal "p"
+          The stderr should equal ""
+        End
+      End
+
+      Describe "When: session_load is called with a segment that the shell could alter"
+        It "Then: [Edge] T-LIB-SLOAD-16: a segment containing a space stays one segment"
+          printf '{"my mod":{"active":"spaced"},"my":{"mod":{"active":"split"}}}' > "${DECKRD_LOCAL}/s.json"
+          When call _load_then_get_active "${DECKRD_LOCAL}/s.json" "my mod"
+          The status should equal 0
+          The output should equal "spaced"
+        End
+
+        It "Then: [Edge] T-LIB-SLOAD-17: a glob character segment is not expanded"
+          printf '{"*":{"active":"star"}}' > "${DECKRD_LOCAL}/s.json"
+          cd "${DECKRD_LOCAL}" || return 1
+          When call _load_then_get_active s.json "*"
+          The status should equal 0
+          The output should equal "star"
+        End
+
+        It "Then: [Edge] T-LIB-SLOAD-18: an empty string segment is a literal key, not dropped"
+          printf '{"active":"top","":{"active":"empty-key"}}' > "${DECKRD_LOCAL}/s.json"
+          When call _load_then_get_active "${DECKRD_LOCAL}/s.json" ""
+          The status should equal 0
+          The output should equal "empty-key"
+        End
+      End
+    End
+
+    Describe "Given: an unloadable session file"
+      Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\"; session_set BUF active stale"
+      After "teardown_deckrd_tmpdir"
+
+      _get_active() { session_get BUF "active"; }
+
+      Describe "When: session_load is called"
+        Describe "Then: [N-128-03] - returns 1 and changes nothing"
+          It "[Error] T-LIB-SLOAD-19: invalid JSON is reported"
+            _write_session '{"active":'
+            When call session_load "${DECKRD_LOCAL}/session.json" BUF
+            The status should equal 1
+            The stderr should include "Error: kv_load: invalid JSON file '${DECKRD_LOCAL}/session.json'"
+            The result of function _get_active should equal "stale"
+            The result of function _session_unchanged should be successful
+          End
+
+          It "[Error] T-LIB-SLOAD-20: a top-level array is rejected"
+            _write_session '["a"]'
+            When call session_load "${DECKRD_LOCAL}/session.json" BUF
+            The status should equal 1
+            The stderr should include "Error:"
+            The stderr should include "top-level JSON array is not supported"
+            The result of function _get_active should equal "stale"
+            The result of function _session_unchanged should be successful
+          End
+
+          It "[Error] T-LIB-SLOAD-21: a non-object value on the segment path is rejected"
+            _write_session '{"a":{"b":1}}'
+            When call session_load "${DECKRD_LOCAL}/session.json" BUF a b
+            The status should equal 1
+            The stderr should include "Error:"
+            The stderr should include "JSON number on the path is not an object"
+            The result of function _get_active should equal "stale"
+            The result of function _session_unchanged should be successful
+          End
+        End
+      End
+    End
+
+    Describe "Given: a missing session file or segment path and stale values in BUF"
+      Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\"; session_set BUF active stale; session_set BUF ai_model opus; session_set BUF lang ja"
+      After "teardown_deckrd_tmpdir"
+
+      _buf_values() { printf '%s %s %s\n' "$(session_get BUF active)" "$(session_get BUF ai_model)" "$(session_get BUF lang)"; }
+
+      Describe "When: session_load is called"
+        Describe "Then: [N-128-04] - returns 0 and loads all schema defaults"
+          It "[Normal] T-LIB-SLOAD-22: a missing file with two segments loads the defaults and creates no file"
+            When call session_load "${DECKRD_LOCAL}/missing.json" BUF modules auth
+            The status should equal 0
+            The stderr should equal ""
+            The result of function _buf_values should equal "false sonnet en"
+            The path "${DECKRD_LOCAL}/missing.json" should not be exist
+          End
+
+          It "[Normal] T-LIB-SLOAD-23: a missing segment path in an existing file loads the defaults"
+            _write_session '{"active":"top","ai_model":"haiku","lang":"fr","modules":{"api":{"lang":"de"}}}'
+            When call session_load "${DECKRD_LOCAL}/session.json" BUF modules auth
+            The status should equal 0
+            The stderr should equal ""
+            The result of function _buf_values should equal "false sonnet en"
+            The result of function _session_unchanged should be successful
+          End
+
+          It "[Edge] T-LIB-SLOAD-24: a missing file with no segment loads the defaults"
+            When call session_load "${DECKRD_LOCAL}/missing.json" BUF
+            The status should equal 0
+            The stderr should equal ""
+            The result of function _buf_values should equal "false sonnet en"
+          End
+        End
       End
     End
   End
@@ -215,33 +376,166 @@ Describe "session.sh"
       Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\""
       After "teardown_deckrd_tmpdir"
 
-      _kv_exists_json_absent() { [[ -f "$1/session.kv" && ! -e "$1/session.json" ]]; }
+      _json_exists_kv_absent() { [[ -f "$1/session.json" && ! -e "$1/session.kv" ]]; }
 
       Describe "When: session_save is called"
         It "Then: [Normal] T-LIB-SSAVE-02: the directory is created automatically"
           session_set BUF "active" "testproj"
           session_save "${DECKRD_LOCAL}/nested/dir/session" BUF
-          When call test -f "${DECKRD_LOCAL}/nested/dir/session.kv"
+          When call test -f "${DECKRD_LOCAL}/nested/dir/session"
           The status should equal 0
         End
 
-        It "Then: [Normal] T-LIB-SSAVE-04: a .json-extension path creates the .kv store and no .json file"
+        It "Then: [Normal] T-LIB-SSAVE-04: a .json-extension path creates that file and no .kv file"
           session_set BUF "active" "testproj"
           session_save "${DECKRD_LOCAL}/session.json" BUF
-          When call _kv_exists_json_absent "${DECKRD_LOCAL}"
+          When call _json_exists_kv_absent "${DECKRD_LOCAL}"
           The status should equal 0
         End
       End
     End
     Describe "Given: a buffer with no schema registered"
-      It "Then: [Error] T-LIB-SSAVE-05: returns 1 and reports the missing schema"
-        declare -gA UNREGISTERED=()
-        When call session_save "${SHELLSPEC_TMPBASE}/deckrd-unregistered" UNREGISTERED
+      Before "setup_deckrd_tmpdir; declare -gA UNREGISTERED=([active]=stale)"
+      After "teardown_deckrd_tmpdir"
+
+      It "Then: [Error] T-LIB-SSAVE-05: returns 1, reports the missing schema and keeps the file [N-128-03]"
+        _write_session '{"active":"x"}'
+        When call session_save "${DECKRD_LOCAL}/session.json" UNREGISTERED
         The status should equal 1
+        The stderr should include "Error:"
         The stderr should include "schema not registered"
+        The result of function _session_unchanged should be successful
       End
     End
 
+    Describe "Given: a JSON file to save by segments"
+      Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\"; session_set BUF active p"
+      After "teardown_deckrd_tmpdir"
+
+      _save_then_print() { session_save "$1" BUF "${@:2}" && jq -cS . "$1"; }
+
+      Describe "When: session_save is called with segments"
+        It "Then: [Normal] T-LIB-SSAVE-06: one segment merges into a nested object"
+          printf '{"top":1}' > "${DECKRD_LOCAL}/s.json"
+          When call _save_then_print "${DECKRD_LOCAL}/s.json" m
+          The status should equal 0
+          The output should equal '{"m":{"active":"p","ai_model":"sonnet","lang":"en"},"top":1}'
+        End
+
+        It "Then: [Normal] T-LIB-SSAVE-07: several segments are walked in the given order"
+          When call _save_then_print "${DECKRD_LOCAL}/s.json" a b
+          The status should equal 0
+          The output should equal '{"a":{"b":{"active":"p","ai_model":"sonnet","lang":"en"}}}'
+        End
+      End
+
+      Describe "When: session_save is called with a path without an extension"
+        It "Then: [Normal] T-LIB-SSAVE-08: the path is written and no .kv file is created"
+          When call _save_then_print "${DECKRD_LOCAL}/state"
+          The status should equal 0
+          The output should equal '{"active":"p","ai_model":"sonnet","lang":"en"}'
+          The path "${DECKRD_LOCAL}/state.kv" should not be exist
+        End
+      End
+
+      Describe "When: session_save is called on a file with a key outside the schema"
+        It "Then: [Normal] T-LIB-SSAVE-09: the key survives the save"
+          printf '{"active":"old","extra":{"n":1}}' > "${DECKRD_LOCAL}/s.json"
+          When call _save_then_print "${DECKRD_LOCAL}/s.json"
+          The status should equal 0
+          The output should equal '{"active":"p","ai_model":"sonnet","extra":{"n":1},"lang":"en"}'
+        End
+      End
+
+      Describe "When: session_save is called with a segment that the shell could alter"
+        It "Then: [Edge] T-LIB-SSAVE-10: a segment containing a space stays one segment"
+          When call _save_then_print "${DECKRD_LOCAL}/s.json" "my mod"
+          The status should equal 0
+          The output should equal '{"my mod":{"active":"p","ai_model":"sonnet","lang":"en"}}'
+        End
+
+        It "Then: [Edge] T-LIB-SSAVE-11: a glob character segment is not expanded"
+          : > "${DECKRD_LOCAL}/f1"
+          cd "${DECKRD_LOCAL}" || return 1
+          When call _save_then_print s.json "*"
+          The status should equal 0
+          The output should equal '{"*":{"active":"p","ai_model":"sonnet","lang":"en"}}'
+        End
+
+        It "Then: [Edge] T-LIB-SSAVE-12: an empty string segment is a literal key, not dropped"
+          When call _save_then_print "${DECKRD_LOCAL}/s.json" ""
+          The status should equal 0
+          The output should equal '{"":{"active":"p","ai_model":"sonnet","lang":"en"}}'
+        End
+      End
+    End
+
+
+    Describe "Given: a session file that cannot be saved"
+      Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\""
+      After "teardown_deckrd_tmpdir"
+
+      Describe "When: session_save is called"
+        Describe "Then: [N-128-03] - returns 1 and keeps the file"
+          It "[Error] T-LIB-SSAVE-13: invalid JSON is reported"
+            _write_session '{"active":'
+            When call session_save "${DECKRD_LOCAL}/session.json" BUF
+            The status should equal 1
+            The stderr should include "Error: kv_save: invalid JSON file '${DECKRD_LOCAL}/session.json'"
+            The result of function _session_unchanged should be successful
+          End
+
+          It "[Error] T-LIB-SSAVE-14: a top-level array is rejected"
+            _write_session '["a"]'
+            When call session_save "${DECKRD_LOCAL}/session.json" BUF
+            The status should equal 1
+            The stderr should include "Error: kv_save: JSON array on the path is not an object"
+            The result of function _session_unchanged should be successful
+          End
+
+          It "[Error] T-LIB-SSAVE-15: a non-object value on the segment path is rejected"
+            _write_session '{"a":{"b":1}}'
+            When call session_save "${DECKRD_LOCAL}/session.json" BUF a b
+            The status should equal 1
+            The stderr should include "Error: kv_save: JSON number on the path is not an object"
+            The result of function _session_unchanged should be successful
+          End
+        End
+      End
+    End
+
+    Describe "Given: defaults loaded from a missing file or segment path"
+      Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\""
+      After "teardown_deckrd_tmpdir"
+
+      _load_save_then_print() { session_load "$1" BUF "${@:2}" && session_save "$1" BUF "${@:2}" && jq -cS . "$1"; }
+
+      Describe "When: session_save is called"
+        Describe "Then: [N-128-04] - returns 0 and creates what is missing"
+          It "[Normal] T-LIB-SSAVE-16: a missing file and its parent directory are created for two segments"
+            When call _load_save_then_print "${DECKRD_LOCAL}/nested/new.json" modules auth
+            The status should equal 0
+            The stderr should equal ""
+            The output should equal '{"modules":{"auth":{"active":"false","ai_model":"sonnet","lang":"en"}}}'
+          End
+
+          It "[Normal] T-LIB-SSAVE-17: a missing segment path is created and other values are kept"
+            _write_session '{"lang":"fr","num":3}'
+            When call _load_save_then_print "${DECKRD_LOCAL}/session.json" modules auth
+            The status should equal 0
+            The stderr should equal ""
+            The output should equal '{"lang":"fr","modules":{"auth":{"active":"false","ai_model":"sonnet","lang":"en"}},"num":3}'
+          End
+
+          It "[Edge] T-LIB-SSAVE-18: a missing file with no segment is created with the defaults"
+            When call _load_save_then_print "${DECKRD_LOCAL}/new.json"
+            The status should equal 0
+            The stderr should equal ""
+            The output should equal '{"active":"false","ai_model":"sonnet","lang":"en"}'
+          End
+        End
+      End
+    End
 
     Describe "Given: a save -> load round trip"
       Before "setup_deckrd_tmpdir; declare -gA BUF=(); session_init BUF \"$SESSION_SCHEMA_TEST\""
@@ -300,21 +594,19 @@ Describe "session.sh"
       Describe "When: session_migrate_lang_to_prog is called"
         Describe "Then: does nothing, leaves the content unchanged, and returns 0"
           It "[Normal] T-LIB-SMIG-04: does not change anything when prog already exists"
-            printf '{"lang":"typescript","prog":"go"}' > "${DECKRD_LOCAL}/session.json"
-            before="$(cat "${DECKRD_LOCAL}/session.json")"
+            _write_session '{"lang":"typescript","prog":"go"}'
             When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
             The status should equal 0
             The stderr should equal ""
-            The contents of file "${DECKRD_LOCAL}/session.json" should equal "$before"
+            The result of function _session_unchanged should be successful
           End
 
           It "[Normal] T-LIB-SMIG-06: does not change anything when lang is the document language code ja"
-            printf '{"lang":"ja"}' > "${DECKRD_LOCAL}/session.json"
-            before="$(cat "${DECKRD_LOCAL}/session.json")"
+            _write_session '{"lang":"ja"}'
             When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
             The status should equal 0
             The stderr should equal ""
-            The contents of file "${DECKRD_LOCAL}/session.json" should equal "$before"
+            The result of function _session_unchanged should be successful
           End
         End
       End
@@ -403,6 +695,143 @@ Describe "session.sh"
           End
         End
       End
+    End
+
+    Describe "Given: a session.json holding JSON values of several types"
+      Describe "When: session_migrate_lang_to_prog is called"
+        Describe "Then: [T-02-01] - other keys keep their values"
+          It "[Normal] T-LIB-SMIG-19: null, number and boolean are kept and an object prog is replaced"
+            _write_session '{"lang":"go","prog":{"a":[1]},"active":null,"n":1,"flag":false}'
+            When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
+            The status should equal 0
+            The stderr should equal "session: migrated programming language from 'lang' to 'prog' in ${DECKRD_LOCAL}/session.json"
+            The result of function session_json_sorted should equal '{"active":null,"flag":false,"n":1,"prog":"go"}'
+          End
+        End
+      End
+    End
+
+    Describe "Given: a session.json whose prog is not a string and whose lang is a legacy language"
+      Describe "When: session_migrate_lang_to_prog is called"
+        Describe "Then: [T-01-03] - prog counts as absent"
+          Parameters
+            '01' '{"prog":5,"lang":"go"}'
+            '02' '{"prog":["rust"],"lang":"go"}'
+          End
+
+          It "[Edge] T-LIB-SMIG-25-$1: content '$2' is migrated to prog go"
+            _write_session "$2"
+            When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
+            The status should equal 0
+            The stderr should equal "session: migrated programming language from 'lang' to 'prog' in ${DECKRD_LOCAL}/session.json"
+            The result of function session_json_sorted should equal '{"prog":"go"}'
+          End
+        End
+      End
+    End
+
+    Describe "Given: a session.json whose lang is not a string"
+      Describe "When: session_migrate_lang_to_prog is called"
+        Describe "Then: [T-02-02] - a non-string lang is a no-op"
+          It "[Edge] T-LIB-SMIG-20: an array lang returns 0 with empty stderr and keeps the file"
+            _write_session '{"lang":["go"]}'
+            When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
+            The status should equal 0
+            The stderr should equal ""
+            The result of function _session_unchanged should be successful
+          End
+
+          It "[Edge] T-LIB-SMIG-24: an object lang returns 0 with empty stderr and keeps the file"
+            _write_session '{"lang":{"name":"go"}}'
+            When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
+            The status should equal 0
+            The stderr should equal ""
+            The result of function _session_unchanged should be successful
+          End
+        End
+      End
+    End
+
+    Describe "Given: a session.json that needs migration, written through the store"
+      Describe "When: session_migrate_lang_to_prog is called"
+        Describe "Then: [T-02-03] - the file is written through the store, once"
+          _save_call_count() { wc -l <"${DECKRD_LOCAL}/save.log" | tr -d ' '; }
+
+          It "[Normal] T-LIB-SMIG-21: migrates even when write_json_file fails"
+            _write_session '{"lang":"go"}'
+            # shellcheck disable=SC2329
+            write_json_file() { return 1; }
+            When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
+            The status should equal 0
+            The stderr should be present
+            The result of function session_json_sorted should equal '{"prog":"go"}'
+          End
+
+          It "[Normal] T-LIB-SMIG-22: one migration calls session_save exactly once"
+            _write_session '{"lang":"go"}'
+            # shellcheck disable=SC2329
+            session_save() { echo call >>"${DECKRD_LOCAL}/save.log"; }
+            When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
+            The status should equal 0
+            The stderr should be present
+            The result of function _save_call_count should equal "1"
+          End
+        End
+      End
+    End
+
+    Describe "Given: a session.json that needs migration and a failing save"
+      Describe "When: session_migrate_lang_to_prog is called"
+        Describe "Then: [T-02-04] - a failed save is reported"
+          It "[Error] T-LIB-SMIG-23: a failing session_save returns 1 with one Error line and keeps the file"
+            _write_session '{"lang":"go"}'
+            # shellcheck disable=SC2329
+            session_save() { return 1; }
+            When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should equal "Error: session_migrate_lang_to_prog: failed to write: ${DECKRD_LOCAL}/session.json"
+            The result of function _session_unchanged should be successful
+          End
+        End
+      End
+    End
+
+    Describe "Given: a lang that holds a language name followed by CR or a newline"
+      Parameters
+        '01' '{"lang":"go\r"}'
+        '02' '{"lang":"go\n"}'
+      End
+
+      It "[Edge] T-LIB-SMIG-26-$1: content '$2' is not an exact match and the file is kept"
+        _write_session "$2"
+        When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
+        The status should equal 0
+        The stderr should equal ""
+        The result of function _session_unchanged should be successful
+      End
+    End
+
+    Describe "Given: a prog that holds only CR or a newline next to a legacy lang"
+      Parameters
+        '01' '{"prog":"\r","lang":"go"}'
+        '02' '{"prog":"\n","lang":"go"}'
+      End
+
+      It "[Edge] T-LIB-SMIG-27-$1: content '$2' counts as having a prog and the file is kept"
+        _write_session "$2"
+        When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
+        The status should equal 0
+        The stderr should equal ""
+        The result of function _session_unchanged should be successful
+      End
+    End
+
+    It "[Edge] T-LIB-SMIG-28: CR and newlines in another key are kept by the migration"
+      _write_session '{"lang":"go","note":"a\r\nb\n"}'
+      When call session_migrate_lang_to_prog "${DECKRD_LOCAL}/session.json"
+      The status should equal 0
+      The stderr should be present
+      The result of function session_json_sorted should equal '{"note":"a\r\nb\n","prog":"go"}'
     End
   End
 
@@ -544,6 +973,94 @@ Describe "session.sh"
         fi
       End
     End
+
+    Describe "Given: values whose JSON type or escapes decide the verdict"
+      Describe "When: session_lang_migration_needed is called"
+        Describe "Then: [T-01-01] - value types of prog and lang keep their verdict"
+          It "[Edge] T-LIB-SLMN-17: an object prog counts as absent, returns 0 and keeps the file"
+            _write_session '{"lang":"go","prog":{"a":1}}'
+            When call session_lang_migration_needed "${DECKRD_LOCAL}/session.json"
+            The status should equal 0
+            The output should equal ""
+            The stderr should equal ""
+            The result of function _session_unchanged should be successful
+          End
+
+          It "[Edge] T-LIB-SLMN-18: a string \"null\" prog counts as present and returns 1"
+            _write_session '{"lang":"go","prog":"null"}'
+            When call session_lang_migration_needed "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The output should equal ""
+            The stderr should equal ""
+          End
+
+          It "[Edge] T-LIB-SLMN-19: an array lang is not a language and returns 1 without a load error"
+            _write_session '{"lang":["go"]}'
+            When call session_lang_migration_needed "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The output should equal ""
+            The stderr should equal ""
+          End
+
+          It "[Edge] T-LIB-SLMN-20: a lang with a trailing CR escape is not an exact match and returns 1"
+            _write_session '{"lang":"go\r"}'
+            When call session_lang_migration_needed "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The output should equal ""
+            The stderr should equal ""
+          End
+        End
+
+        Describe "Then: [T-01-02] - a rejected file gives exactly one Error line"
+          It "[Error] T-LIB-SLMN-21: a top-level array returns 2 with one Error line"
+            _write_session '["lang","go"]'
+            When call session_lang_migration_needed "${DECKRD_LOCAL}/session.json"
+            The status should equal 2
+            The output should equal ""
+            The stderr should equal "Error: session_lang_migration_needed: not a JSON object: ${DECKRD_LOCAL}/session.json"
+          End
+
+          It "[Error] T-LIB-SLMN-22: truncated JSON returns 2 with one Error line"
+            _write_session '{"lang":"go"'
+            When call session_lang_migration_needed "${DECKRD_LOCAL}/session.json"
+            The status should equal 2
+            The output should equal ""
+            The stderr should equal "Error: session_lang_migration_needed: not a JSON object: ${DECKRD_LOCAL}/session.json"
+          End
+        End
+
+        Describe "Then: [T-01-03] - the file is read through the store"
+          It "[Error] T-LIB-SLMN-23: a failing session_load returns 2 with one Error line"
+            _write_session '{"lang":"go"}'
+            # shellcheck disable=SC2329
+            session_load() { return 1; }
+            When call session_lang_migration_needed "${DECKRD_LOCAL}/session.json"
+            The status should equal 2
+            The output should equal ""
+            The stderr should equal "Error: session_lang_migration_needed: not a JSON object: ${DECKRD_LOCAL}/session.json"
+          End
+        End
+
+        Describe "Then: [T-01-04] - a migration target is found through one load"
+          _load_call_count() { wc -l <"${DECKRD_LOCAL}/load.log" | tr -d ' '; }
+
+          It "[Normal] T-LIB-SLMN-24: returns 0 after exactly one session_load call"
+            _write_session '{"lang":"go"}'
+            eval "_orig_$(declare -f session_load)"
+            # shellcheck disable=SC2329
+            session_load() {
+              echo call >>"${DECKRD_LOCAL}/load.log"
+              _orig_session_load "$@"
+            }
+            When call session_lang_migration_needed "${DECKRD_LOCAL}/session.json"
+            The status should equal 0
+            The output should equal ""
+            The stderr should equal ""
+            The result of function _load_call_count should equal "1"
+          End
+        End
+      End
+    End
   End
 
   Describe "T-LIB-SSPR: session_set_prog"
@@ -551,7 +1068,7 @@ Describe "session.sh"
     After "teardown_deckrd_tmpdir"
 
     It "[Normal] T-LIB-SSPR-01: sets prog and keeps the other keys"
-      printf '{"active":null,"prog":"typescript","modules":{}}' > "${DECKRD_LOCAL}/session.json"
+      _write_session '{"active":null,"prog":"typescript","modules":{}}'
       When call session_set_prog "${DECKRD_LOCAL}/session.json" go
       The status should equal 0
       The result of function session_json_sorted should equal '{"active":null,"modules":{},"prog":"go"}'
@@ -564,43 +1081,43 @@ Describe "session.sh"
     End
 
     It "[Edge] T-LIB-SSPR-04: an empty language is stored as an empty string"
-      printf '{"prog":"go"}' > "${DECKRD_LOCAL}/session.json"
+      _write_session '{"prog":"go"}'
       When call session_set_prog "${DECKRD_LOCAL}/session.json" ""
       The status should equal 0
       The result of function session_json_sorted should equal '{"prog":""}'
     End
 
     It "[Error] T-LIB-SSPR-07: invalid JSON returns 1 and keeps the file"
-      printf '{"prog":' > "${DECKRD_LOCAL}/session.json"
+      _write_session '{"prog":'
       When call session_set_prog "${DECKRD_LOCAL}/session.json" go
       The status should equal 1
       The stderr should include "Error: session_set_prog"
       The contents of file "${DECKRD_LOCAL}/session.json" should equal '{"prog":'
     End
 
-    It "[Normal] T-LIB-SSPR-08: an old language key is deleted and the given value wins"
-      printf '{"active":null,"language":"go"}' > "${DECKRD_LOCAL}/session.json"
+    It "[Normal] T-LIB-SSPR-08: a language key is an unrelated key and is kept"
+      _write_session '{"active":null,"language":"go"}'
       When call session_set_prog "${DECKRD_LOCAL}/session.json" rust
       The status should equal 0
-      The result of function session_json_sorted should equal '{"active":null,"prog":"rust"}'
+      The result of function session_json_sorted should equal '{"active":null,"language":"go","prog":"rust"}'
     End
 
     It "[Edge] T-LIB-SSPR-09: a null prog counts as absent, so a legacy lang python is deleted"
-      printf '{"prog":null,"lang":"python"}' > "${DECKRD_LOCAL}/session.json"
+      _write_session '{"prog":null,"lang":"python"}'
       When call session_set_prog "${DECKRD_LOCAL}/session.json" go
       The status should equal 0
       The result of function session_json_sorted should equal '{"prog":"go"}'
     End
 
     It "[Edge] T-LIB-SSPR-12: a document-language lang without prog is kept"
-      printf '{"lang":"ja"}' > "${DECKRD_LOCAL}/session.json"
+      _write_session '{"lang":"ja"}'
       When call session_set_prog "${DECKRD_LOCAL}/session.json" go
       The status should equal 0
       The result of function session_json_sorted should equal '{"lang":"ja","prog":"go"}'
     End
 
     It "[Edge] T-LIB-SSPR-13: a programming-language lang next to an existing prog is kept"
-      printf '{"prog":"rust","lang":"go"}' > "${DECKRD_LOCAL}/session.json"
+      _write_session '{"prog":"rust","lang":"go"}'
       When call session_set_prog "${DECKRD_LOCAL}/session.json" python
       The status should equal 0
       The result of function session_json_sorted should equal '{"lang":"go","prog":"python"}'
@@ -615,6 +1132,70 @@ Describe "session.sh"
       The path "${DECKRD_LOCAL}/session.json" should be empty file
       The value "$(find "${DECKRD_LOCAL}" -name '*.tmp.*')" should be blank
     End
+
+    Describe "Given: a session.json that is not a JSON object"
+      Parameters
+        "01" 'null' "JSON null"
+        "02" '[1,2]' "a JSON array"
+      End
+
+      It "[Error] T-LIB-SSPR-16-$1: $3 returns 1 and keeps the file"
+        _write_session "$2"
+        When call session_set_prog "${DECKRD_LOCAL}/session.json" go
+        The status should equal 1
+        The stderr should include "Error: session_set_prog"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$2"
+      End
+    End
+
+    It "[Error] T-LIB-SSPR-17: a failed write returns 1, keeps the file and leaves no tmp"
+      _write_session '{"prog":"go","language":"go"}'
+      # shellcheck disable=SC2329
+      mv() { return 1; }
+      When call session_set_prog "${DECKRD_LOCAL}/session.json" rust
+      The status should equal 1
+      The stderr should include "Error: session_set_prog: failed to write"
+      The result of function _session_unchanged should be successful
+      The value "$(find "${DECKRD_LOCAL}" -name '*.tmp.*')" should be blank
+    End
+
+    It "[Normal] T-LIB-SSPR-14: does not write through write_json_file, and other keys keep their values and types"
+      _write_session '{"active":null,"prog":"typescript","modules":{"a/b":{"x":1}},"n":5}'
+      # shellcheck disable=SC2329
+      write_json_file() { return 1; }
+      When call session_set_prog "${DECKRD_LOCAL}/session.json" go
+      The status should equal 0
+      The result of function session_json_sorted should equal '{"active":null,"modules":{"a/b":{"x":1}},"n":5,"prog":"go"}'
+    End
+
+    It "[Normal] T-LIB-SSPR-15: a legacy lang is removed while a language key is kept"
+      _write_session '{"active":null,"language":"go","lang":"python"}'
+      When call session_set_prog "${DECKRD_LOCAL}/session.json" rust
+      The status should equal 0
+      The result of function session_json_sorted should equal '{"active":null,"language":"go","prog":"rust"}'
+    End
+
+    It "[Edge] T-LIB-SSPR-18: a non-string prog counts as absent, so a legacy lang is deleted"
+      _write_session '{"prog":5,"lang":"go"}'
+      When call session_set_prog "${DECKRD_LOCAL}/session.json" rust
+      The status should equal 0
+      The result of function session_json_sorted should equal '{"prog":"rust"}'
+    End
+
+    It "[Edge] T-LIB-SSPR-19: the alias bash is a legacy programming language"
+      _write_session '{"lang":"bash"}'
+      When call session_set_prog "${DECKRD_LOCAL}/session.json" shell
+      The status should equal 0
+      The result of function session_json_sorted should equal '{"prog":"shell"}'
+    End
+
+    It "[Edge] T-LIB-SSPR-20: a non-string lang is kept and is not an error"
+      _write_session '{"lang":["go"]}'
+      When call session_set_prog "${DECKRD_LOCAL}/session.json" go
+      The status should equal 0
+      The stderr should equal ""
+      The result of function session_json_sorted should equal '{"lang":["go"],"prog":"go"}'
+    End
   End
 
   Describe "T-LIB-SSAM: session_set_ai_model"
@@ -622,14 +1203,14 @@ Describe "session.sh"
     After "teardown_deckrd_tmpdir"
 
     It "[Normal] T-LIB-SSAM-01: adds ai_model and keeps the other keys"
-      printf '{"active":null,"prog":"go","modules":{}}' > "${DECKRD_LOCAL}/session.json"
+      _write_session '{"active":null,"prog":"go","modules":{}}'
       When call session_set_ai_model "${DECKRD_LOCAL}/session.json" opus
       The status should equal 0
       The result of function session_json_sorted should equal '{"active":null,"ai_model":"opus","modules":{},"prog":"go"}'
     End
 
     It "[Normal] T-LIB-SSAM-02: replaces an existing ai_model value"
-      printf '{"active":"a/b","ai_model":"sonnet","prog":"go"}' > "${DECKRD_LOCAL}/session.json"
+      _write_session '{"active":"a/b","ai_model":"sonnet","prog":"go"}'
       When call session_set_ai_model "${DECKRD_LOCAL}/session.json" opus
       The status should equal 0
       The result of function session_json_sorted should equal '{"active":"a/b","ai_model":"opus","prog":"go"}'
@@ -640,14 +1221,16 @@ Describe "session.sh"
         "01" '{"ai_model": ' "invalid JSON"
         "02" '[1,2]' "a JSON array"
         "04" 'null' "JSON null"
+        "05" '' "an empty file"
       End
 
       It "[Error] T-LIB-SSAM-03-$1: $3 returns 1 and keeps the file"
-        printf '%s' "$2" > "${DECKRD_LOCAL}/session.json"
+        _write_session "$2"
         When call session_set_ai_model "${DECKRD_LOCAL}/session.json" opus
         The status should equal 1
         The stderr should include "Error: session_set_ai_model"
         The contents of file "${DECKRD_LOCAL}/session.json" should equal "$2"
+        The value "$(find "${DECKRD_LOCAL}" -name '*.tmp.*')" should be blank
       End
     End
 
@@ -656,119 +1239,32 @@ Describe "session.sh"
       The status should equal 0
       The path "${DECKRD_LOCAL}/session.json" should not be exist
     End
-  End
 
-  Describe "T-LIB-SMLP: session_migrate_language_to_prog"
-    Before "setup_deckrd_tmpdir"
-    After "teardown_deckrd_tmpdir"
-
-    _write_session() {
-      printf '%s' "$1" > "${DECKRD_LOCAL}/session.json"
-    }
-
-    It "[Normal] T-LIB-SMLP-01: language becomes prog, other keys are kept"
-      _write_session '{"active":"a/b","lang":"ja","language":"go"}'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 0
-      The result of function session_json_sorted should equal '{"active":"a/b","lang":"ja","prog":"go"}'
-    End
-
-    It "[Edge] T-LIB-SMLP-02: an existing prog wins and even an unsupported language is deleted without a warning"
-      _write_session '{"prog":"rust","language":"ja"}'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 0
-      The stderr should equal ""
-      The result of function session_json_sorted should equal '{"prog":"rust"}'
-    End
-
-    It "[Edge] T-LIB-SMLP-03: a file without language is left as it is"
-      _write_session '{"prog":"go"}'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 0
-      The contents of file "${DECKRD_LOCAL}/session.json" should equal '{"prog":"go"}'
-    End
-
-    It "[Edge] T-LIB-SMLP-04: a missing file is a no-op and is not created"
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 0
-      The path "${DECKRD_LOCAL}/session.json" should not be exist
-    End
-
-    It "[Error] T-LIB-SMLP-05: a file that is not a JSON object returns 1 and is kept"
-      _write_session '[1]'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 1
-      The stderr should include "Error: session_migrate_language_to_prog"
-      The contents of file "${DECKRD_LOCAL}/session.json" should equal '[1]'
-    End
-
-    It "[Error] T-LIB-SMLP-06: a write failure returns 1 and keeps the file"
-      _write_session '{"language":"go"}'
+    It "[Normal] T-LIB-SSAM-08: does not write through write_json_file, and every other key keeps its value"
+      _write_session '{"lang":"go","language":"go","prog":null,"modules":{},"n":5}'
+      # shellcheck disable=SC2329
       write_json_file() { return 1; }
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
+      When call session_set_ai_model "${DECKRD_LOCAL}/session.json" opus
+      The status should equal 0
+      The result of function session_json_sorted should equal '{"ai_model":"opus","lang":"go","language":"go","modules":{},"n":5,"prog":null}'
+    End
+
+    It "[Error] T-LIB-SSAM-09: a failed write returns 1, keeps the file and leaves no tmp"
+      _write_session '{"ai_model":"sonnet"}'
+      # shellcheck disable=SC2329
+      mv() { return 1; }
+      When call session_set_ai_model "${DECKRD_LOCAL}/session.json" opus
       The status should equal 1
-      The stderr should include "Error: session_migrate_language_to_prog: failed to write"
-      The contents of file "${DECKRD_LOCAL}/session.json" should equal '{"language":"go"}'
+      The stderr should include "Error: session_set_ai_model: failed to write"
+      The result of function _session_unchanged should be successful
+      The value "$(find "${DECKRD_LOCAL}" -name '*.tmp.*')" should be blank
     End
 
-    # A language that is not a non-empty string is dropped without becoming prog
-    It "[Edge] T-LIB-SMLP-08: an empty language is deleted and does not become prog"
-      _write_session '{"active":null,"language":""}'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
+    It "[Edge] T-LIB-SSAM-10: an empty model is stored as an empty string"
+      _write_session '{"ai_model":"opus"}'
+      When call session_set_ai_model "${DECKRD_LOCAL}/session.json" ""
       The status should equal 0
-      The result of function session_json_sorted should equal '{"active":null}'
-    End
-
-    It "[Edge] T-LIB-SMLP-09: a non-string language is deleted and does not become prog"
-      _write_session '{"active":null,"language":5}'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 0
-      The result of function session_json_sorted should equal '{"active":null}'
-    End
-
-    It "[Edge] T-LIB-SMLP-10: a null prog counts as absent, so language becomes prog"
-      _write_session '{"prog":null,"language":"go"}'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 0
-      The result of function session_json_sorted should equal '{"prog":"go"}'
-    End
-
-    It "[Edge] T-LIB-SMLP-11: an empty prog counts as absent, so language becomes prog"
-      _write_session '{"prog":"","language":"go"}'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 0
-      The result of function session_json_sorted should equal '{"prog":"go"}'
-    End
-
-    It "[Normal] T-LIB-SMLP-12: the alias bash becomes prog shell"
-      _write_session '{"active":null,"language":"bash"}'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 0
-      The result of function session_json_sorted should equal '{"active":null,"prog":"shell"}'
-    End
-
-    It "[Error] T-LIB-SMLP-13: an unsupported language leaves the file byte-identical and warns once"
-      _write_session '{ "active":null,  "language":"ja" }'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 0
-      The stderr should equal "Warning: unsupported language 'ja' in ${DECKRD_LOCAL}/session.json is not carried over to prog"
-      The contents of file "${DECKRD_LOCAL}/session.json" should equal '{ "active":null,  "language":"ja" }'
-    End
-
-    It "[Error] T-LIB-SMLP-14: invalid JSON returns 1 and keeps the file"
-      _write_session '{"language":'
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 1
-      The stderr should include "Error: session_migrate_language_to_prog: not a JSON object"
-      The contents of file "${DECKRD_LOCAL}/session.json" should equal '{"language":'
-    End
-
-    It "[Error] T-LIB-SMLP-15: a 0-byte file returns 1 and stays 0 bytes"
-      _write_session ''
-      When call session_migrate_language_to_prog "${DECKRD_LOCAL}/session.json"
-      The status should equal 1
-      The stderr should include "Error: session_migrate_language_to_prog: not a JSON object"
-      The file "${DECKRD_LOCAL}/session.json" should be empty file
+      The result of function session_json_sorted should equal '{"ai_model":""}'
     End
   End
 
@@ -784,9 +1280,6 @@ Describe "session.sh"
       Parameters
         '01' '{"prog":"go"}' 'go'
         '02' '{"prog":"cobol"}' 'cobol'
-        '03' '{"language":"bash"}' 'shell'
-        '04' '{"prog":5,"language":"go"}' 'go'
-        '05' '{"prog":"","language":"rust"}' 'rust'
         '06' '{"prog":"python","language":"go"}' 'python'
       End
 
@@ -799,13 +1292,50 @@ Describe "session.sh"
       End
     End
 
-    Describe "Given: a settings file that holds none"
-      It "[Edge] T-LIB-SSTP-02: an unsupported language prints nothing and warns"
-        _write_project '{"language":"ja"}'
+    Describe "Given: a settings file with a value that must be left alone"
+      It "[Edge] T-LIB-SSTP-05: an array prog counts as absent and does not fail the load"
+        _write_project '{"prog":["x"],"language":"go"}'
         When call session_stored_prog "${DECKRD_LOCAL}/.project.json"
         The status should equal 0
         The output should equal ""
-        The stderr should equal "Warning: unsupported language 'ja' in ${DECKRD_LOCAL}/.project.json is not carried over to prog"
+        The stderr should equal ""
+        The contents of file "${DECKRD_LOCAL}/.project.json" should equal '{"prog":["x"],"language":"go"}'
+      End
+
+      It "[Edge] T-LIB-SSTP-08: an object prog counts as absent and does not fail the load"
+        _write_project '{"prog":{"name":"rust"},"language":"go"}'
+        When call session_stored_prog "${DECKRD_LOCAL}/.project.json"
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+        The contents of file "${DECKRD_LOCAL}/.project.json" should equal '{"prog":{"name":"rust"},"language":"go"}'
+      End
+
+      It "[Edge] T-LIB-SSTP-06: the settings file is not rewritten"
+        _write_project '{ "prog":"go" }'
+        When call session_stored_prog "${DECKRD_LOCAL}/.project.json"
+        The output should equal "go"
+        The contents of file "${DECKRD_LOCAL}/.project.json" should equal '{ "prog":"go" }'
+      End
+    End
+
+    Describe "Given: a settings file that holds none"
+      It "[Edge] T-LIB-SSTP-12: a numeric prog counts as absent"
+        _write_project '{"prog":5}'
+        When call session_stored_prog "${DECKRD_LOCAL}/.project.json"
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+        The contents of file "${DECKRD_LOCAL}/.project.json" should equal '{"prog":5}'
+      End
+
+      It "[Edge] T-LIB-SSTP-02: a language key is not read, without a warning"
+        _write_project '{"language":"go"}'
+        When call session_stored_prog "${DECKRD_LOCAL}/.project.json"
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+        The contents of file "${DECKRD_LOCAL}/.project.json" should equal '{"language":"go"}'
       End
 
       It "[Edge] T-LIB-SSTP-03: a missing file prints nothing"
@@ -813,10 +1343,35 @@ Describe "session.sh"
         The status should equal 0
         The output should equal ""
         The stderr should equal ""
+        The path "${DECKRD_LOCAL}/.project.json" should not be exist
       End
 
       It "[Edge] T-LIB-SSTP-04: invalid JSON prints nothing"
         _write_project '{"prog":'
+        When call session_stored_prog "${DECKRD_LOCAL}/.project.json"
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+      End
+
+      It "[Error] T-LIB-SSTP-07: a failing kv_load means the file is not read another way"
+        _write_project '{"prog":"go"}'
+        kv_load() { return 1; }
+        When call session_stored_prog "${DECKRD_LOCAL}/.project.json"
+        The status should equal 0
+        The output should equal ""
+      End
+    End
+
+    Describe "Given: a prog that decodes to empty"
+      Parameters
+        '01' '{"prog":"\n"}'
+        '02' '{"prog":"\r","language":"go"}'
+        '03' '{"prog":"\u0000","language":"go"}'
+      End
+
+      It "[Edge] T-LIB-SSTP-11-$1: content '$2' prints nothing and succeeds"
+        _write_project "$2"
         When call session_stored_prog "${DECKRD_LOCAL}/.project.json"
         The status should equal 0
         The output should equal ""

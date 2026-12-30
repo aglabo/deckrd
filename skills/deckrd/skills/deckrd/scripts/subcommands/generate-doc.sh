@@ -97,6 +97,10 @@ SESSION_FILE="${SESSION_FILE:-${DECKRD_LOCAL_DATA}/session.json}"
 # @description Long doc-type name shared by the phases; set by resolve_asset_paths, empty without @
 ASSET_TYPE=""
 
+##
+# @description Private kv store for reading session.json
+_GENDOC_SESSION_STORE="_generate_doc_session"
+
 # ============================================================================
 # Functions
 # ============================================================================
@@ -498,19 +502,35 @@ resolve_rev_template() {
 }
 
 ##
+# @description Print the active module (.active) of the session file
+#   The file is read with session_load into the private store _GENDOC_SESSION_STORE.
+#   An empty file is not loaded: kv_load rejects it, and it has no active module.
+# @var SESSION_FILE Session file; a missing or empty file has no active module
+# @stdout Active module; empty without one
+# @stderr Error message of session_load
+# @return 0 on success, 1 if the session cannot be loaded
+read_active_module() {
+  [[ ! -f $SESSION_FILE || -s $SESSION_FILE ]] || return 0
+  session_init "$_GENDOC_SESSION_STORE" active
+  session_load "$SESSION_FILE" "$_GENDOC_SESSION_STORE" || return 1
+  session_get "$_GENDOC_SESSION_STORE" active
+}
+
+##
 # @description Build combined input for AI
 # @arg $1 string Prompt file path
 # @arg $2 string Template file path
 # @arg $3 string Language setting
 # @arg $4 string Context input
 # @var SESSION_FILE Session file read for the active module (.active); may be missing
+#   A session that cannot be loaded gives no MODULE line and no message.
 # @stdout Combined content; PARAMETERS has a MODULE line after LANG only with an active module
 build_ai_input() {
   local prompt_path="$1"
   local template_path="$2"
   local lang="$3"
   local context="$4"
-  local module=""
+  local module
 
   echo "===== PROMPT ====="
   cat "$prompt_path"
@@ -522,9 +542,7 @@ build_ai_input() {
 
   echo "===== PARAMETERS ====="
   echo "LANG: ${lang}"
-  if [[ -f $SESSION_FILE ]]; then
-    module=$(jq_read -r '.active // empty' "$SESSION_FILE")
-  fi
+  module=$(read_active_module 2> /dev/null) || module=""
   if [[ -n $module ]]; then
     echo "MODULE: ${module}"
   fi
@@ -596,22 +614,49 @@ is_progress_path() {
 }
 
 ##
+# @description Print one path recorded in the bdd_coder session entry
+#   The key is loaded as ":json" first: kv_load rejects an array or object value of a plain key.
+#   Only a string (JSON text starting with a double quote) is loaded again to decode it.
+# @arg $1 string Key of bdd_coder: tasklist or checklist
+# @stdout The path, or nothing when the value is not a string
+# @stderr Error message of session_load
+# @return 0 on success, 1 if the session cannot be read
+read_bdd_session_path() {
+  session_init "$_GENDOC_SESSION_STORE" "$1:json"
+  session_load "$SESSION_FILE" "$_GENDOC_SESSION_STORE" bdd_coder || return 1
+  [[ $(session_get "$_GENDOC_SESSION_STORE" "$1") == '"'* ]] || return 0
+
+  session_init "$_GENDOC_SESSION_STORE" "$1"
+  session_load "$SESSION_FILE" "$_GENDOC_SESSION_STORE" bdd_coder || return 1
+  session_get "$_GENDOC_SESSION_STORE" "$1"
+}
+
+##
 # @description Remove the bdd_coder session entry when it records progress of the module
 #   Other session keys are kept. The session is not rewritten when the entry is not removed.
+#   The entry is loaded first as a whole: kv_load rejects a null value on a segment path, and
+#   an absent or null entry has nothing to remove. A tasklist or checklist that is not a string
+#   records no progress; the other key is still checked.
 # @arg $1 string Temporary directory (absolute)
 # @arg $2 string Module name
 # @stderr Error message when the session cannot be updated
 # @return 0 on success, 1 if the session cannot be read or written
 clear_bdd_session() {
+  local entry
+  session_init "$_GENDOC_SESSION_STORE" bdd_coder:json
+  session_load "$SESSION_FILE" "$_GENDOC_SESSION_STORE" || return 1
+  entry=$(session_get "$_GENDOC_SESSION_STORE" bdd_coder)
+  [[ ${entry:-null} != null ]] || return 0
+
   local tasklist checklist
-  tasklist=$(jq_read -r '.bdd_coder.tasklist // empty' "$SESSION_FILE") || return 1
-  checklist=$(jq_read -r '.bdd_coder.checklist // empty' "$SESSION_FILE") || return 1
+  tasklist=$(read_bdd_session_path tasklist) || return 1
+  checklist=$(read_bdd_session_path checklist) || return 1
 
   is_progress_path "$tasklist" "$1/tasklist/$2" tasklist \
     || is_progress_path "$checklist" "$1/checklist/$2" checklist \
     || return 0
 
-  if ! write_json_file "$SESSION_FILE" 'del(.bdd_coder)' "$SESSION_FILE"; then
+  if ! kv_delete "$SESSION_FILE" bdd_coder; then
     echo "Error: failed to update the session: $SESSION_FILE" >&2
     return 1
   fi
@@ -622,6 +667,7 @@ clear_bdd_session() {
 #   Deletes the T- task lists and checklists of the module under DECKRD_LOCAL_TEMP
 #   (a relative value starts at PROJECT_ROOT, as in bdd-coder), then clears the session entry.
 #   N- files, other modules and subdirectories are kept.
+# @var SESSION_FILE Session file; the module is its .active (read_active_module)
 # @stderr Deleted files, the warning for a missing session or unusable module, or error messages
 # @return 0 on success, or when the session file is missing or the module is unusable;
 #   1 if a read, deletion or update fails
@@ -632,7 +678,7 @@ reset_tasks_progress() {
   fi
 
   local module temp_dir
-  module=$(jq_read -r '.active // empty' "$SESSION_FILE") || return 1
+  module=$(read_active_module) || return 1
   if ! is_safe_module "$module"; then
     echo "Warning: bdd-coder progress not cleared: no usable active module: ${module}" >&2
     return 0

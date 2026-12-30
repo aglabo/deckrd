@@ -25,6 +25,7 @@ deckrd subcommand scripts: `generate-doc.sh`, which generates documents.
 | `RDB`   | `resolve_deckrd_base` (generate-doc.sh)                              |
 | `RDP`   | `resolve_doc_paths` (generate-doc.sh)                                |
 | `RTP`   | `reset_tasks_progress` (generate-doc.sh)                             |
+| `RTPG`  | `reset_tasks_progress`, Git Bash paths                               |
 | `SU`    | `show_usage` (generate-doc.sh)                                       |
 | `VAM`   | `validate_ai_model` (used from generate-doc.sh)                      |
 | `VE`    | `validate_env` call wiring (generate-doc.sh)                         |

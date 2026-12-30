@@ -36,6 +36,12 @@ Describe "T-CLI-GDN: module.sh: _get_default_ns"
   Before "load_script_with_mocks"
   Before "init_vars"
 
+  # git reports a mixed-case repository root
+  # shellcheck disable=SC2329
+  stub_git_root_myrepo() {
+    git() { echo "/home/user/projects/MyRepo"; }
+  }
+
   # --------------------------------------------------------------------------
   # Given: .project.json exists with valid project name
   # --------------------------------------------------------------------------
@@ -45,9 +51,7 @@ Describe "T-CLI-GDN: module.sh: _get_default_ns"
     After "teardown_deckrd_tmpdir"
 
     setup_project_json() {
-      mkdir -p "$DECKRD_LOCAL_DATA"
-      printf '{"project":"my-project","project_type":"feature","language":"shell","ai_model":"sonnet","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}\n' \
-        >"${DECKRD_LOCAL_DATA}/.project.json"
+      write_project_fixture '{"project":"my-project","project_type":"feature","language":"shell","ai_model":"sonnet","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
     }
     Before "setup_project_json"
 
@@ -56,6 +60,21 @@ Describe "T-CLI-GDN: module.sh: _get_default_ns"
         When call _get_default_ns
         The status should equal 0
         The output should equal "my-project"
+      End
+
+      It "[Normal] T-CLI-GDN-06: Should: read through the session library, with no jq call of its own"
+        When call declare -f _get_default_ns
+        The output should include "session_load"
+        The output should not include "jq"
+      End
+
+      It "[Normal] T-CLI-GDN-07: Should: leave .project.json byte-identical"
+        write_project_fixture '{"project":"my-project","x":[1]}'
+        cp "${DECKRD_LOCAL_DATA}/.project.json" "${DECKRD_TMPDIR}/project.orig.json"
+        When call _get_default_ns
+        The status should equal 0
+        The output should equal "my-project"
+        Assert cmp -s "${DECKRD_TMPDIR}/project.orig.json" "${DECKRD_LOCAL_DATA}/.project.json"
       End
     End
   End
@@ -108,11 +127,26 @@ Describe "T-CLI-GDN: module.sh: _get_default_ns"
     End
 
     It "[Edge] T-CLI-GDN-04-$1: content '$2' -> falls back to the lowercased repository name"
-      printf '%s' "$2" >"${DECKRD_LOCAL_DATA}/.project.json"
-      git() { echo "/home/user/projects/MyRepo"; }
+      write_project_fixture "$2"
+      stub_git_root_myrepo
       When call _get_default_ns
       The status should equal 0
       The output should equal "myrepo"
+      The stderr should equal ""
+    End
+  End
+
+  Describe "Given: .project.json is a directory"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    It "[Error] T-CLI-GDN-09: .project.json is a directory -> falls back to the repository name, no stderr"
+      mkdir -p "${DECKRD_LOCAL_DATA}/.project.json"
+      stub_git_root_myrepo
+      When call _get_default_ns
+      The status should equal 0
+      The output should equal "myrepo"
+      The stderr should equal ""
     End
   End
 

@@ -35,30 +35,31 @@ Rules:
 - Only the orchestrator reads or writes `bdd_coder`.
   id-manager, tasklist-builder, checklist-builder, and the bdd-coder agent never see it.
 - Scenario ID and Case ID runs go through a task list too, so they record `tasklist` and `item`.
-- Replace the `bdd_coder` value as a whole. Leave every other key untouched.
-  Write through a temporary file:
+- Write the entry only with `set`, which leaves every other key untouched:
 
   ```bash
-  jq --arg tl "$TASKLIST" --arg item "$ITEM" --arg cl "$CHECKLIST" --arg st "$STATUS" \
-     --argjson queue "$QUEUE" --argjson index "$INDEX" \
-     --arg now "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
-     'def nz: if . == "" then null else . end;
-      .bdd_coder = {tasklist: ($tl | nz), item: ($item | nz), checklist: ($cl | nz),
-                    queue: $queue, index: $index,
-                    status: $st, updated_at: $now}' \
-     <local_dir>/session.json > <local_dir>/session.json.tmp &&
-    mv <local_dir>/session.json.tmp <local_dir>/session.json
+  DECKRD_LOCAL_DATA="<local_dir>" bash "<skill_dir>/scripts/bdd-session.sh" set \
+    --tasklist "<tasklist>" --item "<item>" --checklist "<checklist>" --status "<status>" \
+    --queue '<queue>' --index "<index>"
   ```
 
-  Pass an empty string for a `null` string field. Single-task run: pass `null` for `QUEUE` and `INDEX`.
-  Multi-task run: pass a JSON array and a number.
-  An array example is `'["L-01","L-02"]'`.
-  Do not replace `nz` with `select(. != "")`.
-  Reason:
-  an empty value inside `{...}` makes jq output nothing, and the `mv` then empties `session.json`.
-  `jaq` accepts the same filter.
-- If `<local_dir>/session.json` does not exist, do not create it. Warn that the session cannot be
-  saved (`/deckrd init` has not run) and continue without it.
+  Replace every `<...>` with the value itself, in the command you run.
+  Do not use shell variables: they do not carry over between commands.
+  An unset one is stored as `null`.
+  `--status` is never empty.
+
+  `set` replaces the whole `bdd_coder` entry, and `updated_at` is added by the script.
+  An empty or omitted option is stored as `null`.
+  So every write passes every value, including those that do not change.
+  To change some values only, read the entry with `get` first ([Resume](#resume)).
+  Then pass each kept value again: `queue` as its JSON array, `null` as an empty string.
+  `--queue` (a JSON array such as `'["L-01","L-02"]'`) and `--index` (a number) are for a multi-task run only.
+  A single-task run leaves them empty.
+  An argument error or a bad file makes `set` exit 1 and change nothing.
+
+- `set` creates no file.
+  Without a session file (`/deckrd init` has not run), it exits 0 and prints a warning.
+  Warn that the session cannot be saved and continue without saving it.
 
 - Phase 1a: an item is selected: `tasklist`, `item`, `checklist: null`, `status: in-progress`.
 - Phase 1b: reopen and gaps are done:
@@ -73,9 +74,17 @@ A session that ends early (`BLOCKED`, abort) keeps `status: in-progress`, so it 
 
 ## Resume
 
-`--resume` continues the work recorded in `bdd_coder`:
+`--resume` continues the work recorded in `bdd_coder`.
+Read the entry with:
 
-- Missing, or `status: done`: Report "nothing to resume" and end the session (Phase 6).
+```bash
+DECKRD_LOCAL_DATA="<local_dir>" bash "<skill_dir>/scripts/bdd-session.sh" get
+```
+
+The script finds `session.json` through `DECKRD_LOCAL_DATA`.
+A bad file makes `get` exit 1: report the error, and do not treat it as a missing entry.
+
+- `get` prints nothing, or `status: done`: Report "nothing to resume" and end (Phase 6).
 - `queue` set: Continue the [multi-task run](phases/multi-task-run.md) from `queue[index]`.
 - `checklist` set and the file exists: Use it as `--checklist`; restore TASKLIST PATH and the item.
 - `checklist` is `null`, `tasklist` set and the file exists: Run as `--tasklist <tasklist> --item <item>`.

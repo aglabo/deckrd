@@ -86,6 +86,8 @@ In a [multi-task run](multi-task-run.md), "this invocation" means the current it
 Advance `index` and `item`, and set `checklist` to `null`.
 Set `status: done` only after the last.
 
+Each of these writes passes [every value of the entry](../session-resume.md#session-entry), not only the changed ones.
+
 ## Step 5: Report
 
 Output both blocks:

@@ -323,3 +323,16 @@ _SPEC_AI_PROMPT='spec prompt'
 run_ai_piped() {
   run_ai "$@" <<< "$_SPEC_AI_PROMPT"
 }
+
+# Helper: call list_asset_files in <mode> (`default`, `--missing-only`, or `--force`)
+# @arg $1 Mode; `default` passes no mode flag
+# @arg $2+ Arguments for list_asset_files
+list_in_mode() {
+  local mode="$1"
+  shift
+  if [[ $mode == 'default' ]]; then
+    list_asset_files "$@"
+  else
+    list_asset_files "$mode" "$@"
+  fi
+}

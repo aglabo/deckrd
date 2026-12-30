@@ -1,7 +1,7 @@
 ---
 title: "Role: tasklist-builder"
 description: "Procedure for breaking the id-manager `resolve` output, or its `assign` output for a natural-language request, into a task list, one item per checklist. Canonical steps for the tasklist-builder agent"
-version: 2.5.0
+version: 2.6.0
 ---
 
 ## Role: tasklist-builder
@@ -32,16 +32,25 @@ Path resolution:
 Task lists live under `<temp_dir>/tasklist/`, one subdirectory per module.
 The subdirectory is the scope: `T-01` of one module never meets `T-01` of another.
 
-| Source                                                              | Directory                            |
-| ------------------------------------------------------------------- | ------------------------------------ |
-| `resolve` output                                                    | `<temp_dir>/tasklist/<ns>/<module>/` |
-| Natural language, `<local_dir>/session.json` has an `active` module | `<temp_dir>/tasklist/<active>/`      |
-| Natural language, no active module                                  | `<temp_dir>/tasklist/`               |
+| Source                                  | Directory                            |
+| --------------------------------------- | ------------------------------------ |
+| `resolve` output                        | `<temp_dir>/tasklist/<ns>/<module>/` |
+| Natural language, with an active module | `<temp_dir>/tasklist/<active>/`      |
+| Natural language, no active module      | `<temp_dir>/tasklist/`               |
 
 - For `resolve` output, `<ns>/<module>` is the value of the `MODULE:` line in `tasks`.
+- For natural language, get the active module with this command.
+  A printed module selects `<temp_dir>/tasklist/<active>/`.
+  No output with exit 0 means no active module: use `<temp_dir>/tasklist/`.
+  On exit 1, write no file and return `STATUS: invalid-input`, with the command's error as `DETAIL`.
+
+  ```bash
+  DECKRD_LOCAL_DATA="<local_dir>" bash "<skill_dir>/scripts/bdd-session.sh" active
+  ```
+
 - Return the task list path as written under `<temp_dir>`, not relative to the repository root.
 - Git ignores the default temporary directory (`**/temp/` in `<local_dir>/.gitignore`). Another directory inside the project needs its own ignore setting.
-- Only read `session.json`. The caller (the bdd-coder skill) registers the task list in use there.
+- Never open or edit the session file yourself. The caller (the bdd-coder skill) registers the task list in use there.
 
 ## Responsibility
 

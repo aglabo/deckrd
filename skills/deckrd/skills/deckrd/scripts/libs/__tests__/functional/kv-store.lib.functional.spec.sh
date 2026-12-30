@@ -26,10 +26,10 @@ Describe "kv-store.lib.sh - functional tests"
       After "teardown_tmpdir"
 
       Describe "When: kv_save is called on a path like .env.json"
-        It "Then: [Edge] T-LIB-KSAVEF-05: .env.kv file is created"
+        It "Then: [Edge] T-LIB-KSAVEF-05: .env.json file is created"
           kv_set "dotpathstore" "key1" "envval"
           kv_save "dotpathstore" "${NAMING_TMPDIR}/.env.json"
-          When call test -f "${NAMING_TMPDIR}/.env.kv"
+          When call test -f "${NAMING_TMPDIR}/.env.json"
           The status should equal 0
         End
 

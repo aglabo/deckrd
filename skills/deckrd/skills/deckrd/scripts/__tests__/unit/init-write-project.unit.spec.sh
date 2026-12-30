@@ -21,6 +21,7 @@ bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
+Include "${SHELLSPEC_SPECFILE%/*}/../helpers/init.helper.sh"
 
 # ============================================================================
 # Target
@@ -33,9 +34,6 @@ SCRIPT="${DECKRD_SCRIPTS_DIR}/init.sh"
 # ============================================================================
 
 # --- Constants ---
-
-# ISO 8601 UTC timestamp pattern written by write_project (created_at / updated_at)
-_ISO_UTC_PATTERN='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 
 # The exact key set of .project.json, as printed by `jq -c keys` (sorted)
 _PROJECT_KEYS='["ai_model","created_at","prog","project","project_type","updated_at"]'
@@ -52,26 +50,7 @@ _PROJECT_NO_CREATED_AT='{"project":"old","project_type":"lib","prog":"rust","ai_
 # Existing valid JSON whose created_at is an empty string (WPJ-11)
 _PROJECT_EMPTY_CREATED_AT='{"project":"old","project_type":"lib","prog":"rust","ai_model":"opus","created_at":"","updated_at":"2026-01-01T00:00:00Z"}'
 
-# Existing file that is not valid JSON (WPJ-06)
-_PROJECT_INVALID_JSON='not json'
-
 # --- Functions ---
-
-##
-# @description Source init.sh with environment validators stubbed out.
-#   init.sh guards main() with BASH_SOURCE, so sourcing only defines functions.
-# @return 0
-_load_script_with_mocks() {
-  # shellcheck disable=SC2329
-  validate_env() { return 0; }
-  export -f validate_env
-
-  # shellcheck disable=SC2329
-  validate_ai_model() { return 0; }
-  export -f validate_ai_model
-
-  . "$SCRIPT"
-}
 
 ##
 # @description Create a per-example temp dir and point PROJECT_FILE into it.
@@ -118,44 +97,12 @@ _list_project_tmp() {
 }
 
 ##
-# @description Replace jq_read with a stub that fails only for one kind of call.
-#   A call whose arguments contain the given token returns 1 without output;
-#   every other call runs the real jq, so reading created_at still works and
-#   only the targeted write fails.
-# @arg $1 string argument token that selects the failing call (e.g. "-n")
+# @description Replace kv_save (kv-store.lib.sh) with a stub that always fails.
+#   Call it from the example body, after the Before hook has sourced init.sh.
 # @return 0
-_mock_jq_read_fail_on() {
-  _JQ_READ_FAIL_TOKEN="$1"
+_mock_kv_save_fail() {
   # shellcheck disable=SC2329
-  jq_read() {
-    local arg
-    for arg in "$@"; do
-      [[ "$arg" == "$_JQ_READ_FAIL_TOKEN" ]] && return 1
-    done
-    (
-      set -o pipefail
-      "${jqexe:-jq}" "$@" | tr -d '\r'
-    )
-  }
-}
-
-##
-# @description Replace mv with a stub that always fails (a shell function
-#   shadows the external command for the rest of the example).
-# @return 0
-_mock_mv_fail() {
-  # shellcheck disable=SC2329
-  mv() { return 1; }
-}
-
-##
-# @description Replace write_json_file (utils.lib.sh) with a stub that always
-#   fails. Call it from the example body: the Before hook sources init.sh,
-#   which would redefine the real function over an earlier stub.
-# @return 0
-_mock_write_json_file_fail() {
-  # shellcheck disable=SC2329
-  write_json_file() { return 1; }
+  kv_save() { return 1; }
 }
 
 ##
@@ -182,18 +129,19 @@ _project_created_at_fresh() {
 # Tests
 # ============================================================================
 
-# write_project regenerates .project.json from OPTIONS with exactly six keys
-# (project, project_type, prog, ai_model, created_at, updated_at); created_at
-# is kept from an existing file. Scenarios: new and existing files, unusual
+# write_project writes six keys (project, project_type, prog, ai_model, created_at,
+# updated_at) from OPTIONS into .project.json; created_at is kept from an existing
+# file, and so are its other keys. Scenarios: new and existing files, unusual
 # existing files and values, and write failures (jq / mv / missing directory)
 # that must return 1 with an `Error:` line and leave no tmp file.
 Describe "T-CLI-WPJ: init.sh: write_project"
   Before "_load_script_with_mocks" "init_vars" "args_init" "_setup_project"
   After "_teardown_project"
 
-  # Successful creation and regeneration of .project.json
+  # Successful creation and update of .project.json
   Describe "When: normal cases"
     It "[Normal] T-CLI-WPJ-01: new file -> exact keys, option values, created_at == updated_at (ISO), no tmp left"
+      _mock_write_json_file_fail
       When call write_project
       The status should equal 0
       The stderr should include "Project written: ${PROJECT_FILE}"
@@ -216,13 +164,13 @@ Describe "T-CLI-WPJ: init.sh: write_project"
       The value "$(_project_query --arg re "$_ISO_UTC_PATTERN" '.updated_at | test($re) and . != "2026-01-01T00:00:00Z"')" should equal "true"
     End
 
-    It "[Normal] T-CLI-WPJ-03: existing old-format file with language -> language dropped, exact keys, created_at kept"
+    It "[Normal] T-CLI-WPJ-03: existing old-format file with language -> language kept, the six keys written, created_at kept"
       _write_project_fixture "$_PROJECT_OLD_LANGUAGE"
       When call write_project
       The status should equal 0
       The stderr should include "Project written: ${PROJECT_FILE}"
-      The value "$(_project_query 'has("language")')" should equal "false"
-      The value "$(_project_query 'keys')" should equal "$_PROJECT_KEYS"
+      The value "$(_project_query '.language')" should equal '"go"'
+      The value "$(_project_query 'del(.language) | keys')" should equal "$_PROJECT_KEYS"
       The value "$(_project_query '[.prog, .created_at]')" should equal '["go","2026-01-01T00:00:00Z"]'
     End
 
@@ -244,6 +192,24 @@ Describe "T-CLI-WPJ: init.sh: write_project"
       The stderr should include "  prog:         go"
       The stderr should include "  ai_model:     sonnet"
     End
+
+    It "[Normal] T-CLI-WPJ-33: new file with --prog rust -> prog rust, the six keys"
+      _give_prog "rust"
+      When call write_project
+      The status should equal 0
+      The stderr should include "Project written: ${PROJECT_FILE}"
+      The value "$(_project_query '.prog')" should equal '"rust"'
+      The value "$(_project_query 'keys')" should equal "$_PROJECT_KEYS"
+    End
+
+    It "[Normal] T-CLI-WPJ-34: new file without --prog -> the CLI default prog, the six keys"
+      OPTIONS[prog]="typescript"
+      When call write_project
+      The status should equal 0
+      The stderr should include "Project written: ${PROJECT_FILE}"
+      The value "$(_project_query '.prog')" should equal '"typescript"'
+      The value "$(_project_query 'keys')" should equal "$_PROJECT_KEYS"
+    End
   End
 
   # Unusual existing files and values
@@ -257,12 +223,35 @@ Describe "T-CLI-WPJ: init.sh: write_project"
       The value "$(_project_created_at_fresh)" should equal "true"
     End
 
-    It "[Edge] T-CLI-WPJ-06: existing file not valid JSON -> regenerated, exact keys, created_at == updated_at (ISO)"
-      _write_project_fixture "$_PROJECT_INVALID_JSON"
+    It "[Normal] T-CLI-WPJ-06: existing JSON false created_at -> counts as no value, set to updated_at"
+      _write_project_fixture '{"created_at":false}'
       When call write_project
       The status should equal 0
       The stderr should include "Project written: ${PROJECT_FILE}"
-      The value "$(_project_query 'keys')" should equal "$_PROJECT_KEYS"
+      The value "$(_project_created_at_fresh)" should equal "true"
+    End
+
+    It "[Edge] T-CLI-WPJ-15: existing string \"false\" created_at -> kept"
+      _write_project_fixture '{"created_at":"false"}'
+      When call write_project
+      The status should equal 0
+      The stderr should include "Project written: ${PROJECT_FILE}"
+      The value "$(_project_query '.created_at')" should equal '"false"'
+    End
+
+    It "[Edge] T-CLI-WPJ-18: existing JSON true created_at -> kept as the string \"true\""
+      _write_project_fixture '{"created_at":true}'
+      When call write_project
+      The status should equal 0
+      The stderr should include "Project written: ${PROJECT_FILE}"
+      The value "$(_project_query '.created_at')" should equal '"true"'
+    End
+
+    It "[Edge] T-CLI-WPJ-19: existing JSON null created_at -> set to updated_at"
+      _write_project_fixture '{"created_at":null}'
+      When call write_project
+      The status should equal 0
+      The stderr should include "Project written: ${PROJECT_FILE}"
       The value "$(_project_created_at_fresh)" should equal "true"
     End
 
@@ -284,17 +273,8 @@ Describe "T-CLI-WPJ: init.sh: write_project"
     End
   End
 
-  # Empty existing values
+  # Boundary values of existing files
   Describe "When: boundary cases"
-    It "[Edge] T-CLI-WPJ-15: existing empty (0 byte) file -> regenerated, created_at == updated_at (ISO)"
-      _write_project_fixture ""
-      When call write_project
-      The status should equal 0
-      The stderr should include "Project written: ${PROJECT_FILE}"
-      The value "$(_project_query 'keys')" should equal "$_PROJECT_KEYS"
-      The value "$(_project_created_at_fresh)" should equal "true"
-    End
-
     It "[Edge] T-CLI-WPJ-16: existing empty prog without --prog -> OPTIONS[prog] is written"
       _write_project_fixture '{"prog":""}'
       When call write_project
@@ -304,54 +284,28 @@ Describe "T-CLI-WPJ: init.sh: write_project"
     End
   End
 
-  # Carrying a legacy `language` key over to prog (OPTIONS[prog] starts at the CLI default)
-  Describe "Given: an existing .project.json with a legacy language key"
+  # A `language` key is not read (OPTIONS[prog] starts at the CLI default)
+  Describe "Given: an existing .project.json with a language key"
     Describe "When: write_project runs without --prog"
       Before "OPTIONS[prog]=typescript"
 
-      Describe "Then: [T-01-01] - a supported language is adopted as prog"
-        It "[Normal] T-CLI-WPJ-17: language go -> prog go, no language key"
+      Describe "Then: [T-01-01] - the language key is not read"
+        It "[Normal] T-CLI-WPJ-17: language go -> default prog, language stays go"
           _write_project_fixture '{"project":"old","language":"go"}'
           When call write_project
           The status should equal 0
           The stderr should include "Project written: ${PROJECT_FILE}"
-          The value "$(_project_query '[.prog, has("language")]')" should equal '["go",false]'
-        End
-
-        It "[Normal] T-CLI-WPJ-18: language bash (alias) -> prog shell, no language key"
-          _write_project_fixture '{"project":"old","language":"bash"}'
-          When call write_project
-          The status should equal 0
-          The stderr should include "Project written: ${PROJECT_FILE}"
-          The value "$(_project_query '[.prog, has("language")]')" should equal '["shell",false]'
+          The value "$(_project_query '[.prog, .language]')" should equal '["typescript","go"]'
         End
       End
 
-      Describe "Then: [T-01-02] - an unsupported language is not adopted"
-        It "[Error] T-CLI-WPJ-19: language ja -> default prog kept, Warning names the value"
-          _write_project_fixture '{"project":"old","language":"ja"}'
-          When call write_project
-          The status should equal 0
-          The stderr should match pattern "*Warning:*'ja'*"
-          The value "$(_project_query '.prog')" should equal '"typescript"'
-        End
-      End
-
-      Describe "Then: [T-01-03] - prog wins and a non-string language is ignored"
+      Describe "Then: [T-01-03] - a stored prog is kept"
         It "[Edge] T-CLI-WPJ-20: prog rust with language ja -> prog rust, language not evaluated"
           _write_project_fixture '{"project":"old","prog":"rust","language":"ja"}'
           When call write_project
           The status should equal 0
           The stderr should not include "Warning:"
           The value "$(_project_query '.prog')" should equal '"rust"'
-        End
-
-        It "[Edge] T-CLI-WPJ-21: non-string language -> default prog kept"
-          _write_project_fixture '{"project":"old","language":5}'
-          When call write_project
-          The status should equal 0
-          The stderr should not include "Warning:"
-          The value "$(_project_query '.prog')" should equal '"typescript"'
         End
       End
     End
@@ -402,16 +356,6 @@ Describe "T-CLI-WPJ: init.sh: write_project"
             The value "$(_project_query '.ai_model')" should equal '"sonnet"'
           End
         End
-
-        It "[Error] T-CLI-WPJ-28: .project.json not valid JSON -> sonnet, no jq error on stderr"
-          _write_project_fixture "$_PROJECT_INVALID_JSON"
-          When call write_project
-          The status should equal 0
-          The stderr should include "Project written: ${PROJECT_FILE}"
-          The stderr should not include "jq:"
-          The stderr should not include "parse error"
-          The value "$(_project_query '.ai_model')" should equal '"sonnet"'
-        End
       End
     End
 
@@ -419,8 +363,7 @@ Describe "T-CLI-WPJ: init.sh: write_project"
       Describe "Then: [T-02-02] - the given ai_model replaces the stored one"
         It "[Normal] T-CLI-WPJ-24: stored opus, --ai-model haiku -> haiku"
           _write_project_fixture '{"ai_model":"opus"}'
-          OPTIONS[ai_model]=haiku
-          OPTIONS_SET[ai_model]=true
+          _give_ai_model haiku
           When call write_project
           The status should equal 0
           The stderr should include "  ai_model:     haiku"
@@ -430,10 +373,79 @@ Describe "T-CLI-WPJ: init.sh: write_project"
     End
   End
 
+  # Merge into an existing file: keys that write_project does not write stay
+  Describe "Given: an existing .project.json with other keys"
+    Describe "When: write_project runs"
+      Describe "Then: [T-01-01] - the other keys are kept"
+        It "[Normal] T-CLI-WPJ-29: owner alice -> owner kept, the six keys written"
+          _write_project_fixture '{"owner":"alice"}'
+          When call write_project
+          The status should equal 0
+          The stderr should include "Project written: ${PROJECT_FILE}"
+          The value "$(_project_query '.owner')" should equal '"alice"'
+          The value "$(_project_query 'del(.owner) | keys')" should equal "$_PROJECT_KEYS"
+        End
+      End
+    End
+  End
+
+  # Values of unrelated keys keep their JSON type
+  Describe "Given: an existing .project.json with a nested value"
+    Describe "When: write_project runs"
+      Describe "Then: [T-01-03] - the nested value keeps its JSON type"
+        It "[Edge] T-CLI-WPJ-31: meta object with an array and a number -> unchanged"
+          _write_project_fixture '{"meta":{"tags":["a"],"n":1}}'
+          When call write_project
+          The status should equal 0
+          The stderr should include "Project written: ${PROJECT_FILE}"
+          The value "$(_project_query '.meta')" should equal '{"tags":["a"],"n":1}'
+        End
+      End
+    End
+  End
+
+  # .project.json is accessed through the session / kv-store libraries only
+  Describe "Given: the loaded write_project function"
+    Describe "When: its body is inspected"
+      Describe "Then: [T-01-01] - no own jq call or direct read"
+        It "[Normal] T-CLI-WPJ-30: the body has no jq, jq_read or write_json_file"
+          When call declare -f write_project
+          The status should equal 0
+          The stdout should not include "jq"
+          The stdout should not include "write_json_file"
+        End
+      End
+    End
+  End
+
+  # An existing file that session_load rejects is never recreated
+  Describe "Given: a .project.json that cannot be loaded"
+    Describe "When: write_project runs"
+      Describe "Then: [T-01-01] - it is refused and left unchanged"
+        Parameters
+          "01" ''                                "an empty (0 byte) file"
+          "02" 'not json'                        "invalid JSON"
+          "03" '{"project":"a"} {"project":"b"}' "several JSON values"
+          "04" '["a"]'                           "a JSON value that is not an object"
+          "05" '{"prog":NaN}'                    "a NaN literal that jq accepts"
+          "06" '{"created_at":{}}'               "an object created_at, rejected only by the load"
+        End
+
+        It "[Error] T-CLI-WPJ-32-$1: $3 -> 1, read Error: only, file unchanged"
+          _write_project_fixture "$2"
+          When call write_project
+          The status should equal 1
+          The entire stderr should equal "Error: write_project: failed to read: ${PROJECT_FILE}${SHELLSPEC_LF}"
+          The contents of file "$PROJECT_FILE" should equal "$2"
+        End
+      End
+    End
+  End
+
   # Write failures (new and existing .project.json)
   Describe "When: error cases"
     It "[Error] T-CLI-WPJ-08: new file, jq fails on the write -> 1, Error:, no 'Project written', no file, no tmp left"
-      _mock_jq_read_fail_on "-n"
+      _mock_jq_read_fail_on "-nc"
       When call write_project
       The status should equal 1
       The stderr should include "Error: write_project: failed to write: ${PROJECT_FILE}"
@@ -442,13 +454,12 @@ Describe "T-CLI-WPJ: init.sh: write_project"
       The value "$(_list_project_tmp)" should be blank
     End
 
-    It "[Error] T-CLI-WPJ-09: existing file, mv fails -> 1, Error:, no 'Project written', file unchanged, no tmp left"
+    It "[Error] T-CLI-WPJ-09: existing file, mv fails -> 1, one Error: line only, file unchanged, no tmp left"
       _write_project_fixture "$_PROJECT_NEW_FORMAT"
       _mock_mv_fail
       When call write_project
       The status should equal 1
-      The stderr should include "Error: write_project: failed to write: ${PROJECT_FILE}"
-      The stderr should not include "Project written"
+      The entire stderr should equal "Error: write_project: failed to write: ${PROJECT_FILE}${SHELLSPEC_LF}"
       The contents of file "$PROJECT_FILE" should equal "$_PROJECT_NEW_FORMAT"
       The value "$(_list_project_tmp)" should be blank
     End
@@ -463,8 +474,8 @@ Describe "T-CLI-WPJ: init.sh: write_project"
       The value "$(_list_project_tmp "$_PROJECT_TMPDIR")" should be blank
     End
 
-    It "[Error] T-CLI-WPJ-12: write_json_file fails -> 1, Error:, no 'Project written'"
-      _mock_write_json_file_fail
+    It "[Error] T-CLI-WPJ-12: kv_save fails -> 1, Error:, no 'Project written'"
+      _mock_kv_save_fail
       When call write_project
       The status should equal 1
       The stdout should be blank
@@ -476,7 +487,7 @@ Describe "T-CLI-WPJ: init.sh: write_project"
       mkdir "$PROJECT_FILE"
       When call write_project
       The status should equal 1
-      The stderr should include "Error: write_project: failed to write: ${PROJECT_FILE}"
+      The stderr should include "Error: write_project: failed to read: ${PROJECT_FILE}"
       The stderr should not include "Project written"
       The path "$PROJECT_FILE" should be directory
       The value "$(ls -A "$PROJECT_FILE")" should be blank

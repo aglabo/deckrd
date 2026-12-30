@@ -97,6 +97,30 @@ _list_session_tmp() {
 }
 
 ##
+# @description Wrap kv_save to count its calls in _KV_SAVE_CALLS and then run the real one.
+#   Call inside the example body, after module.sh is sourced (Before hook).
+# @set _KV_SAVE_CALLS
+# @return 0
+_count_kv_save_calls() {
+  _KV_SAVE_CALLS=0
+  eval "_real_$(declare -f kv_save)"
+  # shellcheck disable=SC2329
+  kv_save() {
+    _KV_SAVE_CALLS=$((_KV_SAVE_CALLS + 1))
+    _real_kv_save "$@"
+  }
+}
+
+##
+# @description Stub session_save to fail without touching the filesystem.
+#   Call inside the example body, after module.sh is sourced (Before hook).
+# @return 0
+_mock_session_save_fail() {
+  # shellcheck disable=SC2329
+  session_save() { return 1; }
+}
+
+##
 # @description Stub write_json_file to fail without touching the filesystem.
 #   Call inside the example body, after module.sh is sourced (Before hook), so
 #   this definition overrides the real one from utils.lib.sh.
@@ -145,7 +169,7 @@ _session_query() {
 # Tests
 # ============================================================================
 
-# update_session writes session.json through write_json_file: a new file is
+# update_session writes session.json through the session library: a new file is
 # created, an existing one is merged (other modules and keys kept).
 Describe "T-CLI-MUS: module.sh: update_session"
   Before "_load_script_with_mocks" "_setup_session" "init_vars"
@@ -233,10 +257,79 @@ Describe "T-CLI-MUS: module.sh: update_session"
     End
   End
 
-  Describe "When: error cases (write_json_file fails)"
-    It "[Error] T-CLI-MUS-03: existing session.json + write_json_file fails -> Error on stderr, status 1, no summary, content unchanged, no tmp left"
-      _write_session_fixture "$_SESSION_EXISTING"
+  Describe "When: written through the session library"
+    It "[Normal] T-CLI-MUS-15: write_json_file fails -> not used, status 0, active and module entry written"
+      _write_session_fixture '{"active":"old/mod","modules":{}}'
       _mock_write_json_file_fail
+      When call update_session my-ns/my-mod MM
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(_session_query '.active')" should equal '"my-ns/my-mod"'
+      The value "$(_session_query '.modules["my-ns/my-mod"]')" should equal "$_SESSION_MODULE_ENTRY"
+    End
+
+    It "[Normal] T-CLI-MUS-16: prog go on a legacy lang -> session.json is written by one kv_save call"
+      _write_session_fixture '{"lang":"python","modules":{}}'
+      _count_kv_save_calls
+      When call update_session my-ns/my-mod MM go
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The variable _KV_SAVE_CALLS should equal 1
+      The value "$(session_prog_and_lang)" should equal "go,none"
+    End
+
+    It "[Normal] T-CLI-MUS-17: no session.json with prog go -> prog and created_at written, created_at == updated_at"
+      When call update_session my-ns/my-mod MM go
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(_session_query 'keys')" should equal '["active","created_at","modules","prog","updated_at"]'
+      The value "$(_session_query '.prog')" should equal '"go"'
+      The value "$(_session_query '.created_at == .updated_at')" should equal "true"
+    End
+
+    It "[Normal] T-CLI-MUS-18: existing entry of the same module -> replaced, no created_at, prog or lang added"
+      _write_session_fixture '{"modules":{"my-ns/my-mod":{"current_step":"spec","completed":["module","req"],"documents":{"req":"x.md"},"test_scope":"OLD","extra":1}}}'
+      When call update_session my-ns/my-mod MM
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(_session_query '.modules["my-ns/my-mod"]')" should equal "$_SESSION_MODULE_ENTRY"
+      The value "$(_session_query '[has("created_at"), has("prog"), has("lang")]')" should equal '[false,false,false]'
+    End
+
+    It "[Normal] T-CLI-MUS-19: other top-level keys and module entries -> kept with their JSON values and types"
+      local input='{"ai_model":"opus","count":2,"flag":false,"nested":{"a":[1,null]},"modules":{"old/mod":{"current_step":"req","completed":["module","req"],"documents":{"req":"x.md"},"test_scope":"OM"}}}'
+      local kept='[.ai_model, .count, .flag, .nested, .modules["old/mod"]]'
+      _write_session_fixture "$input"
+      When call update_session my-ns/my-mod MM
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(_session_query "$kept")" should equal "$(jq_read -c "$kept" <<<"$input")"
+      The value "$(_session_query '.modules["my-ns/my-mod"]')" should equal "$_SESSION_MODULE_ENTRY"
+    End
+  End
+
+  Describe "When: unusual stored values"
+    It "[Edge] T-CLI-MUS-20: non-string prog counts as absent -> prog go, legacy lang python removed"
+      _write_session_fixture '{"prog":1,"lang":"python"}'
+      When call update_session my-ns/my-mod MM go
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(session_prog_and_lang)" should equal "go,none"
+    End
+
+    It "[Edge] T-CLI-MUS-21: modules null -> treated as empty, holds only the new entry"
+      _write_session_fixture '{"modules":null}'
+      When call update_session my-ns/my-mod MM
+      The status should equal 0
+      The stdout should include "Session updated: ${SESSION_FILE}"
+      The value "$(_session_query '.modules')" should equal "{\"my-ns/my-mod\":${_SESSION_MODULE_ENTRY}}"
+    End
+  End
+
+  Describe "When: error cases (session_save fails)"
+    It "[Error] T-CLI-MUS-03: existing session.json + session_save fails -> Error on stderr, status 1, no summary, content unchanged, no tmp left"
+      _write_session_fixture "$_SESSION_EXISTING"
+      _mock_session_save_fail
       When call update_session my-ns/my-mod MM
       The status should equal 1
       The stderr should include "Error: update_session: failed to write: ${SESSION_FILE}"
@@ -245,8 +338,8 @@ Describe "T-CLI-MUS: module.sh: update_session"
       The value "$(_list_session_tmp)" should be blank
     End
 
-    It "[Error] T-CLI-MUS-04: no session.json + write_json_file fails -> Error on stderr, status 1, no summary, no file created, no tmp left"
-      _mock_write_json_file_fail
+    It "[Error] T-CLI-MUS-04: no session.json + session_save fails -> Error on stderr, status 1, no summary, no file created, no tmp left"
+      _mock_session_save_fail
       When call update_session my-ns/my-mod MM
       The status should equal 1
       The stderr should include "Error: update_session: failed to write: ${SESSION_FILE}"
@@ -256,10 +349,10 @@ Describe "T-CLI-MUS: module.sh: update_session"
     End
   End
 
-  Describe "When: error cases (write_json_file fails on a legacy session)"
-    It "[Error] T-CLI-MUS-12: lang python with prog go + write_json_file fails -> Error on stderr, status 1, no summary, content unchanged (lang kept), no tmp left"
+  Describe "When: error cases (session_save fails on a legacy session)"
+    It "[Error] T-CLI-MUS-12: lang python with prog go + session_save fails -> Error on stderr, status 1, no summary, content unchanged (lang kept), no tmp left"
       _write_session_fixture '{"active":null,"lang":"python"}'
-      _mock_write_json_file_fail
+      _mock_session_save_fail
       When call update_session my-ns/my-mod MM go
       The status should equal 1
       The stderr should include "Error: update_session: failed to write: ${SESSION_FILE}"
@@ -355,13 +448,36 @@ Describe "T-CLI-MSS: module.sh: switch_session"
       The stdout should include "Switched active module: ns/b"
       The stderr should be blank
     End
+
+    It "[Normal] T-CLI-MSS-08: write_json_file fails -> not used, switch succeeds, updated_at refreshed, no tmp left"
+      _write_switch_fixture
+      _mock_write_json_file_fail
+      When call switch_session ns/b
+      The status should equal 0
+      The stdout should equal "Switched active module: ns/b"
+      The stderr should be blank
+      The value "$(_session_query '.active')" should equal '"ns/b"'
+      # shellcheck disable=SC2016
+      The value "$(_session_query --arg re "$_ISO_UTC_PATTERN" '.updated_at | test($re) and . != "2026-01-01T00:00:00Z"')" should equal "true"
+      The value "$(_list_session_tmp)" should be blank
+    End
+
+    It "[Normal] T-CLI-MSS-09: session with extra keys -> only active and updated_at change, no prog added, lang kept"
+      local input="{\"active\":\"ns/a\",\"lang\":\"python\",\"ai_model\":\"sonnet\",\"extra\":{\"k\":[1,true,null]},\"modules\":${_SESSION_SWITCH_MODULES},\"created_at\":\"2026-01-01T00:00:00Z\",\"updated_at\":\"2026-01-01T00:00:00Z\"}"
+      local others='del(.active, .updated_at)'
+      _write_session_fixture "$input"
+      When call switch_session ns/b
+      The status should equal 0
+      The stdout should include "Switched active module: ns/b"
+      The value "$(_session_query "$others")" should equal "$(jq_read -c "$others" <<<"$input")"
+    End
   End
 
   Describe "When: error cases"
-    It "[Error] T-CLI-MSS-04: no session.json -> status 1, stderr names --force, no session.json created"
+    It "[Error] T-CLI-MSS-04: no session.json -> status 1, stderr says session not found and names --force, no session.json created"
       When call switch_session ns/b
       The status should equal 1
-      The stderr should include "--force"
+      The stderr should include "Error: switch_session: session not found: ${SESSION_FILE} (use --force to create the module)"
       The stdout should not include "Switched"
       The path "$SESSION_FILE" should not be exist
     End
@@ -370,15 +486,14 @@ Describe "T-CLI-MSS: module.sh: switch_session"
       _write_switch_fixture
       When call switch_session ns/c
       The status should equal 1
-      The stderr should include "ns/c"
-      The stderr should include "--force"
+      The stderr should include "Error: switch_session: no module entry for ns/c in ${SESSION_FILE} (use --force to create the module)"
       The stdout should not include "Switched"
       The contents of file "$SESSION_FILE" should equal "$_SESSION_SWITCH"
     End
 
-    It "[Error] T-CLI-MSS-07: write_json_file fails -> Error on stderr, status 1, no summary, content unchanged, no tmp left"
+    It "[Error] T-CLI-MSS-07: session_save fails -> Error on stderr, status 1, no summary, content unchanged, no tmp left"
       _write_switch_fixture
-      _mock_write_json_file_fail
+      _mock_session_save_fail
       When call switch_session ns/b
       The status should equal 1
       The stderr should include "Error: switch_session: failed to write: ${SESSION_FILE}"
@@ -386,9 +501,29 @@ Describe "T-CLI-MSS: module.sh: switch_session"
       The contents of file "$SESSION_FILE" should equal "$_SESSION_SWITCH"
       The value "$(_list_session_tmp)" should be blank
     End
+
+    It "[Error] T-CLI-MSS-10: kv_has returns 1 -> status 1, stderr says no module entry, session.json unchanged"
+      _write_switch_fixture
+      stub_kv_has 1
+      When call switch_session ns/b
+      The status should equal 1
+      The stderr should include "Error: switch_session: no module entry for ns/b in ${SESSION_FILE} (use --force to create the module)"
+      The stdout should not include "Switched"
+      The contents of file "$SESSION_FILE" should equal "$_SESSION_SWITCH"
+      The variable _KV_HAS_ARGS should equal "${SESSION_FILE} ns/b modules"
+    End
   End
 
   Describe "When: edge cases"
+    It "[Edge] T-CLI-MSS-12: session.json is not valid JSON -> status 1, stderr says no module entry, content unchanged"
+      _write_session_fixture "not json"
+      When call switch_session ns/b
+      The status should equal 1
+      The stderr should include "Error: switch_session: no module entry for ns/b in ${SESSION_FILE} (use --force to create the module)"
+      The stdout should not include "Switched"
+      The contents of file "$SESSION_FILE" should equal "not json"
+    End
+
     It "[Edge] T-CLI-MSS-06: switch to the already-active ns/a -> status 0, active stays ns/a, modules unchanged"
       _write_switch_fixture
       When call switch_session ns/a
@@ -396,6 +531,15 @@ Describe "T-CLI-MSS: module.sh: switch_session"
       The stdout should include "Switched active module: ns/a"
       The value "$(_session_query '.active')" should equal '"ns/a"'
       The value "$(_session_query '.modules')" should equal "$_SESSION_SWITCH_MODULES"
+    End
+
+    It "[Edge] T-CLI-MSS-11: entry whose value is null -> switches, modules unchanged"
+      _write_session_fixture '{"active":"ns/a","modules":{"ns/a":{"current_step":"req"},"ns/b":null}}'
+      When call switch_session ns/b
+      The status should equal 0
+      The stdout should include "Switched active module: ns/b"
+      The value "$(_session_query '.active')" should equal '"ns/b"'
+      The value "$(_session_query '.modules')" should equal '{"ns/a":{"current_step":"req"},"ns/b":null}'
     End
   End
 End
