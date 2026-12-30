@@ -125,7 +125,7 @@ _run_copy_resolver_in_git_project() {
 
 # --- Tests ---
 
-# Shared libraries and dictionaries that bdd-coder copies from deckrd
+# Shared libraries that bdd-coder copies from deckrd
 Describe 'Shared copies of bdd-coder'
   Before '_setup_fixture'
   After '_teardown_fixture'
@@ -221,12 +221,6 @@ Describe 'Shared copies of bdd-coder'
 
       It '[Normal] T-SHR-SCL-04: scripts/libs -> matches the source, status 0, no output'
         When call _compare_shared scripts/libs
-        The status should equal 0
-        The output should equal ''
-      End
-
-      It '[Normal] T-SHR-SCL-05: assets/dic -> matches the source, status 0, no output'
-        When call _compare_shared assets/dic
         The status should equal 0
         The output should equal ''
       End
@@ -336,15 +330,6 @@ Describe 'Shared copies of bdd-coder'
         When run _run_copy_script check-test-ids.sh --unknown
         The status should equal 1
         The stderr should equal 'Error: Unknown option: --unknown'
-      End
-    End
-
-    Describe 'When: edge cases'
-      It '[Edge] T-SHR-SCS-04: hacker_random -> reads the bundled dictionary, status 0, prints a name'
-        When run command bash -c '. "$1" && hacker_random' bash "${_COPY}/scripts/libs/naming.lib.sh"
-        The status should equal 0
-        The output should be present
-        The stderr should equal ''
       End
     End
   End
