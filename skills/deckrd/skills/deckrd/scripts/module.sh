@@ -181,18 +181,23 @@ validate_and_normalize() {
   echo "${namespace}/${module}"
 }
 
+# Private kv store of _get_default_ns
+readonly _MODULE_PROJECT_STORE="_module_project"
+
 ##
 # @description Resolve default namespace for module path fallback
 # @description Priority: .project.json project field > git repository root directory name
+# @description .project.json is only read, through session_load; a missing or unloadable file and a
+#   missing or empty `project` fall back to git without an error from the read.
+#   The schema declares only `project`, so another key's value cannot fail the load
 # @stdout Namespace string (lowercase)
 # @stderr Error message if neither source is available
 # @return 0 on success, 1 on error
 _get_default_ns() {
-  local project_file="${DECKRD_LOCAL_DATA}/.project.json"
-
-  if [[ -f $project_file ]]; then
+  session_init "$_MODULE_PROJECT_STORE" project
+  if session_load "${DECKRD_LOCAL_DATA}/.project.json" "$_MODULE_PROJECT_STORE" 2> /dev/null; then
     local project_name
-    project_name=$(jq_read -r '.project // empty' "$project_file" 2> /dev/null)
+    project_name="$(session_get "$_MODULE_PROJECT_STORE" project)"
     if [[ -n $project_name ]]; then
       echo "$project_name"
       return 0
@@ -408,25 +413,28 @@ resolve_test_scope() {
 ##
 # @description Refuse to create a module that session.json already registers
 # @description Called when no switch happens, so that creating cannot reset the entry's progress
+# @description The entry is looked up with kv_has under `modules`. An empty (0-byte) file registers nothing
+#   and is not passed to kv_has, which would reject it
 # @arg $1 string Normalized module path (namespace/module)
 # @arg $2 string "true" skips the check (--force re-initialization)
 # @stderr Error message when the module is registered or session.json cannot be read
-# @return 0 if the module may be created (force, no session.json, or no entry), 1 otherwise
+# @return 0 if the module may be created (force, no or empty session.json, or no entry), 1 otherwise
 require_unregistered() {
   local path="$1"
   local force="$2"
-  local registered
 
-  [[ $force != true && -f $SESSION_FILE ]] || return 0
-  # shellcheck disable=SC2016
-  registered=$(jq_read -r --arg path "$path" '.modules | has($path)' "$SESSION_FILE") || {
-    echo "Error: cannot read session: ${SESSION_FILE}" >&2
-    return 1
-  }
-  [[ $registered == true ]] || return 0
-  printf 'Error: module %s is registered in %s but has no directory: %s\n' \
-    "$path" "$SESSION_FILE" "${DECKRD_DOCS_DIR}/${path}" >&2
-  printf '  Check DECKRD_DOCS, or use --force to re-initialize (resets its progress).\n' >&2
+  [[ $force != true && -f $SESSION_FILE && -s $SESSION_FILE ]] || return 0
+  local status=0
+  kv_has "$SESSION_FILE" "$path" modules || status=$?
+  case $status in
+    0)
+      printf 'Error: module %s is registered in %s but has no directory: %s\n' \
+        "$path" "$SESSION_FILE" "${DECKRD_DOCS_DIR}/${path}" >&2
+      printf '  Check DECKRD_DOCS, or use --force to re-initialize (resets its progress).\n' >&2
+      ;;
+    1) return 0 ;;
+    *) echo "Error: cannot read session: ${SESSION_FILE}" >&2 ;;
+  esac
   return 1
 }
 
@@ -591,6 +599,8 @@ EOF
 # @description Resolve the `prog` to write to session.json
 # @description An explicit --prog (bash is stored as shell) wins; otherwise the `prog` of .project.json.
 #   Prints nothing when neither exists, so that session.json keeps what it has.
+# @description .project.json is only read, through session_stored_prog: a missing or unloadable file
+#   and a missing, empty or non-string `prog` count as none, without an error from the read
 # @var OPTIONS prog (the explicit --prog, or empty)
 # @stdout The language, or nothing
 # @stderr Error message when --prog is not a supported language
@@ -603,18 +613,81 @@ resolve_prog() {
     echo "$prog"
     return 0
   fi
-  local project_file="${DECKRD_LOCAL_DATA}/.project.json"
-  [[ -f $project_file ]] || return 0
-  jq_read -r '.prog // empty' "$project_file" 2> /dev/null || true
+  session_stored_prog "${DECKRD_LOCAL_DATA}/.project.json"
+}
+
+# Private kv store of update_session
+readonly _MODULE_UPDATE_STORE="_module_update"
+
+##
+# @description Print the `modules` object of session.json with a fresh entry for one module
+# @description A missing file and a missing or null `modules` count as {}; any other non-object value fails
+# @arg $1 string Normalized module path
+# @arg $2 string Resolved test scope
+# @stdout Compact JSON object
+# @stderr Messages of the library and jq on failure
+# @return 0 on success, 1 if session.json cannot be loaded or `modules` is not an object
+_modules_with_entry() {
+  local modules
+
+  session_init "$_MODULE_UPDATE_STORE" modules:json
+  session_load "$SESSION_FILE" "$_MODULE_UPDATE_STORE" || return 1
+  modules="$(session_get "$_MODULE_UPDATE_STORE" modules)"
+  # shellcheck disable=SC2016
+  jq_read -c --arg path "$1" --arg scope "$2" \
+    '.[$path] = {current_step: "module", completed: ["module"], documents: {}, test_scope: $scope}' \
+    <<< "${modules:-null}"
+}
+
+##
+# @description Write the active module and its entry to session.json in one session_save
+# @description The whole `modules` object is loaded and saved again, because kv_save merges top-level keys only.
+#   The save schema declares only the keys written, so every other key of the file is kept.
+#   `created_at` is declared, with its value as the default, only for a new file.
+#   A legacy programming-language `lang` (see session_lang_migration_needed) is deleted when a prog is given
+# @arg $1 string Normalized module path
+# @arg $2 string Resolved test scope
+# @arg $3 string Programming language to set as `prog` (empty keeps the existing value)
+# @arg $4 string Timestamp of `updated_at`, and of `created_at` when the file is new
+# @stderr Messages of the library and jq on failure
+# @return 0 on success, 1 if session.json cannot be read or written
+_save_module_session() {
+  local path="$1"
+  local scope="$2"
+  local prog="$3"
+  local timestamp="$4"
+  local store="$_MODULE_UPDATE_STORE"
+  local modules
+  modules="$(_modules_with_entry "$path" "$scope")" || return 1
+
+  local schema=$'active\nupdated_at\nmodules:json'
+  [[ -f $SESSION_FILE ]] || schema+=$'\ncreated_at|'"$timestamp"
+  local drop_lang=false
+  if [[ -n $prog ]]; then
+    schema+=$'\nprog'
+    if session_lang_migration_needed "$SESSION_FILE" 2> /dev/null; then
+      drop_lang=true
+      schema+=$'\nlang:json'
+    fi
+  fi
+
+  session_init "$store" "$schema"
+  session_set "$store" active "$path"
+  session_set "$store" updated_at "$timestamp"
+  session_set "$store" modules "$modules"
+  [[ -z $prog ]] || session_set "$store" prog "$prog"
+  [[ $drop_lang == false ]] || kv_unset "$store" lang
+
+  session_save "$SESSION_FILE" "$store"
 }
 
 ##
 # @description Update session.json with active module
 # @description Records the module test scope alongside the workflow state
-# @description Writes through write_json_file, so a failed write leaves no partial file or temp file
+# @description Writes once through the session library (see _save_module_session),
+#   so a failed write leaves no partial change or temp file
 # @description When a prog is set, a legacy programming-language `lang` is dropped in the same write
-#   (only when `prog` is absent, i.e. missing, null, "" or not a string; the condition comes from
-#   _session_legacy_lang_jq in session.lib.sh, shared with session_set_prog).
+#   (only when `prog` is absent, i.e. missing, null, "" or not a string).
 #   A document language such as `ja` is kept. Without a prog, `lang` is not touched
 # @arg $1 string Normalized module path
 # @arg $2 string Resolved test scope
@@ -628,49 +701,8 @@ update_session() {
   local prog="${3:-}"
   local timestamp
   timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-  local langs
-  langs="$(_session_legacy_langs_json)"
-  local legacy_lang
-  legacy_lang="$(_session_legacy_lang_jq)"
-  local -a jq_args=(--arg path "$path" --arg scope "$scope" --arg timestamp "$timestamp" --arg prog "$prog" --argjson langs "$langs")
 
-  mkdir -p "$DECKRD_LOCAL_DATA"
-
-  if [[ -f $SESSION_FILE ]]; then
-    # shellcheck disable=SC2016
-    write_json_file "$SESSION_FILE" "${jq_args[@]}" \
-      '.active = $path |
-        .updated_at = $timestamp |
-        (if $prog != "" then
-          (if '"$legacy_lang"' then del(.lang) else . end) | .prog = $prog
-        else . end) |
-        .modules[$path] = {
-          current_step: "module",
-          completed: ["module"],
-          documents: {},
-          test_scope: $scope
-        }' \
-      "$SESSION_FILE"
-  else
-    # shellcheck disable=SC2016
-    write_json_file "$SESSION_FILE" -n "${jq_args[@]}" \
-      '{
-        active:      $path
-      }
-      + (if $prog != "" then {prog: $prog} else {} end)
-      + {
-        modules:     {
-          ($path): {
-            current_step: "module",
-            completed:    ["module"],
-            documents:    {},
-            test_scope:   $scope
-          }
-        },
-        created_at:  $timestamp,
-        updated_at:  $timestamp
-      }'
-  fi || {
+  _save_module_session "$path" "$scope" "$prog" "$timestamp" || {
     echo "Error: update_session: failed to write: ${SESSION_FILE}" >&2
     return 1
   }
@@ -680,9 +712,12 @@ update_session() {
   echo "  active module: ${path}"
 }
 
+# Private kv store of switch_session
+readonly _MODULE_SWITCH_STORE="_module_switch"
+
 ##
 # @description Switch the active module of an existing session.json
-# @description Sets only .active and .updated_at; every module entry (progress) is kept
+# @description Sets only .active and .updated_at through session_save; every other key and module entry is kept
 # @arg $1 string Normalized module path
 # @stdout "Switched active module" message (only when the write succeeds)
 # @stderr Error message when the session or the module entry is missing, or the write fails
@@ -697,18 +732,19 @@ switch_session() {
     return 1
   fi
 
-  # shellcheck disable=SC2016
-  if ! jq_read -e --arg path "$path" 'has("modules") and (.modules | has($path))' "$SESSION_FILE" > /dev/null; then
+  if ! kv_has "$SESSION_FILE" "$path" modules; then
     echo "Error: switch_session: no module entry for ${path} in ${SESSION_FILE} (use --force to create the module)" >&2
     return 1
   fi
 
-  # shellcheck disable=SC2016
-  write_json_file "$SESSION_FILE" --arg path "$path" --arg timestamp "$timestamp" \
-    '.active = $path | .updated_at = $timestamp' "$SESSION_FILE" || {
-      echo "Error: switch_session: failed to write: ${SESSION_FILE}" >&2
-      return 1
-    }
+  local store="$_MODULE_SWITCH_STORE"
+  session_init "$store" $'active\nupdated_at'
+  session_set "$store" active "$path"
+  session_set "$store" updated_at "$timestamp"
+  session_save "$SESSION_FILE" "$store" || {
+    echo "Error: switch_session: failed to write: ${SESSION_FILE}" >&2
+    return 1
+  }
 
   echo "Switched active module: ${path}"
 }
