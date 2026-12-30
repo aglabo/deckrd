@@ -18,8 +18,8 @@ overrides:
   # ただし @astrojs/astro2tsx は 2.0.0-beta.3 の wasm でビルドされており、1 系では関数が空になって
   # 'blume check' が 'convertToTsx is not a function' で落ちる。ここだけ要求どおりの版にする。
   "@astrojs/astro2tsx>@emnapi/runtime": 2.0.0-beta.3
-  # Dependabot #5 (GHSA-g3hv-75wg-m249): minimatch >=7 <11.0.1。glob@13 が ^10 で引くため 11 系に上げる。
-  minimatch@>=7.0.0 <11.0.1: ^11.0.5
+  # 上の 1 系固定は peer の要求範囲も書き換えるので、astro2tsx が使う wasm-runtime の peer も同じ版に戻す。
+  "@napi-rs/wasm-runtime@1.2.7>@emnapi/runtime": 2.0.0-beta.3
   # Dependabot #3 (GHSA-rj75-hqrm-r3gf): @tailwindcss/typography が 6.0.10 に固定しているため、6 系の修正版に上げる。
   # GHSA-67xj-gfww-g738 (セレクタ解析の二次計算量) は 6.1.6 で修正。
   postcss-selector-parser@<6.1.6: 6.1.6
@@ -29,16 +29,26 @@ overrides:
   # 11.1.13 は minimumReleaseAge 未満の可能性があるため、下限を 11.1.12 とする。
   "@astrojs/node@<=11.1.11": ^11.1.12
   # Dependabot (tar 系 GHSA 多数): @mapbox/node-pre-gyp 経由の tar 7 系が脆弱。修正版の 8.0.2 以降に上げる。
-  tar@<8.0.2: ^8.0.2
+  # Dependabot #42 (GHSA-q375-c72j-q2hj): 8.2.1 で修正。
+  tar@<8.2.1: ^8.2.1
   # Dependabot #11: cross-spawn の Windows 上のコマンドインジェクション。7.1.0 で修正。
   cross-spawn@<7.1.0: ^7.1.0
   # Dependabot #9, #12: minimatch 11 系の ReDoS・escape 不具合。11.0.8 で修正。
-  minimatch@>=11.0.0 <11.0.8: ^11.0.8
+  # Dependabot #43 (GHSA-p9q2-3w37-w9wr): 11.0.25 で修正。
+  minimatch@>=11.0.0 <11.0.25: ^11.0.25
   # Dependabot #8: glob の ignore パターンに braceExpandMax 制限がない。14.0.6 で修正。
   glob@>=13.0.0 <14.0.6: ^14.0.6
   # Dependabot #33: css-what の CSS 区切り文字再出力 (CSS インジェクション)。8.1.0 で修正。
   # css-select 4/5/6 が ^6/^7 で引くため 8 系に上げる (8 系は ESM-only、Node 24 の require(esm) で読み込む)。
   css-what@<8.1.0: ^8.1.0
+  # GHSA-9wv6-86v2-598j: path-to-regexp のバックトラックによる ReDoS。6.3.0 で修正。
+  # @vercel/routing-utils が 6.1.0 に固定しているため、6 系の修正版に上げる。
+  path-to-regexp@>=4.0.0 <6.3.0: ^6.3.0
+
+# lodash.isequal は非推奨だが脆弱性はない。epub-gen-memory@1.1.2 (最新) の ow@0.28 が引くため、
+# 置き換えられないので警告だけを止める。
+allowedDeprecatedVersions:
+  lodash.isequal: 4.5.0
 
 permissions:
   blume:
