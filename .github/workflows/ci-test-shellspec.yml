@@ -94,4 +94,3 @@ jobs:
           path: /tmp/shellspec.*/jobs/
           if-no-files-found: warn
           retention-days: 7
-
