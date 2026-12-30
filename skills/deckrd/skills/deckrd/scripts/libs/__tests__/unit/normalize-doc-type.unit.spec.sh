@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# normalize-doc-type.spec.sh - ShellSpec tests for normalize-doc-type.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/normalize-doc-type.unit.spec.sh
+# @(#) : ShellSpec tests for normalize-doc-type.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

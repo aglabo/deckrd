@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/utils.lib.sh - Shared utility functions for deckrd runtime
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/utils.lib.sh
+# @(#) : Shared utility functions for deckrd runtime
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

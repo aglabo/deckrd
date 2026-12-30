@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# spec_helper.sh - ShellSpec helper for deckrd scripts/lib
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/spec_helper.sh
+# @(#) : ShellSpec helper for deckrd scripts/lib
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

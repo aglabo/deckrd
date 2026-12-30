@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/resolve-docs-dir.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/resolve-docs-dir.unit.spec.sh
 # @(#) : BDD unit tests for resolve-docs-dir.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# bdd-session.helper.sh - fixture helpers of the bdd-session.sh specs; the spec sets _SCRIPT
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/__tests__/helpers/bdd-session.helper.sh
+# @(#) : fixture helpers of the bdd-session.sh specs; the spec sets _SCRIPT
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

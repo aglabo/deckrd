@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/scan-root.lib.sh - Scan root of the checkers
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/scan-root.lib.sh
+# @(#) : Scan root of the checkers
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

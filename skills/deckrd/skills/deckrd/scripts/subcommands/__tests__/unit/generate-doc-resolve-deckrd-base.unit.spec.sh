@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-resolve-deckrd-base.unit.spec.sh - ShellSpec tests for resolve_deckrd_base in generate-doc.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/unit/generate-doc-resolve-deckrd-base.unit.spec.sh
+# @(#) : ShellSpec tests for resolve_deckrd_base in generate-doc.sh
 #
 # Unit test design:
 #   - bootstrap is called with --no-finalize. finalize makes DECKRD_DOCS_DIR

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-parse-options.unit.spec.sh - ShellSpec tests for parse_options and show_usage
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/unit/generate-doc-parse-options.unit.spec.sh
+# @(#) : ShellSpec tests for parse_options and show_usage
 #
 # Unit test design:
 #   - generate-doc.sh is sourced. main sits inside the trailing

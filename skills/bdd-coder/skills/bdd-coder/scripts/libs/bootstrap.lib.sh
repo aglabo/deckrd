@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh - Shared runtime bootstrap for deckrd plugins
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh
+# @(#) : Shared runtime bootstrap for deckrd plugins
 #
 # Copyright (c) 2026- aglabo <https://github.com/aglabo>
 #

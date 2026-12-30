@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/module.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/module.unit.spec.sh
 # @(#) : BDD unit tests for module.sh (module directory management)
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>

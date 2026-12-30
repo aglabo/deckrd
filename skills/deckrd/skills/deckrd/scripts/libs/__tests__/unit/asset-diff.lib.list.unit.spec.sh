@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# asset-diff.lib.list.unit.spec.sh - ShellSpec tests for asset-diff.lib.sh - list_asset_files
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.list.unit.spec.sh
+# @(#) : ShellSpec tests for asset-diff.lib.sh - list_asset_files
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

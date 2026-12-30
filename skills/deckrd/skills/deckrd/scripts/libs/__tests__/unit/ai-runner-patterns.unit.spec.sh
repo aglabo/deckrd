@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner-patterns.unit.spec.sh - ShellSpec tests for the AI provider model pattern definitions
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-patterns.unit.spec.sh
+# @(#) : ShellSpec tests for the AI provider model pattern definitions
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

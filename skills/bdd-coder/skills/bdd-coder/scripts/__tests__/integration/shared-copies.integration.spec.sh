@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/__tests__/integration/shared-copies.integration.spec.sh
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/__tests__/integration/shared-copies.integration.spec.sh
 # @(#) : BDD integration tests for the shared copies bdd-coder takes from deckrd
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

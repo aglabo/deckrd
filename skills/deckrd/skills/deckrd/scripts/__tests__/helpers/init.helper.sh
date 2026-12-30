@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/helpers/init.helper.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/helpers/init.helper.sh
 # @(#) : shared helpers for the init.sh unit specs
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

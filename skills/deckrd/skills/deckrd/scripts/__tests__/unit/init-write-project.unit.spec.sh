@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/init-write-project.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/init-write-project.unit.spec.sh
 # @(#) : BDD unit tests for init.sh - write_project function
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner.system.spec.sh - ShellSpec system tests for run_ai with real CLI
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/system/ai-runner.system.spec.sh
+# @(#) : ShellSpec system tests for run_ai with real CLI
 #
 # System test design:
 #   - No AI CLI stub is used. The real CLI is started as is and must return a response.

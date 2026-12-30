@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# reserved-id.helper.sh - constants and helpers of the reserved-id.lib.*.unit.spec.sh files
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/helpers/reserved-id.helper.sh
+# @(#) : constants and helpers of the reserved-id.lib.*.unit.spec.sh files
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

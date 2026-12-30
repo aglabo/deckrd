@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/spec-helper.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/spec-helper.unit.spec.sh
 # @(#) : BDD unit tests for spec_helper.sh - setup_deckrd_tmpdir / teardown_deckrd_tmpdir /
 #        sandbox isolation invariant / path_outside_repo
 #

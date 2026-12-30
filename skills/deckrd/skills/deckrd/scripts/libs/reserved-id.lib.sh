@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/reserved-id.lib.sh - Per-module ID numbering
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/reserved-id.lib.sh
+# @(#) : Per-module ID numbering
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

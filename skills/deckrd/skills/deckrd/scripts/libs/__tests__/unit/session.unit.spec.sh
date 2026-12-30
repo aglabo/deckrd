@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# session.spec.sh - ShellSpec tests for session.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/session.unit.spec.sh
+# @(#) : ShellSpec tests for session.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

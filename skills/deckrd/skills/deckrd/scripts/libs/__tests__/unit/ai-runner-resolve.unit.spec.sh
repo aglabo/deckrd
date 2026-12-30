@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner-resolve.spec.sh - ShellSpec tests for resolve_ai_cli
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-resolve.unit.spec.sh
+# @(#) : ShellSpec tests for resolve_ai_cli
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

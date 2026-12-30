@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/glob.lib.sh - Glob matching and file listing
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/glob.lib.sh
+# @(#) : Glob matching and file listing
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

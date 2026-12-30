@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner-stdout-contract.unit.spec.sh - ShellSpec tests for the stdout contract of run_ai
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-stdout-contract.unit.spec.sh
+# @(#) : ShellSpec tests for the stdout contract of run_ai
 #
 # Unit test design:
 #   - unit is the right layer: only that the 5 error paths of run_ai write nothing to stdout is verified.

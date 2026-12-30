@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-paths.unit.spec.sh - ShellSpec unit tests for the path and output helpers in generate-doc.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/unit/generate-doc-paths.unit.spec.sh
+# @(#) : ShellSpec unit tests for the path and output helpers in generate-doc.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

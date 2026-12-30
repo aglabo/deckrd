@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# asset-copy.lib.sync.unit.spec.sh - ShellSpec tests for asset-copy.lib.sh - sync_asset_mtimes and _copy_listed_assets
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-copy.lib.sync.unit.spec.sh
+# @(#) : ShellSpec tests for asset-copy.lib.sh - sync_asset_mtimes and _copy_listed_assets
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

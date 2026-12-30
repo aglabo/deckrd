@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner-build.spec.sh - ShellSpec tests for _build_ai_command
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-build.unit.spec.sh
+# @(#) : ShellSpec tests for _build_ai_command
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

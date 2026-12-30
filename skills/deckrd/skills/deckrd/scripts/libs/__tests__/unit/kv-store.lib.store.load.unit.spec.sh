@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# kv-store.lib.store.load.unit.spec.sh - ShellSpec unit tests for kv-store.lib.sh (schema and store operations) - kv_load
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.load.unit.spec.sh
+# @(#) : ShellSpec unit tests for kv-store.lib.sh (schema and store operations) - kv_load
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

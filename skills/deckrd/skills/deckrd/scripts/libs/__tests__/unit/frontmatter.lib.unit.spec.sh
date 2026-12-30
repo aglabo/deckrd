@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# frontmatter.lib.unit.spec.sh - ShellSpec unit tests for frontmatter.lib.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/frontmatter.lib.unit.spec.sh
+# @(#) : ShellSpec unit tests for frontmatter.lib.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

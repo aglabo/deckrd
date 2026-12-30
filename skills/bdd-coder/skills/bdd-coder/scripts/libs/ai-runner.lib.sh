@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/ai-runner.lib.sh - Run AI model with prompt and return response
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/ai-runner.lib.sh
+# @(#) : Run AI model with prompt and return response
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

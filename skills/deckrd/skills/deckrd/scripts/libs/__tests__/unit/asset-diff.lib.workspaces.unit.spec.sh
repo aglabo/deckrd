@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# asset-diff.lib.workspaces.unit.spec.sh - ShellSpec tests for asset-diff.lib.sh - init_asset_dirs and the workspaces rule
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.workspaces.unit.spec.sh
+# @(#) : ShellSpec tests for asset-diff.lib.sh - init_asset_dirs and the workspaces rule
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

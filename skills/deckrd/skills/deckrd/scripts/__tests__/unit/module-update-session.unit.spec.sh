@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/module-update-session.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/module-update-session.unit.spec.sh
 # @(#) : BDD unit tests for module.sh - update_session function
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

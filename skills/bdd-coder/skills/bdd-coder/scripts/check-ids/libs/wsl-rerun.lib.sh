@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/wsl-rerun.lib.sh - Re-run a check script inside WSL
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/wsl-rerun.lib.sh
+# @(#) : Re-run a check script inside WSL
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

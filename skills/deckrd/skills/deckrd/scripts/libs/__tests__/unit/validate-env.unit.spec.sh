@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# validate-env.spec.sh - ShellSpec tests for validate-env.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/validate-env.unit.spec.sh
+# @(#) : ShellSpec tests for validate-env.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

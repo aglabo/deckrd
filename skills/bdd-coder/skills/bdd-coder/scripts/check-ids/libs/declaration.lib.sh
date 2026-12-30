@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/declaration.lib.sh - Declaration reading
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/declaration.lib.sh
+# @(#) : Declaration reading
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

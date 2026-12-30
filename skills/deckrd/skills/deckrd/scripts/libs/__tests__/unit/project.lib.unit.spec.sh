@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/project.lib.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/project.lib.unit.spec.sh
 # @(#) : BDD unit tests for project.lib.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

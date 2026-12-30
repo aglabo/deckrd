@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-validate-env.unit.spec.sh - ShellSpec tests for the validate_env guard in generate-doc.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/unit/generate-doc-validate-env.unit.spec.sh
+# @(#) : ShellSpec tests for the validate_env guard in generate-doc.sh
 #
 # Unit test design:
 #   - Like the other 4 entry scripts (init / project / status / update), generate-doc.sh must call

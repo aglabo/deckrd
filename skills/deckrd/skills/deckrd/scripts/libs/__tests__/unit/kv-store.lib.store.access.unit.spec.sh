@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# kv-store.lib.store.access.unit.spec.sh - ShellSpec unit tests for kv-store.lib.sh (schema and store operations) - kv_get, kv_set, kv_reset and kv_all
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.access.unit.spec.sh
+# @(#) : ShellSpec unit tests for kv-store.lib.sh (schema and store operations) - kv_get, kv_set, kv_reset and kv_all
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

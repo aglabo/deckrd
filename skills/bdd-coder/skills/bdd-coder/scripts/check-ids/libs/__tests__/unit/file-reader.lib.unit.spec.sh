@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/__tests__/unit/file-reader.lib.unit.spec.sh
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/__tests__/unit/file-reader.lib.unit.spec.sh
 # @(#) : BDD unit tests for file-reader.lib.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

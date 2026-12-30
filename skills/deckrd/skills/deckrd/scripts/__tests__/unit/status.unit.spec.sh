@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# status.spec.sh - ShellSpec tests for status.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/status.unit.spec.sh
+# @(#) : ShellSpec tests for status.sh
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
 #

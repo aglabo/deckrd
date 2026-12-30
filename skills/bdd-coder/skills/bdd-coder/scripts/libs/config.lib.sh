@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/config.lib.sh - Configuration management
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/config.lib.sh
+# @(#) : Configuration management
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/doc.lib.sh - Document helpers (frontmatter, module declarations, doc types)
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/doc.lib.sh
+# @(#) : Document helpers (frontmatter, module declarations, doc types)
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

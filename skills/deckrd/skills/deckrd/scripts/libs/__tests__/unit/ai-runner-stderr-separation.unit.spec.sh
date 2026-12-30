@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner-stderr-separation.unit.spec.sh - ShellSpec tests for stdout/stderr separation in run_ai
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-stderr-separation.unit.spec.sh
+# @(#) : ShellSpec tests for stdout/stderr separation in run_ai
 #
 # Unit test design:
 #   - unit is the right layer: only the redirect wiring is checked, without starting a real AI CLI.

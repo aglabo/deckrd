@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/lock.lib.sh - Lock file paths
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/lock.lib.sh
+# @(#) : Lock file paths
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

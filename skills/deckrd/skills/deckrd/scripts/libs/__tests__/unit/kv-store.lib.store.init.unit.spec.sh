@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# kv-store.lib.store.init.unit.spec.sh - ShellSpec unit tests for kv-store.lib.sh (schema and store operations) - key normalization and kv_init
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.init.unit.spec.sh
+# @(#) : ShellSpec unit tests for kv-store.lib.sh (schema and store operations) - key normalization and kv_init
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# project.spec.sh - ShellSpec tests for project.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/project.unit.spec.sh
+# @(#) : ShellSpec tests for project.sh
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
 #

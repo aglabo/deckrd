@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# kv-store.lib.functional.spec.sh - ShellSpec functional tests for kv-store.lib.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/functional/kv-store.lib.functional.spec.sh
+# @(#) : ShellSpec functional tests for kv-store.lib.sh
 #        Multi-function interaction: kv_load/kv_save file I/O, round-trip,
 #        and multi-store independence.
 #

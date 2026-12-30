@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-reset-progress-gitbash.functional.spec.sh - reset_tasks_progress cases that need Git Bash
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/functional/generate-doc-reset-progress-gitbash.functional.spec.sh
+# @(#) : reset_tasks_progress cases that need Git Bash
 #
 # The case needs `cygpath`, which WSL does not give, so it is skipped there.
 # Run it with `pnpm run test:sh:gitbash`.

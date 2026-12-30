@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# asset-copy.lib.assets.unit.spec.sh - ShellSpec tests for asset-copy.lib.sh - copy_assets
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-copy.lib.assets.unit.spec.sh
+# @(#) : ShellSpec tests for asset-copy.lib.sh - copy_assets
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

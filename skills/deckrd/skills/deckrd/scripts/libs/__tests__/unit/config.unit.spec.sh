@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# config.spec.sh - ShellSpec tests for config.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/config.unit.spec.sh
+# @(#) : ShellSpec tests for config.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner-stdin-guard.unit.spec.sh - ShellSpec tests for the stdin guard of run_ai
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-stdin-guard.unit.spec.sh
+# @(#) : ShellSpec tests for the stdin guard of run_ai
 #
 # Unit test design:
 #   - unit is the right layer: only the stdin check before run_ai starts the AI CLI is verified.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/project.lib.sh - .project.json read / write
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/project.lib.sh
+# @(#) : .project.json read / write
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/session.lib.sh - Session data management
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/session.lib.sh
+# @(#) : Session data management
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

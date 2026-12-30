@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-reset-progress.functional.spec.sh - ShellSpec functional tests for reset_tasks_progress
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/functional/generate-doc-reset-progress.functional.spec.sh
+# @(#) : ShellSpec functional tests for reset_tasks_progress
 #
 # Functional test design:
 #   - reset_tasks_progress is observed through main, run in a subprocess that sources generate-doc.sh.

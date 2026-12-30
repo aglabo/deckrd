@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/check-test-ids.unit.spec.sh
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/check-test-ids.unit.spec.sh
 # @(#) : BDD unit tests for check-test-ids.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

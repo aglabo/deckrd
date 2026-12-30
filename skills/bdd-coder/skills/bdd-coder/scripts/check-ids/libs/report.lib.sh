@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/report.lib.sh - Check counts and reports
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/report.lib.sh
+# @(#) : Check counts and reports
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
