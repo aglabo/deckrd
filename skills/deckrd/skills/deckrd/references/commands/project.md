@@ -37,8 +37,17 @@ Configure project name and programming language.
    - New: write all fields, including `created_at` and `updated_at`
    - Existing: preserve `created_at` and refresh `updated_at`.
      `project_type`, `prog` and `ai_model` keep their stored values unless the option is given.
+     Other keys are kept.
+   - A stored `false` in `created_at`, `project_type` or `ai_model` counts as absent.
+   - Broken file: it is an error (`Error: write_project: failed to read: <file>`).
+     The file is left unchanged, and `session.json` is not updated. A file is broken when it:
+     - is empty, or is not exactly one JSON object
+     - has a UTF-8 BOM, invalid UTF-8 or a NUL byte
+     - has a literal that is not JSON, such as `NaN`
+     - holds an object or array in `created_at`, `project_type` or `ai_model`
+     - is not a regular file (for example, a directory)
 4. Set `prog` in an existing `.local/deckrd/session.json` when `--prog` is given.
-   An old `language` key is removed and other keys are kept.
+   Other keys are kept.
    A legacy programming-language `lang` is also removed when `prog` is absent.
    Only the languages that `--prog` supports count (`bash` included).
    A document language such as `ja` is kept.
@@ -93,11 +102,10 @@ bash "<DECKRD_SKILL_DIR>/scripts/project.sh" --project <name> --prog <lang>
 
 - Settings: `.local/deckrd/.project.json`, next to `.local/deckrd/session.json`
 - Without `--prog` or `--ai-model`, the matching session key is not touched.
-  Without `--prog`, an old `language` key still moves to `prog`.
-  Without either option, an unreadable or non-object `session.json` only gives a warning.
-  With either option, the run fails after `.project.json` is written.
+  Without either option, `session.json` is not read.
+  With either option, the run fails if `session.json` is unreadable or not an object.
+  `.project.json` is already written at that point.
   A missing `session.json` is never created
 - Runs before or after `init`
 - `bdd-coder` reads `prog` in Phase 0 to load language rules.
   It uses `session.json` first, and falls back to these settings when `session.json` has no `prog`
-- Older files store the language in `language`. `project` rewrites it as `prog` and drops `language`

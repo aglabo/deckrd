@@ -15,19 +15,22 @@ if [[ -n ${_SESSION_LOADED:-} ]]; then
 fi
 readonly _SESSION_LOADED=1
 
+# Private kv store of the lang -> prog migration; the name must not match a caller's buffer
+readonly _SESSION_MIGRATION_STORE="_session_migration"
+# Private kv store of session_stored_prog
+readonly _SESSION_PROG_STORE="_session_prog"
+# Private kv store of session_set_prog
+readonly _SESSION_SET_PROG_STORE="_session_set_prog"
+# Private kv store of session_set_ai_model
+readonly _SESSION_SET_AI_MODEL_STORE="_session_set_ai_model"
+
 # shellcheck disable=SC1091
 . "${DECKRD_LIB_DIR}/kv-store.lib.sh"
 
-# Load utils for jq_read / write_json_file (the lang -> prog migration functions read
-# and rewrite session.json directly) and SUPPORTED_LANGUAGES (what counts as a language)
+# Load utils for SUPPORTED_LANGUAGES (what counts as a language)
 # shellcheck source=skills/deckrd/skills/deckrd/scripts/libs/utils.lib.sh
 # shellcheck disable=SC1091
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
-
-# SESSION_SCHEMA - compatibility shim: exposes _KV_SCHEMA as SESSION_SCHEMA
-# This allows existing code that checks SESSION_SCHEMA[$buffer] to work.
-# shellcheck disable=SC2034
-declare -n SESSION_SCHEMA="_KV_SCHEMA"
 
 # session_init - Register schema for a buffer and initialize with defaults
 #
@@ -39,17 +42,19 @@ session_init() {
   kv_init "$buffer" "$schema"
 }
 
-# session_load - Load session from the .kv store derived from a path into buffer
+# session_load - Load session from a file into buffer
 #
-# The store file is not the given path itself: kv_load replaces the extension of the path's
-# basename with `.kv` (`<dir>/session.json` -> `<dir>/session.kv`), or appends `.kv` when the
-# basename has no extension (`<dir>/session` -> `<dir>/session.kv`). A JSON file at the given
-# path is never read. A missing `.kv` store leaves the schema defaults and succeeds. The
-# `.kv` store content is a JSON object.
+# kv_load reads the file at the given path as is: the extension is not replaced. session_save writes
+# the path it is given, so pass the same path to load a saved session.
+# A missing file, or a segment path that does not exist, loads all schema defaults and succeeds; the
+# file is not created or changed. The file content is a JSON object. Keys outside the schema are
+# ignored. Each segment is forwarded unaltered as one literal key name.
 #
-# @arg $1 string Path whose basename (extension replaced with `.kv`) names the store file
+# @arg $1 string File path
 # @arg $2 string Buffer name (store name)
-# @return 0 on success (including a missing .kv store, which loads the defaults), 1 on any kv_load error (schema error, invalid JSON in the .kv store, no JSON content, unknown key, or unsupported value)
+# @arg $@ string (optional, from $3) Segments: key names walked from the top-level object to the object
+#              to load. No segment: the top-level object is loaded
+# @return 0 on success (including a missing file or segment path, which loads the defaults), 1 on any kv_load error (schema error, not a regular file, invalid JSON, no JSON content, non-object value on the segment path, or unsupported value). On failure neither the buffer nor the file changes
 session_load() {
   local file="$1"
   local buffer="$2"
@@ -59,23 +64,24 @@ session_load() {
     return 1
   fi
 
-  kv_load "$buffer" "$file"
+  kv_load "$buffer" "$file" "${@:3}"
 }
 
-# session_save - Save buffer contents to the .kv store derived from a path
+# session_save - Save buffer contents to a file
 #
-# The store file is not the given path itself: kv_save replaces the extension of the path's
-# basename with `.kv` (`<dir>/session.json` -> `<dir>/session.kv`), or appends `.kv` when the
-# basename has no extension (`<dir>/session` -> `<dir>/session.kv`). No file is created at the
-# given path. Missing parent directories are created.
+# kv_save writes the file at the given path as is: the extension is not replaced. A missing file, its
+# parent directories and the objects on the segment path are created. Keys of an existing file outside
+# the schema are preserved. Each segment is forwarded unaltered as one literal key name.
 #
-# @arg $1 string Path whose basename (extension replaced with `.kv`) names the store file
+# @arg $1 string File path
 # @arg $2 string Buffer name (store name)
-# @return 0 on success
+# @arg $@ string (optional, from $3) Segments: key names walked from the top-level object to the object
+#              to merge into. No segment: the top-level object
+# @return 0 on success, 1 on any kv_save error (schema error, invalid JSON, non-object value at the top level or on the segment path, etc.). The file is then left unchanged
 session_save() {
   local file="$1"
   local buffer="$2"
-  kv_save "$buffer" "$file"
+  kv_save "$buffer" "$file" "${@:3}"
 }
 
 # session_get - Get value from buffer
@@ -107,43 +113,48 @@ session_set() {
   fi
 }
 
-# _session_legacy_langs_json - Print the programming languages a legacy `lang` may hold
+# _session_is_present_string - Tell whether a JSON text is a non-empty string
 #
-# The supported languages plus `bash` (an alias of shell), as a JSON array. The single
-# allow list of the lang -> prog migration, shared by every function that applies it.
-#
-# @stdout JSON array of strings
-_session_legacy_langs_json() {
-  local langs
-  langs="$(printf '"%s",' "${SUPPORTED_LANGUAGES[@]}" bash)"
-  printf '[%s]\n' "${langs%,}"
+# @arg $1 string JSON text a ":json" key of a store holds (empty when the key is missing)
+# @return 0 if it is a non-empty string, 1 otherwise
+_session_is_present_string() {
+  [[ $1 == '"'?*'"' ]]
 }
 
-# _session_legacy_lang_jq - Print the jq condition "`lang` is a legacy programming language"
+# _session_is_legacy_lang - Tell whether a `lang` value is a legacy programming language
 #
-# True when `prog` is absent and `lang` is on the allow list. `prog` is absent when it is
-# missing, null, "" or any non-string value. The single definition shared by
-# session_lang_migration_needed, session_set_prog and module.sh update_session; the
-# caller must pass `--argjson langs "$(_session_legacy_langs_json)"` to jq.
+# The value is the compact JSON text a ":json" key of a store holds, so only a string that
+# exactly equals a name matches: an array, an object or a string with a CR does not.
+# The names are the supported languages plus `bash` (an alias of shell): the single allow
+# list of the lang -> prog migration.
 #
-# @stdout jq boolean expression evaluated against the session object
-_session_legacy_lang_jq() {
-  # shellcheck disable=SC2016
-  printf '%s\n' '((.prog | type == "string" and . != "") | not) and (.lang | IN($langs[]))'
+# @arg $1 string JSON text of `lang` (empty when the key is missing)
+# @return 0 if it is a legacy programming language, 1 otherwise
+_session_is_legacy_lang() {
+  local lang
+  for lang in "${SUPPORTED_LANGUAGES[@]}" bash; do
+    [[ $1 == "\"${lang}\"" ]] && return 0
+  done
+  return 1
 }
 
 # session_lang_migration_needed - Tell whether session.json needs the lang -> prog migration
 #
 # Migration is needed when the file is a JSON object whose `prog` is absent (missing,
-# null, "" or not a string; see _session_legacy_lang_jq) and its `lang` is exactly one
-# of typescript / go / python / rust / shell / bash.
+# null, "" or not a string) and its `lang` is exactly one of typescript / go / python /
+# rust / shell / bash.
+# The file is loaded once into the private store _SESSION_MIGRATION_STORE, whose schema
+# holds only `prog` and `lang`, both ":json" (a plain key fails the load on an array or
+# object value and strips CR). After a return value of 0 or 1 the store holds them.
+# The load follows kv_load, so a BOM, invalid UTF-8 or a literal such as NaN is rejected.
+# The kv_load message is replaced by the line of this function.
 # Read-only: the file is never modified and nothing is printed on stdout.
 #
 # @arg $1 string session.json file path
 # @stderr One `Error:` line when the return value is 2
 # @return 0 if migration is needed, 1 if the file is a JSON object that needs no
-#         migration, 2 if the file is missing or is not a JSON object (including
-#         an empty file)
+#         migration, 2 if the file is missing or cannot be loaded as a JSON object
+#         (including an empty file)
 session_lang_migration_needed() {
   local file="$1"
 
@@ -152,28 +163,23 @@ session_lang_migration_needed() {
     return 2
   fi
 
-  local verdict langs check
-  langs="$(_session_legacy_langs_json)"
-  check="if type != \"object\" then error(\"not an object\")
-    elif $(_session_legacy_lang_jq) then \"migrate\"
-    else \"skip\" end"
+  session_init "$_SESSION_MIGRATION_STORE" $'prog:json\nlang:json'
+  if ! session_load "$file" "$_SESSION_MIGRATION_STORE" 2> /dev/null; then
+    echo "Error: session_lang_migration_needed: not a JSON object: ${file}" >&2
+    return 2
+  fi
 
-  # An empty file makes jq print nothing and succeed, so it falls into `*` too
-  verdict="$(jq_read -r --argjson langs "$langs" "$check" "$file" 2> /dev/null)"
-  case "$verdict" in
-    migrate) return 0 ;;
-    skip) return 1 ;;
-    *)
-      echo "Error: session_lang_migration_needed: not a JSON object: ${file}" >&2
-      return 2
-      ;;
-  esac
+  _session_is_present_string "$(session_get "$_SESSION_MIGRATION_STORE" prog)" && return 1
+  _session_is_legacy_lang "$(session_get "$_SESSION_MIGRATION_STORE" lang)"
 }
 
 # session_migrate_lang_to_prog - Move a programming language from `lang` to `prog`
 #
-# When session_lang_migration_needed says so, moves `lang` to `prog` through
-# write_json_file, keeping other keys. Otherwise the file is untouched.
+# When session_lang_migration_needed says so, takes the store it loaded, copies `lang` to
+# `prog`, marks `lang` with kv_unset and saves once with session_save, keeping other keys.
+# Otherwise the file is untouched.
+# The write follows kv_save: the file is compact JSON and a symlink is written through.
+# The kv_save message is replaced by the line of this function.
 #
 # @arg $1 string session.json file path
 # @stderr One notice line when the file is migrated; an `Error:` line on failure
@@ -191,102 +197,73 @@ session_migrate_lang_to_prog() {
     *) return 1 ;;
   esac
 
-  if ! write_json_file "$file" '(. + {prog: .lang}) | del(.lang)' "$file"; then
+  local store="$_SESSION_MIGRATION_STORE"
+  session_set "$store" prog "$(session_get "$store" lang)"
+  kv_unset "$store" lang
+  if ! session_save "$file" "$store" 2> /dev/null; then
     echo "Error: session_migrate_lang_to_prog: failed to write: ${file}" >&2
     return 1
   fi
   echo "session: migrated programming language from 'lang' to 'prog' in ${file}" >&2
 }
 
-# session_migrate_language_to_prog - Carry an old `language` key to `prog`
-#
-# Older session.json files store the programming language in `language`. For a JSON
-# object holding that key:
-#
-#   - A non-empty string `prog` wins (null or "" counts as absent): `language` is deleted.
-#   - Without `prog`, a supported `language` (see session_stored_prog; bash -> shell)
-#     becomes `prog` and `language` is deleted.
-#   - Without `prog`, an unsupported non-empty string `language` is not carried over:
-#     nothing is written, so the value stays for the user to fix.
-#   - A `language` that is not a non-empty string is deleted without creating `prog`.
-#
-# Other keys are kept. The write goes through write_json_file. Without a `language`
-# key, or when the file is missing, nothing is written.
-#
-# @arg $1 string session.json file path
-# @stderr A `Warning:` line naming the value when `language` is not supported; an
-#         `Error:` line when the file is not a JSON object or cannot be written
-# @return 0 on migration or no-op (including an unsupported `language`), 1 if the file
-#         is not a JSON object or the write fails
-session_migrate_language_to_prog() {
-  local file="$1"
-  [[ -f $file ]] || return 0
-
-  local verdict prog filter='del(.language)'
-  verdict="$(jq_read -r 'if type != "object" then error("not an object")
-    elif has("language") | not then "none"
-    elif (.prog | type == "string" and . != "") then "drop"
-    elif (.language | type == "string" and . != "") then "carry"
-    else "drop" end' "$file" 2> /dev/null)" || verdict=""
-  case "$verdict" in
-    none) return 0 ;;
-    drop) ;;
-    carry)
-      # Nothing printed means unsupported; session_stored_prog has already warned
-      prog="$(session_stored_prog "$file")"
-      [[ -n $prog ]] || return 0
-      # shellcheck disable=SC2016
-      filter='.prog = $prog | del(.language)'
-      ;;
-    *)
-      echo "Error: session_migrate_language_to_prog: not a JSON object: ${file}" >&2
-      return 1
-      ;;
-  esac
-
-  write_json_file "$file" --arg prog "${prog:-}" "$filter" "$file" || {
-    echo "Error: session_migrate_language_to_prog: failed to write: ${file}" >&2
-    return 1
-  }
-}
-
 # session_stored_prog - Print the programming language stored in a JSON settings file
 #
-# A non-empty string `prog` is printed as is. Otherwise an old non-empty string
-# `language` is normalized with normalize_language and printed only when the result
-# is in SUPPORTED_LANGUAGES. Read-only.
+# A non-empty string `prog` is printed as is; a `prog` that decodes to empty (only newlines,
+# CR or NUL) prints nothing. Read-only.
+# The file is read with session_load into the private store _SESSION_PROG_STORE: once as
+# ":json" to tell whether `prog` holds a string, and once to decode it. The load follows
+# kv_load, so a file with a BOM, invalid UTF-8 or a literal such as NaN holds none. The
+# kv_load message is not shown.
 #
 # @arg $1 string JSON file path (.project.json)
 # @stdout The programming language, or nothing when the file holds none
-# @stderr A `Warning:` line naming the value when `language` is not supported
 # @return 0 always (an unreadable file counts as holding none)
 session_stored_prog() {
-  local file="$1" prog language
-  prog="$(jq_read -r '.prog | select(type == "string" and . != "")' "$file" 2> /dev/null)" || prog=""
-  if [[ -n $prog ]]; then
-    printf '%s\n' "$prog"
-    return 0
-  fi
-  language="$(jq_read -r '.language | select(type == "string" and . != "")' "$file" 2> /dev/null)" || language=""
-  [[ -n $language ]] || return 0
-  prog="$(normalize_language "$language")"
-  if validate_language "$prog"; then
-    printf '%s\n' "$prog"
-  else
-    echo "Warning: unsupported language '${language}' in ${file} is not carried over to prog" >&2
-  fi
+  session_init "$_SESSION_PROG_STORE" prog:json
+  session_load "$1" "$_SESSION_PROG_STORE" 2> /dev/null || return 0
+  _session_is_present_string "$(session_get "$_SESSION_PROG_STORE" prog)" || return 0
+
+  # A plain key decodes the string
+  session_init "$_SESSION_PROG_STORE" prog
+  session_load "$1" "$_SESSION_PROG_STORE" 2> /dev/null || return 0
+  local prog
+  prog="$(session_get "$_SESSION_PROG_STORE" prog)"
+  [[ -z $prog ]] || printf '%s\n' "$prog"
+}
+
+# _session_save_prog - Write `prog` of session.json and delete the legacy `lang` it replaces
+#
+# @arg $1 string session.json file path
+# @arg $2 string Value to set as `prog` (stored as given)
+# @arg $3 int Return value of session_lang_migration_needed (0: `lang` is deleted too)
+# @return 0 on success, 1 if the write fails
+_session_save_prog() {
+  local store="$_SESSION_SET_PROG_STORE"
+
+  # kv_save writes every declared key, so `lang` is declared only to delete it
+  local schema='prog'
+  (($3 != 0)) || schema+=$'\nlang:json'
+  session_init "$store" "$schema"
+  session_set "$store" prog "$2"
+  (($3 != 0)) || kv_unset "$store" lang
+
+  session_save "$1" "$store" 2> /dev/null
 }
 
 # session_set_prog - Set `prog` in an existing session.json, keeping other keys
 #
-# An old `language` key is deleted (the given value wins). A legacy programming-language
-# `lang` (see session_lang_migration_needed) is deleted in the same write, so it is not
-# read as a document language; the given value, not the old `lang`, becomes `prog`.
-# A `lang` such as `ja`, or any `lang` next to an existing `prog`, is kept.
-# Does nothing when the file does not exist. The write goes through write_json_file.
+# A legacy programming-language `lang` (see session_lang_migration_needed) is deleted in
+# the same write, so it is not read as a document language; the given value, not the old
+# `lang`, becomes `prog`. A `lang` such as `ja`, or any `lang` next to an existing `prog`,
+# is kept.
+# Does nothing when the file does not exist.
+# The file is read by session_lang_migration_needed and written once with session_save
+# through the private store _SESSION_SET_PROG_STORE.
+# The load follows kv_load, so a BOM, invalid UTF-8 or a literal such as NaN is rejected.
+# The write follows kv_save: the file is compact JSON and a symlink is written through.
+# The kv_load and kv_save messages are replaced by the line of this function.
 #
-# @note A 0-byte or whitespace-only file gives no jq output, so write_json_file fails and
-#       the file is left as it was.
 # @arg $1 string session.json file path
 # @arg $2 string programming language
 # @stderr An `Error:` line when the file is not a JSON object, is empty, or the write fails
@@ -296,21 +273,23 @@ session_set_prog() {
   local file="$1"
   local prog="$2"
   [[ -f $file ]] || return 0
-  local langs filter
-  langs="$(_session_legacy_langs_json)"
-  filter="(if $(_session_legacy_lang_jq) then del(.lang) else . end)
-    | .prog = \$prog | del(.language)"
-  write_json_file "$file" --arg prog "$prog" --argjson langs "$langs" "$filter" "$file" || {
+
+  local rc=0
+  session_lang_migration_needed "$file" 2> /dev/null || rc=$?
+  if ((rc == 2)) || ! _session_save_prog "$file" "$prog" "$rc"; then
     echo "Error: session_set_prog: failed to write: ${file}" >&2
     return 1
-  }
+  fi
 }
 
 # session_set_ai_model - Set `ai_model` in a session.json, keeping other keys
 #
-# The write goes through write_json_file. The content must be a JSON object: jq would
-# turn `null` into an object on assignment, so the type is checked first.
-# Does nothing when the file does not exist.
+# Does nothing when the file does not exist. The file is written once with session_save
+# through the private store _SESSION_SET_AI_MODEL_STORE, whose schema holds only `ai_model`.
+# The write follows kv_save: a file that is not a JSON object (`null` and an empty file
+# included) or that has a BOM, invalid UTF-8 or a literal such as NaN is rejected, the
+# result is compact JSON and a symlink is written through. The kv_save message is replaced
+# by the line of this function.
 #
 # @arg $1 string session.json file path
 # @arg $2 string AI model identifier (stored as given)
@@ -321,10 +300,11 @@ session_set_ai_model() {
   local file="$1"
   local model="$2"
   [[ -f $file ]] || return 0
-  # shellcheck disable=SC2016
-  local filter='if type == "object" then .ai_model = $model else error("not a JSON object") end'
-  write_json_file "$file" --arg model "$model" "$filter" "$file" || {
+
+  session_init "$_SESSION_SET_AI_MODEL_STORE" ai_model
+  session_set "$_SESSION_SET_AI_MODEL_STORE" ai_model "$model"
+  if ! session_save "$file" "$_SESSION_SET_AI_MODEL_STORE" 2> /dev/null; then
     echo "Error: session_set_ai_model: failed to write: ${file}" >&2
     return 1
-  }
+  fi
 }

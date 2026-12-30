@@ -21,6 +21,7 @@ bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
+Include "${SHELLSPEC_SPECFILE%/*}/../helpers/init.helper.sh"
 
 # ============================================================================
 # Target
@@ -34,10 +35,7 @@ SCRIPT="${DECKRD_SCRIPTS_DIR}/init.sh"
 
 # --- Constants ---
 
-# ISO 8601 UTC timestamp pattern written by init_session (created_at / updated_at)
-_ISO_UTC_PATTERN='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
-
-# New-format session: programming language in prog, document language in lang (INS-03/06/12/13)
+# New-format session: programming language in prog, document language in lang (INS-12/13)
 _SESSION_PROG_LANG_EN='{"active":"core/auth","prog":"go","lang":"en","ai_model":"sonnet","modules":{"core/auth":{}},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
 
 # _SESSION_PROG_LANG_EN with a non-default stored model (INS-23/24/25)
@@ -46,6 +44,9 @@ _SESSION_PROG_LANG_EN_OPUS="${_SESSION_PROG_LANG_EN/sonnet/opus}"
 # Old-format session: programming language stored in lang, no prog key (INS-04/07/14)
 _SESSION_OLD_LANG_TS='{"active":"core/auth","lang":"typescript","ai_model":"sonnet","modules":{"core/auth":{}},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
 
+# Session with a nested module value and a key init_session does not write (INS-03/06/21/22 and later)
+_SESSION_FULL='{"active":"core/auth","prog":"go","lang":"en","ai_model":"opus","modules":{"core/auth":{"completed":["req"]}},"extra":[1,true,null],"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
+
 # New-format session without a lang key (INS-05)
 _SESSION_PROG_NO_LANG='{"active":null,"prog":"go","ai_model":"sonnet","modules":{},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
 
@@ -53,22 +54,6 @@ _SESSION_PROG_NO_LANG='{"active":null,"prog":"go","ai_model":"sonnet","modules":
 _SESSION_DOC_LANG_ONLY='{"active":null,"lang":"ja","ai_model":"sonnet","modules":{},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
 
 # --- Functions ---
-
-##
-# @description Source init.sh with environment validators stubbed out.
-#   init.sh guards main() with BASH_SOURCE, so sourcing only defines functions.
-# @return 0
-_load_script_with_mocks() {
-  # shellcheck disable=SC2329
-  validate_env() { return 0; }
-  export -f validate_env
-
-  # shellcheck disable=SC2329
-  validate_ai_model() { return 0; }
-  export -f validate_ai_model
-
-  . "$SCRIPT"
-}
 
 ##
 # @description Create a per-example temp dir and point SESSION_FILE into it.
@@ -95,12 +80,12 @@ _teardown_session() {
 }
 
 ##
-# @description Set OPTIONS as if --ai-model was given on the command line.
-# @arg $1 string AI model identifier
+# @description Set OPTIONS as if --lang was given on the command line.
+# @arg $1 string document language (may be empty)
 # @return 0
-_give_ai_model() {
-  OPTIONS[ai_model]="$1"
-  OPTIONS_SET[ai_model]=true
+_give_lang() {
+  OPTIONS[lang]="$1"
+  OPTIONS_SET[lang]=true
 }
 
 ##
@@ -124,34 +109,14 @@ _list_session_tmp() {
 }
 
 ##
-# @description Replace jq_read with a stub that fails only for one kind of call.
-#   A call whose arguments contain the given token returns 1 without output;
-#   every other call runs the real jq, so the migration predicate in
-#   libs/session.lib.sh still works and only the targeted write fails.
-# @arg $1 string argument token that selects the failing call (e.g. "-n", "lang")
-# @return 0
-_mock_jq_read_fail_on() {
-  _JQ_READ_FAIL_TOKEN="$1"
-  # shellcheck disable=SC2329
-  jq_read() {
-    local arg
-    for arg in "$@"; do
-      [[ "$arg" == "$_JQ_READ_FAIL_TOKEN" ]] && return 1
-    done
-    (
-      set -o pipefail
-      "${jqexe:-jq}" "$@" | tr -d '\r'
-    )
-  }
-}
-
-##
-# @description Replace mv with a stub that always fails (a shell function
-#   shadows the external command for the rest of the example).
-# @return 0
-_mock_mv_fail() {
-  # shellcheck disable=SC2329
-  mv() { return 1; }
+# @description Print a fixture as compact JSON without the given paths, to compare
+#   with `_session_query 'del(...)'`.
+# @arg $1 string fixture JSON
+# @arg $2 string jq paths to delete (e.g. ".lang, .prog")
+# @stdout compact JSON
+# @return jq exit code
+_fixture_without() {
+  printf '%s' "$1" | jq_read -c "del($2)"
 }
 
 ##
@@ -180,13 +145,14 @@ Describe "T-CLI-INS: init.sh: init_session"
   # Successful creation and update of session.json
   Describe "When: normal cases"
     It "[Normal] T-CLI-INS-01: new file with --lang -> all keys incl. lang, 'Session created', 0"
-      OPTIONS[lang]="ja"
-      OPTIONS_SET[lang]=true
+      _give_lang "ja"
+      _mock_write_json_file_fail
       When call init_session
       The status should equal 0
       The stderr should include "Session created"
       The value "$(_session_query 'keys')" should equal '["active","ai_model","created_at","lang","modules","prog","updated_at"]'
       The value "$(_session_query '[.active, .prog, .lang, .ai_model, .modules]')" should equal '[null,"typescript","ja","sonnet",{}]'
+      The value "$(_session_query '[.active, .modules] | map(type)')" should equal '["null","object"]'
       The value "$(_session_query '.created_at == .updated_at')" should equal "true"
       # shellcheck disable=SC2016
       The value "$(_session_query --arg re "$_ISO_UTC_PATTERN" '.created_at | test($re)')" should equal "true"
@@ -194,28 +160,30 @@ Describe "T-CLI-INS: init.sh: init_session"
 
     It "[Normal] T-CLI-INS-02: new file without --lang -> no lang key, prog from OPTIONS"
       OPTIONS[prog]="go"
+      _mock_write_json_file_fail
       When call init_session
       The status should equal 0
       The stderr should include "Session created"
       The value "$(_session_query 'has("lang")')" should equal "false"
+      The value "$(_session_query '[.active, .prog, .ai_model, .modules, .created_at, .updated_at] | map(type)')" should equal '["null","string","string","object","string","string"]'
       The value "$(_session_query '.prog')" should equal '"go"'
     End
 
     It "[Normal] T-CLI-INS-03: existing new-format file with --lang -> lang overwritten, other keys kept, no tmp left"
-      _write_session_fixture "$_SESSION_PROG_LANG_EN"
-      OPTIONS[lang]="ja"
-      OPTIONS_SET[lang]=true
+      _write_session_fixture "$_SESSION_FULL"
+      _give_lang "ja"
+      _mock_write_json_file_fail
       When call init_session
       The status should equal 0
       The stderr should include "Session preserved"
-      The value "$(_session_query '[.lang, .prog, .active, (.modules | has("core/auth")), .created_at]')" should equal '["ja","go","core/auth",true,"2026-01-01T00:00:00Z"]'
+      The value "$(_session_query '.lang')" should equal '"ja"'
+      The value "$(_session_query 'del(.lang)')" should equal "$(_fixture_without "$_SESSION_FULL" .lang)"
       The value "$(_list_session_tmp)" should be blank
     End
 
     It "[Normal] T-CLI-INS-04: existing old-format file with --lang -> lang moved to prog, then lang set"
       _write_session_fixture "$_SESSION_OLD_LANG_TS"
-      OPTIONS[lang]="ja"
-      OPTIONS_SET[lang]=true
+      _give_lang "ja"
       When call init_session
       The status should equal 0
       The stderr should include "migrated programming language from 'lang' to 'prog'"
@@ -225,8 +193,7 @@ Describe "T-CLI-INS: init.sh: init_session"
 
     It "[Normal] T-CLI-INS-05: existing file without lang key, with --lang -> lang added"
       _write_session_fixture "$_SESSION_PROG_NO_LANG"
-      OPTIONS[lang]="en"
-      OPTIONS_SET[lang]=true
+      _give_lang "en"
       When call init_session
       The status should equal 0
       The stderr should include "Session preserved"
@@ -234,51 +201,82 @@ Describe "T-CLI-INS: init.sh: init_session"
     End
 
     It "[Normal] T-CLI-INS-06: existing new-format file without --lang (OPTIONS_SET[lang] unset) -> file byte-identical, 'Session preserved'"
-      _write_session_fixture "$_SESSION_PROG_LANG_EN"
+      _write_session_fixture "$_SESSION_FULL"
       OPTIONS[prog]="rust"
       When call init_session
       The status should equal 0
       The stderr should include "Session preserved"
-      The contents of file "$SESSION_FILE" should equal "$_SESSION_PROG_LANG_EN"
+      The contents of file "$SESSION_FILE" should equal "$_SESSION_FULL"
     End
 
     It "[Normal] T-CLI-INS-07: existing old-format file without --lang -> lang moved to prog only"
       _write_session_fixture "$_SESSION_OLD_LANG_TS"
       When call init_session
       The status should equal 0
+      The stderr should include "migrated programming language from 'lang' to 'prog'"
       The stderr should include "Session preserved"
       The value "$(_session_query '[.prog, has("lang")]')" should equal '["typescript",false]'
-      The value "$(_session_query 'del(.prog)')" should equal "$(printf '%s' "$_SESSION_OLD_LANG_TS" | jq_read -c 'del(.lang)')"
+      The value "$(_session_query 'del(.prog)')" should equal "$(_fixture_without "$_SESSION_OLD_LANG_TS" .lang)"
     End
 
     It "[Normal] T-CLI-INS-22: existing file with --ai-model -> ai_model updated, other keys kept"
-      _write_session_fixture "$_SESSION_PROG_LANG_EN"
-      _give_ai_model opus
+      _write_session_fixture "$_SESSION_FULL"
+      _give_ai_model sonnet
       When call init_session
       The status should equal 0
       The stderr should include "Session preserved"
-      The value "$(_session_query '[.ai_model, .prog, .lang, .active]')" should equal '["opus","go","en","core/auth"]'
+      The value "$(_session_query '.ai_model')" should equal '"sonnet"'
+      The value "$(_session_query 'del(.ai_model)')" should equal "$(_fixture_without "$_SESSION_FULL" .ai_model)"
+    End
+
+    It "[Normal] T-CLI-INS-27: old-format file with --prog, --ai-model and --lang -> migrated, the three updated, other keys kept"
+      _write_session_fixture "$_SESSION_OLD_LANG_TS"
+      _give_prog "go"
+      _give_ai_model opus
+      _give_lang "ja"
+      _mock_write_json_file_fail
+      When call init_session
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_session_query '[.prog, .ai_model, .lang]')" should equal '["go","opus","ja"]'
+      The value "$(_session_query 'del(.prog, .ai_model, .lang)')" should equal "$(_fixture_without "$_SESSION_OLD_LANG_TS" '.ai_model, .lang')"
     End
   End
 
   # Boundary and special values
   Describe "When: edge cases"
     It "[Edge] T-CLI-INS-08: new file with explicit --lang system (the default value) -> lang \"system\" written"
-      OPTIONS[lang]="system"
-      OPTIONS_SET[lang]=true
+      _give_lang "system"
       When call init_session
       The status should equal 0
       The stderr should include "Session created"
       The value "$(_session_query '.lang')" should equal '"system"'
     End
 
+    It "[Edge] T-CLI-INS-26: new file with an empty --lang value -> lang key holding the string \"\""
+      _give_lang ""
+      When call init_session
+      The status should equal 0
+      The stderr should include "Session created"
+      The value "$(_session_query '[has("lang"), .lang]')" should equal '[true,""]'
+    End
+
     It "[Edge] T-CLI-INS-09: new file with --lang bash -> lang kept as \"bash\" (not normalized), prog unchanged"
-      OPTIONS[lang]="bash"
-      OPTIONS_SET[lang]=true
+      _give_lang "bash"
       When call init_session
       The status should equal 0
       The stderr should include "Session created"
       The value "$(_session_query '[.lang, .prog]')" should equal '["bash","typescript"]'
+    End
+
+    It "[Edge] T-CLI-INS-28: existing file with an empty --lang value -> lang \"\", other keys kept"
+      _write_session_fixture "$_SESSION_FULL"
+      _give_lang ""
+      When call init_session
+      The status should equal 0
+      The stderr should include "Session preserved"
+      The value "$(_session_query '.lang')" should equal '""'
+      The value "$(_session_query 'del(.lang)')" should equal "$(_fixture_without "$_SESSION_FULL" .lang)"
     End
 
     It "[Edge] T-CLI-INS-10: existing file whose lang is a document language, without --lang -> not migrated, unchanged"
@@ -307,13 +305,13 @@ Describe "T-CLI-INS: init.sh: init_session"
     End
 
     It "[Normal] T-CLI-INS-21: existing file with explicit --prog -> prog updated, other keys kept"
-      _write_session_fixture "$_SESSION_PROG_LANG_EN"
-      OPTIONS[prog]="rust"
-      OPTIONS_SET[prog]=true
+      _write_session_fixture "$_SESSION_FULL"
+      _give_prog "rust"
       When call init_session
       The status should equal 0
       The stderr should include "Session preserved"
-      The value "$(_session_query '[.prog, .lang, .active]')" should equal '["rust","en","core/auth"]'
+      The value "$(_session_query '.prog')" should equal '"rust"'
+      The value "$(_session_query 'del(.prog)')" should equal "$(_fixture_without "$_SESSION_FULL" .prog)"
     End
   End
 
@@ -321,20 +319,38 @@ Describe "T-CLI-INS: init.sh: init_session"
   Describe "When: error cases"
     It "[Error] T-CLI-INS-11: existing empty file with --lang -> migration fails, 1, lang not written"
       _write_session_fixture ""
-      OPTIONS[lang]="ja"
-      OPTIONS_SET[lang]=true
+      _give_lang "ja"
       When call init_session
       The status should equal 1
       The stderr should include "Error: session_lang_migration_needed: not a JSON object"
       The stderr should not include "Session preserved"
       The contents of file "$SESSION_FILE" should equal ""
       The value "$(_list_session_tmp)" should be blank
+      The stderr should not include "Session created"
+    End
+
+    Describe "Given: an existing session.json that is not a JSON object"
+      Parameters
+        "01" '{"prog":' _give_lang     "ja"   "invalid JSON with --lang"
+        "02" '[]'       _give_ai_model "opus" "an array with --ai-model"
+      End
+
+      It "[Error] T-CLI-INS-29-$1: $5 -> 1, Error:, file unchanged, no tmp left"
+        _write_session_fixture "$2"
+        "$3" "$4"
+        When call init_session
+        The status should equal 1
+        The stderr should include "Error: session_lang_migration_needed: not a JSON object:"
+        The stderr should not include "Session created"
+        The stderr should not include "Session preserved"
+        The contents of file "$SESSION_FILE" should equal "$2"
+        The value "$(_list_session_tmp)" should be blank
+      End
     End
 
     It "[Error] T-CLI-INS-12: existing file, jq fails on the lang write -> 1, Error:, file unchanged, no tmp left"
       _write_session_fixture "$_SESSION_PROG_LANG_EN"
-      OPTIONS[lang]="ja"
-      OPTIONS_SET[lang]=true
+      _give_lang "ja"
       _mock_jq_read_fail_on "lang"
       When call init_session
       The status should equal 1
@@ -346,15 +362,15 @@ Describe "T-CLI-INS: init.sh: init_session"
 
     It "[Error] T-CLI-INS-13: existing file, mv fails on the lang write -> 1, Error:, file unchanged, no tmp left"
       _write_session_fixture "$_SESSION_PROG_LANG_EN"
-      OPTIONS[lang]="ja"
-      OPTIONS_SET[lang]=true
+      _give_lang "ja"
       _mock_mv_fail
       When call init_session
       The status should equal 1
-      The stderr should include "Error: init_session:"
+      The stderr should include "Error: init_session: failed to write lang: ${SESSION_FILE}"
       The stderr should not include "Session preserved"
       The contents of file "$SESSION_FILE" should equal "$_SESSION_PROG_LANG_EN"
       The value "$(_list_session_tmp)" should be blank
+      The stderr should not include "Session created"
     End
 
     It "[Error] T-CLI-INS-23: existing file, mv fails on the ai_model write -> 1, Error:, file unchanged, no tmp left"
@@ -363,28 +379,29 @@ Describe "T-CLI-INS: init.sh: init_session"
       _mock_mv_fail
       When call init_session
       The status should equal 1
-      The stderr should include "Error:"
+      The stderr should include "Error: session_set_ai_model: failed to write:"
       The stderr should not include "Session preserved"
       The contents of file "$SESSION_FILE" should equal "$_SESSION_PROG_LANG_EN"
       The value "$(_list_session_tmp)" should be blank
+      The stderr should not include "Session created"
     End
 
     It "[Error] T-CLI-INS-14: existing old-format file, mv fails on the migration -> 1, Error:, neither prog nor lang written, no tmp left"
       _write_session_fixture "$_SESSION_OLD_LANG_TS"
-      OPTIONS[lang]="ja"
-      OPTIONS_SET[lang]=true
+      _give_lang "ja"
       _mock_mv_fail
       When call init_session
       The status should equal 1
-      The stderr should include "Error:"
+      The stderr should include "Error: session_migrate_lang_to_prog: failed to write:"
       The contents of file "$SESSION_FILE" should equal "$_SESSION_OLD_LANG_TS"
       The value "$(_list_session_tmp)" should be blank
+      The stderr should not include "Session created"
+      The stderr should not include "Session preserved"
     End
 
     It "[Error] T-CLI-INS-15: new file, jq fails on the create -> 1, Error:, no 'Session created', no file, no tmp left"
-      OPTIONS[lang]="ja"
-      OPTIONS_SET[lang]=true
-      _mock_jq_read_fail_on "-n"
+      _give_lang "ja"
+      _mock_jq_read_fail_on "-nc"
       When call init_session
       The status should equal 1
       The stderr should include "Error: init_session: failed to write: ${SESSION_FILE}"
@@ -394,8 +411,7 @@ Describe "T-CLI-INS: init.sh: init_session"
     End
 
     It "[Error] T-CLI-INS-16: new file, mv fails -> 1, Error:, no 'Session created', no file, no tmp left"
-      OPTIONS[lang]="ja"
-      OPTIONS_SET[lang]=true
+      _give_lang "ja"
       _mock_mv_fail
       When call init_session
       The status should equal 1
@@ -403,6 +419,7 @@ Describe "T-CLI-INS: init.sh: init_session"
       The stderr should not include "Session created"
       The path "$SESSION_FILE" should not be exist
       The value "$(_list_session_tmp)" should be blank
+      The stderr should not include "Session preserved"
     End
 
     It "[Error] T-CLI-INS-17: new file, parent directory missing -> 1, Error:, no 'Session created', no tmp left"
@@ -415,10 +432,21 @@ Describe "T-CLI-INS: init.sh: init_session"
       The value "$(_list_session_tmp "$_SESSION_TMPDIR")" should be blank
     End
 
+    It "[Error] T-CLI-INS-31: new file, parent is a regular file -> 1, Error:, parent unchanged, no tmp left"
+      printf '%s' "keep" >"${_SESSION_TMPDIR}/blocker"
+      SESSION_FILE="${_SESSION_TMPDIR}/blocker/session.json"
+      When call init_session
+      The status should equal 1
+      The stderr should include "Error: init_session: failed to write: ${SESSION_FILE}"
+      The stderr should not include "Session created"
+      The stderr should not include "Session preserved"
+      The contents of file "${_SESSION_TMPDIR}/blocker" should equal "keep"
+      The value "$(_list_session_tmp "$_SESSION_TMPDIR")" should be blank
+    End
+
     It "[Error] T-CLI-INS-18: SESSION_FILE is a directory -> 1, Error:, no 'Session created', directory unchanged, no tmp left"
       mkdir "$SESSION_FILE"
-      OPTIONS[lang]="ja"
-      OPTIONS_SET[lang]=true
+      _give_lang "ja"
       When call init_session
       The status should equal 1
       The stderr should include "Error: init_session: failed to write: ${SESSION_FILE}"
@@ -427,6 +455,7 @@ Describe "T-CLI-INS: init.sh: init_session"
       The value "$(ls -A "$SESSION_FILE")" should be blank
       The value "$(_list_session_tmp "$_SESSION_TMPDIR")" should be blank
       The value "$(_list_session_tmp "$SESSION_FILE")" should be blank
+      The stderr should not include "Session preserved"
     End
   End
 End

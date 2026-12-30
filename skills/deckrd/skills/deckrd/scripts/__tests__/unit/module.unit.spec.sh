@@ -21,9 +21,7 @@ SCRIPT="${DECKRD_SCRIPTS_DIR}/module.sh"
 # Helper: setup tmpdir and create .project.json with project name "my-project"
 setup_deckrd_tmpdir_with_project() {
   setup_deckrd_tmpdir
-  mkdir -p "$DECKRD_LOCAL_DATA"
-  printf '{"project":"my-project","project_type":"feature","language":"shell","ai_model":"sonnet","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}\n' \
-    >"${DECKRD_LOCAL_DATA}/.project.json"
+  write_project_fixture '{"project":"my-project","project_type":"feature","language":"shell","ai_model":"sonnet","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
 }
 
 # Helpers: make the frontmatter reader fail to run (fm_read_scalar honors $AWK).
@@ -204,6 +202,13 @@ Describe "module.sh"
       Before "setup_registered_without_dir"
       After "teardown_deckrd_tmpdir"
 
+      # Helper: overwrite session.json and the pristine copy session_unchanged compares with
+      # shellcheck disable=SC2329
+      replace_registered_session() {
+        write_session_fixture "$1"
+        cp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.orig.json"
+      }
+
       Describe "When: run with the module path and no --force"
         It "[Error] T-CLI-MOD-18: Should: leave session.json byte-identical"
           When run bash "$SCRIPT" my-ns/my-mod
@@ -226,12 +231,22 @@ Describe "module.sh"
         End
 
         It "[Error] T-CLI-MOD-21: Should: create no module directory when session.json cannot be parsed"
-          printf 'not json\n' >"${DECKRD_LOCAL_DATA}/session.json"
+          replace_registered_session 'not json'
           When run bash "$SCRIPT" my-ns/my-mod
-          The status should be failure
+          The status should equal 1
           The output should equal ""
-          The stderr should include "cannot read session: ${DECKRD_LOCAL_DATA}/session.json"
+          The stderr should include "Error: cannot read session: ${DECKRD_LOCAL_DATA}/session.json"
           The path "${DECKRD_DOCS_DIR}/my-ns" should not be exist
+          Assert session_unchanged
+        End
+
+        It "[Edge] T-CLI-MOD-26: Should: treat a modules value that is not an object as unreadable"
+          replace_registered_session '{"modules":[]}'
+          When run bash "$SCRIPT" my-ns/my-mod
+          The status should equal 1
+          The stderr should include "Error: cannot read session: ${DECKRD_LOCAL_DATA}/session.json"
+          The path "${DECKRD_DOCS_DIR}/my-ns" should not be exist
+          Assert session_unchanged
         End
 
         It "[Error] T-CLI-MOD-22: Should: refuse the create subcommand too, leaving session.json byte-identical"
@@ -255,7 +270,17 @@ Describe "module.sh"
           The status should equal 0
           The output should include "Session updated"
           The path "${DECKRD_DOCS_DIR}/my-ns/my-mod/requirements" should be directory
-          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"current_step": "module"'
+          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"current_step":"module"'
+        End
+
+        It "[Edge] T-CLI-MOD-27: Should: skip the registration check on an unreadable session and fail at the write"
+          replace_registered_session 'not json'
+          When run bash "$SCRIPT" my-ns/my-mod --force
+          The status should equal 1
+          The stderr should include "Error: update_session: failed to write: ${DECKRD_LOCAL_DATA}/session.json"
+          The stderr should not include "cannot read session"
+          The output should not include "Session updated"
+          Assert session_unchanged
         End
       End
 
@@ -421,12 +446,63 @@ Describe "module.sh"
         "04" ''
       End
 
-      It "[Edge] T-CLI-RPR-01-$1: content '$2' -> status 0, prints nothing"
-        printf '%s' "$2" >"${DECKRD_LOCAL_DATA}/.project.json"
-        OPTIONS[prog]=""
+      It "[Edge] T-CLI-RPR-01-$1: content '$2' -> status 0, prints nothing, no stderr"
+        write_project_fixture "$2"
         When call resolve_prog
         The status should equal 0
         The output should equal ""
+        The stderr should equal ""
+      End
+    End
+
+    Describe "Given: a .project.json with prog go"
+      It "[Normal] T-CLI-RPR-03: no --prog -> status 0, prints go"
+        write_project_fixture '{"prog":"go"}'
+        When call resolve_prog
+        The status should equal 0
+        The output should equal "go"
+      End
+
+      It "[Normal] T-CLI-RPR-04: --prog rust -> status 0, prints rust"
+        write_project_fixture '{"prog":"go"}'
+        OPTIONS[prog]="rust"
+        When call resolve_prog
+        The status should equal 0
+        The output should equal "rust"
+      End
+
+      It "[Normal] T-CLI-RPR-05: reads through the session library, with no jq call of its own"
+        When call declare -f resolve_prog
+        The output should include "session_stored_prog"
+        The output should not include "jq"
+      End
+
+      It "[Normal] T-CLI-RPR-06: leaves .project.json byte-identical"
+        write_project_fixture '{"prog":"go","x":[1]}'
+        cp "${DECKRD_LOCAL_DATA}/.project.json" "${DECKRD_TMPDIR}/project.orig.json"
+        When call resolve_prog
+        The status should equal 0
+        The output should equal "go"
+        Assert cmp -s "${DECKRD_TMPDIR}/project.orig.json" "${DECKRD_LOCAL_DATA}/.project.json"
+      End
+    End
+
+    Describe "Given: no --prog and no .project.json"
+      It "[Edge] T-CLI-RPR-07: status 0, prints nothing, no stderr"
+        When call resolve_prog
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+      End
+    End
+
+    Describe "Given: no --prog and a .project.json that is a directory"
+      It "[Error] T-CLI-RPR-08: status 0, prints nothing, no stderr"
+        mkdir -p "${DECKRD_LOCAL_DATA}/.project.json"
+        When call resolve_prog
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
       End
     End
 
@@ -452,10 +528,48 @@ Describe "module.sh"
         "03" '{"modules":{}}'
       End
 
-      It "[Edge] T-CLI-RQU-01-$1: content '$2' -> status 0"
+      It "[Edge] T-CLI-RQU-01-$1: content '$2' -> status 0, no stderr"
         printf '%s' "$2" >"$SESSION_FILE"
         When call require_unregistered "my-ns/my-mod" false
         The status should equal 0
+        The stderr should equal ""
+      End
+    End
+
+    Describe "Given: a session.json and a stubbed kv_has"
+      It "[Normal] T-CLI-RQU-02: kv_has returns 1 -> status 0, no output, asked for the path under modules"
+        write_session_fixture '{"modules":{"my-ns/my-mod":{}}}'
+        stub_kv_has 1
+        When call require_unregistered "my-ns/my-mod" false
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+        The variable _KV_HAS_ARGS should equal "${SESSION_FILE} my-ns/my-mod modules"
+      End
+
+      It "[Error] T-CLI-RQU-03: kv_has returns 0 -> status 1, stderr says the module is registered and names --force"
+        write_session_fixture '{"modules":{}}'
+        stub_kv_has 0
+        When call require_unregistered "my-ns/my-mod" false
+        The status should equal 1
+        The stderr should include "Error: module my-ns/my-mod is registered in ${SESSION_FILE} but has no directory: ${DECKRD_DOCS_DIR}/my-ns/my-mod"
+        The stderr should include "use --force to re-initialize (resets its progress)"
+      End
+
+      It "[Error] T-CLI-RQU-04: kv_has returns 2 -> status 1, stderr says the session cannot be read"
+        write_session_fixture '{"modules":{}}'
+        stub_kv_has 2
+        When call require_unregistered "my-ns/my-mod" false
+        The status should equal 1
+        The stderr should include "Error: cannot read session: ${SESSION_FILE}"
+      End
+
+      It "[Edge] T-CLI-RQU-05: force true on a registered module -> status 0, no output"
+        write_session_fixture '{"modules":{"my-ns/my-mod":{}}}'
+        When call require_unregistered "my-ns/my-mod" true
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
       End
     End
   End
@@ -1811,7 +1925,7 @@ Describe "module.sh"
           The output should include "module.md"
           The contents of file "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should include "title: my-mod"
           The contents of file "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should include "test_scope: MM"
-          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope": "MM"'
+          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope":"MM"'
         End
       End
     End
@@ -1896,7 +2010,7 @@ Describe "module.sh"
           The status should equal 0
           The output should include "module.md"
           The contents of file "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should include "test_scope: XY"
-          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope": "XY"'
+          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope":"XY"'
           The contents of file "${DECKRD_LOCAL_DATA}/session.json" should not include '"test_scope": "MM"'
         End
       End
@@ -1919,7 +2033,7 @@ Describe "module.sh"
           The status should equal 0
           The output should include "module.md"
           The stderr should not include "conflict"
-          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope": "XY"'
+          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope":"XY"'
         End
       End
     End
@@ -1941,7 +2055,7 @@ Describe "module.sh"
           The status should equal 0
           The stderr should not include "invalid test scope"
           The output should include "kept existing test_scope"
-          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope": "ZZ"'
+          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope":"ZZ"'
           The contents of file "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should include 'test_scope: "ZZ"'
         End
       End
@@ -2031,7 +2145,7 @@ Describe "module.sh"
           The output should include "Session updated"
           The stderr should equal ""
           The contents of file "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should include "test_scope: MM"
-          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope": "MM"'
+          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope":"MM"'
         End
       End
     End
@@ -2066,7 +2180,7 @@ Describe "module.sh"
           The status should equal 0
           The output should include "kept existing test_scope"
           The stderr should equal ""
-          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope": "ZZ"'
+          The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"test_scope":"ZZ"'
         End
       End
     End
@@ -2295,9 +2409,7 @@ Describe "T-CLI-MOP: module.sh: prog in session.json"
     jq -r '.prog // "none"' "${DECKRD_LOCAL_DATA}/session.json"
   }
   _write_project_prog() {
-    mkdir -p "$DECKRD_LOCAL_DATA"
-    printf '{"project":"p","prog":"%s"}
-' "$1" >"${DECKRD_LOCAL_DATA}/.project.json"
+    write_project_fixture "{\"project\":\"p\",\"prog\":\"$1\"}"
   }
   _write_session_prog() {
     mkdir -p "$DECKRD_LOCAL_DATA"
@@ -2320,7 +2432,7 @@ Describe "T-CLI-MOP: module.sh: prog in session.json"
     The status should equal 0
     The output should include "Session updated"
     The result of function _session_prog should equal "go"
-    The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"lang": "ja"'
+    The contents of file "${DECKRD_LOCAL_DATA}/session.json" should include '"lang":"ja"'
   End
 
   It "[Normal] T-CLI-MOP-03: --prog rust wins over .project.json"
@@ -2357,19 +2469,12 @@ Describe "T-CLI-MOP: module.sh: prog in session.json"
       on' "${2:-${SHELLSPEC_PROJECT_ROOT}/skills/deckrd/skills/deckrd/references/session.md}"
   }
   _lang_migration_paragraph() { _session_doc_paragraph 'Older session files' "$@"; }
-  _language_migration_paragraph() { _session_doc_paragraph 'The old `language` key' "$@"; }
 
   It "[Normal] T-CLI-MOP-10: references/session.md names the commands that migrate a legacy lang"
     When call _lang_migration_paragraph
     The status should equal 0
     The output should include '`init` (when the session already exists) and `update` move it to `prog`.'
     The output should include '`project --prog` and `module` (when it sets a prog) drop it'
-  End
-
-  It "[Normal] T-CLI-MOP-11: references/session.md names the commands that migrate the old language key"
-    When call _language_migration_paragraph
-    The status should equal 0
-    The output should include 'The old `language` key is also moved to `prog` by `init` and `project`.'
   End
 
   It "[Edge] T-CLI-MOP-05: no --prog and no .project.json -> new session.json has no prog"

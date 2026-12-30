@@ -144,6 +144,16 @@ _write_session_json_real() {
 JSON
 }
 
+# _cannot_read_message - print the line config_init reports for a session file it cannot load
+#
+# Precondition: setup_deckrd_tmpdir exports DECKRD_LOCAL
+#
+# @stdout Expected error line
+# @return 0 always
+_cannot_read_message() {
+  printf "Error: config_init: cannot read '%s' as a JSON object" "${DECKRD_LOCAL}/session.json"
+}
+
 Describe "config.sh"
   Describe "T-LIB-CGS: config_get / config_set"
     Describe "Given: config_init has been run"
@@ -371,52 +381,14 @@ Describe "config.sh"
           The status should equal 0
           The output should equal "0"
         End
-      End
-    End
 
-    Describe "Given: a session.json in the real session format exists"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: normal cases"
-        It "Then: [Normal] T-LIB-CINI-08: active can be read even from real-format JSON with modules/created_at/updated_at"
-          _write_session_json_real
-          config_init "${DECKRD_LOCAL}/session.json"
-          When call config_get "deckrd_base"
+        It "Then: [Normal] T-LIB-CINI-43: an omitted path keeps the defaults quietly"
+          When call config_init
           The status should equal 0
-          The output should equal "${DECKRD_DOCS_DIR}/my-ns/my-mod"
-        End
-
-        It "Then: [Normal] T-LIB-CINI-26: active with a backslash separator is accepted"
-          _write_session_json <<<'{"active": "my-ns\\my-mod"}'
-          config_init "${DECKRD_LOCAL}/session.json"
-          When call config_get "deckrd_base"
-          The status should equal 0
-          The output should equal "${DECKRD_DOCS_DIR}/my-ns\my-mod"
-        End
-
-        It "Then: [Normal] T-LIB-CINI-05: ai_model of the session is loaded into CONFIG"
-          _write_session_json_minimal
-          config_init "${DECKRD_LOCAL}/session.json"
-          When call config_get "ai_model"
-          The status should equal 0
-          The output should equal "opus"
-        End
-
-        It "Then: [Normal] T-LIB-CINI-06: lang of the session is loaded into CONFIG"
-          _write_session_json_minimal
-          config_init "${DECKRD_LOCAL}/session.json"
-          When call config_get "lang"
-          The status should equal 0
-          The output should equal "ja"
-        End
-
-        It "Then: [Normal] T-LIB-CINI-28: an active module holding a digit sets deckrd_base"
-          _write_session_json <<<'{"active": "deckrd/oauth2"}'
-          config_init "${DECKRD_LOCAL}/session.json"
-          When call config_get "deckrd_base"
-          The status should equal 0
-          The output should equal "${DECKRD_DOCS_DIR}/deckrd/oauth2"
+          The stderr should equal ""
+          The value "$(config_get "ai_model")" should equal "sonnet"
+          The value "$(config_get "lang")" should equal "system"
+          The value "$(config_get "deckrd_base")" should equal ""
         End
       End
     End
@@ -451,35 +423,6 @@ Describe "config.sh"
       End
     End
 
-    Describe "Given: a session.json that cannot be read as a JSON object exists"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: error cases"
-        It "Then: [Error] T-LIB-CINI-09: broken JSON is reported with status 1"
-          _write_session_json_broken
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 1
-          The stderr should include "Error: config_init:"
-        End
-
-        It "Then: [Error] T-LIB-CINI-12: a 0-byte session file is reported with status 1"
-          _write_session_json_empty
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 1
-          The stderr should include "Error: config_init:"
-        End
-
-        It "Then: [Error] T-LIB-CINI-13: JSON that is not an object is reported with status 1 without leaking the raw jq error"
-          _write_session_json_array
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 1
-          The stderr should include "Error: config_init:"
-          The stderr should not include "Cannot index"
-        End
-      End
-    End
-
     Describe "Given: session.json is valid but neither jq nor jaq is available"
       Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=(); export jqexe='deckrd-no-such-jq'"
       After "unset jqexe; teardown_deckrd_tmpdir"
@@ -495,141 +438,6 @@ Describe "config.sh"
       End
     End
 
-    Describe "Given: session.json has not been created yet"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: edge cases"
-        It "Then: [Edge] T-LIB-CINI-10: a missing session file succeeds quietly with defaults"
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 0
-          The stderr should equal ""
-          The value "$(config_get "ai_model")" should equal "sonnet"
-        End
-      End
-    End
-
-    Describe "Given: a session.json whose active is null exists"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: edge cases"
-        It "Then: [Edge] T-LIB-CINI-11: deckrd_base is not set when active is null"
-          _write_session_json_null_active
-          config_init "${DECKRD_LOCAL}/session.json"
-          When call config_get "deckrd_base"
-          The status should equal 0
-          The output should equal ""
-        End
-      End
-    End
-
-    Describe "Given: a session file whose bytes must be preserved"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: normal cases"
-        It "Then: [Normal] T-LIB-CINI-17: a successful load leaves the session file byte-identical"
-          _write_session_json_real
-          cp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.json.orig"
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 0
-          The value "$(cmp "${DECKRD_LOCAL}/session.json.orig" "${DECKRD_LOCAL}/session.json" 2>&1)" should equal ""
-        End
-      End
-
-      Describe "When: error cases"
-        It "Then: [Error] T-LIB-CINI-18: a rejected non JSON object file is left byte-identical"
-          _write_session_json_array
-          cp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.json.orig"
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 1
-          The stderr should include "as a JSON object"
-          The value "$(cmp "${DECKRD_LOCAL}/session.json.orig" "${DECKRD_LOCAL}/session.json" 2>&1)" should equal ""
-        End
-      End
-    End
-
-    Describe "Given: reading a value fails after the type check succeeded"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
-      After "teardown_deckrd_tmpdir"
-
-      # _mock_jq_read_failing_on - Replace jq_read so that only one filter fails
-      #
-      # The type check sees a JSON object and every other read finds no value.
-      # Call it inside an example: each example runs in its own subshell, so the
-      # replaced jq_read does not reach other examples.
-      #
-      # @arg $1 string jq filter whose read fails
-      # @return 0 always
-      _mock_jq_read_failing_on() {
-        _FAILING_FILTER="$1"
-        # shellcheck disable=SC2329
-        jq_read() {
-          case "$2" in
-          "$_FAILING_FILTER") return 1 ;;
-          type) echo "object" ;;
-          esac
-        }
-      }
-
-      Describe "When: error cases"
-        Parameters
-          "01" "ai_model"
-          "02" "lang"
-        End
-
-        It "Then: [Error] T-LIB-CINI-19-$1: a failed read of $2 makes config_init return 1"
-          _write_session_json_minimal
-          _mock_jq_read_failing_on ".$2 // empty"
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 1
-        End
-      End
-
-      # Kept in its own group: Parameters above applies to every example of its group.
-      Describe "When: error cases of the active read"
-        It "Then: [Error] T-LIB-CINI-20: a failed read of active makes config_init return 1"
-          _write_session_json_minimal
-          _mock_jq_read_failing_on ".active // empty"
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 1
-        End
-      End
-    End
-
-    Describe "Given: a session.json whose active is not a safe <namespace>/<module>"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
-      After "teardown_deckrd_tmpdir"
-
-      Describe "When: error cases"
-        Parameters
-          "01" "/ns/mod"
-          "02" "ns/.."
-          "03" "my-project"
-        End
-
-        It "Then: [Error] T-LIB-CINI-25-$1: active '$2' is rejected and deckrd_base is not set"
-          _write_session_json <<<"{\"active\": \"$2\"}"
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 1
-          The stderr should include "Error: config_init:"
-          The stderr should include "$2"
-          The value "$(config_get "deckrd_base")" should equal ""
-        End
-      End
-
-      Describe "When: error case (non-string active)"
-        It "Then: [Error] T-LIB-CINI-27: a non-string active is rejected and deckrd_base is not set"
-          _write_session_json <<<'{"active": ["a/b"]}'
-          When call config_init "${DECKRD_LOCAL}/session.json"
-          The status should equal 1
-          The stderr should include "Error: config_init:"
-          The value "$(config_get "deckrd_base")" should equal ""
-        End
-      End
-    End
-
     Describe "Given: CONFIG holds a value set before config_init"
       Before "config_init; config_set 'lang' 'en'"
 
@@ -640,64 +448,427 @@ Describe "config.sh"
       End
     End
 
-    Describe "Given: a session.json with a valid ai_model and a rejected active"
+    Describe "Given: a temporary deckrd directory without DECKRD_DOCS"
       Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
       After "teardown_deckrd_tmpdir"
 
-      It "Then: [Error] T-LIB-CINI-30: config_init fails after ai_model was applied"
-        _write_session_json <<<'{"ai_model": "opus", "active": "bad"}'
-        When call config_init "${DECKRD_LOCAL}/session.json"
-        The status should equal 1
-        The stderr should include "Error: config_init:"
-        The value "$(config_get "ai_model")" should equal "opus"
-      End
-    End
+      Describe "Given: a session.json in the real session format exists"
+        Describe "When: normal cases"
+          It "Then: [Normal] T-LIB-CINI-08: active can be read even from real-format JSON with modules/created_at/updated_at"
+            _write_session_json_real
+            config_init "${DECKRD_LOCAL}/session.json"
+            When call config_get "deckrd_base"
+            The status should equal 0
+            The output should equal "${DECKRD_DOCS_DIR}/my-ns/my-mod"
+          End
 
-    Describe "Given: a session.json holding a JSON scalar"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
-      After "teardown_deckrd_tmpdir"
+          It "Then: [Normal] T-LIB-CINI-26: active with a backslash separator is accepted"
+            _write_session_json <<<'{"active": "my-ns\\my-mod"}'
+            config_init "${DECKRD_LOCAL}/session.json"
+            When call config_get "deckrd_base"
+            The status should equal 0
+            The output should equal "${DECKRD_DOCS_DIR}/my-ns\my-mod"
+          End
 
-      Parameters
-        "01" '"s"'
-        "02" '1'
-        "03" 'null'
-      End
+          It "Then: [Normal] T-LIB-CINI-05: ai_model of the session is loaded into CONFIG"
+            _write_session_json_minimal
+            config_init "${DECKRD_LOCAL}/session.json"
+            When call config_get "ai_model"
+            The status should equal 0
+            The output should equal "opus"
+          End
 
-      It "Then: [Error] T-LIB-CINI-31-$1: $2 is reported with status 1"
-        _write_session_json <<<"$2"
-        When call config_init "${DECKRD_LOCAL}/session.json"
-        The status should equal 1
-        The stderr should include "as a JSON object"
-      End
-    End
+          It "Then: [Normal] T-LIB-CINI-06: lang of the session is loaded into CONFIG"
+            _write_session_json_minimal
+            config_init "${DECKRD_LOCAL}/session.json"
+            When call config_get "lang"
+            The status should equal 0
+            The output should equal "ja"
+          End
 
-    Describe "Given: boundary inputs of config_init"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
-      After "teardown_deckrd_tmpdir"
-
-      It "Then: [Edge] T-LIB-CINI-22: an empty path keeps the defaults quietly"
-        When call config_init ""
-        The status should equal 0
-        The stderr should equal ""
-        The value "$(config_get "ai_model")" should equal "sonnet"
-      End
-
-      It "Then: [Edge] T-LIB-CINI-23: an empty JSON object keeps the defaults"
-        _write_session_json <<<'{}'
-        When call config_init "${DECKRD_LOCAL}/session.json"
-        The status should equal 0
-        The value "$(config_get "ai_model")" should equal "sonnet"
-        The value "$(config_get "lang")" should equal "system"
-        The value "$(config_get "deckrd_base")" should equal ""
+          It "Then: [Normal] T-LIB-CINI-28: an active module holding a digit sets deckrd_base"
+            _write_session_json <<<'{"active": "deckrd/oauth2"}'
+            config_init "${DECKRD_LOCAL}/session.json"
+            When call config_get "deckrd_base"
+            The status should equal 0
+            The output should equal "${DECKRD_DOCS_DIR}/deckrd/oauth2"
+          End
+        End
       End
 
-      It "Then: [Edge] T-LIB-CINI-24: empty string values keep the defaults"
-        _write_session_json <<<'{"active": "", "ai_model": "", "lang": ""}'
-        When call config_init "${DECKRD_LOCAL}/session.json"
-        The status should equal 0
-        The value "$(config_get "ai_model")" should equal "sonnet"
-        The value "$(config_get "lang")" should equal "system"
-        The value "$(config_get "deckrd_base")" should equal ""
+      Describe "Given: a session.json that cannot be read as a JSON object exists"
+        Describe "When: error cases"
+          It "Then: [Error] T-LIB-CINI-09: broken JSON is reported with status 1"
+            _write_session_json_broken
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "$(_cannot_read_message)"
+          End
+
+          It "Then: [Error] T-LIB-CINI-12: a 0-byte session file is reported with status 1"
+            _write_session_json_empty
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "$(_cannot_read_message)"
+          End
+
+          It "Then: [Error] T-LIB-CINI-13: JSON that is not an object is reported with status 1 without leaking the raw jq error"
+            _write_session_json_array
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "Error: config_init:"
+            The stderr should not include "Cannot index"
+          End
+
+          It "Then: [Error] T-LIB-CINI-49: a broken session file reports the kv_load reason, then the config_init line"
+            _write_session_json_broken
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should equal "Error: kv_load: invalid JSON file '${DECKRD_LOCAL}/session.json'
+$(_cannot_read_message)"
+          End
+        End
+      End
+
+      Describe "Given: session.json has not been created yet"
+        Describe "When: edge cases"
+          It "Then: [Edge] T-LIB-CINI-10: a missing session file succeeds quietly with defaults"
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 0
+            The stderr should equal ""
+            The value "$(config_get "ai_model")" should equal "sonnet"
+            The value "$(config_get "lang")" should equal "system"
+            The value "$(config_get "deckrd_base")" should equal ""
+          End
+        End
+      End
+
+      Describe "Given: a session.json whose active is null exists"
+        Describe "When: edge cases"
+          It "Then: [Edge] T-LIB-CINI-11: deckrd_base is not set when active is null"
+            _write_session_json_null_active
+            config_init "${DECKRD_LOCAL}/session.json"
+            When call config_get "deckrd_base"
+            The status should equal 0
+            The output should equal ""
+          End
+        End
+      End
+
+      Describe "Given: a session file whose bytes must be preserved"
+        Describe "When: normal cases"
+          It "Then: [Normal] T-LIB-CINI-17: a successful load leaves the session file byte-identical"
+            _write_session_json_real
+            cp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.json.orig"
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 0
+            The value "$(cmp "${DECKRD_LOCAL}/session.json.orig" "${DECKRD_LOCAL}/session.json" 2>&1)" should equal ""
+          End
+        End
+
+        Describe "When: error cases"
+          It "Then: [Error] T-LIB-CINI-18: a rejected non JSON object file is left byte-identical"
+            _write_session_json_array
+            cp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.json.orig"
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "as a JSON object"
+            The value "$(cmp "${DECKRD_LOCAL}/session.json.orig" "${DECKRD_LOCAL}/session.json" 2>&1)" should equal ""
+          End
+        End
+      End
+
+      Describe "Given: a session.json that fails to load"
+        Describe "When: error cases"
+          Parameters
+            "01" '{"ai_model": ["opus"]}'
+            "02" '{"lang": {"a": "ja"}}'
+          End
+
+          It "Then: [Error] T-LIB-CINI-19-$1: $2 fails the load"
+            _write_session_json <<<"$2"
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "$(_cannot_read_message)"
+          End
+        End
+
+        # Kept in its own group: Parameters above applies to every example of its group.
+        Describe "When: error cases of the second load"
+          It "Then: [Error] T-LIB-CINI-20: a failed decode load of active makes config_init return 1"
+            _write_session_json_minimal
+            eval "_real_$(declare -f kv_load)"
+            _KV_LOAD_CALLS=0
+            # shellcheck disable=SC2329
+            kv_load() {
+              ((++_KV_LOAD_CALLS == 1)) || return 1
+              _real_kv_load "$@"
+            }
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "$(_cannot_read_message)"
+            The value "$_KV_LOAD_CALLS" should equal 2
+          End
+
+          It "Then: [Error] T-LIB-CINI-51: after a tool failure the config_init line does not mention a JSON object"
+            _write_session_json_minimal
+            iconv() { return 1; }
+            _f="${DECKRD_LOCAL}/session.json"
+
+            When call config_init "$_f"
+            The status should equal 1
+            The line 1 of stderr should equal "Error: kv_load: 'iconv' failed while checking file '${_f}'"
+            The line 2 of stderr should equal "Error: config_init: cannot read '${_f}'"
+            The lines of stderr should equal 2
+          End
+
+          It "Then: [Edge] T-LIB-CINI-52: a tool failure of an earlier call does not change the line for bad content"
+            _write_session_json_minimal
+            _f="${DECKRD_LOCAL}/session.json"
+            iconv() { return 1; }
+            config_init "$_f" 2> /dev/null || :
+            unset -f iconv
+            _write_session_json_broken
+
+            When call config_init "$_f"
+            The status should equal 1
+            The line 1 of stderr should equal "Error: kv_load: invalid JSON file '${_f}'"
+            The line 2 of stderr should equal "$(_cannot_read_message)"
+            The lines of stderr should equal 2
+          End
+        End
+      End
+
+      Describe "Given: a session.json whose bytes or literals kv_load rejects"
+        It "Then: [Error] T-LIB-CINI-32: a UTF-8 BOM before the object is rejected"
+          printf '\xEF\xBB\xBF{"ai_model": "opus"}' | _write_session_json
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should include "$(_cannot_read_message)"
+        End
+
+        It "Then: [Error] T-LIB-CINI-33: invalid UTF-8 is rejected"
+          printf '{"ai_model": "\xff"}' | _write_session_json
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should include "$(_cannot_read_message)"
+        End
+
+        It "Then: [Error] T-LIB-CINI-34: a NaN literal outside the schema is rejected"
+          _write_session_json <<<'{"x": NaN}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should include "$(_cannot_read_message)"
+        End
+
+        It "Then: [Error] T-LIB-CINI-35: several JSON values are rejected"
+          _write_session_json <<<'{} {}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should include "$(_cannot_read_message)"
+        End
+      End
+
+      Describe "Given: a session.json whose active is not a safe <namespace>/<module>"
+        Describe "When: error cases"
+          Parameters
+            "01" "/ns/mod"
+            "02" "ns/.."
+            "03" "my-project"
+          End
+
+          It "Then: [Error] T-LIB-CINI-25-$1: active '$2' is rejected and deckrd_base is not set"
+            _write_session_json <<<"{\"active\": \"$2\"}"
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "Error: config_init:"
+            The stderr should include "$2"
+            The value "$(config_get "deckrd_base")" should equal ""
+          End
+        End
+
+        Describe "When: error cases (non-string or escaped active)"
+          It "Then: [Error] T-LIB-CINI-27: a non-string active is rejected and deckrd_base is not set"
+            _write_session_json <<<'{"active": ["a/b"]}'
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "Error: config_init:"
+            The value "$(config_get "deckrd_base")" should equal ""
+          End
+
+          It "Then: [Error] T-LIB-CINI-39: a true active is rejected and named"
+            _write_session_json <<<'{"active": true}'
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "is not <namespace>/<module>: true"
+            The value "$(config_get "deckrd_base")" should equal ""
+          End
+
+          It "Then: [Error] T-LIB-CINI-41: a numeric active is rejected and named"
+            _write_session_json <<<'{"active": 42}'
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "is not <namespace>/<module>: 42"
+            The value "$(config_get "deckrd_base")" should equal ""
+          End
+
+          It "Then: [Edge] T-LIB-CINI-42: a rejected string active is named decoded"
+            _write_session_json <<<'{"active": "ns\\.."}'
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should equal "Error: config_init: active module in '${DECKRD_LOCAL}/session.json' is not <namespace>/<module>: ns\.."
+            The value "$(config_get "deckrd_base")" should equal ""
+          End
+        End
+      End
+
+      Describe "Given: a session.json with a valid ai_model and a rejected active"
+        It "Then: [Error] T-LIB-CINI-30: config_init fails after ai_model was applied"
+          _write_session_json <<<'{"ai_model": "opus", "active": "bad"}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should include "Error: config_init:"
+          The value "$(config_get "ai_model")" should equal "opus"
+        End
+      End
+
+      Describe "Given: a session.json holding a JSON scalar"
+        Parameters
+          "01" '"s"'
+          "02" '1'
+          "03" 'null'
+        End
+
+        It "Then: [Error] T-LIB-CINI-31-$1: $2 is reported with status 1"
+          _write_session_json <<<"$2"
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 1
+          The stderr should include "as a JSON object"
+        End
+      End
+
+      Describe "Given: a valid session.json and a tool kv_load needs is missing"
+        Describe "When: error cases"
+          Parameters
+            "01" "iconv"
+            "02" "tr"
+            "03" "sed"
+            "04" "grep"
+          End
+
+          It "Then: [Error] T-LIB-CINI-48-$1: a missing $2 is reported by name"
+            _write_session_json_minimal
+            _MISSING_TOOL="$2"
+            # shellcheck disable=SC2329
+            command() {
+              [[ $1 == -v && $2 == "$_MISSING_TOOL" ]] && return 1
+              builtin command "$@"
+            }
+            When call config_init "${DECKRD_LOCAL}/session.json"
+            The status should equal 1
+            The stderr should include "'$2' is not installed"
+            The stderr should not include "as a JSON object"
+          End
+        End
+      End
+
+      Describe "Given: boundary inputs of config_init"
+        It "Then: [Edge] T-LIB-CINI-22: an empty path keeps the defaults quietly"
+          When call config_init ""
+          The status should equal 0
+          The stderr should equal ""
+          The value "$(config_get "ai_model")" should equal "sonnet"
+        End
+
+        It "Then: [Edge] T-LIB-CINI-23: an empty JSON object keeps the defaults"
+          _write_session_json <<<'{}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The value "$(config_get "ai_model")" should equal "sonnet"
+          The value "$(config_get "lang")" should equal "system"
+          The value "$(config_get "deckrd_base")" should equal ""
+        End
+
+        It "Then: [Edge] T-LIB-CINI-24: empty string values keep the defaults"
+          _write_session_json <<<'{"active": "", "ai_model": "", "lang": ""}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The value "$(config_get "ai_model")" should equal "sonnet"
+          The value "$(config_get "lang")" should equal "system"
+          The value "$(config_get "deckrd_base")" should equal ""
+        End
+
+        It "Then: [Edge] T-LIB-CINI-36: a false ai_model is copied as the string false"
+          _write_session_json <<<'{"ai_model": false}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The value "$(config_get "ai_model")" should equal "false"
+        End
+
+        It "Then: [Edge] T-LIB-CINI-37: a false lang is copied as the string false"
+          _write_session_json <<<'{"lang": false}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The value "$(config_get "lang")" should equal "false"
+        End
+
+        It "Then: [Edge] T-LIB-CINI-38: a false active means no active module"
+          _write_session_json <<<'{"active": false}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The stderr should equal ""
+          The value "$(config_get "deckrd_base")" should equal ""
+        End
+
+        It "Then: [Normal] T-LIB-CINI-40: session keys that are only in the config schema are ignored"
+          _write_session_json <<<'{"verbose": "1", "deckrd_base": "x"}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The value "$(config_get "verbose")" should equal "0"
+          The value "$(config_get "deckrd_base")" should equal ""
+        End
+
+        It "Then: [Edge] T-LIB-CINI-44: a null ai_model keeps sonnet"
+          _write_session_json <<<'{"ai_model": null, "lang": "ja"}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The stderr should equal ""
+          The value "$(config_get "ai_model")" should equal "sonnet"
+          The value "$(config_get "lang")" should equal "ja"
+        End
+
+        It "Then: [Edge] T-LIB-CINI-45: a null lang keeps system"
+          _write_session_json <<<'{"ai_model": "opus", "lang": null}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The stderr should equal ""
+          The value "$(config_get "ai_model")" should equal "opus"
+          The value "$(config_get "lang")" should equal "system"
+        End
+
+        It "Then: [Edge] T-LIB-CINI-46: an active of one newline means no active module"
+          _write_session_json <<<'{"active": "\n"}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The stderr should equal ""
+          The value "$(config_get "deckrd_base")" should equal ""
+        End
+
+        It "Then: [Edge] T-LIB-CINI-47: an active of one NUL means no active module"
+          _write_session_json <<<'{"active": "\u0000"}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The stderr should equal ""
+          The value "$(config_get "deckrd_base")" should equal ""
+        End
+
+        It "Then: [Edge] T-LIB-CINI-50: an active of one CR means no active module"
+          _write_session_json <<<'{"active": "\r"}'
+          When call config_init "${DECKRD_LOCAL}/session.json"
+          The status should equal 0
+          The stderr should equal ""
+          The value "$(config_get "deckrd_base")" should equal ""
+        End
       End
     End
   End
