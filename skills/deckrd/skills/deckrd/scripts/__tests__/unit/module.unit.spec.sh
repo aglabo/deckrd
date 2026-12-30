@@ -43,6 +43,39 @@ chmod_cannot_block_read() {
   return "$status"
 }
 
+# Helper: succeed when chmod cannot block writing (root, or Windows file systems)
+# shellcheck disable=SC2329
+chmod_cannot_block_write() {
+  local dir status=1
+  dir="$(make_spec_tmpdir)"
+  : >"${dir}/probe"
+  chmod 444 "${dir}/probe"
+  if { : >>"${dir}/probe"; } 2>/dev/null; then status=0; fi
+  rm -rf "$dir"
+  return "$status"
+}
+
+# Helper: succeed when chmod does not change the reported mode (Windows file systems)
+# shellcheck disable=SC2329
+chmod_has_no_effect() {
+  local dir status=1
+  dir="$(make_spec_tmpdir)"
+  : >"${dir}/probe"
+  chmod 600 "${dir}/probe"
+  [[ $(stat -c %a "${dir}/probe") == 600 ]] || status=0
+  rm -rf "$dir"
+  return "$status"
+}
+
+# Helper: make only the awk call that builds the new content of module.md fail
+# shellcheck disable=SC2329
+stub_failing_rewrite() {
+  awk() {
+    [[ $* != *'ENVIRON["SCOPE"]'* ]] || return 1
+    command awk "$@"
+  }
+}
+
 # Helper: source module.sh to test its functions
 source_module_script() { . "$SCRIPT"; }
 
@@ -2696,6 +2729,8 @@ Describe "T-CLI-MWR: module.sh: write explicit test scope into existing module.m
   scope_line_count() { grep -c '^test_scope:' "$MODULE_MD"; }
   # shellcheck disable=SC2329
   module_md_is() { cmp -s "$MODULE_MD" <(printf '%s\n' "$@"); }
+  # shellcheck disable=SC2329
+  module_tmp_is_absent() { ! compgen -G "${MODULE_MD}.tmp.*" >/dev/null; }
   After "teardown_deckrd_tmpdir"
 
   Describe "Given: an existing module.md without test_scope"
@@ -3009,20 +3044,95 @@ Describe "T-CLI-MWR: module.sh: write explicit test scope into existing module.m
     End
   End
 
-  Describe "Given: an existing module.md and mv fails"
+  Describe "Given: an existing module.md and a make_temp_beside that records its call"
     # shellcheck disable=SC2329
-    stub_failing_mv() { mv() { return 1; }; }
-    # shellcheck disable=SC2329
-    module_tmp_is_absent() { ! compgen -G "${MODULE_MD}.tmp.*" >/dev/null; }
-    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "source_module_script" "stub_failing_mv"
+    stub_recording_make_temp_beside() {
+      make_temp_beside() {
+        printf '%s' "$1" >"${DECKRD_TMPDIR}/beside.arg"
+        : >"${DECKRD_TMPDIR}/beside.tmp"
+        printf '%s\n' "${DECKRD_TMPDIR}/beside.tmp"
+      }
+    }
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "source_module_script" "stub_recording_make_temp_beside"
 
     Describe "When: call set_meta_scope with ABC"
-      Describe "Then: [T-01-01-01] - the failed replacement leaves no temporary file"
+      Describe "Then: [T-02-01-01] - module.md is written through that temporary file"
+        It "[Normal] T-CLI-MWR-23: Should: pass module.md to make_temp_beside, add test_scope and remove the file"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 0
+          The contents of file "${DECKRD_TMPDIR}/beside.arg" should equal "$MODULE_MD"
+          Assert module_md_is '---' 'test_scope: ABC' 'title: my-mod' '---' 'custom body'
+          The path "${DECKRD_TMPDIR}/beside.tmp" should not be exist
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md and make_temp_beside fails"
+    # shellcheck disable=SC2329
+    stub_failing_make_temp_beside() { make_temp_beside() { return 1; }; }
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "source_module_script" "stub_failing_make_temp_beside"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-02-02-01] - the call fails before anything is written"
+        It "[Error] T-CLI-MWR-24: Should: return 1 with no further message and keep module.md"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 1
+          The stderr should equal ""
+          Assert module_md_is '---' 'title: my-mod' '---' 'custom body'
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md and writing the temporary file fails"
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "source_module_script" "stub_failing_rewrite"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-02-02-02] - the failed rewrite leaves module.md and no temporary file"
         It "[Error] T-CLI-MWR-22: Should: return 1, keep module.md and leave no temporary file"
           When call set_meta_scope "$MODULE_MD" ABC
           The status should equal 1
           Assert module_md_is '---' 'title: my-mod' '---' 'custom body'
           Assert module_tmp_is_absent
+        End
+      End
+    End
+  End
+
+  Describe "Given: a read-only module.md"
+    # shellcheck disable=SC2329
+    make_module_md_read_only() { chmod 444 "$MODULE_MD"; }
+    Skip if "chmod cannot block writing here" chmod_cannot_block_write
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "make_module_md_read_only" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-02-02-03] - the failed write-back keeps module.md and leaves no temporary file"
+        It "[Error] T-CLI-MWR-25: Should: return 1, keep module.md and leave no temporary file"
+          # Empty stdin: a mv over a read-only file must not stop at a prompt
+          Data ''
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 1
+          The stderr should be present
+          Assert module_md_is '---' 'title: my-mod' '---' 'custom body'
+          Assert module_tmp_is_absent
+        End
+      End
+    End
+  End
+
+  Describe "Given: a module.md of mode 0644"
+    # shellcheck disable=SC2329
+    make_module_md_mode_0644() { chmod 644 "$MODULE_MD"; }
+    Skip if "chmod has no effect here" chmod_has_no_effect
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "make_module_md_mode_0644" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-02-03-01] - the write-back keeps the permissions"
+        It "[Edge] T-CLI-MWR-26: Should: return 0 and keep module.md at mode 0644"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 0
+          The value "$(stat -c %a "$MODULE_MD")" should equal "644"
         End
       End
     End
@@ -3195,7 +3305,7 @@ Describe "T-CLI-MCF: module.sh: main stops at a failing creation step"
     End
   End
 
-  Describe "Given: module.md has no test_scope and mv fails"
+  Describe "Given: module.md has no test_scope and the rewrite fails"
     # shellcheck disable=SC2329
     seed_module_md() {
       MODULE_MD="${MODULE_DIR}/workspaces/module/module.md"
@@ -3204,9 +3314,9 @@ Describe "T-CLI-MCF: module.sh: main stops at a failing creation step"
       cp "$MODULE_MD" "${DECKRD_TMPDIR}/module.orig.md"
     }
     # shellcheck disable=SC2329
-    run_module_force_without_mv() {
-      mv() { return 1; }
-      export -f mv
+    run_module_force_failing_rewrite() {
+      stub_failing_rewrite
+      export -f awk
       run_module_force --test-scope ABC
     }
     Before "seed_module_md"
@@ -3214,7 +3324,7 @@ Describe "T-CLI-MCF: module.sh: main stops at a failing creation step"
     Describe "When: run module.sh with --force --test-scope ABC"
       Describe "Then: [T-01-01-03] - main stops before session.json"
         It "[Error] T-CLI-MCF-03: Should: exit 1 and leave module.md and session.json unchanged"
-          When run run_module_force_without_mv
+          When run run_module_force_failing_rewrite
           The status should equal 1
           The output should not include "Module meta:"
           The output should not include "Session updated"

@@ -60,6 +60,7 @@ unset _SCRIPT_DIR
 . "${DECKRD_LIB_DIR}/args.lib.sh"
 . "${DECKRD_LIB_DIR}/doc.lib.sh"
 . "${DECKRD_LIB_DIR}/session.lib.sh"
+. "${DECKRD_LIB_DIR}/tempfile.lib.sh"
 
 # ============================================================================
 # Script Configuration
@@ -77,7 +78,6 @@ unset _SCRIPT_DIR
 # @description Initialize script configuration variables
 # @description SESSION_FILE comes from session_default_file, which keeps an external override (mock)
 # @description OPTIONS / OPTIONS_SET are not declared here: args_init (libs/args.lib.sh) owns them
-# @description SUBCOMMAND is reset on every call
 # @description AWK is unset: doc.lib.sh runs "${AWK:-awk}" as one command name,
 #   so an inherited value such as "gawk --posix" would fail every read; this script always uses awk
 # @description An empty PROJECT_ROOT is rejected before any variable is set
@@ -92,7 +92,6 @@ init_vars() {
   session_default_file
   SUBDIRS=("requirements" "specifications" "implementation" "tasks" "workspaces")
   MODULE_META_SUBPATH="$MODULE_FILE_SUFFIX"
-  SUBCOMMAND=""
 }
 
 ##
@@ -495,7 +494,9 @@ _require_frontmatter() {
 # @description The closing --- is a later line that is exactly --- followed by LF or CRLF:
 #   `--- ` and a final --- without a newline do not close the frontmatter
 # @description The written line takes the line ending (LF or CRLF) of the opening ---
-# @description Written through a temporary file, so a failure leaves module.md unchanged
+# @description The new content is built in a temporary file (make_temp_beside) and then copied into
+#   module.md, which keeps its permissions. A failure before the copy leaves module.md unchanged.
+#   The copy is not atomic: a failure in the middle of it can leave module.md partial
 # @arg $1 string Path of module.md
 # @arg $2 string Test scope to write
 # @stderr `Error: no frontmatter in <path>` when the first line is not ---
@@ -505,7 +506,7 @@ _require_frontmatter() {
 set_meta_scope() {
   local file="$1"
   local scope="$2"
-  local tmp="${file}.tmp.$$"
+  local tmp=""
   local program='NR == 1 { print; print "test_scope: " ENVIRON["SCOPE"] ENVIRON["EOL"]; next } { print }'
 
   _require_frontmatter "$file" || return 1
@@ -523,10 +524,12 @@ set_meta_scope() {
       { print }'
   fi
 
-  if ! SCOPE="$scope" EOL="$eol" awk "$program" "$file" > "$tmp" || ! mv "$tmp" "$file"; then
+  tmp="$(make_temp_beside "$file")" || return 1
+  if ! SCOPE="$scope" EOL="$eol" awk "$program" "$file" > "$tmp" || ! cat "$tmp" > "$file"; then
     rm -f "$tmp"
     return 1
   fi
+  rm -f "$tmp"
 }
 
 ##
@@ -677,24 +680,19 @@ switch_session() {
 }
 
 ##
-# @description Parse the command line into SUBCOMMAND and OPTIONS
+# @description Parse the command line into OPTIONS
 # @description Only the first argument can be the "create" subcommand; it is shifted off
 #   before parsing, so a later "create" is an unexpected positional argument.
 #   Options are declared on every call: args_init resets OPTIONS / OPTIONS_SET
 # @arg $@ Command-line arguments
-# @set SUBCOMMAND "create" or empty
 # @set OPTIONS module_path, force, test_scope, prog and SHOW_HELP
 # @description With --help the module path is not required; showing the usage is left to the caller
 # @stdout Usage (on argument errors)
 # @stderr Error message on an argument error or a missing module path
 # @return 0 on success, 1 on an argument error or a missing module path
 parse_module_args() {
-  # shellcheck disable=SC2034 # SUBCOMMAND is informational; "create" is an alias for the default action
   if [[ ${1:-} == "create" ]]; then
-    SUBCOMMAND="create"
     shift
-  else
-    SUBCOMMAND=""
   fi
 
   args_init
