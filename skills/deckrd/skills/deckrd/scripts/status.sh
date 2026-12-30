@@ -11,7 +11,10 @@
 # @brief Display DECKRD session status
 # @description
 #   Displays the current status of the active module and workflow progress.
-#   Reads from .local/deckrd/session.json
+#   Reads .local/deckrd/session.json only through session_load (libs/session.lib.sh)
+#   and never writes it. A file that cannot be loaded (invalid JSON, no JSON content,
+#   a non-object value on a path or an array/object value of a plain key), or whose active
+#   module has a `completed` of false or a non-empty string, stops the run with no report.
 #   Takes no options and no positional arguments; any other argument is rejected
 #   before the session is read. -h / --help are accepted and ignored.
 #
@@ -19,7 +22,7 @@
 #   status.sh
 #
 # @exitcode 0 Success
-# @exitcode 1 Error (unknown option, unexpected argument, no session, no jq, etc.)
+# @exitcode 1 Error (unknown option, unexpected argument, no or unreadable session, no jq, etc.)
 #
 # @author atsushifx
 # @version 0.1.1
@@ -40,6 +43,7 @@ unset _SCRIPT_DIR
 
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
+. "${DECKRD_LIB_DIR}/session.lib.sh"
 validate_env || exit 1
 
 # ============================================================================
@@ -72,6 +76,41 @@ check_session() {
   fi
 }
 
+# Report a session.json that could not be loaded (kv_load has printed the reason) and exit 1
+exit_unreadable_session() {
+  echo "Error: cannot read session: ${SESSION_FILE}" >&2
+  exit 1
+}
+
+# Load the top-level values of session.json into the store "status_session"
+load_session() {
+  session_init status_session $'active\nprog|unknown\nlang|system\nai_model|unknown\ncreated_at|unknown\nupdated_at|unknown'
+  session_load "$SESSION_FILE" status_session
+}
+
+##
+# @description Load modules.<module> of session.json into the store "status_module"
+# @arg $1 string Module name, used as one literal key
+load_module() {
+  session_init status_module $'current_step\ncompleted:json'
+  session_load "$SESSION_FILE" status_module modules "$1"
+}
+
+##
+# @description Join the completed steps for the report
+# @arg $1 string `completed` as the JSON text the store holds (empty when the key is missing)
+# @stdout The steps joined by ", ", or `none` for an empty text, null or []
+# @return 0 on success; 1 if `completed` is false or a non-empty string (jq is not called);
+#   non-zero if jq cannot join it
+format_completed() {
+  if [[ -z $1 ]]; then
+    echo "none"
+    return
+  fi
+  [[ $1 != false && $1 != \"?*\" ]] || return 1
+  jq_read -r 'if . == null or length == 0 then "none" else join(", ") end' <<< "$1"
+}
+
 # Display workflow progress
 display_progress() {
   local completed="$1"
@@ -95,9 +134,10 @@ display_progress() {
 #   Arguments are checked first, so a rejected argument never reads or changes the session.
 # @arg $@ string No arguments are accepted ("--" alone and -h / --help are tolerated)
 # @exitcode 0 Report printed
-# @exitcode 1 Rejected argument, init_vars failure, no session, or no active module
+# @exitcode 1 Rejected argument, init_vars failure, no session, unreadable session, or no active module
 # @stdout The status report
-# @stderr `Error:` lines (parse_args message such as `Unknown option: <opt>`, or the init_vars error)
+# @stderr `Error:` lines (parse_args message such as `Unknown option: <opt>`, the init_vars error,
+#   or `Error: cannot read session: <file>`, after the kv_load reason when the file was not loaded)
 main() {
   args_init
   parse_args "$@" || {
@@ -110,7 +150,8 @@ main() {
 
   local active prog lang ai_model created updated current_step completed
 
-  active=$(jq_read -r '.active // empty' "$SESSION_FILE")
+  load_session || exit_unreadable_session
+  active=$(session_get status_session active)
   if [[ -z $active ]]; then
     echo "Error: No active module set in session." >&2
     echo "" >&2
@@ -118,13 +159,15 @@ main() {
     exit 1
   fi
 
-  prog=$(jq_read -r '.prog // "unknown"' "$SESSION_FILE")
-  lang=$(jq_read -r '.lang // "system"' "$SESSION_FILE")
-  ai_model=$(jq_read -r '.ai_model // "unknown"' "$SESSION_FILE")
-  created=$(jq_read -r '.created_at // "unknown"' "$SESSION_FILE")
-  updated=$(jq_read -r '.updated_at // "unknown"' "$SESSION_FILE")
-  current_step=$(jq_read -r ".modules[\"$active\"].current_step // empty" "$SESSION_FILE")
-  completed=$(jq_read -r ".modules[\"$active\"].completed | if . == null or length == 0 then \"none\" else join(\", \") end" "$SESSION_FILE")
+  load_module "$active" || exit_unreadable_session
+
+  prog=$(session_get status_session prog)
+  lang=$(session_get status_session lang)
+  ai_model=$(session_get status_session ai_model)
+  created=$(session_get status_session created_at)
+  updated=$(session_get status_session updated_at)
+  current_step=$(session_get status_module current_step)
+  completed=$(format_completed "$(session_get status_module completed)") || exit_unreadable_session
 
   echo "DECKRD Status"
   echo "============="

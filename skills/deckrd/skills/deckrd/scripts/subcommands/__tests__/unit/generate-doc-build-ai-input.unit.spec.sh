@@ -36,12 +36,19 @@ Describe "T-SUB-BAI: generate-doc.sh build_ai_input"
     build_ai_input "${DECKRD_TMPDIR}/prompt.md" "${DECKRD_TMPDIR}/template.md" en "${1-ctx}"
   }
 
+  ##
+  # @description Write the session file
+  # @arg $1 string File content
+  seed_session() {
+    printf '%s\n' "$1" > "$SESSION_FILE"
+  }
+
   Before "setup_build_ai_input"
   After "teardown_deckrd_tmpdir"
 
   Describe "Given: a session with an active module"
     Describe "When: build_ai_input is called"
-      Before "printf '%s\n' '{\"active\":\"deckrd/args\"}' > \"\$SESSION_FILE\""
+      Before "seed_session '{\"active\":\"deckrd/args\"}'"
 
       It "Then: [Normal] T-SUB-BAI-01: a MODULE line follows the LANG line"
         When call run_build_ai_input
@@ -51,12 +58,36 @@ Describe "T-SUB-BAI: generate-doc.sh build_ai_input"
     End
   End
 
-  Describe "Given: no session file"
+  Describe "Given: no session file, or one that cannot be loaded"
     Describe "When: build_ai_input is called"
       Before "SESSION_FILE=\"\${DECKRD_TMPDIR}/missing.json\""
 
       It "Then: [Error] T-SUB-BAI-02: no MODULE line and nothing on stderr"
         When call run_build_ai_input
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "LANG: en"
+        The output should not include "MODULE:"
+      End
+    End
+
+    Describe "When: build_ai_input is called"
+      Before "seed_session '{'"
+
+      It "Then: [Error] T-SUB-BAI-07: no MODULE line and nothing on stderr"
+        When run run_build_ai_input
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "LANG: en"
+        The output should not include "MODULE:"
+      End
+    End
+
+    Describe "When: build_ai_input is called"
+      Before ": > \"\$SESSION_FILE\""
+
+      It "Then: [Edge] T-SUB-BAI-08: empty session file gives no MODULE line and no message"
+        When run run_build_ai_input
         The status should equal 0
         The stderr should equal ""
         The output should include "LANG: en"
@@ -71,13 +102,14 @@ Describe "T-SUB-BAI: generate-doc.sh build_ai_input"
         "the .active key is missing"  '{"lang":"en"}'
         ".active is an empty string"  '{"active":""}'
         ".active is null"             '{"active":null}'
-        "the session file is empty"   ''
+        "the file is a newline only"  ''
       End
 
       It "Then: [Edge] T-SUB-BAI-03: no MODULE line when $1"
-        printf '%s\n' "$2" > "$SESSION_FILE"
+        seed_session "$2"
         When call run_build_ai_input
         The status should equal 0
+        The stderr should equal ""
         The output should include "LANG: en"
         The output should not include "MODULE:"
       End
@@ -111,4 +143,16 @@ Describe "T-SUB-BAI: generate-doc.sh build_ai_input"
     End
   End
 
+  Describe "Given: a session_load that puts another module in the buffer"
+    Describe "When: build_ai_input is called"
+      Before "seed_session '{\"active\":\"deckrd/args\"}'"
+
+      It "Then: [Normal] T-SUB-BAI-06: MODULE comes from what session_load put in the buffer"
+        session_load() { session_set "$2" active stub/mod; }
+        When call run_build_ai_input
+        The status should equal 0
+        The output should include "$(printf 'LANG: en\nMODULE: stub/mod')"
+      End
+    End
+  End
 End

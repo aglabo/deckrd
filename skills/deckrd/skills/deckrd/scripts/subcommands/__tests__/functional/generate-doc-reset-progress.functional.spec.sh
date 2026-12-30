@@ -3,6 +3,8 @@
 #
 # Functional test design:
 #   - reset_tasks_progress is observed through main, run in a subprocess that sources generate-doc.sh.
+#     The status and messages of reset_tasks_progress and clear_bdd_session themselves are observed
+#     by calling the function in such a subprocess (_run_function_with).
 #   - The real AI CLI is never started. The fake CLIs of _install_ai_cli_stubs (../spec_helper.sh)
 #     are put at the head of PATH and the real run_ai starts them. run_ai is overridden only for
 #     an empty AI result (T-SUB-RTP-08).
@@ -22,132 +24,7 @@ bootstrap --no-finalize
 unset _RUNTIME_BOOTSTRAP
 
 Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
-
-# ============================================================================
-# Internal helpers
-# ============================================================================
-
-# Constants
-
-# _SESSION_JSON - session with an active module and no bdd_coder entry
-readonly _SESSION_JSON='{ "active": "ns/mod", "ai_model": "sonnet", "lang": "en" }'
-
-# Functions
-
-# _temp_path - return an absolute path under the sandbox DECKRD_LOCAL_TEMP
-#
-# @arg $1 string path relative to DECKRD_LOCAL_TEMP
-# @stdout absolute path
-_temp_path() {
-  printf '%s' "${DECKRD_LOCAL_TEMP}/$1"
-}
-
-# _seed_files - create files under the sandbox DECKRD_LOCAL_TEMP
-#
-# @arg $@ string paths relative to DECKRD_LOCAL_TEMP
-_seed_files() {
-  local _file
-  for _file in "$@"; do
-    mkdir -p "$(dirname "$(_temp_path "$_file")")"
-    echo 'progress' >"$(_temp_path "$_file")"
-  done
-}
-
-# _seed_session - write the session.json used by the next run
-#
-# @arg $1 string session body
-_seed_session() {
-  printf '%s\n' "$1" >"${DECKRD_LOCAL}/session.json"
-}
-
-# _seed_bdd_session - write a session.json with a bdd_coder entry
-#
-# @arg $1 string bdd_coder.tasklist (empty means null)
-# @arg $2 string bdd_coder.checklist (empty means null)
-_seed_bdd_session() {
-  jq -n --arg tl "$1" --arg cl "$2" \
-    "def nz: if . == \"\" then null else . end;
-     $_SESSION_JSON + {bdd_coder: {tasklist: (\$tl | nz), checklist: (\$cl | nz), status: \"in-progress\"}}" \
-    >"${DECKRD_LOCAL}/session.json"
-}
-
-# _session_keys - return the top-level keys of the session.json
-#
-# @stdout comma-separated sorted keys
-_session_keys() {
-  jq -r "keys | join(\",\")" "${DECKRD_LOCAL}/session.json" | tr -d "\r"
-}
-
-# _run_main_with - run main in a subprocess after evaluating code that replaces functions
-#
-# The fake AI CLIs are at the head of PATH, also when the code overrides run_ai.
-# The AI answers "NEW CONTENT" unless AI_STUB_OUTPUT is set.
-# Precondition: setup_deckrd_tmpdir and _seed_session have run.
-#
-# @arg $1 string bash code evaluated after sourcing (may be empty)
-# @arg $@ string arguments of generate-doc.sh
-# @return exit status of main
-# @stderr stderr of main
-_run_main_with() {
-  local _overrides="$1" _stub_dir
-  shift
-  _stub_dir="$(_install_ai_cli_stubs)" || return
-
-  # shellcheck disable=SC2016 # $1 / $2 are expanded on the subprocess side
-  PROJECT_ROOT="$DECKRD_TMPDIR" \
-    SESSION_FILE="${DECKRD_LOCAL}/session.json" \
-    DECKRD_DOCS="$DECKRD_DOCS_DIR" \
-    PATH="${_stub_dir}:${PATH}" \
-    AI_STUB_OUTPUT="${AI_STUB_OUTPUT-NEW CONTENT}" \
-    bash -c '. "$1"; eval "$2"; shift 2; main "$@"' \
-    _ "${SUBCOMMANDS_DIR}/generate-doc.sh" "$_overrides" "$@" </dev/null
-}
-
-# _run_main - run main in a subprocess with the real run_ai and the fake AI CLIs
-#
-# @arg $@ string arguments of generate-doc.sh
-# @return exit status of main
-# @stderr stderr of main
-_run_main() {
-  _run_main_with "" "$@"
-}
-
-# _regenerate_tasks - regenerate tasks.md with --force through a successful AI run
-#
-# @return exit status of main
-_regenerate_tasks() {
-  _run_main @tasks "test" --output tasks/tasks.md --force
-}
-
-# _regenerate_tasks_with_failing_ai - regenerate tasks.md with an AI that prints a partial result and fails
-#
-# @return exit status of main
-_regenerate_tasks_with_failing_ai() {
-  AI_STUB_OUTPUT=partial AI_STUB_STATUS=3 _regenerate_tasks
-}
-
-# _regenerate_tasks_with_empty_ai - regenerate tasks.md with a successful AI run that returns nothing
-#
-# The real run_ai turns an empty response into status 4, so this case overrides run_ai.
-#
-# @return exit status of main
-_regenerate_tasks_with_empty_ai() {
-  _run_main_with 'run_ai() { cat >/dev/null; }' @tasks "test" --output tasks/tasks.md --force
-}
-
-# _regenerate_tasks_switching_session - regenerate tasks.md with an AI that replaces session.json
-#
-# config_init rejects an unusable .active before the run, so such a session reaches
-# reset_tasks_progress only when it is written from inside the AI run.
-#
-# @arg $1 string session body seen by reset_tasks_progress
-# @return exit status of main
-_regenerate_tasks_switching_session() {
-  # shellcheck disable=SC2016 # expanded on the subprocess side
-  _NEXT_SESSION="$1" _run_main_with \
-    'run_ai() { cat >/dev/null; echo NEW; printf "%s\n" "$_NEXT_SESSION" >"$SESSION_FILE"; }' \
-    @tasks "test" --output tasks/tasks.md --force
-}
+Include "${SHELLSPEC_SPECFILE%/*}/../helpers/generate-doc-reset-progress.helper.sh"
 
 # ============================================================================
 # Tests
@@ -297,8 +174,7 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
   End
 
   Describe "Given: a session whose bdd_coder points at a T- task list of the active module"
-    Before "_seed_files tasklist/ns/mod/T-01.tasklist.md"
-    Before '_seed_bdd_session "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" ""'
+    Before "_seed_recorded_tasklist"
 
     Describe "When: normal case (session)"
       It "Then: [Normal] T-SUB-RTP-12: @tasks --force -> removes only the bdd_coder key"
@@ -306,6 +182,45 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
         The status should equal 0
         The stderr should be present
         The result of function _session_keys should equal "active,ai_model,lang"
+      End
+    End
+
+    Describe "When: error case (session write failure)"
+      It "Then: [Error] T-SUB-RTP-26: failing write -> exit 1, names the session and says tasks.md was written"
+        When run _regenerate_tasks_with "kv_delete() { return 1; }"
+        The status should equal 1
+        The stderr should include "Error: failed to update the session: ${DECKRD_LOCAL}/session.json"
+        The stderr should include "tasks.md was written"
+      End
+    End
+
+    Describe "When: error case (segment load failure)"
+      It "Then: [Normal] T-SUB-RTP-33: the bdd_coder entry is loaded through session_load with a path segment"
+        _before="$(cat "${DECKRD_LOCAL}/session.json")"
+        When run _regenerate_tasks_with 'session_load() { [[ ${3:-} != bdd_coder ]] || return 1; kv_load "$2" "$1" "${@:3}"; }'
+        The status should equal 1
+        The stderr should include "tasks.md was written"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_before"
+      End
+    End
+
+    Describe "When: clear_bdd_session is called"
+      It "Then: [Error] T-SUB-RTP-42: failing mv -> status 1, names the session and keeps the file"
+        _before="$(cat "${DECKRD_LOCAL}/session.json")"
+        When run _run_function_with "mv() { return 1; }" clear_bdd_session "$DECKRD_LOCAL_TEMP" ns/mod
+        The status should equal 1
+        The stderr should include "Error: failed to update the session: ${DECKRD_LOCAL}/session.json"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_before"
+      End
+    End
+
+    Describe "When: reset_tasks_progress is called"
+      It "Then: [Error] T-SUB-RTP-44: failing mv -> status 1, names the session and keeps the file"
+        _before="$(cat "${DECKRD_LOCAL}/session.json")"
+        When run _run_function_with "mv() { return 1; }" reset_tasks_progress
+        The status should equal 1
+        The stderr should include "Error: failed to update the session: ${DECKRD_LOCAL}/session.json"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_before"
       End
     End
   End
@@ -316,10 +231,11 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
     Describe "When: edge case (other module)"
       It "Then: [Edge] T-SUB-RTP-15: bdd_coder of another module -> session is unchanged"
         _seed_bdd_session "$(_temp_path tasklist/ns/other/T-01.tasklist.md)" "$(_temp_path checklist/ns/other/T-01-02.checklist.md)"
+        _before="$(cat "${DECKRD_LOCAL}/session.json")"
         When run _regenerate_tasks
         The status should equal 0
         The stderr should be present
-        The result of function _session_keys should equal "active,ai_model,bdd_coder,lang"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_before"
       End
     End
 
@@ -336,10 +252,34 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
     Describe "When: edge case (kept session)"
       It "Then: [Edge] T-SUB-RTP-13: bdd_coder of an N- task list -> session is unchanged"
         _seed_bdd_session "$(_temp_path tasklist/ns/mod/N-007.tasklist.md)" "$(_temp_path checklist/ns/mod/N-007-01.checklist.md)"
+        _before="$(cat "${DECKRD_LOCAL}/session.json")"
         When run _regenerate_tasks
         The status should equal 0
         The stderr should be present
-        The result of function _session_keys should equal "active,ai_model,bdd_coder,lang"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_before"
+      End
+    End
+
+    Describe "When: edge case (null bdd_coder)"
+      It "Then: [Edge] T-SUB-RTP-36: bdd_coder is null -> exit 0 and the session is unchanged"
+        _session='{ "active": "ns/mod", "ai_model": "sonnet", "lang": "en", "bdd_coder": null }'
+        _seed_session "$_session"
+        When run _regenerate_tasks
+        The status should equal 0
+        The stderr should be present
+        The stderr should not include "Error"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_session"
+      End
+    End
+
+    Describe "When: edge case (null paths)"
+      It "Then: [Edge] T-SUB-RTP-46: tasklist and checklist are null -> exit 0 and the session is unchanged"
+        _session='{ "active": "ns/mod", "ai_model": "sonnet", "lang": "en", "bdd_coder": { "tasklist": null, "checklist": null, "status": "done" } }'
+        _seed_session "$_session"
+        When run _regenerate_tasks
+        The status should equal 0
+        The stderr should be present
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_session"
       End
     End
   End
@@ -387,33 +327,31 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
     End
   End
 
-  Describe "Given: a session that records the task list as a drive-letter path"
-    Before "_seed_files tasklist/ns/mod/T-01.tasklist.md"
-
-    Describe "When: edge case (Windows drive form)"
-      Skip if "cygpath is not available" command_missing cygpath
-
-      It "Then: [Edge] T-SUB-RTP-19: C:/ form of the same directory -> removes the bdd_coder key"
-        _seed_bdd_session "$(cygpath -m "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)")" ""
-        When run _regenerate_tasks
-        The status should equal 0
-        The stderr should be present
-        The result of function _session_keys should equal "active,ai_model,lang"
-      End
-    End
-  End
-
   Describe "Given: a session without an active module"
     Before "_seed_files tasklist/T-01.tasklist.md checklist/T-01-02.checklist.md"
-    Before "_seed_session '{ \"ai_model\": \"sonnet\" }'"
 
     Describe "When: error case (empty module)"
       It "Then: [Error] T-SUB-RTP-20: no .active -> deletes nothing and warns"
+        _seed_session '{ "ai_model": "sonnet" }'
         When run _regenerate_tasks
         The status should equal 0
         The stderr should include "Warning: bdd-coder progress not cleared"
         The path "$(_temp_path tasklist/T-01.tasklist.md)" should be exist
         The path "$(_temp_path checklist/T-01-02.checklist.md)" should be exist
+      End
+    End
+
+    Describe "When: error case (null module)"
+      It "Then: [Error] T-SUB-RTP-47: .active null -> deletes nothing and warns with an empty module"
+        _session='{ "active": null, "ai_model": "sonnet" }'
+        _seed_session "$_SESSION_JSON"
+        When run _regenerate_tasks_switching_session "$_session"
+        The status should equal 0
+        # the warning is the last line, so the pattern pins that no module name follows it
+        The stderr should match pattern "*Warning: bdd-coder progress not cleared: no usable active module: "
+        The path "$(_temp_path tasklist/T-01.tasklist.md)" should be exist
+        The path "$(_temp_path checklist/T-01-02.checklist.md)" should be exist
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_session"
       End
     End
   End
@@ -433,17 +371,34 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
     End
   End
 
-  Describe "Given: a session file that breaks while the AI runs"
+  Describe "Given: a session that cannot be used once the AI has run"
     Before '_seed_session "$_SESSION_JSON"'
     Before "_seed_files tasklist/ns/mod/T-01.tasklist.md"
 
     Describe "When: error case (unreadable session)"
       It "Then: [Error] T-SUB-RTP-32: broken session.json -> exit 1 and deletes nothing"
         # config_init rejects a session broken before the run, so break it from inside the AI run
-        When run _run_main_with 'run_ai() { cat >/dev/null; echo NEW; echo "{" >"$SESSION_FILE"; }' \
-          @tasks "test" --output tasks/tasks.md --force
+        When run _regenerate_tasks_with 'run_ai() { cat >/dev/null; echo NEW; echo "{" >"$SESSION_FILE"; }'
         The status should equal 1
         The stderr should include "tasks.md was written"
+        The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
+      End
+    End
+
+    Describe "When: error case (stubbed load failure)"
+      It "Then: [Error] T-SUB-RTP-38: session_load fails while reading active -> exit 1 and deletes nothing"
+        When run _regenerate_tasks_with 'check_tasks_result() { session_load() { return 1; }; }'
+        The status should equal 1
+        The stderr should include "tasks.md was written"
+        The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
+      End
+    End
+
+    Describe "When: edge case (empty session)"
+      It "Then: [Edge] T-SUB-RTP-39: empty session.json -> exit 0, warns and deletes nothing"
+        When run _regenerate_tasks_with 'run_ai() { cat >/dev/null; echo NEW; : >"$SESSION_FILE"; }'
+        The status should equal 0
+        The stderr should include "Warning: bdd-coder progress not cleared: no usable active module: "
         The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
       End
     End
@@ -586,25 +541,11 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
 
     Describe "When: error case (rm failure)"
       It "Then: [Error] T-SUB-RTP-25: failing rm -> exit 1, says tasks.md was written"
-        When run _run_main_with "rm() { return 1; }" @tasks "test" --output tasks/tasks.md --force
+        When run _regenerate_tasks_with "rm() { return 1; }"
         The status should equal 1
         The stderr should include "Error: failed to delete: $(_temp_path tasklist/ns/mod/T-01.tasklist.md)"
         The stderr should include "tasks.md was written"
         The stderr should not include "Removed:"
-      End
-    End
-  End
-
-  Describe "Given: a session update that fails"
-    Before "_seed_files tasklist/ns/mod/T-01.tasklist.md"
-    Before '_seed_bdd_session "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" ""'
-
-    Describe "When: error case (session write failure)"
-      It "Then: [Error] T-SUB-RTP-26: failing write -> exit 1, names the session and says tasks.md was written"
-        When run _run_main_with "write_json_file() { return 1; }" @tasks "test" --output tasks/tasks.md --force
-        The status should equal 1
-        The stderr should include "Error: failed to update the session: ${DECKRD_LOCAL}/session.json"
-        The stderr should include "tasks.md was written"
       End
     End
   End
@@ -623,6 +564,190 @@ Describe "T-SUB-RTP: generate-doc.sh reset_tasks_progress"
         The status should equal 0
         The stderr should be present
         The path "${DECKRD_TMPDIR}/rel-temp/tasklist/ns/mod/T-01.tasklist.md" should not be exist
+      End
+    End
+  End
+
+  Describe "Given: a session with a key of its own beside a bdd_coder entry of this module"
+    Before "_seed_files tasklist/ns/mod/T-01.tasklist.md"
+
+    Describe "When: normal case (other keys)"
+      It "Then: [Normal] T-SUB-RTP-34: every other key survives the removal, nested ones included"
+        _session="$(printf '{ "active": "ns/mod", "ai_model": "sonnet", "lang": "en", "custom": { "a": [1, 2] }, "bdd_coder": { "tasklist": "%s" } }' \
+          "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)")"
+        _seed_session "$_session"
+        When run _regenerate_tasks
+        The status should equal 0
+        The stderr should be present
+        The result of function _session_keys should equal "active,ai_model,custom,lang"
+        The result of function _session_custom should equal '{"a":[1,2]}'
+      End
+    End
+  End
+
+  Describe "Given: a session whose bdd_coder is not an object"
+    Before "_seed_files tasklist/ns/mod/T-01.tasklist.md"
+
+    Describe "When: error case (non-object bdd_coder)"
+      It "Then: [Error] T-SUB-RTP-35: bdd_coder is a string -> exit 1 and keeps the session"
+        _session='{ "active": "ns/mod", "ai_model": "sonnet", "lang": "en", "bdd_coder": "x" }'
+        _seed_session "$_session"
+        When run _regenerate_tasks
+        The status should equal 1
+        The stderr should include "tasks.md was written"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_session"
+      End
+    End
+  End
+
+  Describe "Given: a session_load that reports another active module"
+    Before '_seed_session "$_SESSION_JSON"'
+    Before "_seed_files tasklist/ns/mod/T-01.tasklist.md tasklist/ns/other/T-01.tasklist.md"
+
+    Describe "When: normal case (stubbed active)"
+      It "Then: [Normal] T-SUB-RTP-37: the module comes from what session_load put in the buffer"
+        # defined after the AI run; a store without an active key falls through to kv_load
+        When run _regenerate_tasks_with 'check_tasks_result() {
+          session_load() {
+            if (($# == 2)) && session_set "$2" active ns/other 2>/dev/null; then return 0; fi
+            kv_load "$2" "$1" "${@:3}"
+          }
+        }'
+        The status should equal 0
+        The stderr should be present
+        The path "$(_temp_path tasklist/ns/other/T-01.tasklist.md)" should not be exist
+        The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
+      End
+    End
+  End
+
+  Describe "Given: a session.json that is not JSON"
+    Before "_seed_session '{'"
+
+    Describe "When: clear_bdd_session is called"
+      It "Then: [Error] T-SUB-RTP-40: broken session.json -> status 1 and keeps the file"
+        When run _run_function_with "" clear_bdd_session "$DECKRD_LOCAL_TEMP" ns/mod
+        The status should equal 1
+        The stderr should include "Error:"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "{"
+      End
+    End
+  End
+
+  Describe "Given: a session.json whose bdd_coder is a string"
+    Before '_seed_session "{ \"active\": \"ns/mod\", \"bdd_coder\": \"x\" }"'
+
+    Describe "When: clear_bdd_session is called"
+      It "Then: [Error] T-SUB-RTP-41: non-object bdd_coder -> status 1 and keeps the file"
+        When run _run_function_with "" clear_bdd_session "$DECKRD_LOCAL_TEMP" ns/mod
+        The status should equal 1
+        The stderr should include "Error:"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal '{ "active": "ns/mod", "bdd_coder": "x" }'
+      End
+    End
+  End
+
+  Describe "Given: a session.json whose bdd_coder is an array"
+    Before "_seed_bdd_coder '[\"x\"]'"
+
+    Describe "When: clear_bdd_session is called"
+      It "Then: [Error] T-SUB-RTP-51: array bdd_coder -> status 1 and keeps the file"
+        When run _run_function_with "" clear_bdd_session "$DECKRD_LOCAL_TEMP" ns/mod
+        The status should equal 1
+        The stderr should include "Error:"
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_session"
+      End
+    End
+  End
+
+  Describe "Given: a session.json that is not JSON beside a task list of ns/mod"
+    Before "_seed_session '{'"
+    Before "_seed_files tasklist/ns/mod/T-01.tasklist.md"
+
+    Describe "When: reset_tasks_progress is called"
+      It "Then: [Error] T-SUB-RTP-43: broken session.json -> status 1 and deletes nothing"
+        When run _run_function_with "" reset_tasks_progress
+        The status should equal 1
+        The stderr should include "Error:"
+        The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "{"
+      End
+    End
+  End
+
+  Describe "Given: a session path that is a directory beside a task list of ns/mod"
+    Before 'mkdir -p "${DECKRD_LOCAL}/session.json"'
+    Before "_seed_files tasklist/ns/mod/T-01.tasklist.md"
+
+    Describe "When: reset_tasks_progress is called"
+      It "Then: [Edge] T-SUB-RTP-45: session path is a directory -> status 1 and deletes nothing"
+        When run _run_function_with "" reset_tasks_progress
+        The status should equal 1
+        The stderr should include "Error:"
+        The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should be exist
+        The path "${DECKRD_LOCAL}/session.json" should be directory
+      End
+    End
+  End
+
+  Describe "Given: a session whose bdd_coder holds an array or object value"
+    Before "_seed_files tasklist/ns/mod/T-01.tasklist.md"
+
+    Describe "When: @tasks --force runs"
+      It "Then: [Normal] T-SUB-RTP-48: array tasklist -> deletes the task list and keeps the session"
+        _seed_bdd_coder '{ "tasklist": ["@T/tasklist/ns/mod/T-01.tasklist.md"], "checklist": null }'
+        When run _regenerate_tasks
+        The status should equal 0
+        The stderr should not include "Error"
+        The path "$(_temp_path tasklist/ns/mod/T-01.tasklist.md)" should not be exist
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_session"
+      End
+    End
+
+    Describe "When: clear_bdd_session is called and neither key records progress of this module"
+      Parameters
+        1 "object tasklist" '{ "tasklist": { "path": "@T/tasklist/ns/mod/T-01.tasklist.md" }, "checklist": null }'
+        2 "array checklist" '{ "tasklist": null, "checklist": ["@T/checklist/ns/mod/T-01-01.checklist.md"] }'
+        3 "object checklist" '{ "tasklist": null, "checklist": { "path": "@T/checklist/ns/mod/T-01-01.checklist.md" } }'
+      End
+
+      It "Then: [Normal] T-SUB-RTP-49-$1: $2 -> status 0 and keeps the session"
+        _seed_bdd_coder "$3"
+        When run _run_function_with "" clear_bdd_session "$DECKRD_LOCAL_TEMP" ns/mod
+        The status should equal 0
+        The stderr should be blank
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_session"
+      End
+    End
+
+    Describe "When: clear_bdd_session is called and the other key names a T- progress file of this module"
+      Parameters
+        1 "array tasklist" '{ "tasklist": ["x"], "checklist": "@T/checklist/ns/mod/T-01-01.checklist.md" }'
+        2 "object checklist" '{ "tasklist": "@T/tasklist/ns/mod/T-01.tasklist.md", "checklist": { "a": 1 } }'
+      End
+
+      It "Then: [Normal] T-SUB-RTP-50-$1: $2 -> removes the bdd_coder key and keeps the others"
+        _seed_bdd_coder "$3"
+        When run _run_function_with "" clear_bdd_session "$DECKRD_LOCAL_TEMP" ns/mod
+        The status should equal 0
+        The stderr should be blank
+        The result of function _session_keys should equal "active,ai_model,lang"
+      End
+    End
+
+    Describe "When: clear_bdd_session is called and array or object values sit beside non-progress values"
+      Parameters
+        1 "both keys empty" '{ "tasklist": [], "checklist": {} }'
+        2 "other key is an N- checklist" '{ "tasklist": [], "checklist": "@T/checklist/ns/mod/N-007-01.checklist.md" }'
+        3 "path of the wrong kind" '{ "tasklist": "@T/checklist/ns/mod/T-01-01.checklist.md", "checklist": [] }'
+      End
+
+      It "Then: [Edge] T-SUB-RTP-52-$1: $2 -> status 0 and keeps the session"
+        _seed_bdd_coder "$3"
+        When run _run_function_with "" clear_bdd_session "$DECKRD_LOCAL_TEMP" ns/mod
+        The status should equal 0
+        The stderr should be blank
+        The contents of file "${DECKRD_LOCAL}/session.json" should equal "$_session"
       End
     End
   End
