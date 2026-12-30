@@ -34,26 +34,21 @@ teardown_tmpdir() {
   unset NAMING_TMPDIR
 }
 
-# Helper: create isolated cache directory for naming cache tests
+# Helper: create an isolated temp directory and point DECKRD_LOCAL_* into it
 #
 # Delegates the DECKRD_LOCAL_* overrides to export_sandbox_local_dirs. Listing the
 # variables one by one here would leave one helper behind when a variable is added.
-#
-# DECKRD_LOCAL_DATA points at NAMING_TMPDIR itself. naming.lib.sh derives
-# _FILENAME_CACHE_DIR from it, so no intermediate level may be inserted.
 setup_naming_cache() {
   setup_tmpdir
   export_sandbox_local_dirs "$NAMING_TMPDIR"
-  export _FILENAME_CACHE_DIR="${NAMING_TMPDIR}/cache/filenames"
 }
 
-# Helper: clean up naming cache temp directory
+# Helper: clean up the temp directory of setup_naming_cache
 #
 # Mirrors the variables overridden by setup_naming_cache and clears all of them.
 teardown_naming_cache() {
   teardown_tmpdir
   unset_sandbox_local_dirs
-  unset _FILENAME_CACHE_DIR
 }
 
 # ---- path.lib helpers ----
@@ -112,26 +107,6 @@ stub_uname() {
 use_gitbash_uname() {
   STUB_UNAME_S="$_GITBASH_S"
   STUB_UNAME_R="$_GITBASH_R"
-  stub_uname
-}
-
-# @description Make uname answer as WSL does.
-# @noargs
-# @set STUB_UNAME_S string uname -s of WSL
-# @set STUB_UNAME_R string uname -r of WSL
-use_wsl_uname() {
-  STUB_UNAME_S='Linux'
-  STUB_UNAME_R="$_WSL_R"
-  stub_uname
-}
-
-# @description Make uname answer as a plain Linux does, which is neither Git Bash nor WSL.
-# @noargs
-# @set STUB_UNAME_S string uname -s of Linux
-# @set STUB_UNAME_R string uname -r of a plain Linux
-use_plain_uname() {
-  STUB_UNAME_S='Linux'
-  STUB_UNAME_R="$_PLAIN_R"
   stub_uname
 }
 
@@ -248,23 +223,6 @@ symlink_unsupported() {
 }
 
 # ---- integration test helpers ----
-
-# Helper: remove git from PATH
-setup_no_git_path() {
-  _SAVED_PATH="$PATH"
-  local git_dir
-  git_dir="$(dirname "$(command -v git 2> /dev/null)" 2> /dev/null || true)"
-  if [[ -n $git_dir ]]; then
-    PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v "^${git_dir}$" | tr '\n' ':')"
-    PATH="${PATH%:}"
-  fi
-  export PATH
-}
-
-teardown_no_git_path() {
-  [[ -n ${_SAVED_PATH:-} ]] && export PATH="$_SAVED_PATH"
-  unset _SAVED_PATH
-}
 
 # Helper: create a temp directory outside any git repository
 setup_nongit_tmpdir() {

@@ -19,40 +19,6 @@ Include "${SHELLSPEC_SPECFILE%/*}/../spec_helper.sh"
 
 # --- Internal helpers ---
 
-# Constants
-
-# _GLT_RECURSIVE_GLOB - glob that matches everything below with `**`. Used in cases of matching and not matching across levels
-_GLT_RECURSIVE_GLOB='runners/**'
-
-# _GLT_SHALLOW_GLOB - glob that matches only one level with `*`. Used in cases checking that `/` is not crossed
-_GLT_SHALLOW_GLOB='scripts/*.sh'
-
-# _GLT_SUFFIX_GLOB - glob that limits the extension. Used in cases of the end anchor and the cache
-_GLT_SUFFIX_GLOB='runners/*.sh'
-
-# Functions
-
-# _glpm_matches_only_itself <text> - succeed when <text> matches itself as a glob and a longer path does not
-#   Rejects an implementation that reads a character of <text> as an ERE operator and so matches too much
-_glpm_matches_only_itself() {
-  path_matches_glob "$1" "$1" && ! path_matches_glob "x$1" "$1"
-}
-
-# _glpm_run_errexit_empty_glob - call path_matches_glob '' '' in a `set -e` subshell and
-#   print 'continued' if the caller can continue
-_glpm_run_errexit_empty_glob() {
-  (
-    set -e
-    path_matches_glob '' ''
-    echo 'continued'
-  )
-}
-
-# _glpm_preload_cache - put an ERE under the glob "x" that the glob itself would not produce
-_glpm_preload_cache() {
-  _GLOB_REGEX_CACHE=([x]='^y$')
-}
-
 # _flls_setup - create an empty scan root for each example
 _flls_setup() {
   _FLLS_ROOT="$(make_spec_tmpdir)"
@@ -72,6 +38,16 @@ _flls_add() {
     mkdir -p "$(dirname "${_FLLS_ROOT}/${path}")"
     : > "${_FLLS_ROOT}/${path}"
   done
+}
+
+# _flls_add_one_match - one spec file beside a file that does not match
+_flls_add_one_match() {
+  _flls_add 'alpha/a.spec.sh' 'alpha/helper.sh'
+}
+
+# _flls_add_two_suffixes - one match for each of two globs beside a file that matches neither
+_flls_add_two_suffixes() {
+  _flls_add 'alpha/a.spec.sh' 'alpha/b_spec.sh' 'alpha/helper.sh'
 }
 
 # _flls_decoy_fixture - enter cwd/ that holds tree/real.spec.sh; decoyparent/ holds a same-named tree/decoy.spec.sh
@@ -173,215 +149,6 @@ _flls_options_after_failure() {
 # --- Tests ---
 
 #
-# Convert a glob to an ERE anchored at the start and the end
-#
-Describe 'T-LIB-GLRE: glob_to_regex()'
-  Describe 'When: normal cases'
-    It "Then: [Normal] T-LIB-GLRE-01: a single * becomes an ERE that does not cross /"
-      When call glob_to_regex "$_GLT_SHALLOW_GLOB"
-      The status should be success
-      The output should equal '^scripts/[^/]*[.]sh$'
-    End
-
-    It "Then: [Normal] T-LIB-GLRE-02: ** becomes an ERE that matches any string"
-      When call glob_to_regex "$_GLT_RECURSIVE_GLOB"
-      The status should be success
-      The output should equal '^runners/.*$'
-    End
-  End
-
-  Describe 'When: edge cases'
-    It "Then: [Edge] T-LIB-GLRE-03: an empty glob becomes ^$"
-      When call glob_to_regex ''
-      The status should be success
-      The output should equal '^$'
-    End
-  End
-
-  Describe 'When: edge cases (surrounding whitespace)'
-    It "Then: [Edge] T-LIB-GLRE-04: whitespace around the glob is kept in the ERE"
-      When call glob_to_regex ' a '
-      The output should equal '^ a $'
-    End
-  End
-End
-
-#
-# Return by exit code whether a path matches a glob, and cache the conversion result
-#
-Describe 'T-LIB-GLPM: path_matches_glob()'
-  Describe 'When: normal cases'
-    It "Then: [Normal] T-LIB-GLPM-01-01: ** matches a deeply nested path"
-      When call path_matches_glob 'runners/__tests__/unit/a.spec.sh' "$_GLT_RECURSIVE_GLOB"
-      The status should be success
-    End
-
-    It "Then: [Normal] T-LIB-GLPM-01-02: ** matches a path directly below"
-      When call path_matches_glob 'runners/a.spec.sh' "$_GLT_RECURSIVE_GLOB"
-      The status should be success
-    End
-
-    It "Then: [Normal] T-LIB-GLPM-01-03: * matches a path at the same level"
-      When call path_matches_glob 'scripts/a.sh' "$_GLT_SHALLOW_GLOB"
-      The status should be success
-    End
-
-    # Column 1 is the test case ID branch, column 2 the glob, column 3 the character under test.
-    # Each glob must match itself and nothing longer (see _glpm_matches_only_itself)
-    Describe 'an ERE operator in the glob matches itself'
-      Parameters
-        '01' 'a+b'    '+'
-        '02' 'a?b'    '?'
-        '03' 'a(b)c'  '( and )'
-        '04' 'a{2}b'  '{ and }'
-        '05' 'a|b'    '|'
-        '06' 'a^b'    '^'
-        '07' 'a$b'    '$'
-        '08' 'a[b]c'  '[ and ]'
-        '09' 'a\b'    '\'
-      End
-
-      It "Then: [Normal] T-LIB-GLPM-08-${1}: ${3} matches itself"
-        When call _glpm_matches_only_itself "$2"
-        The status should be success
-        The stderr should equal ""
-      End
-    End
-  End
-
-  Describe 'When: error cases'
-    It "Then: [Error] T-LIB-GLPM-03: an empty path does not match"
-      When call path_matches_glob '' "$_GLT_RECURSIVE_GLOB"
-      The status should be failure
-    End
-
-    It "Then: [Error] T-LIB-GLPM-02-01: * does not match across /"
-      When call path_matches_glob 'scripts/libs/a.sh' "$_GLT_SHALLOW_GLOB"
-      The status should be failure
-    End
-
-    It "Then: [Error] T-LIB-GLPM-02-02: does not match from the middle of a path"
-      When call path_matches_glob 'other/runners/a.spec.sh' "$_GLT_RECURSIVE_GLOB"
-      The status should be failure
-    End
-
-    # Column 1 is the test case ID branch, column 2 the path, column 3 the glob, column 4 what the glob must not mean
-    Describe 'an ERE operator in the glob is not read as an operator'
-      Parameters
-        '01' 'aab' 'a+b'    '+ is not a quantifier'
-        '02' 'ab'  'a?b'    '? is not optional'
-        '03' 'abd' 'a[bc]d' '[bc] is not a character class'
-        '04' 'a'   'a|b'    '| is not an alternation'
-      End
-
-      It "Then: [Error] T-LIB-GLPM-09-${1}: ${4}"
-        When call path_matches_glob "$2" "$3"
-        The status should be failure
-        The stderr should equal ""
-      End
-    End
-  End
-
-  Describe 'When: edge cases'
-    It "Then: [Edge] T-LIB-GLPM-05-01: a path with extra trailing characters does not match"
-      When call path_matches_glob 'runners/a.sh.bak' "$_GLT_SUFFIX_GLOB"
-      The status should be failure
-    End
-
-    It "Then: [Edge] T-LIB-GLPM-05-02: does not match a directory name by prefix"
-      When call path_matches_glob 'runnersX/a.spec.sh' "$_GLT_RECURSIVE_GLOB"
-      The status should be failure
-    End
-
-    It "Then: [Edge] T-LIB-GLPM-05-03: . does not match any single character"
-      When call path_matches_glob 'runners/aXsh' 'runners/a.sh'
-      The status should be failure
-    End
-
-    # When call runs in the current shell, so the cache filled by the call can be read right after
-    It "Then: [Edge] T-LIB-GLPM-04: leaves the converted ERE in the cache of the current shell"
-      BeforeCall '_GLOB_REGEX_CACHE=()'
-      When call path_matches_glob 'runners/a.sh' "$_GLT_SUFFIX_GLOB"
-      The status should be success
-      The value "${_GLOB_REGEX_CACHE[$_GLT_SUFFIX_GLOB]:-}" should equal '^runners/[^/]*[.]sh$'
-    End
-
-    # Column 1 is the test case ID branch, column 2 the path, column 3 the glob, column 4 the expected status,
-    # column 5 the behavior
-    Describe 'wildcards and anchoring beside a literal operator'
-      Parameters
-        '01' 'src/a+b.sh'   'src/a+*.sh' 0 '* beside a literal matches within a segment'
-        '02' 'src/a+b/c.sh' 'src/a+*.sh' 1 '* beside a literal does not cross /'
-        '03' 'src/a+b/c.sh' 'src/a+**'   0 '** beside a literal crosses /'
-      End
-
-      It "Then: [Edge] T-LIB-GLPM-10-${1}: ${5}"
-        When call path_matches_glob "$2" "$3"
-        The status should equal "$4"
-        The stderr should equal ""
-      End
-    End
-
-    # Same columns. A glob that is an invalid ERE when unescaped must not print an ERE error
-    Describe 'an operator in the glob is a literal and never an ERE error'
-      Parameters
-        '01' 'a('  'a('    0 'an unbalanced ( matches itself and prints nothing to stderr'
-      End
-
-      It "Then: [Edge] T-LIB-GLPM-11-${1}: ${5}"
-        When call path_matches_glob "$2" "$3"
-        The status should equal "$4"
-        The stderr should equal ""
-      End
-    End
-
-    It "Then: [Edge] T-LIB-GLPM-12-01: an empty path matches an empty glob, prints nothing to stderr and caches nothing"
-      BeforeCall '_GLOB_REGEX_CACHE=()'
-      When call path_matches_glob '' ''
-      The status should be success
-      The stderr should equal ""
-      The value "${#_GLOB_REGEX_CACHE[@]}" should equal 0
-    End
-
-    It "Then: [Error] T-LIB-GLPM-12-02: a non-empty path does not match an empty glob and nothing is printed to stderr"
-      When call path_matches_glob 'a' ''
-      The status should be failure
-      The stderr should equal ""
-    End
-
-    It "Then: [Edge] T-LIB-GLPM-12-03: a set -e caller continues after an empty path and an empty glob"
-      When call _glpm_run_errexit_empty_glob
-      The status should be success
-      The output should equal 'continued'
-      The stderr should equal ""
-    End
-
-    It "Then: [Normal] T-LIB-GLPM-13: matches with the cached ERE of the glob"
-      BeforeCall '_glpm_preload_cache'
-      When call path_matches_glob 'y' 'x'
-      The status should be success
-    End
-
-    It "Then: [Normal] T-LIB-GLPM-14: ** between two / matches several directories"
-      When call path_matches_glob 'a/x/y/b.sh' 'a/**/b.sh'
-      The status should be success
-    End
-  End
-
-  Describe 'When: edge cases (surrounding whitespace)'
-    It "Then: [Edge] T-LIB-GLPM-06: a path with surrounding whitespace does not match"
-      When call path_matches_glob ' runners/a.sh ' "$_GLT_SUFFIX_GLOB"
-      The status should be failure
-    End
-
-    It "Then: [Edge] T-LIB-GLPM-07: a glob with leading whitespace does not match the bare path"
-      When call path_matches_glob 'runners/a.sh' " $_GLT_SUFFIX_GLOB"
-      The status should be failure
-    End
-  End
-End
-
-#
 # List files matching any of the file-name globs as root-relative paths
 #
 Describe 'T-LIB-FLLS: file_list_by_globs()'
@@ -390,14 +157,14 @@ Describe 'T-LIB-FLLS: file_list_by_globs()'
 
   Describe 'When: normal cases'
     It 'Then: [Normal] T-LIB-FLLS-01: prints only matching files as root-relative paths'
-      _flls_add 'alpha/a.spec.sh' 'alpha/helper.sh'
+      _flls_add_one_match
       When call file_list_by_globs "$_FLLS_ROOT" '*.spec.sh'
       The status should be success
       The output should equal 'alpha/a.spec.sh'
     End
 
     It 'Then: [Normal] T-LIB-FLLS-02: prints all files matching any of several globs'
-      _flls_add 'alpha/a.spec.sh' 'alpha/b_spec.sh' 'alpha/helper.sh'
+      _flls_add_two_suffixes
       When call _flls_sorted '*.spec.sh' '*_spec.sh'
       The status should be success
       The output should equal "alpha/a.spec.sh"$'\n'"alpha/b_spec.sh"
@@ -409,14 +176,14 @@ Describe 'T-LIB-FLLS: file_list_by_globs()'
     AfterEach '_flls_restore_rg'
 
     It 'Then: [Normal] T-LIB-FLLS-03: prints the same root-relative paths as the rg path'
-      _flls_add 'alpha/a.spec.sh' 'alpha/helper.sh'
+      _flls_add_one_match
       When call file_list_by_globs "$_FLLS_ROOT" '*.spec.sh'
       The status should be success
       The output should equal 'alpha/a.spec.sh'
     End
 
     It 'Then: [Normal] T-LIB-FLLS-25: prints all files matching any of several globs'
-      _flls_add 'alpha/a.spec.sh' 'alpha/b_spec.sh' 'alpha/helper.sh'
+      _flls_add_two_suffixes
       When call _flls_sorted '*.spec.sh' '*_spec.sh'
       The status should be success
       The output should equal "alpha/a.spec.sh"$'\n'"alpha/b_spec.sh"

@@ -49,16 +49,6 @@ _mdl_add_file() {
   printf -- '---\ntest_scope: SMP\n---\n' >"$path"
 }
 
-# _mdl_round_trip - resolve a reference to a path and derive the reference again from that path
-# @arg $1 string docs root
-# @arg $2 string module reference (<ns>/<mod>)
-# @set _MODULE_FILE, _MODULE_REF
-# @return 0 on success
-_mdl_round_trip() {
-  module_decl_file_of "$1" "$2"
-  module_decl_ref_of "$1" "$_MODULE_FILE"
-}
-
 # --- Tests ---
 
 Describe "doc.lib.sh (module-decl)"
@@ -108,40 +98,6 @@ Describe "doc.lib.sh (module-decl)"
     End
   End
 
-  # Derive the <ns>/<mod> reference from the path of a declaration file. The inverse of module_decl_file_of
-  Describe "T-LIB-MDRF: module_decl_ref_of"
-    Describe "When: normal cases"
-      It "Then: [Normal] T-LIB-MDRF-01: assigns <ns>/<mod> from the declaration file path to _MODULE_REF and prints nothing"
-        When call module_decl_ref_of "/r/docs" "/r/docs/ns/alpha/${_MDL_SUFFIX}"
-        The status should be success
-        The output should equal ""
-        The variable _MODULE_REF should equal "ns/alpha"
-      End
-    End
-
-    Describe "When: error cases"
-      It "Then: [Error] T-LIB-MDRF-02: for a path outside the docs root, strips only the suffix"
-        When call module_decl_ref_of "/r/docs" "/other/ns/alpha/${_MDL_SUFFIX}"
-        The status should be success
-        The variable _MODULE_REF should equal "/other/ns/alpha"
-      End
-    End
-
-    Describe "When: edge cases"
-      It "Then: [Edge] T-LIB-MDRF-03: keeps a multi-level namespace"
-        When call module_decl_ref_of "/r/docs" "/r/docs/ns/sub/alpha/${_MDL_SUFFIX}"
-        The status should be success
-        The variable _MODULE_REF should equal "ns/sub/alpha"
-      End
-
-      It "Then: [Edge] T-LIB-MDRF-04: strips a docs root that ends with a slash"
-        When call module_decl_ref_of "/r/docs/" "/r/docs/ns/alpha/${_MDL_SUFFIX}"
-        The status should be success
-        The variable _MODULE_REF should equal "ns/alpha"
-      End
-    End
-  End
-
   # Resolve a <ns>/<mod> reference to the path of a declaration file. The file need not exist
   Describe "T-LIB-MDFL: module_decl_file_of"
     Describe "When: normal cases"
@@ -163,10 +119,10 @@ Describe "doc.lib.sh (module-decl)"
     End
 
     Describe "When: edge cases"
-      It "Then: [Edge] T-LIB-MDFL-04: with a docs root containing spaces, a reference round-trips through the path"
-        When call _mdl_round_trip "/r x/docs" "ns/alpha"
+      It "Then: [Edge] T-LIB-MDFL-04: resolves a docs root containing spaces to a declaration file path"
+        When call module_decl_file_of "/r x/docs" "ns/alpha"
         The status should be success
-        The variable _MODULE_REF should equal "ns/alpha"
+        The variable _MODULE_FILE should equal "/r x/docs/ns/alpha/${_MDL_SUFFIX}"
       End
     End
   End

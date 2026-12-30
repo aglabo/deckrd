@@ -32,9 +32,6 @@ readonly _DOC_LOADED=1
 declare -gA _FM_SCALAR_CACHE=()
 declare -gA _FM_LIST_CACHE=()
 
-# Result of fm_load_list
-declare -ga _FM_LIST=()
-
 # _fm_is_unclosed - Test whether a file opens a frontmatter and never closes it
 #
 # Done with the `read` builtin: it costs no fork, and awk cannot tell whether its last
@@ -164,54 +161,24 @@ fm_read_list() {
   _fm_read_cached _FM_LIST_CACHE "$1" "$2" "$_FM_LIST_AWK"
 }
 
-# fm_load_list - Load a frontmatter list field into _FM_LIST
-#
-# Equivalent to reading fm_read_list through `< <(...)`, minus the subshell:
-# hot loops call this once per file, and a fork there dominates the run.
-# The array is emptied first, so that a failed read never leaves the previous answer
-# behind. fm_read_list only fills the cache; the value is read from the cache. The
-# here-string appends a newline of its own, so the recorded one is dropped first.
-# The caller copies _FM_LIST into a local before calling anything that could fill it
-# again.
-#
-# @arg $1 string Path to the Markdown file
-# @arg $2 string Field name
-# @set _FM_LIST Items in declaration order; replaced on every call, empty on failure
-# @stderr `Error: unclosed frontmatter in <path>` from fm_read_list when the frontmatter
-#   is unclosed
-# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
-#   awk fails
-fm_load_list() {
-  local file="$1" field="$2"
-  local cache_key="${field}"$'\037'"${file}"
-  _FM_LIST=()
-  # fills the cache
-  fm_read_list "$file" "$field" > /dev/null || return 1
-  local value="${_FM_LIST_CACHE[$cache_key]}"
-  [[ -n $value ]] || return 0
-  mapfile -t _FM_LIST <<< "${value%$'\n'}"
-  return 0
-}
-
 # ============================================================================
-# Module declaration paths and references
+# Module declaration paths
 # ============================================================================
 
 # MODULE_FILE_SUFFIX is where a module declaration sits inside its `<ns>/<mod>`
-# directory. It is the one spelling shared by module_decl_list, module_decl_ref_of and
-# module_decl_file_of, which must agree on it for a reference derived from a listed file
-# to resolve back to that same file. A `module.md` anywhere else, the legacy
-# `<ns>/<mod>/module.md` included, is not a declaration.
+# directory. It is the one spelling shared by module_decl_list and module_decl_file_of,
+# which must agree on it for a resolved path to name the same file that is listed. A
+# `module.md` anywhere else, the legacy `<ns>/<mod>/module.md` included, is not a
+# declaration.
 #
-# module_decl_ref_of and module_decl_file_of answer in global scalars rather than on
-# stdout, so that no caller pays for a subshell: copy the answer into a local before
-# calling anything that could fill the same variable again.
+# module_decl_file_of answers in a global scalar rather than on stdout, so that no caller
+# pays for a subshell: copy the answer into a local before calling anything that could
+# fill the same variable again.
 
 # Declaration path inside `<ns>/<mod>`
 readonly MODULE_FILE_SUFFIX='workspaces/module/module.md'
 
-# Output variables
-_MODULE_REF=''
+# Output variable
 _MODULE_FILE=''
 
 # module_decl_list - List the module declaration files under a docs root
@@ -225,31 +192,11 @@ module_decl_list() {
   find "$1" -type f -path "*/${MODULE_FILE_SUFFIX}" | sort
 }
 
-# module_decl_ref_of - Derive the `<ns>/<mod>` reference of a module declaration file
-#
-# Assigns instead of printing, for the fork cost spelled out on module_decl_file_of;
-# the two are each other's inverse and stay symmetrical.
-# The docs root comes off the front and MODULE_FILE_SUFFIX off the back, in that order:
-# a namespace may carry slashes of its own, so only the two ends are known. No trailing
-# newline is appended, for the reason given on module_decl_file_of.
-# A docs root may end with a slash; it is dropped first, or the doubled slash would keep
-# the root from matching.
-#
-# @arg $1 string Docs root
-# @arg $2 string Path to module.md as produced by module_decl_list
-# @set _MODULE_REF string The reference, replaced on every call
-# @return 0 always
-module_decl_ref_of() {
-  local ref="${2#"${1%/}/"}"
-  _MODULE_REF="${ref%/"${MODULE_FILE_SUFFIX}"}"
-  return 0
-}
-
 # module_decl_file_of - Resolve a module reference to its declaration file path
 #
-# The inverse of module_decl_ref_of; the file is not required to exist. Assigns instead
-# of printing because the accessors only expand parameters, and wrapping them in `$( )`
-# costs a subshell per module: 0.22-0.33s each on the Windows hosts the callers run on.
+# The file is not required to exist. Assigns instead of printing because the accessors
+# only expand parameters, and wrapping them in `$( )` costs a subshell per module:
+# 0.22-0.33s each on the Windows hosts the callers run on.
 # No trailing newline is appended: a path carrying one would split a report quoting it
 # over two lines. The variable is assigned unconditionally, so a reference resolved
 # earlier is never reported in place of this one.
@@ -266,19 +213,6 @@ module_decl_file_of() {
 # ============================================================================
 # Document type normalization
 # ============================================================================
-
-# Short form aliases
-# shellcheck disable=SC2034
-readonly -a SHORT_TYPES=(
-  "req"
-  "spec"
-  "impl"
-  "task"
-  "dict"
-  "explore"
-  "harden"
-  "fix"
-)
 
 # Canonical long forms
 # shellcheck disable=SC2034

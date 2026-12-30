@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # src: ./skills/deckrd/skills/deckrd/scripts/libs/glob.lib.sh
-# @(#) : Glob matching and file listing
+# @(#) : File listing by file name globs
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -11,63 +11,13 @@
 # USAGE: source this file, do NOT execute directly.
 #   . "$(dirname "${BASH_SOURCE[0]}")/glob.lib.sh"
 #
-# "glob" means two different things here:
-#   file_list_by_globs                 takes file name patterns, handed to `rg -g` or
-#                                      `find -name` (e.g. '*.spec.sh')
-#   glob_to_regex, path_matches_glob   match a whole relative path: `**` spans
-#                                      directory separators, a single `*` does not
+# file_list_by_globs takes file name patterns, handed to `rg -g` or `find -name`
+# (e.g. '*.spec.sh')
 
 if [[ -n ${_LIB_GLOB_LOADED:-} ]]; then
   return 0
 fi
 readonly _LIB_GLOB_LOADED=1
-
-# Compiled globs, keyed by the glob (-g: global even when sourced inside a function)
-declare -gA _GLOB_REGEX_CACHE=()
-
-#
-# @description Convert a glob into a fully anchored ERE.
-#   `**` spans directory separators, a single `*` does not. Every other character
-#   matches itself: the ERE operators are escaped (the backslash first, so the
-#   escapes added later are not doubled), and `.` becomes `[.]`.
-# @arg $1 string Glob pattern
-# @stdout Anchored ERE
-# @exitcode 0 always
-#
-glob_to_regex() {
-  local glob="$1" ch
-  for ch in $'\\' '+' '?' '(' ')' '{' '}' '|' '^' '$' '[' ']'; do
-    glob="${glob//"$ch"/\\$ch}"
-  done
-  glob="${glob//./[.]}"
-  glob="${glob//\*\*/$'\001'}"
-  glob="${glob//\*/[^\/]*}"
-  glob="${glob//$'\001'/.*}"
-  printf '^%s$\n' "$glob"
-}
-
-#
-# @description Test whether a repository-relative path matches a glob.
-#   Callers test every file against every glob, so this runs hundreds of times over a
-#   handful of distinct globs; without the cache each call forks a subshell for the
-#   command substitution. The conversion depends on nothing but the glob, so a cache
-#   entry never goes stale. A caller drops the cache by assigning ().
-# @arg $1 string Repository-relative path
-# @arg $2 string Glob pattern
-# @exitcode 0 when the path matches, 1 otherwise
-#
-path_matches_glob() {
-  local path="$1" glob="$2" regex
-  if [[ -n $glob && -n ${_GLOB_REGEX_CACHE[$glob]+x} ]]; then
-    regex="${_GLOB_REGEX_CACHE[$glob]}"
-  else
-    regex="$(glob_to_regex "$glob")"
-    if [[ -n $glob ]]; then
-      _GLOB_REGEX_CACHE[$glob]="$regex"
-    fi
-  fi
-  [[ $path =~ $regex ]]
-}
 
 # file_list_by_globs - List the files under a root whose name matches any glob, unsorted
 #
