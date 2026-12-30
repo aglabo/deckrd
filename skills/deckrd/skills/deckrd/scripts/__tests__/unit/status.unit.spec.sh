@@ -83,6 +83,25 @@ ${config}  "modules": {
 JSON
 }
 
+# _write_changed_session - write a session.json that holds every value, after applying a jq filter to it
+#
+# @arg $1 string jq filter applied to the full session
+# @return 0 always
+_write_changed_session() {
+  local base='{"active":"my-ns/my-mod","prog":"shell","lang":"ja","ai_model":"sonnet","modules":{"my-ns/my-mod":{"current_step":"req","completed":["module","req"]}},"created_at":"2025-01-01T00:00:00Z","updated_at":"2026-06-01T00:00:00Z"}'
+  write_session_fixture "$(jq -c "$1" <<<"$base")"
+}
+
+# _write_completed_session - write a session.json whose active module has the given completed value
+#
+# The current step is req.
+#
+# @arg $1 string JSON text of completed
+# @return 0 always
+_write_completed_session() {
+  write_session_fixture "{\"active\":\"${_ACTIVE_MODULE}\",\"modules\":{\"${_ACTIVE_MODULE}\":{\"current_step\":\"req\",\"completed\":$1}}}"
+}
+
 # _write_no_active_session - write a session.json without an active module to the temporary directory
 #
 # @return 0 always
@@ -148,6 +167,22 @@ _apply_docs_override() {
 # @return 0 always
 _restore_docs_override() {
   unset DECKRD_DOCS
+}
+
+# _spy_jq_read - wrap jq_read of the included status.sh so that its arguments are recorded
+#
+# jq still runs. The record is a file because jq_read is also called in subshells.
+#
+# @set _JQ_ARGS path of the record file, one argument per line
+# @return 0 always
+_spy_jq_read() {
+  _JQ_ARGS="${DECKRD_TMPDIR}/deckrd-jq-args"
+  : >"$_JQ_ARGS"
+  eval "_orig_$(declare -f jq_read)"
+  jq_read() {
+    printf '%s\n' "$@" >>"$_JQ_ARGS"
+    _orig_jq_read "$@"
+  }
 }
 
 # _local_state - print the file list of DECKRD_LOCAL and the text of session.json
@@ -619,6 +654,351 @@ Describe "T-CLI-ST: status.sh"
         The status should equal 1
         The stderr should equal "Error: PROJECT_ROOT is required"
         The output should be blank
+      End
+    End
+  End
+
+  Describe "Given: session.json with active module and a recorded jq_read"
+    Include "$SCRIPT"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Before "_write_valid_session"
+    Before "_spy_jq_read"
+
+    Describe "When: run main"
+      It "[Normal] T-CLI-ST-32: Should: report the session values without passing session.json to jq_read"
+        When call main
+        The status should equal 0
+        The contents of file "$_JQ_ARGS" should not include "${DECKRD_LOCAL}/session.json"
+        The output should include "Active Module: ${_ACTIVE_MODULE}"
+        The output should include "Current Step:  req"
+        The output should include "Completed:     module, req"
+      End
+    End
+  End
+
+  Describe "Given: session.json with every value present"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Normal] T-CLI-ST-33: Should: print the whole report with every value"
+        _write_changed_session '.prog = "deckrd" | .modules[.active].current_step = "spec"'
+        expected_report() {
+          printf '%s\n' 'DECKRD Status' '=============' '' \
+            'Active Module: my-ns/my-mod' 'Current Step:  spec' 'Completed:     module, req' '' \
+            "$(_expect_module_path "$DECKRD_DOCS_DIR")" '' \
+            'Configuration:' '  Program:     deckrd' '  Language:    ja' '  AI Model:    sonnet' '' \
+            'Session Info:' '  Created:     2025-01-01T00:00:00Z' '  Updated:     2026-06-01T00:00:00Z' '' \
+            'Workflow Progress:' '  [✓] module' '  [✓] req' '  [•] spec' '  [ ] impl' '  [ ] tasks'
+        }
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should equal "$(expected_report)"
+      End
+    End
+  End
+
+  Describe "Given: session.json without ai_model and timestamps"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Edge] T-CLI-ST-36: Should: display 'unknown' for AI Model, Created and Updated"
+        write_session_fixture '{"active":"my-ns/my-mod","modules":{}}'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "  AI Model:    unknown"
+        The output should include "  Created:     unknown"
+        The output should include "  Updated:     unknown"
+      End
+    End
+  End
+
+  Describe "Given: a session.json that is only reported on"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Before "_write_valid_session"
+
+    Describe "When: run status"
+      It "[Normal] T-CLI-ST-37: Should: leave session.json and DECKRD_LOCAL unchanged"
+        When call _run_status_keeping_local
+        The status should equal 0
+        The output should include "DECKRD Status"
+      End
+    End
+  End
+
+  Describe "Given: session.json that cannot be read as a session"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    # The kv_load reason, then the line of status.sh
+    _expect_read_error() {
+      printf '%s\n' "$1" "Error: cannot read session: ${DECKRD_LOCAL}/session.json"
+    }
+
+    Describe "When: run status"
+      It "[Error] T-CLI-ST-40: Should: exit 1 with no report and keep the file for invalid JSON"
+        write_session_fixture '{"active": "broken'
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should equal "$(_expect_read_error "Error: kv_load: invalid JSON file '${DECKRD_LOCAL}/session.json'")"
+        The output should be blank
+      End
+
+      It "[Error] T-CLI-ST-41: Should: exit 1 with no report and keep the file for a top-level array"
+        write_session_fixture '[]'
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should equal "$(_expect_read_error 'Error: _kv_json_to_buff: top-level JSON array is not supported')"
+        The output should be blank
+      End
+
+      It "[Error] T-CLI-ST-42: Should: exit 1 with no report and keep the file for a null modules"
+        write_session_fixture '{"active":"my-ns/my-mod","modules":null}'
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should equal "$(_expect_read_error "Error: _kv_json_to_buff: JSON null on the path is not an object")"
+        The output should be blank
+      End
+
+      It "[Error] T-CLI-ST-43: Should: exit 1 with no report and keep the file for a null active module entry"
+        write_session_fixture '{"active":"my-ns/my-mod","modules":{"my-ns/my-mod":null}}'
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should equal "$(_expect_read_error "Error: _kv_json_to_buff: JSON null on the path is not an object")"
+        The output should be blank
+      End
+
+      It "[Error] T-CLI-ST-44: Should: exit 1 with no report and keep the file for an array in prog"
+        write_session_fixture '{"active":"my-ns/my-mod","prog":["a"],"modules":{}}'
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should equal "$(_expect_read_error "Error: _kv_json_to_buff: array or object value for key 'prog'")"
+        The output should be blank
+      End
+
+      It "[Error] T-CLI-ST-45: Should: exit 1 with no report and keep the file for an object in current_step"
+        write_session_fixture '{"active":"my-ns/my-mod","modules":{"my-ns/my-mod":{"current_step":{}}}}'
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should equal "$(_expect_read_error "Error: _kv_json_to_buff: array or object value for key 'current_step'")"
+        The output should be blank
+      End
+
+      It "[Edge] T-CLI-ST-46: Should: exit 1 with no report and keep the file for a 0-byte session.json"
+        : >"${DECKRD_LOCAL}/session.json"
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should equal "$(_expect_read_error "Error: kv_load: no JSON content in file '${DECKRD_LOCAL}/session.json'")"
+        The output should be blank
+      End
+
+      It "[Error] T-CLI-ST-70: Should: exit 1 with no report and keep the file for a false completed"
+        _write_completed_session 'false'
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should equal "Error: cannot read session: ${DECKRD_LOCAL}/session.json"
+        The output should be blank
+      End
+
+      It "[Error] T-CLI-ST-71: Should: exit 1 with no report and keep the file for a non-empty string completed"
+        _write_completed_session '"module"'
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should equal "Error: cannot read session: ${DECKRD_LOCAL}/session.json"
+        The output should be blank
+      End
+    End
+  End
+
+  Describe "Given: a session that stops the report before it is read"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Error] T-CLI-ST-47: Should: report the missing session file and create nothing"
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should include "Error: No session file found."
+        The stderr should include "Expected: ${DECKRD_LOCAL}/session.json"
+        The stderr should not include "cannot read session"
+        The output should be blank
+      End
+
+      It "[Error] T-CLI-ST-48: Should: report no active module and keep the file"
+        write_session_fixture '{"modules":{}}'
+        When call _run_status_keeping_local
+        The status should equal 1
+        The stderr should include "Error: No active module set in session."
+        The stderr should not include "cannot read session"
+        The output should be blank
+      End
+    End
+  End
+
+  Describe "Given: a full session.json with one value missing or empty"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Edge] T-CLI-ST-50: Should: display 'unknown' as AI Model when only ai_model is missing"
+        _write_changed_session 'del(.ai_model)'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "  AI Model:    unknown"
+        The output should include "  Created:     2025-01-01T00:00:00Z"
+        The output should include "  Updated:     2026-06-01T00:00:00Z"
+      End
+
+      It "[Edge] T-CLI-ST-51: Should: display 'unknown' as Created when only created_at is missing"
+        _write_changed_session 'del(.created_at)'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "  Created:     unknown"
+        The output should include "  AI Model:    sonnet"
+        The output should include "  Updated:     2026-06-01T00:00:00Z"
+      End
+
+      It "[Edge] T-CLI-ST-52: Should: display 'unknown' as Updated when only updated_at is missing"
+        _write_changed_session 'del(.updated_at)'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "  Updated:     unknown"
+        The output should include "  AI Model:    sonnet"
+        The output should include "  Created:     2025-01-01T00:00:00Z"
+      End
+
+      It "[Edge] T-CLI-ST-55: Should: display 'unknown' as Program when prog is empty"
+        _write_changed_session '.prog = ""'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The output should include "  Program:     unknown"
+      End
+
+      It "[Edge] T-CLI-ST-56: Should: display 'system' as Language when lang is empty"
+        _write_changed_session '.lang = ""'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The output should include "  Language:    system"
+      End
+
+      It "[Edge] T-CLI-ST-57: Should: display 'unknown' as AI Model when ai_model is empty"
+        _write_changed_session '.ai_model = ""'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The output should include "  AI Model:    unknown"
+      End
+
+      It "[Edge] T-CLI-ST-58: Should: display 'unknown' as Created when created_at is empty"
+        _write_changed_session '.created_at = ""'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The output should include "  Created:     unknown"
+      End
+
+      It "[Edge] T-CLI-ST-59: Should: display 'unknown' as Updated when updated_at is empty"
+        _write_changed_session '.updated_at = ""'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The output should include "  Updated:     unknown"
+      End
+    End
+  End
+
+  Describe "Given: session.json whose module entry is partly filled"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Edge] T-CLI-ST-35: Should: report nothing completed"
+        write_session_fixture '{"active":"my-ns/my-mod","modules":{"my-ns/my-mod":{"current_step":"req","completed":null}}}'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "Completed:     none"
+        The output should include "  [•] req"
+        The output should not include "[✓]"
+      End
+
+      It "[Edge] T-CLI-ST-53: Should: display an empty current step when current_step is missing"
+        write_session_fixture '{"active":"my-ns/my-mod","modules":{"my-ns/my-mod":{"completed":["module"]}}}'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "Current Step:  "$'\n'"Completed:     module"
+      End
+    End
+  End
+
+  Describe "Given: session.json whose completed value is not a list"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Normal] T-CLI-ST-60: Should: join the values of an object of step names like a list"
+        _write_completed_session '{"a":"module","b":"req"}'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "Completed:     module, req"
+        The output should include "  [✓] module"
+        The output should include "  [✓] req"
+        The output should include "  [ ] spec"
+      End
+
+      It "[Edge] T-CLI-ST-61: Should: report nothing completed for an empty object"
+        _write_completed_session '{}'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "Completed:     none"
+        The output should not include "[✓]"
+      End
+
+      It "[Edge] T-CLI-ST-62: Should: report nothing completed for the number 0"
+        _write_completed_session '0'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "Completed:     none"
+        The output should not include "[✓]"
+      End
+
+      It "[Edge] T-CLI-ST-80: Should: report nothing completed for an empty string and keep the file"
+        _write_completed_session '""'
+        When call _run_status_keeping_local
+        The status should equal 0
+        The stderr should equal ""
+        The output should include "Completed:     none"
+        The output should include "  [•] req"
+        The output should not include "[✓]"
+      End
+    End
+  End
+
+  Describe "Given: session.json whose active module name has a double quote"
+    Before "setup_deckrd_tmpdir"
+    After "teardown_deckrd_tmpdir"
+
+    Describe "When: run status"
+      It "[Edge] T-CLI-ST-85: Should: report the entry of an active module whose name has a double quote"
+        write_session_fixture '{"active":"a\"b","modules":{"a\"b":{"current_step":"impl","completed":["module","req","spec"]}}}'
+        When run bash "$SCRIPT"
+        The status should equal 0
+        The stderr should equal ""
+        The output should include 'Active Module: a"b'$'\n'
+        The output should include "Current Step:  impl"
+        The output should include "Completed:     module, req, spec"
+        The output should include "Module Path:   ${DECKRD_DOCS_DIR}/a\"b"$'\n'
       End
     End
   End
