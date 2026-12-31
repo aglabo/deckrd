@@ -252,9 +252,9 @@ Store all confirmed commits as **COMMIT PLAN**.
 #### Step G-1: Determine Output File
 
 - Default: single `implementation.md` (no number suffix)
-- Numbered files (`implementation-1.md`, `implementation-2.md`, ...): use them only
-  when the user or Phase E finds several independent phases that need separate documents.
-  A large spec is the usual reason
+- Numbered files (`implementation-1.md`, `implementation-2.md`, ...).
+  Use them only when the user or Phase E finds several independent phases.
+  Each such phase needs a separate document. A large spec is the usual reason
 
 Record as **OUTPUT FILES**.
 
