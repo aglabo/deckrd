@@ -36,7 +36,9 @@ concurrency:
 jobs:
   shellspec:
     name: ShellSpec
-    runs-on: ubuntu-latest
+    # Pinned: on ubuntu-26.04 (bash 5.3) a job's output records were seen broken,
+    # which aborts the ShellSpec reporter. The cause is not confirmed.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
