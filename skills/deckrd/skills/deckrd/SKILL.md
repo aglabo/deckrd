@@ -8,7 +8,7 @@ description: >
 license: MIT
 metadata:
   author: aglabo
-  version: 0.11.0
+  version: 0.12.0
 ---
 
 <!-- markdownlint-disable line-length -->
