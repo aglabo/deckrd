@@ -332,7 +332,7 @@ The document must be implementation-agnostic.
 
 ### External Spec Compliance
 
-Phase 3 reviews external-spec compliance.
+The `spec-review` phase (Phase 11) reviews external-spec compliance.
 Follow these rules during generation.
 
 | Allowed                                                               | Not Allowed                                          |

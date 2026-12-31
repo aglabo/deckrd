@@ -21,7 +21,8 @@ description: Formalize the external specification through a structured internal 
 
 ## Steps
 
-Formalize the external specification by self-dialogue; reason through each question explicitly.
+Formalize the external specification by answering the questions below yourself.
+Do not ask the user in this phase. Record what you cannot decide as "Unresolved" in Step 5-5.
 
 ### Step 5-1: Component Boundary Analysis
 

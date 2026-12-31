@@ -325,8 +325,8 @@ It fixes lint errors inside **the range this run wrote**:
 1. Find the commands. Use the "Format fix" and "Lint (docs)" rows (legacy names: "フォーマット修正", "リント（文書）") of
    `docs/.deckrd/rules/deckrd-rule-runners.md`. If the rows are empty, look them up in the project's
    task definitions (`package.json` scripts, `Makefile`, `justfile`, `Taskfile`, and so on), as that rule requires.
-   Never call the underlying tools or `runners/run-*.sh` directly.
-   - Example (this repository):
+   Never call the underlying tools or wrapper scripts directly.
+   - Example, for a project that defines these commands:
      - `dprint fmt <file>`
      - then `pnpm run lint:markdown <file>` and `pnpm run lint:text <file>`
 2. Format first, on `decision-records.md` only.

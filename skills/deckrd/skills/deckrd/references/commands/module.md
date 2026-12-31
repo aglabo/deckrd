@@ -91,7 +91,7 @@ Limitation:
 
 ## AI Pre-resolution (when `<module>` only is given)
 
-Given only `<module>` (no `/`), YOU (the AI) MUST infer the namespace **before** calling the script.
+Given only `<module>` (no `/`), infer the namespace yourself **before** you call the script.
 Do NOT let the script silently fall back to its default.
 
 ### Inference procedure
@@ -103,6 +103,8 @@ Do NOT let the script silently fall back to its default.
 
 ### Semantic matching rules
 
+Earlier rows have priority. Use the first row that matches.
+
 | Signal                                                | Action                                      |
 | ----------------------------------------------------- | ------------------------------------------- |
 | Module name matches domain of an existing namespace   | Use that namespace                          |
@@ -110,6 +112,15 @@ Do NOT let the script silently fall back to its default.
 | `.project.json` has a `project` field                 | Use that value                              |
 | Module name contains a keyword hinting at a subdomain | Infer from keyword (e.g. `auth-*` → `auth`) |
 | No signal found                                       | Fall back to the git repository root name   |
+
+If the whole module name does not decide one namespace, split a hyphenated name at its first hyphen:
+
+- `abbr`: the part before the hyphen (`auth` in `auth-login`). It is the clue for the namespace
+- `id`: the rest (`login`)
+
+Use `abbr` when you apply the rows about an existing namespace and a keyword.
+Keep the module name as it is: the result is `auth/auth-login`.
+If two or more namespaces still match, ask the user.
 
 ### Example
 

@@ -1,6 +1,6 @@
 ---
 title: impl Command
-description: Derive an implementation plan from specifications via wall-hitting workflow
+description: Derive an implementation plan from specifications through discussion with the user
 ---
 
 ## impl Command
@@ -8,7 +8,7 @@ description: Derive an implementation plan from specifications via wall-hitting 
 <!-- markdownlint-disable line-length -->
 
 Derive an implementation plan (phase and commit decomposition) from specifications.
-Use an interactive wall-hitting workflow.
+Build the plan by discussing it with the user.
 
 ## Usage
 
@@ -34,6 +34,7 @@ Phase D: User Review & Feedback Loop        ← interactive (unlimited loop)
 Phase E: Phase Decomposition Loop           ← interactive (phase decomposition)
 Phase F: Commit Decomposition Loop          ← interactive (commit decomposition)
 Phase G: Document Generation
+Phase H: Version Bump
 ```
 
 ---
@@ -165,7 +166,7 @@ On feedback:
 
 1. User declares "十分" (enough) / "以上です" (that is all) / "OK" / "承認" (approve) / "done" or equivalent.
 2. Stagnation: 2 consecutive rounds with no change to IMPLEMENTATION DRAFT.
-   Then YOU MUST ask the following.
+   Then ask the following.
 
    > "No new changes detected for 2 rounds. Do you approve the current draft? (Y/feedback)"
 
@@ -251,10 +252,9 @@ Store all confirmed commits as **COMMIT PLAN**.
 #### Step G-1: Determine Output File
 
 - Default: single `implementation.md` (no number suffix)
-- `implementation-<n>.md` (`implementation-1.md`, `implementation-2.md`, ...).
-  Only when the spec is large and the implementation must be split
-- Use numbered files only on explicit identification by the user or Phase E.
-  They must find multiple independent phases warranting separate documents.
+- Numbered files (`implementation-1.md`, `implementation-2.md`, ...): use them only
+  when the user or Phase E finds several independent phases that need separate documents.
+  A large spec is the usual reason
 
 Record as **OUTPUT FILES**.
 

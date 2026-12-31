@@ -20,9 +20,9 @@ Derive a normative requirements document from the user's goals, ideas, and const
 - Session exists with an active module
 - `init` is completed for the active module
 
-## Commitment Declaration (REQUIRED)
+## Phase Announcement
 
-Before Phase 0, YOU MUST output:
+Before Phase 0, say:
 
 > "I am executing /deckrd req for module [MODULE_NAME].
 > I will complete phases in order: 0 -> 1 -> 2 -> 3 -> 4. I will NOT skip phases."
@@ -51,7 +51,8 @@ Delegate to explore-agent before collecting user input:
    - Role: [`roles/explorer.md`](../roles/explorer.md) (no subagent: follow it yourself, see SKILL.md)
 4. The agent writes findings to `<temp_dir>/deckrd-work/codebase-context.md`
 5. Store the returned **Summary** as **CODEBASE CONTEXT** for Phase 3
-6. Proceed to Phase 1 immediately; do NOT wait for the Phase 0 agent
+6. Start Phase 1 without waiting for the Phase 0 agent.
+   Wait for its result before Phase 3
 
 ### Phase 1: Initial Input Collection
 
@@ -93,9 +94,8 @@ Fill information gaps by Q&A.
 
 **Rules**:
 
-- Ask EXACTLY 1 question per round. No exceptions.
-- YOU MUST wait for the answer before the next question.
-- Multiple simultaneous questions = violation.
+- Ask exactly one question per round.
+- Wait for the answer before you ask the next question.
 - Prefer Yes/No or multiple-choice (A/B/C) over open-ended
 - Accumulate answers as **HEARING NOTES**
 

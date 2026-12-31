@@ -14,7 +14,7 @@ and a separate confirmed plan for each split document.
 
 ## generate instructions
 
-- Do not bold list labels (`- **xx**:`). Use `-- xx:` as the bullet point.
+- Do not bold list labels (`- **xx**:`). Use `- xx:`.
 
 ## Input Format
 
