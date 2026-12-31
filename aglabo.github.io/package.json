@@ -22,7 +22,7 @@
     "typecheck": "pnpm exec blume check"
   },
   "devDependencies": {
-    "blume": "~1.5.3",
+    "blume": "~2.3.2",
     "esbuild": "^0.28.2"
   },
   "packageManager": "pnpm@12.31.0",
