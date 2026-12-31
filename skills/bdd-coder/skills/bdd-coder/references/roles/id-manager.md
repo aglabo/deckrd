@@ -125,6 +125,7 @@ A line there such as `- Scenario: x` is not a Scenario: it gets no ID.
    Use each ID exactly as printed.
    Numbers over 999 take more digits (`N-1000`), so never cut them to 3 digits.
 4. Under each Target, number its Scenarios `- N-NNN-01: <title>`, `- N-NNN-02: <title>`, in order. Each Target starts again at `01`.
+   After `99` comes `100` (`N-007-100`): never cut the number to 2 digits.
 5. Return the same hierarchy with the IDs, keeping the `Handoff` and `Depends-on` lines as they were:
 
    ```text
