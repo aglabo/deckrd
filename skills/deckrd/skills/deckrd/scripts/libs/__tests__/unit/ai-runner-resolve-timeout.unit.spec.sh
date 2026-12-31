@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner-resolve-timeout.unit.spec.sh - ShellSpec tests for resolve_ai_timeout in ai-runner.lib.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-resolve-timeout.unit.spec.sh
+# @(#) : ShellSpec tests for resolve_ai_timeout in ai-runner.lib.sh
 #
 # Unit test design:
 #   - Setting and unsetting environment variables is confined to each case Before / group After.

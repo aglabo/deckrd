@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh - Shared runtime bootstrap for deckrd plugins
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/bootstrap.lib.sh
+# @(#) : Shared runtime bootstrap for deckrd plugins
 #
 # Copyright (c) 2026- aglabo <https://github.com/aglabo>
 #
@@ -53,10 +54,34 @@ _is_readonly() {
   [[ "$(declare -p "$1" 2> /dev/null)" =~ ^declare\ -[a-zA-Z]*r ]]
 }
 
+# is_rooted_path - Check whether a path starts from a root
+#
+# Rooted forms: "/...", a leading backslash (UNC "\\server\share", root-relative "\dir"),
+# "C:/..." and "C:\...". "C:" and "C:x" are not rooted.
+# It matches text only: the path need not exist and is not normalized.
+#
+# @arg $1 string Path
+# @return 0 if the path is rooted, 1 otherwise (prints nothing)
+is_rooted_path() {
+  [[ $1 == /* || $1 == \\* || $1 == [A-Za-z]:/* || $1 == [A-Za-z]:\\* ]]
+}
+
+# is_name_format - Check that a value matches the whole of a name pattern
+#
+# The pattern is an ERE without anchors, such as SYMBOL or MODULE_SYMBOL of bootstrap.lib.sh.
+# The locale is that of the caller: a caller that needs ASCII-only ranges sets `LC_ALL=C`.
+#
+# @arg $1 string Value
+# @arg $2 string Pattern
+# @return 0 if the whole value matches, 1 otherwise (prints nothing)
+is_name_format() {
+  [[ $1 =~ ^${2}$ ]]
+}
+
 # _absolutize_project_root - Make a relative PROJECT_ROOT absolute against the current directory
 #
 # A relative root would be applied twice or match the wrong paths.
-# Absolute values are kept: "/...", "C:/...", "C:\...", or a leading backslash.
+# Rooted values are kept (see is_rooted_path).
 # "." becomes the cwd and a leading "./" is dropped. ".." is kept, as removing it
 # as text could name another directory through a symlink.
 # A readonly relative PROJECT_ROOT fails (see _is_readonly).
@@ -66,8 +91,8 @@ _is_readonly() {
 # @return 0 on success, 1 if a readonly PROJECT_ROOT is relative
 _absolutize_project_root() {
   local _absolute
+  ! is_rooted_path "${PROJECT_ROOT}" || return 0
   case "${PROJECT_ROOT}" in
-    /* | [A-Za-z]:/* | [A-Za-z]:\\* | \\*) return 0 ;;
     .) _absolute="${PWD}" ;;
     *) _absolute="${PWD%/}/${PROJECT_ROOT#./}" ;;
   esac
@@ -124,8 +149,7 @@ _resolve_deckrd_root() {
 # The only definition of the resolution order; callers must not repeat it.
 # Priority: DECKRD_DOCS > DECKRD_DOCS_DIR > docs/.deckrd (an empty value counts as unset).
 # A relative value is anchored at PROJECT_ROOT (resolved as in _resolve_project_root
-# when unset). Absolute values are printed as is: POSIX "/...", Windows "C:/..." or "C:\...",
-# and values starting with a backslash (UNC "\\server\share", root-relative "\dir").
+# when unset). Rooted values are printed as is (see is_rooted_path).
 # A value starting with `~` is rejected: the shell did not expand it, so it would name a
 # literal `~` directory. A `~` elsewhere in the value is kept.
 # Reads the variables only; nothing is set or exported.
@@ -136,14 +160,15 @@ _resolve_deckrd_root() {
 resolve_deckrd_docs_dir() {
   local _docs_dir="${DECKRD_DOCS:-${DECKRD_DOCS_DIR:-docs/.deckrd}}"
 
-  case "${_docs_dir}" in
-    '~'*)
-      printf 'Error: the docs directory starts with an unexpanded ~: %s\n' "${_docs_dir}" >&2
-      return 1
-      ;;
-    /* | \\* | [A-Za-z]:/* | [A-Za-z]:\\*) printf '%s' "${_docs_dir}" ;;
-    *) printf '%s/%s' "$(_resolve_project_root)" "${_docs_dir}" ;;
-  esac
+  if [[ ${_docs_dir} == '~'* ]]; then
+    printf 'Error: the docs directory starts with an unexpanded ~: %s\n' "${_docs_dir}" >&2
+    return 1
+  fi
+  if is_rooted_path "${_docs_dir}"; then
+    printf '%s' "${_docs_dir}"
+  else
+    printf '%s/%s' "$(_resolve_project_root)" "${_docs_dir}"
+  fi
 }
 
 # _init_skill_root - Set SKILL_ROOT, the root of the skill that sourced this library

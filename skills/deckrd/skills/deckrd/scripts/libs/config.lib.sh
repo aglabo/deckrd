@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/config.lib.sh - Configuration management
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/config.lib.sh
+# @(#) : Configuration management
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -31,7 +32,6 @@ doc_type|
 prompt_mode|0
 verbose|0
 force|0
-review_phase|
 output_file|
 deckrd_base|
 context_input|
@@ -40,11 +40,6 @@ template_path|
 "
 
 kv_init "config" "$_CONFIG_SCHEMA"
-
-# CONFIG - compatibility shim: exposes _KV_config as CONFIG
-# This allows existing code that accesses CONFIG[key] directly to work.
-# shellcheck disable=SC2034
-declare -n CONFIG="_KV_config"
 
 # _config_report_unreadable - Report a session file that cannot be loaded
 #
@@ -147,7 +142,7 @@ _config_set_deckrd_base() {
   kv_set "config" "deckrd_base" "${docs_dir}/$1"
 }
 
-# _config_copy_session_values - Copy ai_model and lang of the loaded session into CONFIG
+# _config_copy_session_values - Copy ai_model and lang of the loaded session into the config store
 #
 # A missing key, JSON null or "" loads as an empty value and keeps the schema default.
 #
@@ -193,11 +188,11 @@ _config_apply_active() {
   return 1
 }
 
-# config_init - Initialize CONFIG with defaults and optionally load from session file
+# config_init - Initialize the config store with defaults and optionally load from session file
 #
 # Reads the file with kv_load, through a private store whose schema holds only ai_model,
 # lang and active. Other keys of the file are ignored. The file is never written.
-# ai_model and lang are copied into CONFIG before active is checked; active is mapped
+# ai_model and lang are copied into the config store before active is checked; active is mapped
 # to deckrd_base.
 #
 # Input states:
@@ -209,7 +204,7 @@ _config_apply_active() {
 #     the kv_load reason line, then "cannot read ... as a JSON object", return 1
 #   - jq, iconv, tr, sed or grep fails while the file is checked: the kv_load line naming the
 #     tool, then "cannot read ..." without "as a JSON object", return 1
-#   - JSON object: reflect ai_model / lang / active onto CONFIG, return 0
+#   - JSON object: reflect ai_model / lang / active onto the config store, return 0
 #   - active missing, "", null or false, or a string of only newlines, NUL or CR:
 #     no active module, deckrd_base keeps its default
 #   - any other active that is not a <namespace>/<module> string: report the value, return 1
@@ -236,7 +231,7 @@ config_init() {
   _config_apply_active "$session_file"
 }
 
-# config_get - Get value from CONFIG
+# config_get - Get value from the config store
 #
 # @arg $1 string Key name
 # @stdout Value (empty if key not found)
@@ -245,14 +240,14 @@ config_get() {
   kv_get "config" "$key"
 }
 
-# config_set - Set value in CONFIG
+# config_set - Set value in the config store
 #
 # An omitted value (decided by argument count) stores the key's schema default.
 # An explicit "" stores the empty string.
 #
 # @arg $1 string Key name
 # @arg $2 string Value (optional)
-# @note config_set updates the in-memory CONFIG store only.
+# @note config_set updates the in-memory config store only.
 #       Changes are NOT automatically written back to session.json.
 config_set() {
   local key="$1"
@@ -263,7 +258,7 @@ config_set() {
   fi
 }
 
-# config_all - Output all CONFIG entries as key=value lines
+# config_all - Output all config entries as key=value lines
 #
 # @stdout All entries in "key=value" format
 config_all() {

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# spec_helper.sh - ShellSpec helper for bdd-coder scripts
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/__tests__/spec_helper.sh
+# @(#) : ShellSpec helper for bdd-coder scripts
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

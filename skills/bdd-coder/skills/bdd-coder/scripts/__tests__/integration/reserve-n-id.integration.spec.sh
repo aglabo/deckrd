@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/__tests__/integration/reserve-n-id.integration.spec.sh
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/__tests__/integration/reserve-n-id.integration.spec.sh
 # @(#) : BDD integration tests for reserve-n-id.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

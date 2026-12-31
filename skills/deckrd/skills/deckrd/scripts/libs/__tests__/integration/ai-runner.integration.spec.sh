@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner.spec.sh - ShellSpec integration tests for run_ai with Mock CLI
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/integration/ai-runner.integration.spec.sh
+# @(#) : ShellSpec integration tests for run_ai with Mock CLI
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

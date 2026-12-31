@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/asset-copy.lib.sh - Copy asset files into a deployment directory
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/asset-copy.lib.sh
+# @(#) : Copy asset files into a deployment directory
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

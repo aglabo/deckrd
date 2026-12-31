@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/resolve-docs-dir.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/resolve-docs-dir.unit.spec.sh
 # @(#) : BDD unit tests for resolve-docs-dir.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
@@ -63,6 +63,13 @@ _setup_link_fixture() {
 # @description removes the fixture directory
 _teardown_fixture() {
   rm -rf "$_FIXTURE"
+}
+
+# @description calls _check_absolute of the sourced script, with cwd and PROJECT_ROOT in the fixture
+# @arg $1 string docs directory to check
+_run_check_absolute() {
+  (cd "$_FIXTURE" && env -u DECKRD_DOCS -u DECKRD_DOCS_DIR -u DECKRD_ROOT -u DECKRD_LIB_DIR \
+    PROJECT_ROOT="$_FIXTURE" bash -c '. "$1"; _check_absolute "$2"' _ "$_SCRIPT" "$1")
 }
 
 # @description runs the script without PROJECT_ROOT from a new directory outside any git repository
@@ -316,6 +323,20 @@ Describe 'resolve-docs-dir.sh'
       It '[Normal] T-RDD-BSH-01: the script and its libs -> no syntax newer than bash 3.2'
         When call _find_bash4_syntax
         The status should equal 1
+        The output should equal ''
+      End
+    End
+  End
+
+  Describe 'T-RDD-ABS: _check_absolute'
+    Before '_setup_link_fixture'
+    After '_teardown_fixture'
+
+    Describe 'When: error cases'
+      It '[Error] T-RDD-ABS-01: a relative value -> status 1 and the value on stderr'
+        When call _run_check_absolute a/b
+        The status should equal 1
+        The stderr should equal 'Error: the docs directory is not an absolute path: a/b'
         The output should equal ''
       End
     End

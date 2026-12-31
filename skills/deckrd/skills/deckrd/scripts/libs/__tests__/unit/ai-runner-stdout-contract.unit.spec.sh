@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner-stdout-contract.unit.spec.sh - ShellSpec tests for the stdout contract of run_ai
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-stdout-contract.unit.spec.sh
+# @(#) : ShellSpec tests for the stdout contract of run_ai
 #
 # Unit test design:
 #   - unit is the right layer: only that the 5 error paths of run_ai write nothing to stdout is verified.
@@ -228,6 +229,44 @@ Describe "T-LIB-RASC: ai-runner.lib.sh run_ai stdout contract"
         The entire output should equal "$_EMPTY_STDOUT"
         The stderr should include "without a response"
       End
+    End
+  End
+
+  Describe "Given: the copilot prefix with no model"
+
+    # copilot - CLI mock that writes a marker to stdout, so a start shows there
+    # shellcheck disable=SC2329
+    copilot() {
+      echo "CLI-WAS-LAUNCHED"
+    }
+
+    # timeout - pass-through mock of timeout(1), so that a shell-function CLI mock would be reached
+    # shellcheck disable=SC2329
+    timeout() {
+      shift
+      "$@"
+    }
+
+    Describe "When: error cases"
+      Describe "Then: [T-02-01-01] - copilot is not started"
+        It "Then: [Edge] T-LIB-RASC-08: copilot/ returns exit 1 and leaves nothing on stdout"
+          When call run_ai_piped "copilot/"
+          The status should equal "$_EXIT_INVALID_MODEL"
+          The entire output should equal "$_EMPTY_STDOUT"
+          The stderr should equal "Error: unsupported model for copilot: copilot/"
+        End
+      End
+    End
+  End
+End
+
+Describe "T-LIB-IAC: ai-runner.lib.sh _invoke_ai_cli"
+  Describe "Given: a CLI that returns its stdin"
+    It "[Normal] T-LIB-IAC-01: the CLI response is written to stdout"
+      When call _invoke_ai_cli sonnet 5 hello cat
+      The status should equal 0
+      The stdout should equal "hello"
+      The stderr should equal ""
     End
   End
 End

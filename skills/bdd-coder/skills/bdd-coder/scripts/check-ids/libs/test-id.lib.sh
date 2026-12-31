@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/test-id.lib.sh - Test ID judgement and checks
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/test-id.lib.sh
+# @(#) : Test ID judgement and checks
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

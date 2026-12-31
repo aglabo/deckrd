@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/e2e/asset-deploy.e2e.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/e2e/asset-deploy.e2e.spec.sh
 # @(#) : E2E tests for init.sh / update.sh - deploy the real assets into a non-git PROJECT_ROOT
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

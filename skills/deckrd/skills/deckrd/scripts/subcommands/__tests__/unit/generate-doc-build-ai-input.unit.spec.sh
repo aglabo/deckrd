@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-build-ai-input.unit.spec.sh - ShellSpec unit tests for build_ai_input in generate-doc.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/unit/generate-doc-build-ai-input.unit.spec.sh
+# @(#) : ShellSpec unit tests for build_ai_input in generate-doc.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

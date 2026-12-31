@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/asset-diff.lib.sh - Detect assets whose deployed copy differs from the source
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/asset-diff.lib.sh
+# @(#) : Detect assets whose deployed copy differs from the source
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

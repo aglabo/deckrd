@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/module-get-default-ns.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/module-get-default-ns.unit.spec.sh
 # @(#) : BDD unit tests for module.sh - _get_default_ns function
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

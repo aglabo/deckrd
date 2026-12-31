@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/file-reader.lib.sh - Line-by-line file reading
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/check-ids/libs/file-reader.lib.sh
+# @(#) : Line-by-line file reading
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

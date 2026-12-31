@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# config.spec.sh - ShellSpec tests for config.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/config.unit.spec.sh
+# @(#) : ShellSpec tests for config.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -154,6 +155,22 @@ _cannot_read_message() {
   printf "Error: config_init: cannot read '%s' as a JSON object" "${DECKRD_LOCAL}/session.json"
 }
 
+# _keep_session_copy - keep a copy of session.json to compare against after the call
+#
+# Precondition: session.json has been written
+#
+# @return 0 on success
+_keep_session_copy() {
+  cp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.json.orig"
+}
+
+# _session_byte_diff - print how session.json differs from the copy of _keep_session_copy
+#
+# @stdout Output of cmp; empty when the files are byte-identical
+_session_byte_diff() {
+  cmp "${DECKRD_LOCAL}/session.json.orig" "${DECKRD_LOCAL}/session.json" 2>&1
+}
+
 Describe "config.sh"
   Describe "T-LIB-CGS: config_get / config_set"
     Describe "Given: config_init has been run"
@@ -224,23 +241,8 @@ Describe "config.sh"
     End
   End
 
-  Describe "T-LIB-CALI: CONFIG alias"
-    Before "config_init"
-
-    It "Then: [Normal] T-LIB-CALI-01: a value written to CONFIG is read by config_get"
-      CONFIG[lang]="x"
-      When call config_get "lang"
-      The output should equal "x"
-    End
-
-    It "Then: [Normal] T-LIB-CALI-02: a value written by config_set is visible in CONFIG"
-      When call config_set "lang" "x"
-      The value "${CONFIG[lang]}" should equal "x"
-    End
-  End
-
   Describe "T-LIB-CALL: config_all"
-    Describe "Given: several keys are set in CONFIG"
+    Describe "Given: several keys are set in the config store"
       Before "config_init; config_set 'ai_model' 'opus'; config_set 'lang' 'ja'"
 
       Describe "When: config_all is called"
@@ -259,7 +261,7 @@ Describe "config.sh"
         It "Then: [Edge] T-LIB-CALL-03: one line per schema key is printed"
           When call config_all
           The status should equal 0
-          The lines of output should equal 12
+          The lines of output should equal 11
         End
       End
     End
@@ -358,7 +360,7 @@ Describe "config.sh"
 
   Describe "T-LIB-CINI: config_init"
     Describe "Given: no session file (argument omitted)"
-      Before "CONFIG=()"
+      Before "_KV_config=()"
 
       Describe "When: config_init is called with no arguments"
         It "Then: [Normal] T-LIB-CINI-01: the default of ai_model is sonnet"
@@ -394,7 +396,7 @@ Describe "config.sh"
     End
 
     Describe "Given: DECKRD_DOCS is a relative path"
-      Before "setup_deckrd_tmpdir; export DECKRD_DOCS=rel/docs; CONFIG=(); SESSION=()"
+      Before "setup_deckrd_tmpdir; export DECKRD_DOCS=rel/docs; _KV_config=(); SESSION=()"
       After "unset DECKRD_DOCS; teardown_deckrd_tmpdir"
 
       Describe "When: edge cases"
@@ -409,7 +411,7 @@ Describe "config.sh"
     End
 
     Describe "Given: DECKRD_DOCS starts with an unexpanded ~"
-      Before "setup_deckrd_tmpdir; export DECKRD_DOCS='~/notes'; CONFIG=(); SESSION=()"
+      Before "setup_deckrd_tmpdir; export DECKRD_DOCS='~/notes'; _KV_config=(); SESSION=()"
       After "unset DECKRD_DOCS; teardown_deckrd_tmpdir"
 
       Describe "When: error cases"
@@ -424,7 +426,7 @@ Describe "config.sh"
     End
 
     Describe "Given: session.json is valid but neither jq nor jaq is available"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=(); export jqexe='deckrd-no-such-jq'"
+      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; _KV_config=(); SESSION=(); export jqexe='deckrd-no-such-jq'"
       After "unset jqexe; teardown_deckrd_tmpdir"
 
       Describe "When: error cases"
@@ -438,7 +440,7 @@ Describe "config.sh"
       End
     End
 
-    Describe "Given: CONFIG holds a value set before config_init"
+    Describe "Given: the config store holds a value set before config_init"
       Before "config_init; config_set 'lang' 'en'"
 
       It "Then: [Normal] T-LIB-CINI-29: config_init restores the default"
@@ -449,7 +451,7 @@ Describe "config.sh"
     End
 
     Describe "Given: a temporary deckrd directory without DECKRD_DOCS"
-      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; CONFIG=(); SESSION=()"
+      Before "setup_deckrd_tmpdir; unset DECKRD_DOCS; _KV_config=(); SESSION=()"
       After "teardown_deckrd_tmpdir"
 
       Describe "Given: a session.json in the real session format exists"
@@ -470,7 +472,7 @@ Describe "config.sh"
             The output should equal "${DECKRD_DOCS_DIR}/my-ns\my-mod"
           End
 
-          It "Then: [Normal] T-LIB-CINI-05: ai_model of the session is loaded into CONFIG"
+          It "Then: [Normal] T-LIB-CINI-05: ai_model of the session is loaded into the config store"
             _write_session_json_minimal
             config_init "${DECKRD_LOCAL}/session.json"
             When call config_get "ai_model"
@@ -478,7 +480,7 @@ Describe "config.sh"
             The output should equal "opus"
           End
 
-          It "Then: [Normal] T-LIB-CINI-06: lang of the session is loaded into CONFIG"
+          It "Then: [Normal] T-LIB-CINI-06: lang of the session is loaded into the config store"
             _write_session_json_minimal
             config_init "${DECKRD_LOCAL}/session.json"
             When call config_get "lang"
@@ -559,21 +561,21 @@ $(_cannot_read_message)"
         Describe "When: normal cases"
           It "Then: [Normal] T-LIB-CINI-17: a successful load leaves the session file byte-identical"
             _write_session_json_real
-            cp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.json.orig"
+            _keep_session_copy
             When call config_init "${DECKRD_LOCAL}/session.json"
             The status should equal 0
-            The value "$(cmp "${DECKRD_LOCAL}/session.json.orig" "${DECKRD_LOCAL}/session.json" 2>&1)" should equal ""
+            The value "$(_session_byte_diff)" should equal ""
           End
         End
 
         Describe "When: error cases"
           It "Then: [Error] T-LIB-CINI-18: a rejected non JSON object file is left byte-identical"
             _write_session_json_array
-            cp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.json.orig"
+            _keep_session_copy
             When call config_init "${DECKRD_LOCAL}/session.json"
             The status should equal 1
             The stderr should include "as a JSON object"
-            The value "$(cmp "${DECKRD_LOCAL}/session.json.orig" "${DECKRD_LOCAL}/session.json" 2>&1)" should equal ""
+            The value "$(_session_byte_diff)" should equal ""
           End
         End
       End

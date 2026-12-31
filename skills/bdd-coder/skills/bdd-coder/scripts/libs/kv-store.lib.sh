@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/kv-store.lib.sh - Generic key-value store
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/kv-store.lib.sh
+# @(#) : Generic key-value store
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

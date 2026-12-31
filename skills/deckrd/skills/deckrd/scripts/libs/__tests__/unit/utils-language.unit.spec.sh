@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# utils-language.unit.spec.sh - ShellSpec tests for utils.lib.sh (language helpers)
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/utils-language.unit.spec.sh
+# @(#) : ShellSpec tests for utils.lib.sh (language helpers)
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

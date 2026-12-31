@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/tempfile.lib.sh - Temporary file library
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/tempfile.lib.sh
+# @(#) : Temporary file library
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/init-validate.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/init-validate.unit.spec.sh
 # @(#) : BDD unit tests for init.sh - validate_args + validate_language functions
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
@@ -163,6 +163,16 @@ Describe "T-CLI-VAB: init.sh: validate_args boundaries"
       When call validate_args
       The status should equal 1
       The variable VALIDATE_ARGS_ERROR should equal "<project> is required"
+    End
+  End
+
+  Describe "Given: OPTIONS[project] with a digit"
+    It "[Error] T-CLI-VAB-05: Should: return 1 and report the whole error message"
+      OPTIONS["project"]="abc1"
+      OPTIONS["project_type"]="webapp"
+      When call validate_args
+      The status should equal 1
+      The variable VALIDATE_ARGS_ERROR should equal "project name 'abc1' contains invalid characters. Allowed: a-z, hyphen (-), underscore (_)"
     End
   End
 

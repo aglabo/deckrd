@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/bdd-session-gitbash.unit.spec.sh
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/bdd-session-gitbash.unit.spec.sh
 # @(#) : BDD unit tests for bdd-session.sh that need Git Bash
 #
 # The jq of Windows writes CRLF. WSL has no such jq, so the case is skipped there.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-get-prompt-file.spec.sh - ShellSpec tests for get_prompt_file in generate-doc.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/unit/generate-doc-get-prompt-file.unit.spec.sh
+# @(#) : ShellSpec tests for get_prompt_file in generate-doc.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

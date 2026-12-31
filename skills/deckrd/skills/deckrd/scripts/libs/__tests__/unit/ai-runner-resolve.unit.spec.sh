@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ai-runner-resolve.spec.sh - ShellSpec tests for resolve_ai_cli
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/ai-runner-resolve.unit.spec.sh
+# @(#) : ShellSpec tests for resolve_ai_cli
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -77,6 +78,12 @@ Describe "ai-runner.sh"
           When call resolve_ai_cli
           The status should equal 1
         End
+
+        It "Then: [Error] T-LIB-ARRC-08: a bare grok name returns exit 1 and no output"
+          When call resolve_ai_cli "grok-x"
+          The status should equal 1
+          The output should equal ""
+        End
       End
     End
 
@@ -90,6 +97,10 @@ Describe "ai-runner.sh"
             "copilot/" "copilot"
             "claude-" "claude"
             "o1-" "codex"
+            "googleai/" "gemini"
+            "google/" "gemini"
+            "github/" "copilot"
+            "github-copilot/" "copilot"
           End
 
           It "Then: [Edge] T-LIB-ARRC-06: returns $2 for $1"
@@ -159,6 +170,17 @@ Describe "ai-runner.sh"
       End
     End
 
+    Describe "Given: a claude alias behind the anthropic prefix"
+      Describe "When: validate_ai_model is called"
+        It "Then: [Edge] T-LIB-ARVM-06: anthropic/sonnet is accepted as given"
+          When call validate_ai_model "anthropic/sonnet"
+          The status should equal 0
+          The output should equal "anthropic/sonnet"
+          The stderr should equal ""
+        End
+      End
+    End
+
     Describe "Given: an invalid model identifier"
       Describe "When: validate_ai_model is called"
         Parameters
@@ -181,6 +203,17 @@ Describe "ai-runner.sh"
           When call validate_ai_model
           The status should equal 1
           The stderr should include "Error:"
+        End
+      End
+    End
+
+    Describe "Given: an unknown provider"
+      Describe "When: validate_ai_model is called"
+        It "Then: [Error] T-LIB-ARVM-05: unknown/model writes only the exact message"
+          When call validate_ai_model "unknown/model"
+          The status should equal 1
+          The entire output should equal ""
+          The stderr should equal "Error: unknown AI model: unknown/model"
         End
       End
     End

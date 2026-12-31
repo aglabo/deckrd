@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/__tests__/support/wsl-fakes.support.sh - Shared fake WSL commands for the specs
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/__tests__/support/wsl-fakes.support.sh
+# @(#) : Shared fake WSL commands for the specs
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

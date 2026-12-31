@@ -85,7 +85,6 @@ skills/bdd-coder/skills/bdd-coder/
 ├── SKILL.md                          # Skill definition
 ├── README.md                         # This file
 ├── assets/
-│   ├── dic/                          # Dictionary (hackers.dic)
 │   ├── languages/                    # Language rules (TypeScript/Go/Rust/Shell)
 │   ├── templates/
 │   │   ├── implementation-checklist.tpl.md

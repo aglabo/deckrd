@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/module-parse-args.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/module-parse-args.unit.spec.sh
 # @(#) : BDD unit tests for module.sh - init_vars / main() argument parsing (args.lib.sh)
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
@@ -41,9 +41,9 @@ load_script_with_mocks() {
 #   after argument parsing, so `main` runs the real declarations and the library
 #   parse_args without touching the file system.
 # @stdout (from main) one `key=value` line per dumped item, in this order:
-#   1 subcommand, 2 module_path, 3 force, 4 test_scope, 5 set_module_path,
-#   6 set_force, 7 set_test_scope, 8 show_help,
-#   9 help (`set` when the legacy key OPTIONS[help] exists)
+#   1 module_path, 2 force, 3 test_scope, 4 set_module_path,
+#   5 set_force, 6 set_test_scope, 7 show_help,
+#   8 help (`set` when the legacy key OPTIONS[help] exists)
 _load_script_with_dumper() {
   load_script_with_mocks
 
@@ -51,7 +51,6 @@ _load_script_with_dumper() {
   validate_and_normalize_with_fallback() { printf '%s\n' "$1"; }
   # shellcheck disable=SC2329
   create_module_dirs() {
-    printf 'subcommand=%s\n' "${SUBCOMMAND:-}"
     local k
     for k in module_path force test_scope; do
       printf '%s=%s\n' "$k" "${OPTIONS[$k]:-}"
@@ -75,7 +74,7 @@ _load_script_with_dumper() {
 # @stdout The dump lines
 _default_dump() {
   printf '%s\n' \
-    subcommand= module_path=my-ns/my-mod force=false test_scope= \
+    module_path=my-ns/my-mod force=false test_scope= \
     set_module_path=true set_force= set_test_scope= show_help=false help=
 }
 
@@ -116,7 +115,6 @@ Describe "T-CLI-MIV: module.sh: init_vars"
       The value "$SESSION_FILE" should equal "${DECKRD_LOCAL_DATA}/session.json"
       The value "${SUBDIRS[*]}" should equal "requirements specifications implementation tasks workspaces"
       The value "$MODULE_META_SUBPATH" should equal "workspaces/module/module.md"
-      The value "$SUBCOMMAND" should equal ""
       The value "$(declare -p OPTIONS >/dev/null 2>&1 && echo declared || echo undeclared)" should equal "undeclared"
     End
   End
@@ -134,14 +132,6 @@ Describe "T-CLI-MIV: module.sh: init_vars"
       SESSION_FILE="/tmp/custom/session.json"
       When call init_vars
       The value "$SESSION_FILE" should equal "/tmp/custom/session.json"
-    End
-  End
-
-  Describe "Given: SUBCOMMAND is left over from a previous run"
-    It "[Edge] T-CLI-MIV-04: Should: reset SUBCOMMAND to empty"
-      SUBCOMMAND="create"
-      When call init_vars
-      The value "$SUBCOMMAND" should equal ""
     End
   End
 
@@ -173,32 +163,31 @@ Describe "T-CLI-MPA: module.sh: main argument parsing"
       The stdout should equal "$(_default_dump)"
     End
 
-    It "[Normal] T-CLI-MPA-03: main create my-ns/my-mod -> SUBCOMMAND=create, create shifted off"
+    It "[Normal] T-CLI-MPA-03: main create my-ns/my-mod -> leading create shifted off, module path set"
       When run main create my-ns/my-mod
       The status should equal 0
-      The line 1 of stdout should equal "subcommand=create"
-      The line 2 of stdout should equal "module_path=my-ns/my-mod"
+      The line 1 of stdout should equal "module_path=my-ns/my-mod"
     End
 
     It "[Normal] T-CLI-MPA-04: --force -> force=true and marked as given"
       When run main my-ns/my-mod --force
       The status should equal 0
-      The line 3 of stdout should equal "force=true"
-      The line 6 of stdout should equal "set_force=true"
+      The line 2 of stdout should equal "force=true"
+      The line 5 of stdout should equal "set_force=true"
     End
 
     It "[Normal] T-CLI-MPA-05: --test-scope XY -> test_scope=XY and marked as given"
       When run main my-ns/my-mod --test-scope XY
       The status should equal 0
-      The line 4 of stdout should equal "test_scope=XY"
-      The line 7 of stdout should equal "set_test_scope=true"
+      The line 3 of stdout should equal "test_scope=XY"
+      The line 6 of stdout should equal "set_test_scope=true"
     End
 
     It "[Normal] T-CLI-MPA-15: --test-scope=XY (inline form) -> test_scope=XY and marked as given"
       When run main my-ns/my-mod --test-scope=XY
       The status should equal 0
-      The line 4 of stdout should equal "test_scope=XY"
-      The line 7 of stdout should equal "set_test_scope=true"
+      The line 3 of stdout should equal "test_scope=XY"
+      The line 6 of stdout should equal "set_test_scope=true"
     End
 
     It "[Normal] T-CLI-MPA-06: --help -> exit 0 with Usage on stdout, later steps not run"
@@ -338,6 +327,38 @@ Describe "T-CLI-MPA: module.sh: main argument parsing"
       When run main --help
       The status should equal 0
       The line 1 of stdout should equal "Usage: module.sh <namespace>/<module> [--force] [--test-scope <SCOPE>] [--prog <lang>]"
+    End
+  End
+End
+
+# ============================================================================
+# module.sh: parse_module_args
+# ============================================================================
+
+##
+# parse_module_args declares the options and parses the command line into
+# OPTIONS. It only returns; main handles --help and the exit.
+Describe "T-CLI-PMA: module.sh: parse_module_args"
+  Before "load_script_with_mocks" "init_vars"
+
+  Describe "When: normal cases"
+    It "[Normal] T-CLI-PMA-01: create with every option -> status 0, no output, OPTIONS set"
+      When call parse_module_args create my-ns/my-mod --force --test-scope XY --prog go
+      The status should equal 0
+      The stdout should equal ""
+      The stderr should equal ""
+      The value "${OPTIONS[module_path]}" should equal "my-ns/my-mod"
+      The value "${OPTIONS[force]}" should equal "true"
+      The value "${OPTIONS[test_scope]}" should equal "XY"
+      The value "${OPTIONS[prog]}" should equal "go"
+    End
+
+    It "[Normal] T-CLI-PMA-02: --help without a module path -> status 0, no output, SHOW_HELP=true"
+      When call parse_module_args --help
+      The status should equal 0
+      The stdout should equal ""
+      The stderr should equal ""
+      The value "${OPTIONS[SHOW_HELP]}" should equal "true"
     End
   End
 End

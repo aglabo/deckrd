@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-execute-prompt.spec.sh - ShellSpec tests for ai-runner.lib.sh integration in generate-doc.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/unit/generate-doc-execute-prompt.unit.spec.sh
+# @(#) : ShellSpec tests for ai-runner.lib.sh integration in generate-doc.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

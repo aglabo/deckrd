@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/init-session.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/init-session.unit.spec.sh
 # @(#) : BDD unit tests for init.sh - init_session function
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/check-ids/plugins/__tests__/unit/go-id-checker.plugin.unit.spec.sh
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/check-ids/plugins/__tests__/unit/go-id-checker.plugin.unit.spec.sh
 # @(#) : BDD unit tests for go-id-checker.plugin.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

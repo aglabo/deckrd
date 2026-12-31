@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# kv-store.lib.store.has-gitbash.unit.spec.sh - ShellSpec unit tests for kv_has that need Git Bash
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.has-gitbash.unit.spec.sh
+# @(#) : ShellSpec unit tests for kv_has that need Git Bash
 #
 # Git Bash (MSYS) turns an argument starting with "/" into a Windows path when it starts a native jq.
 # WSL has no such conversion, so these cases are skipped there. Run them with `pnpm run test:sh:gitbash`.

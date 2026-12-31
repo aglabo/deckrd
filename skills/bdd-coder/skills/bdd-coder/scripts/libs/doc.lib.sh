@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/doc.lib.sh - Document helpers (frontmatter, module declarations, doc types)
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/doc.lib.sh
+# @(#) : Document helpers (frontmatter, module declarations, doc types)
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -31,9 +32,6 @@ readonly _DOC_LOADED=1
 declare -gA _FM_SCALAR_CACHE=()
 declare -gA _FM_LIST_CACHE=()
 
-# Result of fm_load_list
-declare -ga _FM_LIST=()
-
 # _fm_is_unclosed - Test whether a file opens a frontmatter and never closes it
 #
 # Done with the `read` builtin: it costs no fork, and awk cannot tell whether its last
@@ -54,38 +52,8 @@ _fm_is_unclosed() {
   return 0
 }
 
-# fm_read_scalar - Read a scalar field from a YAML frontmatter block
-#
-# jq cannot read frontmatter, so the block is parsed with awk (`$AWK` when set).
-# Only a matching pair of surrounding quotes is removed; an unbalanced quote stays in
-# the value. Empty quotes are a declared-but-invalid value, not an undeclared field, so
-# they are kept for the caller's format check to reject.
-#
-# awk output is followed by a sentinel `x`, which survives the newline stripping of
-# `$(...)`, so the cache replays exactly what awk wrote, trailing newline included. The
-# sentinel is chained with `&&` so that printf does not replace the status of a failed
-# awk, and a failed read returns before it can reach the cache.
-#
-# @arg $1 string Path to the Markdown file
-# @arg $2 string Field name
-# @stdout Field value with surrounding quotes stripped; empty when undeclared, the file
-#   is absent, the frontmatter is unclosed, or the read fails
-# @stderr `Error: unclosed frontmatter in <path>` when the file opens with `---` and no
-#   later line is exactly `---` followed by LF or CRLF, even if the field was found
-# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
-#   awk fails (not found, or unable to open or read the file); a failed read is not cached
-fm_read_scalar() {
-  local file="$1" field="$2"
-  local key="${field}"$'\037'"${file}"
-  if [[ -n ${_FM_SCALAR_CACHE[$key]+x} ]]; then
-    printf '%s' "${_FM_SCALAR_CACHE[$key]}"
-    return 0
-  fi
-  local value=''
-  if [[ -f $file ]]; then
-    # `x` keeps the trailing newline
-    value="$(
-      "${AWK:-awk}" -v key="$field" '
+# Field parser of fm_read_scalar, run with `-v key=<field>`
+readonly _FM_SCALAR_AWK='
     { sub(/\r$/, "") }
     NR == 1 && $0 == "---" { in_fm = 1; next }
     in_fm && $0 == "---" { exit }
@@ -100,17 +68,81 @@ fm_read_scalar() {
       print value
       exit
     }
-  ' "$file" \
-        && printf 'x'
-    )" || return 1
+  '
+
+# Field parser of fm_read_list, run with `-v key=<field>`
+readonly _FM_LIST_AWK='
+    { sub(/\r$/, "") }
+    NR == 1 && $0 == "---" { in_fm = 1; next }
+    in_fm && $0 == "---" { exit }
+    in_fm && index($0, key ":") == 1 && substr($0, length(key) + 2) ~ /^[[:space:]]*$/ { in_list = 1; next }
+    in_list && /^[[:space:]]*-[[:space:]]+/ {
+      value = $0
+      sub(/^[[:space:]]*-[[:space:]]+/, "", value)
+      gsub(/^[ \t]+|[ \t]+$/, "", value)
+      gsub(/^[\047"]|[\047"]$/, "", value)
+      print value
+      next
+    }
+    in_list { in_list = 0 }
+  '
+
+# _fm_read_cached - Read a frontmatter field with the given parser, memoized in the given cache
+#
+# awk output is followed by a sentinel `x`, which survives the newline stripping of
+# `$(...)`, so the cache replays exactly what awk wrote, trailing newline included. The
+# sentinel is chained with `&&` so that printf does not replace the status of a failed
+# awk, and a failed read returns before it can reach the cache.
+#
+# @arg $1 string Name of the cache array
+# @arg $2 string Path to the Markdown file
+# @arg $3 string Field name
+# @arg $4 string awk program that prints the field; receives the name as `key`
+# @stdout The awk output; empty when the file is absent, the frontmatter is unclosed, or
+#   the read fails
+# @stderr `Error: unclosed frontmatter in <path>`
+# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
+#   awk fails; a failed read is not cached
+_fm_read_cached() {
+  local -n _fm_cache="$1"
+  local file="$2" field="$3" program="$4"
+  local key="${field}"$'\037'"${file}"
+  if [[ -n ${_fm_cache[$key]+x} ]]; then
+    printf '%s' "${_fm_cache[$key]}"
+    return 0
+  fi
+  local value=''
+  if [[ -f $file ]]; then
+    # `x` keeps the trailing newline
+    value="$("${AWK:-awk}" -v key="$field" "$program" "$file" && printf 'x')" || return 1
     value="${value%x}"
     if _fm_is_unclosed "$file"; then
       echo "Error: unclosed frontmatter in ${file}" >&2
       return 1
     fi
   fi
-  _FM_SCALAR_CACHE[$key]="$value"
+  # shellcheck disable=SC2004  # the cache is associative: `$` is required
+  _fm_cache[$key]="$value"
   printf '%s' "$value"
+}
+
+# fm_read_scalar - Read a scalar field from a YAML frontmatter block
+#
+# jq cannot read frontmatter, so the block is parsed with awk (`$AWK` when set).
+# Only a matching pair of surrounding quotes is removed; an unbalanced quote stays in
+# the value. Empty quotes are a declared-but-invalid value, not an undeclared field, so
+# they are kept for the caller's format check to reject.
+#
+# @arg $1 string Path to the Markdown file
+# @arg $2 string Field name
+# @stdout Field value with surrounding quotes stripped; empty when undeclared, the file
+#   is absent, the frontmatter is unclosed, or the read fails
+# @stderr `Error: unclosed frontmatter in <path>` when the file opens with `---` and no
+#   later line is exactly `---` followed by LF or CRLF, even if the field was found
+# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
+#   awk fails (not found, or unable to open or read the file); a failed read is not cached
+fm_read_scalar() {
+  _fm_read_cached _FM_SCALAR_CACHE "$1" "$2" "$_FM_SCALAR_AWK"
 }
 
 # fm_read_list - Read a block-style list field from a YAML frontmatter block
@@ -126,90 +158,27 @@ fm_read_scalar() {
 # @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
 #   awk fails (not found, or unable to open or read the file); a failed read is not cached
 fm_read_list() {
-  local file="$1" field="$2"
-  local cache_key="${field}"$'\037'"${file}"
-  if [[ -n ${_FM_LIST_CACHE[$cache_key]+x} ]]; then
-    printf '%s' "${_FM_LIST_CACHE[$cache_key]}"
-    return 0
-  fi
-  local value=''
-  if [[ -f $file ]]; then
-    value="$(
-      "${AWK:-awk}" -v key="$field" '
-    { sub(/\r$/, "") }
-    NR == 1 && $0 == "---" { in_fm = 1; next }
-    in_fm && $0 == "---" { exit }
-    in_fm && index($0, key ":") == 1 && substr($0, length(key) + 2) ~ /^[[:space:]]*$/ { in_list = 1; next }
-    in_list && /^[[:space:]]*-[[:space:]]+/ {
-      value = $0
-      sub(/^[[:space:]]*-[[:space:]]+/, "", value)
-      gsub(/^[ \t]+|[ \t]+$/, "", value)
-      gsub(/^[\047"]|[\047"]$/, "", value)
-      print value
-      next
-    }
-    in_list { in_list = 0 }
-  ' "$file" \
-        && printf 'x'
-    )" || return 1
-    value="${value%x}"
-    if _fm_is_unclosed "$file"; then
-      echo "Error: unclosed frontmatter in ${file}" >&2
-      return 1
-    fi
-  fi
-  _FM_LIST_CACHE[$cache_key]="$value"
-  printf '%s' "$value"
-}
-
-# fm_load_list - Load a frontmatter list field into _FM_LIST
-#
-# Equivalent to reading fm_read_list through `< <(...)`, minus the subshell:
-# hot loops call this once per file, and a fork there dominates the run.
-# The array is emptied first, so that a failed read never leaves the previous answer
-# behind. fm_read_list only fills the cache; the value is read from the cache. The
-# here-string appends a newline of its own, so the recorded one is dropped first.
-# The caller copies _FM_LIST into a local before calling anything that could fill it
-# again.
-#
-# @arg $1 string Path to the Markdown file
-# @arg $2 string Field name
-# @set _FM_LIST Items in declaration order; replaced on every call, empty on failure
-# @stderr `Error: unclosed frontmatter in <path>` from fm_read_list when the frontmatter
-#   is unclosed
-# @return 0 on success or when the file is absent, 1 when the frontmatter is unclosed or
-#   awk fails
-fm_load_list() {
-  local file="$1" field="$2"
-  local cache_key="${field}"$'\037'"${file}"
-  _FM_LIST=()
-  # fills the cache
-  fm_read_list "$file" "$field" > /dev/null || return 1
-  local value="${_FM_LIST_CACHE[$cache_key]}"
-  [[ -n $value ]] || return 0
-  mapfile -t _FM_LIST <<< "${value%$'\n'}"
-  return 0
+  _fm_read_cached _FM_LIST_CACHE "$1" "$2" "$_FM_LIST_AWK"
 }
 
 # ============================================================================
-# Module declaration paths and references
+# Module declaration paths
 # ============================================================================
 
 # MODULE_FILE_SUFFIX is where a module declaration sits inside its `<ns>/<mod>`
-# directory. It is the one spelling shared by module_decl_list, module_decl_ref_of and
-# module_decl_file_of, which must agree on it for a reference derived from a listed file
-# to resolve back to that same file. A `module.md` anywhere else, the legacy
-# `<ns>/<mod>/module.md` included, is not a declaration.
+# directory. It is the one spelling shared by module_decl_list and module_decl_file_of,
+# which must agree on it for a resolved path to name the same file that is listed. A
+# `module.md` anywhere else, the legacy `<ns>/<mod>/module.md` included, is not a
+# declaration.
 #
-# module_decl_ref_of and module_decl_file_of answer in global scalars rather than on
-# stdout, so that no caller pays for a subshell: copy the answer into a local before
-# calling anything that could fill the same variable again.
+# module_decl_file_of answers in a global scalar rather than on stdout, so that no caller
+# pays for a subshell: copy the answer into a local before calling anything that could
+# fill the same variable again.
 
 # Declaration path inside `<ns>/<mod>`
 readonly MODULE_FILE_SUFFIX='workspaces/module/module.md'
 
-# Output variables
-_MODULE_REF=''
+# Output variable
 _MODULE_FILE=''
 
 # module_decl_list - List the module declaration files under a docs root
@@ -223,31 +192,11 @@ module_decl_list() {
   find "$1" -type f -path "*/${MODULE_FILE_SUFFIX}" | sort
 }
 
-# module_decl_ref_of - Derive the `<ns>/<mod>` reference of a module declaration file
-#
-# Assigns instead of printing, for the fork cost spelled out on module_decl_file_of;
-# the two are each other's inverse and stay symmetrical.
-# The docs root comes off the front and MODULE_FILE_SUFFIX off the back, in that order:
-# a namespace may carry slashes of its own, so only the two ends are known. No trailing
-# newline is appended, for the reason given on module_decl_file_of.
-# A docs root may end with a slash; it is dropped first, or the doubled slash would keep
-# the root from matching.
-#
-# @arg $1 string Docs root
-# @arg $2 string Path to module.md as produced by module_decl_list
-# @set _MODULE_REF string The reference, replaced on every call
-# @return 0 always
-module_decl_ref_of() {
-  local ref="${2#"${1%/}/"}"
-  _MODULE_REF="${ref%/"${MODULE_FILE_SUFFIX}"}"
-  return 0
-}
-
 # module_decl_file_of - Resolve a module reference to its declaration file path
 #
-# The inverse of module_decl_ref_of; the file is not required to exist. Assigns instead
-# of printing because the accessors only expand parameters, and wrapping them in `$( )`
-# costs a subshell per module: 0.22-0.33s each on the Windows hosts the callers run on.
+# The file is not required to exist. Assigns instead of printing because the accessors
+# only expand parameters, and wrapping them in `$( )` costs a subshell per module:
+# 0.22-0.33s each on the Windows hosts the callers run on.
 # No trailing newline is appended: a path carrying one would split a report quoting it
 # over two lines. The variable is assigned unconditionally, so a reference resolved
 # earlier is never reported in place of this one.
@@ -264,19 +213,6 @@ module_decl_file_of() {
 # ============================================================================
 # Document type normalization
 # ============================================================================
-
-# Short form aliases
-# shellcheck disable=SC2034
-readonly -a SHORT_TYPES=(
-  "req"
-  "spec"
-  "impl"
-  "task"
-  "dict"
-  "explore"
-  "harden"
-  "fix"
-)
 
 # Canonical long forms
 # shellcheck disable=SC2034

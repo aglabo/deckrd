@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# kv-store.helper.sh - helpers of the kv-store.lib.store.*.unit.spec.sh files
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/helpers/kv-store.helper.sh
+# @(#) : helpers of the kv-store.lib.store.*.unit.spec.sh files
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

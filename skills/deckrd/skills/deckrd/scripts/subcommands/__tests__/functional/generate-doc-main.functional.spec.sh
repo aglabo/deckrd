@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-main.functional.spec.sh - ShellSpec functional tests for main in generate-doc.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/functional/generate-doc-main.functional.spec.sh
+# @(#) : ShellSpec functional tests for main in generate-doc.sh
 #
 # Functional test design:
 #   - main is called inside the [[ "${BASH_SOURCE[0]}" == "$0" ]] guard at the end of generate-doc.sh,

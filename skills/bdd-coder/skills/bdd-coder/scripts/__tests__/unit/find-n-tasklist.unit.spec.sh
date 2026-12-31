@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/find-n-tasklist.unit.spec.sh
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/find-n-tasklist.unit.spec.sh
 # @(#) : BDD unit tests for find-n-tasklist.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

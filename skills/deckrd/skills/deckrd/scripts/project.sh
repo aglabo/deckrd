@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# src: ./skills/deckrd/scripts/project.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/project.sh
 # @(#) : deckrd project configuration script
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
@@ -51,6 +51,7 @@ unset _SCRIPT_DIR
 . "${DECKRD_LIB_DIR}/utils.lib.sh"
 . "${DECKRD_LIB_DIR}/args.lib.sh"
 . "${DECKRD_LIB_DIR}/session.lib.sh"
+. "${DECKRD_LIB_DIR}/project.lib.sh"
 . "${DECKRD_LIB_DIR}/ai-runner.lib.sh"
 
 ##
@@ -100,12 +101,12 @@ validate_required_params() {
     echo "Error: --project is required" >&2
     return 1
   fi
-  if [[ ! $project =~ ^${SYMBOL}$ ]]; then
+  if ! is_name_format "$project" "$SYMBOL"; then
     echo "Error: project name '${project}' contains invalid characters" >&2
     echo "  Allowed: a-z, hyphen (-), underscore (_)" >&2
     return 1
   fi
-  if [[ -n $project_type && ! $project_type =~ ^${SYMBOL}$ ]]; then
+  if [[ -n $project_type ]] && ! is_name_format "$project_type" "$SYMBOL"; then
     echo "Error: project type '${project_type}' contains invalid characters" >&2
     echo "  Allowed: a-z, hyphen (-), underscore (_)" >&2
     return 1
@@ -119,27 +120,9 @@ ensure_deckrd_dir() {
 }
 
 ##
-# @description Load created_at, project_type and ai_model of .project.json into a store.
-#   A missing file loads empty values. A JSON false is loaded as empty (absent), while the
-#   string "false" is kept. Only a ":json" key tells them apart, so the file is loaded twice.
-# @arg $1 string Store name to load into
-# @return 0 on success, 1 if session_load rejects the file
-_project_load() {
-  local store="$1" json_store=_project_read_json key
-  session_init "$store" $'created_at\nproject_type\nai_model'
-  session_init "$json_store" $'created_at:json\nproject_type:json\nai_model:json'
-  session_load "$PROJECT_FILE" "$store" 2> /dev/null || return 1
-  session_load "$PROJECT_FILE" "$json_store" 2> /dev/null || return 1
-
-  for key in created_at project_type ai_model; do
-    [[ $(session_get "$json_store" "$key") != false ]] || session_set "$store" "$key" ""
-  done
-}
-
-##
 # @description Write .project.json with project settings.
 #   Keys: project, project_type, prog, ai_model, created_at, updated_at.
-#   The file is read by _project_load and merged with session_save: these keys are
+#   The file is read by project_load and merged by project_save: these keys are
 #   replaced and all other keys are kept.
 #   A missing file is created. An existing file that session_load rejects (empty, not one
 #   JSON object, a literal such as NaN, an object or array value of created_at /
@@ -147,7 +130,7 @@ _project_load() {
 #   created_at is kept from the file (a missing, null, empty or false one becomes the
 #   timestamp of this run). project_type / prog / ai_model are taken from the file when they
 #   were not given on the command line (see session_stored_prog for the stored prog).
-#   A JSON false in created_at / project_type / ai_model counts as absent (see _project_load).
+#   A JSON false in created_at / project_type / ai_model counts as absent (see project_load).
 #   The write goes through a temporary file and mv (kv_save), so a failure leaves the
 #   existing file as it was and no temporary file behind.
 # @var OPTIONS     project, project_type, prog, ai_model (project_type / prog / ai_model may be updated)
@@ -156,10 +139,10 @@ _project_load() {
 # @return 0 on success, 1 if the existing file cannot be loaded or the write fails
 write_project() {
   local timestamp
-  timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+  timestamp=$(utc_timestamp)
 
   local read_store=_project_read created_at existing_type existing_model
-  if ! _project_load "$read_store"; then
+  if ! project_load "$PROJECT_FILE" "$read_store"; then
     echo "Error: write_project: failed to read: ${PROJECT_FILE}" >&2
     return 1
   fi
@@ -176,15 +159,8 @@ write_project() {
     [[ -n $existing_prog ]] && OPTIONS[prog]="$existing_prog"
   fi
 
-  local store=_project_write key
-  session_init "$store" $'project\nproject_type\nprog\nai_model\ncreated_at\nupdated_at'
-  for key in project project_type prog ai_model; do
-    session_set "$store" "$key" "${OPTIONS[$key]}"
-  done
-  session_set "$store" created_at "$created_at"
-  session_set "$store" updated_at "$timestamp"
-
-  if ! session_save "$PROJECT_FILE" "$store" 2> /dev/null; then
+  if ! project_save "$PROJECT_FILE" "${OPTIONS[project]}" "${OPTIONS[project_type]}" \
+    "${OPTIONS[prog]}" "${OPTIONS[ai_model]}" "$created_at" "$timestamp"; then
     echo "Error: write_project: failed to write: ${PROJECT_FILE}" >&2
     return 1
   fi

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-reset-progress.helper.sh - helpers of the reset_tasks_progress specs
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/helpers/generate-doc-reset-progress.helper.sh
+# @(#) : helpers of the reset_tasks_progress specs
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# kv-store.lib.store.has.unit.spec.sh - ShellSpec unit tests for kv-store.lib.sh - kv_has
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.has.unit.spec.sh
+# @(#) : ShellSpec unit tests for kv-store.lib.sh - kv_has
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #

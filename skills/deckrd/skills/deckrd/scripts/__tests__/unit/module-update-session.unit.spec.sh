@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/module-update-session.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/module-update-session.unit.spec.sh
 # @(#) : BDD unit tests for module.sh - update_session function
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
@@ -384,6 +384,16 @@ Describe "T-CLI-MUS: module.sh: update_session"
       The value "$(_list_session_tmp)" should be blank
     End
 
+    It "[Error] T-CLI-MUS-22: modules is an array -> Error on stderr, status 1, no summary, content unchanged, no tmp left"
+      _write_session_fixture '{"modules":[]}'
+      When call update_session my-ns/my-mod MM
+      The status should equal 1
+      The stderr should include "Error: update_session: failed to write: ${SESSION_FILE}"
+      The stdout should not include "Session updated"
+      The contents of file "$SESSION_FILE" should equal '{"modules":[]}'
+      The value "$(_list_session_tmp)" should be blank
+    End
+
     It "[Edge] T-CLI-MUS-07: session.json is {} -> status 0, active/modules created, updated_at ISO UTC, no tmp left"
       _write_session_fixture '{}'
       When call update_session my-ns/my-mod MM
@@ -522,6 +532,15 @@ Describe "T-CLI-MSS: module.sh: switch_session"
       The stderr should include "Error: switch_session: no module entry for ns/b in ${SESSION_FILE} (use --force to create the module)"
       The stdout should not include "Switched"
       The contents of file "$SESSION_FILE" should equal "not json"
+    End
+
+    It "[Error] T-CLI-MSS-13: modules is an array -> status 1, stderr says no module entry, content unchanged"
+      _write_session_fixture '{"active":"ns/a","modules":[]}'
+      When call switch_session ns/b
+      The status should equal 1
+      The stderr should include "Error: switch_session: no module entry for ns/b in ${SESSION_FILE} (use --force to create the module)"
+      The stdout should not include "Switched"
+      The contents of file "$SESSION_FILE" should equal '{"active":"ns/a","modules":[]}'
     End
 
     It "[Edge] T-CLI-MSS-06: switch to the already-active ns/a -> status 0, active stays ns/a, modules unchanged"

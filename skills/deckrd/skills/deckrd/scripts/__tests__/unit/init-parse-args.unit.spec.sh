@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/init-parse-args.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/init-parse-args.unit.spec.sh
 # @(#) : BDD unit tests for init.sh - main() argument parsing (args.lib.sh)
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

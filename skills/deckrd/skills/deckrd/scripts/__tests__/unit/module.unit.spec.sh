@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/__tests__/unit/module.unit.spec.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/unit/module.unit.spec.sh
 # @(#) : BDD unit tests for module.sh (module directory management)
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
@@ -41,6 +41,39 @@ chmod_cannot_block_read() {
   if { : <"${dir}/probe"; } 2>/dev/null; then status=0; fi
   rm -rf "$dir"
   return "$status"
+}
+
+# Helper: succeed when chmod cannot block writing (root, or Windows file systems)
+# shellcheck disable=SC2329
+chmod_cannot_block_write() {
+  local dir status=1
+  dir="$(make_spec_tmpdir)"
+  : >"${dir}/probe"
+  chmod 444 "${dir}/probe"
+  if { : >>"${dir}/probe"; } 2>/dev/null; then status=0; fi
+  rm -rf "$dir"
+  return "$status"
+}
+
+# Helper: succeed when chmod does not change the reported mode (Windows file systems)
+# shellcheck disable=SC2329
+chmod_has_no_effect() {
+  local dir status=1
+  dir="$(make_spec_tmpdir)"
+  : >"${dir}/probe"
+  chmod 600 "${dir}/probe"
+  [[ $(stat -c %a "${dir}/probe") == 600 ]] || status=0
+  rm -rf "$dir"
+  return "$status"
+}
+
+# Helper: make only the awk call that builds the new content of module.md fail
+# shellcheck disable=SC2329
+stub_failing_rewrite() {
+  awk() {
+    [[ $* != *'ENVIRON["SCOPE"]'* ]] || return 1
+    command awk "$@"
+  }
 }
 
 # Helper: source module.sh to test its functions
@@ -533,6 +566,8 @@ Describe "module.sh"
         When call require_unregistered "my-ns/my-mod" false
         The status should equal 0
         The stderr should equal ""
+        The output should equal ""
+        The contents of file "$SESSION_FILE" should equal "$2"
       End
     End
 
@@ -684,6 +719,18 @@ Describe "module.sh"
           When call validate_and_normalize "my-ns/MyMod"
           The status should equal 1
           The stderr should include "module 'MyMod' contains invalid characters"
+          The output should equal ""
+        End
+      End
+    End
+
+    Describe "Given: a namespace with an uppercase letter"
+      Describe "When: call validate_and_normalize with 'Abc/mod'"
+        It "[Error] T-CLI-VAN-14: Should: return status 1 and report the whole error message"
+          When call validate_and_normalize "Abc/mod"
+          The status should equal 1
+          The stderr should equal "Error: namespace 'Abc' contains invalid characters
+  Allowed: a-z, 0-9, hyphen (-), underscore (_), starting with a-z"
           The output should equal ""
         End
       End
@@ -2682,6 +2729,8 @@ Describe "T-CLI-MWR: module.sh: write explicit test scope into existing module.m
   scope_line_count() { grep -c '^test_scope:' "$MODULE_MD"; }
   # shellcheck disable=SC2329
   module_md_is() { cmp -s "$MODULE_MD" <(printf '%s\n' "$@"); }
+  # shellcheck disable=SC2329
+  module_tmp_is_absent() { ! compgen -G "${MODULE_MD}.tmp.*" >/dev/null; }
   After "teardown_deckrd_tmpdir"
 
   Describe "Given: an existing module.md without test_scope"
@@ -2995,6 +3044,100 @@ Describe "T-CLI-MWR: module.sh: write explicit test scope into existing module.m
     End
   End
 
+  Describe "Given: an existing module.md and a make_temp_beside that records its call"
+    # shellcheck disable=SC2329
+    stub_recording_make_temp_beside() {
+      make_temp_beside() {
+        printf '%s' "$1" >"${DECKRD_TMPDIR}/beside.arg"
+        : >"${DECKRD_TMPDIR}/beside.tmp"
+        printf '%s\n' "${DECKRD_TMPDIR}/beside.tmp"
+      }
+    }
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "source_module_script" "stub_recording_make_temp_beside"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-02-01-01] - module.md is written through that temporary file"
+        It "[Normal] T-CLI-MWR-23: Should: pass module.md to make_temp_beside, add test_scope and remove the file"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 0
+          The contents of file "${DECKRD_TMPDIR}/beside.arg" should equal "$MODULE_MD"
+          Assert module_md_is '---' 'test_scope: ABC' 'title: my-mod' '---' 'custom body'
+          The path "${DECKRD_TMPDIR}/beside.tmp" should not be exist
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md and make_temp_beside fails"
+    # shellcheck disable=SC2329
+    stub_failing_make_temp_beside() { make_temp_beside() { return 1; }; }
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "source_module_script" "stub_failing_make_temp_beside"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-02-02-01] - the call fails before anything is written"
+        It "[Error] T-CLI-MWR-24: Should: return 1 with no further message and keep module.md"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 1
+          The stderr should equal ""
+          Assert module_md_is '---' 'title: my-mod' '---' 'custom body'
+        End
+      End
+    End
+  End
+
+  Describe "Given: an existing module.md and writing the temporary file fails"
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "source_module_script" "stub_failing_rewrite"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-02-02-02] - the failed rewrite leaves module.md and no temporary file"
+        It "[Error] T-CLI-MWR-22: Should: return 1, keep module.md and leave no temporary file"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 1
+          Assert module_md_is '---' 'title: my-mod' '---' 'custom body'
+          Assert module_tmp_is_absent
+        End
+      End
+    End
+  End
+
+  Describe "Given: a read-only module.md"
+    # shellcheck disable=SC2329
+    make_module_md_read_only() { chmod 444 "$MODULE_MD"; }
+    Skip if "chmod cannot block writing here" chmod_cannot_block_write
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "make_module_md_read_only" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-02-02-03] - the failed write-back keeps module.md and leaves no temporary file"
+        It "[Error] T-CLI-MWR-25: Should: return 1, keep module.md and leave no temporary file"
+          # Empty stdin: a mv over a read-only file must not stop at a prompt
+          Data ''
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 1
+          The stderr should be present
+          Assert module_md_is '---' 'title: my-mod' '---' 'custom body'
+          Assert module_tmp_is_absent
+        End
+      End
+    End
+  End
+
+  Describe "Given: a module.md of mode 0644"
+    # shellcheck disable=SC2329
+    make_module_md_mode_0644() { chmod 644 "$MODULE_MD"; }
+    Skip if "chmod has no effect here" chmod_has_no_effect
+    Before "setup_existing_module_md --- 'title: my-mod' --- 'custom body'" "make_module_md_mode_0644" "source_module_script"
+
+    Describe "When: call set_meta_scope with ABC"
+      Describe "Then: [T-02-03-01] - the write-back keeps the permissions"
+        It "[Edge] T-CLI-MWR-26: Should: return 0 and keep module.md at mode 0644"
+          When call set_meta_scope "$MODULE_MD" ABC
+          The status should equal 0
+          The value "$(stat -c %a "$MODULE_MD")" should equal "644"
+        End
+      End
+    End
+  End
+
   Describe "Given: ABC was written into an existing module.md by --force --test-scope ABC"
     # shellcheck disable=SC2329
     write_abc_first() { bash "$SCRIPT" my-ns/my-mod --force --test-scope ABC >/dev/null 2>&1; }
@@ -3008,6 +3151,186 @@ Describe "T-CLI-MWR: module.sh: write explicit test scope into existing module.m
         The stderr should include "conflicts with an existing module"
         The stderr should include "my-ns/my-mod/workspaces/module/module.md"
         The path "${DECKRD_DOCS_DIR}/my-ns/third-mod" should not be exist
+      End
+    End
+  End
+End
+# ============================================================================
+# module.sh: switch_module
+# ============================================================================
+
+_ACM_ENTRY='{"current_step":"req","completed":["module","req"],"documents":{"req":"x.md"},"test_scope":"MM"}'
+
+# Helper: sandbox with my-ns/my-mod registered and another module active
+# shellcheck disable=SC2329
+setup_registered_module() {
+  setup_deckrd_tmpdir
+  mkdir -p "${DECKRD_DOCS_DIR}/my-ns/my-mod"
+  write_session_fixture "{\"active\":\"my-ns/other\",\"modules\":{\"my-ns/my-mod\":${_ACM_ENTRY}}}"
+}
+
+# Helper: parse a command line the way main does, to set up OPTIONS
+# shellcheck disable=SC2329
+parse_fixture_args() {
+  init_vars
+  parse_module_args "$@"
+}
+
+Describe "T-CLI-SWM: module.sh: switch_module"
+  Before "setup_registered_module" "load_module_functions" "parse_fixture_args my-ns/my-mod"
+  After "teardown_deckrd_tmpdir"
+
+  Describe "When: normal cases"
+    It "[Normal] T-CLI-SWM-01: registered module -> status 0, active switched, entry unchanged"
+      When call switch_module my-ns/my-mod
+      The status should equal 0
+      The stdout should equal "Switched active module: my-ns/my-mod"
+      The stderr should equal ""
+      The value "$(session_query '.active')" should equal "my-ns/my-mod"
+      The value "$(session_query '.modules["my-ns/my-mod"] | tojson')" should equal "$_ACM_ENTRY"
+    End
+  End
+End
+
+# ============================================================================
+# module.sh: create_module
+# ============================================================================
+
+# Helper: print the names of the module subdirectories on one line
+# shellcheck disable=SC2329
+module_subdirs() { (cd "${DECKRD_DOCS_DIR}/$1" && printf '%s ' */); }
+
+Describe "T-CLI-CRM: module.sh: create_module"
+  Before "setup_deckrd_tmpdir" "load_module_functions" "parse_fixture_args my-ns/my-mod"
+  After "teardown_deckrd_tmpdir"
+
+  Describe "When: normal cases"
+    It "[Normal] T-CLI-CRM-01: new module -> status 0, directories, module.md and session.json created"
+      When call create_module my-ns/my-mod go
+      The status should equal 0
+      The line 1 of stdout should equal "Initializing module: my-ns/my-mod"
+      The stdout should include "Module meta: "
+      The stdout should include "Session updated: "
+      The stderr should equal ""
+      The value "$(module_subdirs my-ns/my-mod)" should equal "implementation/ requirements/ specifications/ tasks/ workspaces/ "
+      The contents of file "${DECKRD_DOCS_DIR}/my-ns/my-mod/workspaces/module/module.md" should include "test_scope: MM"
+      The value "$(session_query '[.active, .prog] | join(",")')" should equal "my-ns/my-mod,go"
+    End
+  End
+End
+
+# ============================================================================
+# module.sh: activate_module
+# ============================================================================
+
+Describe "T-CLI-ACM: module.sh: activate_module"
+  Before "setup_registered_module" "load_module_functions"
+  After "teardown_deckrd_tmpdir"
+
+  Describe "When: normal cases"
+    It "[Normal] T-CLI-ACM-01: existing directory without --force -> switches and keeps the progress"
+      parse_fixture_args my-ns/my-mod
+      When call activate_module my-ns/my-mod ""
+      The status should equal 0
+      The stdout should equal "Switched active module: my-ns/my-mod"
+      The value "$(session_query '.modules["my-ns/my-mod"] | tojson')" should equal "$_ACM_ENTRY"
+    End
+
+    It "[Normal] T-CLI-ACM-02: existing directory with --force -> re-creates and resets the entry"
+      parse_fixture_args my-ns/my-mod --force
+      When call activate_module my-ns/my-mod ""
+      The status should equal 0
+      The line 1 of stdout should equal "Initializing module: my-ns/my-mod"
+      The value "$(session_query '.modules["my-ns/my-mod"].current_step')" should equal "module"
+    End
+  End
+End
+
+# ============================================================================
+# module.sh: a failing creation step stops main
+# ============================================================================
+
+Describe "T-CLI-MCF: module.sh: main stops at a failing creation step"
+  # Helper: sandbox with a session.json and a pristine copy of it
+  # shellcheck disable=SC2329
+  setup_creation_failure() {
+    setup_deckrd_tmpdir_with_project
+    write_session_fixture '{"active":"other-ns/other-mod","modules":{}}'
+    cp "${DECKRD_LOCAL_DATA}/session.json" "${DECKRD_TMPDIR}/session.orig.json"
+    MODULE_DIR="${DECKRD_DOCS_DIR}/my-ns/my-mod"
+  }
+  # Helper: run module.sh for my-ns/my-mod --force inside the sandbox
+  # shellcheck disable=SC2329
+  run_module_force() {
+    cd "$DECKRD_TMPDIR" && env -u SESSION_FILE PROJECT_ROOT="$DECKRD_TMPDIR" bash "$SCRIPT" my-ns/my-mod --force "$@"
+  }
+  Before "setup_creation_failure"
+  After "teardown_deckrd_tmpdir"
+
+  Describe "Given: requirements is a regular file"
+    # shellcheck disable=SC2329
+    block_requirements() { mkdir -p "$MODULE_DIR" && : >"${MODULE_DIR}/requirements"; }
+    Before "block_requirements"
+
+    Describe "When: run module.sh with --force"
+      Describe "Then: [T-01-01-01] - main stops before module.md and session.json"
+        It "[Error] T-CLI-MCF-01: Should: exit 1 naming the directory and write neither module.md nor session.json"
+          When run run_module_force
+          The status should equal 1
+          The stderr should include "Error: failed to create directory: ${MODULE_DIR}/requirements"
+          The output should not include "Session updated"
+          The path "${MODULE_DIR}/workspaces/module/module.md" should not be exist
+          Assert session_unchanged
+        End
+      End
+    End
+  End
+
+  Describe "Given: workspaces/module is a regular file"
+    # shellcheck disable=SC2329
+    block_meta_dir() { mkdir -p "${MODULE_DIR}/workspaces" && : >"${MODULE_DIR}/workspaces/module"; }
+    Before "block_meta_dir"
+
+    Describe "When: run module.sh with --force"
+      Describe "Then: [T-01-01-02] - main stops before session.json"
+        It "[Error] T-CLI-MCF-02: Should: exit 1 and print neither Module meta nor Session updated"
+          When run run_module_force
+          The status should equal 1
+          The stderr should be present
+          The output should not include "Module meta:"
+          The output should not include "Session updated"
+          Assert session_unchanged
+        End
+      End
+    End
+  End
+
+  Describe "Given: module.md has no test_scope and the rewrite fails"
+    # shellcheck disable=SC2329
+    seed_module_md() {
+      MODULE_MD="${MODULE_DIR}/workspaces/module/module.md"
+      mkdir -p "${MODULE_MD%/*}"
+      printf '%s\n' --- 'title: my-mod' --- 'custom body' >"$MODULE_MD"
+      cp "$MODULE_MD" "${DECKRD_TMPDIR}/module.orig.md"
+    }
+    # shellcheck disable=SC2329
+    run_module_force_failing_rewrite() {
+      stub_failing_rewrite
+      export -f awk
+      run_module_force --test-scope ABC
+    }
+    Before "seed_module_md"
+
+    Describe "When: run module.sh with --force --test-scope ABC"
+      Describe "Then: [T-01-01-03] - main stops before session.json"
+        It "[Error] T-CLI-MCF-03: Should: exit 1 and leave module.md and session.json unchanged"
+          When run run_module_force_failing_rewrite
+          The status should equal 1
+          The output should not include "Module meta:"
+          The output should not include "Session updated"
+          Assert cmp -s "$MODULE_MD" "${DECKRD_TMPDIR}/module.orig.md"
+          Assert session_unchanged
+        End
       End
     End
   End

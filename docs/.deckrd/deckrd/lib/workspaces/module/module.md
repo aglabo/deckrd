@@ -37,6 +37,7 @@ owns:
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.delete.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.has-gitbash.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.has.unit.spec.sh
+  - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.save-gitbash.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.init.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.load.unit.spec.sh
   - skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/kv-store.lib.store.save.unit.spec.sh
@@ -124,11 +125,8 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `CISM`    | `is_safe_module` (config.lib.sh)                                           |
 | `CLD`     | Loading config.lib.sh                                                      |
 | `FLLS`    | `file_list_by_globs` (glob.lib.sh)                                         |
-| `FMLL`    | `fm_load_list` (doc.lib.sh)                                                |
 | `FMLS`    | `fm_read_list` (doc.lib.sh)                                                |
 | `FMSC`    | `fm_read_scalar` (doc.lib.sh)                                              |
-| `GLPM`    | `path_matches_glob` (glob.lib.sh)                                          |
-| `GLRE`    | `glob_to_regex` (glob.lib.sh)                                              |
 | `IAD`     | `init_asset_dirs` (asset-diff.lib.sh)                                      |
 | `IPE`     | `init_path_environ` (path.lib.sh)                                          |
 | `KLOADF`  | `kv_load` (kv-store.lib.sh, functional)                                    |
@@ -150,25 +148,20 @@ Shared shell libraries of the deckrd plugin. bdd-coder holds a copy in `scripts/
 | `KSRS`    | `kv_reset` (kv-store.lib.sh)                                               |
 | `KSST`    | `kv_set` (kv-store.lib.sh)                                                 |
 | `KSSV`    | `kv_save` (kv-store.lib.sh)                                                |
+| `KSVG`    | `kv_save`, Git Bash path conversion (kv-store.lib.sh)                      |
 | `KSUS`    | `kv_unset` (kv-store.lib.sh)                                               |
 | `LAF`     | `list_asset_files` (asset-diff.lib.sh)                                     |
 | `LAFG`    | `list_asset_files`, Git Bash paths (asset-diff.lib.sh)                     |
 | `LALF`    | `_list_all_files` (asset-diff.lib.sh)                                      |
 | `MDFL`    | `module_decl_file_of` (doc.lib.sh)                                         |
 | `MDLS`    | `module_decl_list` (doc.lib.sh)                                            |
-| `MDRF`    | `module_decl_ref_of` (doc.lib.sh)                                          |
 | `MKT`     | `make_temp` (tempfile.lib.sh)                                              |
 | `MTB`     | `make_temp_beside` (tempfile.lib.sh)                                       |
 | `NAR`     | `adjective_random` (naming.lib.sh)                                         |
 | `NDP`     | `normalize_dir_path` (utils.lib.sh)                                        |
 | `NDT`     | `normalize_doc_type` (doc.lib.sh)                                          |
-| `NGF`     | `generate_filename` (naming.lib.sh)                                        |
-| `NGFR`    | Parallel `generate_filename` (naming.lib.sh)                               |
-| `NGH`     | `generate_hash` (naming.lib.sh)                                            |
-| `NHR`     | `hacker_random` (naming.lib.sh)                                            |
-| `NLD`     | Loading naming.lib.sh                                                      |
+| `NLS`     | names defined by naming.lib.sh                                             |
 | `NPTH`    | `normalize_path` (path.lib.sh)                                             |
-| `NTCC`    | `_try_create_cache_file` (naming.lib.sh)                                   |
 | `PARG`    | `parse_args` (args.lib.sh)                                                 |
 | `PJL`     | `_path_join_allow_dirs` (path.lib.sh)                                      |
 | `PLED`    | `_path_list_environ_dirs` (path.lib.sh)                                    |

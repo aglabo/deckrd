@@ -441,4 +441,155 @@ Describe "bootstrap.lib.sh"
       End
     End
   End
+
+  # ------------------------------------------------------------------ #
+  #  is_rooted_path                                                     #
+  # ------------------------------------------------------------------ #
+  Describe "T-LIB-BRP: is_rooted_path"
+
+    Describe "Given: a path in an absolute form"
+      Parameters
+        '01' '/a/b'
+        '02' '\a\b'
+        '03' 'C:/a'
+        '04' 'C:\a'
+      End
+
+      It "[Normal] T-LIB-BRP-01-$1: '$2' returns 0 and prints nothing"
+        When call is_rooted_path "$2"
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+      End
+    End
+
+    Describe "Given: a relative path"
+      Parameters
+        '01' 'a/b'
+        '02' './a'
+        '03' '../a'
+      End
+
+      It "[Error] T-LIB-BRP-02-$1: '$2' returns non-zero and prints nothing"
+        When call is_rooted_path "$2"
+        The status should be failure
+        The output should equal ""
+        The stderr should equal ""
+      End
+    End
+
+    Describe "Given: a boundary input that is not rooted"
+      Parameters
+        '01' ''
+        '02' 'C:'
+        '03' 'C:x'
+      End
+
+      It "[Edge] T-LIB-BRP-03-$1: '$2' returns non-zero and prints nothing"
+        When call is_rooted_path "$2"
+        The status should be failure
+        The output should equal ""
+        The stderr should equal ""
+      End
+    End
+
+    Describe "Given: the shortest rooted path"
+      Parameters
+        '01' '/'
+        '02' '\'
+      End
+
+      It "[Edge] T-LIB-BRP-04-$1: '$2' returns 0 and prints nothing"
+        When call is_rooted_path "$2"
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+      End
+    End
+  End
+
+  # ------------------------------------------------------------------ #
+  #  is_name_format                                                     #
+  # ------------------------------------------------------------------ #
+  Describe "T-LIB-BINF: is_name_format"
+
+    Describe "Given: a name that matches the whole of the pattern"
+      Parameters
+        '01' 'my-app' 'SYMBOL'
+        '02' 'auth2' 'MODULE_SYMBOL'
+      End
+
+      Describe "When: is_name_format is called"
+        It "Then: [Normal] T-LIB-BINF-01-$1: '$2' matches $3 and prints nothing"
+          When call is_name_format "$2" "${!3}"
+          The status should equal 0
+          The output should equal ""
+          The stderr should equal ""
+        End
+      End
+    End
+
+    Describe "Given: a malformed name and MODULE_SYMBOL"
+      Parameters
+        '01' 'Abc'
+        '02' '1a'
+        '03' '-a'
+        '04' '_a'
+        '05' 'a/b'
+        '06' 'a b'
+      End
+
+      Describe "When: is_name_format is called"
+        It "Then: [Error] T-LIB-BINF-02-$1: '$2' returns non-zero and prints nothing"
+          When call is_name_format "$2" "$MODULE_SYMBOL"
+          The status should be failure
+          The output should equal ""
+          The stderr should equal ""
+        End
+      End
+    End
+
+    Describe "Given: a malformed name and SYMBOL"
+      Parameters
+        '01' 'Abc'
+        '02' '1a'
+        '03' '-a'
+        '04' '_a'
+        '05' 'a/b'
+        '06' 'a b'
+        '07' 'a1'
+      End
+
+      Describe "When: is_name_format is called"
+        It "Then: [Error] T-LIB-BINF-03-$1: '$2' returns non-zero and prints nothing"
+          When call is_name_format "$2" "$SYMBOL"
+          The status should be failure
+          The output should equal ""
+          The stderr should equal ""
+        End
+      End
+    End
+
+    Describe "Given: the shortest name"
+      Describe "When: is_name_format is called"
+        It "Then: [Edge] T-LIB-BINF-04: 'a' matches SYMBOL and prints nothing"
+          When call is_name_format "a" "$SYMBOL"
+          The status should equal 0
+          The output should equal ""
+          The stderr should equal ""
+        End
+      End
+    End
+
+    Describe "Given: an empty name"
+      Describe "When: is_name_format is called"
+        It "Then: [Edge] T-LIB-BINF-05: '' does not match SYMBOL and prints nothing"
+          When call is_name_format "" "$SYMBOL"
+          The status should be failure
+          The output should equal ""
+          The stderr should equal ""
+        End
+      End
+    End
+  End
 End

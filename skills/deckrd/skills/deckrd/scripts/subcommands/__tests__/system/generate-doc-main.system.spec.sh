@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-main.system.spec.sh - ShellSpec system tests for main in generate-doc.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/system/generate-doc-main.system.spec.sh
+# @(#) : ShellSpec system tests for main in generate-doc.sh
 #
 # System test design:
 #   - Automates the manual system tests TK-G3 / TK-G4 (docs/.deckrd/deckrd/libs/workspaces/205-208-tasks.md).

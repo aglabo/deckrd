@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# generate-doc-resolve-doc-paths.unit.spec.sh - ShellSpec tests for resolve_doc_paths in generate-doc.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/subcommands/__tests__/unit/generate-doc-resolve-doc-paths.unit.spec.sh
+# @(#) : ShellSpec tests for resolve_doc_paths in generate-doc.sh
 #
 # Unit test design:
 #   - DECKRD_ASSETS_DIR uses the real value resolved by bootstrap.lib.sh as is.

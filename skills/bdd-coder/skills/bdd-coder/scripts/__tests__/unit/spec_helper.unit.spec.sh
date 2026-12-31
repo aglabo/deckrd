@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/spec_helper.unit.spec.sh
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/spec_helper.unit.spec.sh
 # @(#) : BDD unit tests for spec_helper.sh - make_spec_tmpdir
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

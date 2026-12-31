@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# session.spec.sh - ShellSpec tests for session.sh
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/session.unit.spec.sh
+# @(#) : ShellSpec tests for session.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -34,11 +35,6 @@ session_json_sorted() {
 # Helper: write session.json and keep a copy to compare with
 _write_session() {
   printf '%s' "$1" | tee "${DECKRD_LOCAL}/session.orig" >"${DECKRD_LOCAL}/session.json"
-}
-
-# Helper: succeed when session.json is byte-identical to what _write_session wrote
-_session_unchanged() {
-  cmp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.orig"
 }
 
 Describe "session.sh"
@@ -1380,4 +1376,266 @@ Describe "session.sh"
     End
   End
 
+
+  Describe "session functions on a sandboxed session.json"
+    Before "_setup_session_sandbox"
+    After "teardown_deckrd_tmpdir"
+
+    _setup_session_sandbox() {
+      setup_deckrd_tmpdir
+      _SESSION_PATH="${DECKRD_LOCAL}/session.json"
+    }
+
+    # The module entry that the session functions create, in the key order they write it
+    _new_module_entry() {
+      printf '{"current_step":"module","completed":["module"],"documents":{},"test_scope":"%s"}' "$1"
+    }
+
+    Describe "T-LIB-SHAS: session_has_module"
+      It "[Normal] T-LIB-SHAS-01: a registered module returns 0 with no output and keeps the file"
+        _write_session '{"modules":{"ns/a":{"current_step":"req"}}}'
+        When call session_has_module "$_SESSION_PATH" ns/a
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+        The result of function _session_unchanged should be successful
+      End
+
+      It "[Normal] T-LIB-SHAS-02: an unregistered module returns 1 with no output and keeps the file"
+        _write_session '{"modules":{"ns/a":{"current_step":"req"}}}'
+        When call session_has_module "$_SESSION_PATH" ns/c
+        The status should equal 1
+        The output should equal ""
+        The stderr should equal ""
+        The result of function _session_unchanged should be successful
+      End
+    End
+
+    Describe "T-LIB-SMWE: _session_modules_with_entry"
+      _fresh_modules="{\"ns/mod\":$(_new_module_entry MOD)}"
+      _entry_for_ns_mod() { _session_modules_with_entry "$_SESSION_PATH" ns/mod MOD; }
+
+      It "[Edge] T-LIB-SMWE-01: a missing file counts as an empty modules object and is not created"
+        When call _entry_for_ns_mod
+        The status should equal 0
+        The output should equal "$_fresh_modules"
+        The stderr should equal ""
+        The path "$_SESSION_PATH" should not be exist
+      End
+
+      It "[Edge] T-LIB-SMWE-02: a missing modules key counts as an empty modules object"
+        _write_session '{"active":"ns/a"}'
+        When call _entry_for_ns_mod
+        The status should equal 0
+        The output should equal "$_fresh_modules"
+        The stderr should equal ""
+        The result of function _session_unchanged should be successful
+      End
+
+      It "[Edge] T-LIB-SMWE-03: a null modules counts as an empty modules object"
+        _write_session '{"modules":null}'
+        When call _entry_for_ns_mod
+        The status should equal 0
+        The output should equal "$_fresh_modules"
+        The stderr should equal ""
+        The result of function _session_unchanged should be successful
+      End
+    End
+
+    Describe "T-LIB-SSMO: session_save_module"
+      _new_entry="$(_new_module_entry MM | jq -cS .)"
+      _save_my_mod() { session_save_module "$_SESSION_PATH" my-ns/my-mod MM "${1-}" 2026-01-02T03:04:05Z; }
+
+      It "[Normal] T-LIB-SSMO-01: a missing file is created with the new module entry and timestamps"
+        When call _save_my_mod
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+        The result of function session_json_sorted should equal "{\"active\":\"my-ns/my-mod\",\"created_at\":\"2026-01-02T03:04:05Z\",\"modules\":{\"my-ns/my-mod\":${_new_entry}},\"updated_at\":\"2026-01-02T03:04:05Z\"}"
+      End
+
+      It "[Normal] T-LIB-SSMO-02: an existing file is merged, keeping other keys and module entries"
+        _write_session '{"lang":"python","ai_model":"opus","modules":{"old/mod":{"current_step":"req"}},"created_at":"2026-01-01T00:00:00Z"}'
+        When call _save_my_mod
+        The status should equal 0
+        The result of function session_json_sorted should equal "{\"active\":\"my-ns/my-mod\",\"ai_model\":\"opus\",\"created_at\":\"2026-01-01T00:00:00Z\",\"lang\":\"python\",\"modules\":{\"my-ns/my-mod\":${_new_entry},\"old/mod\":{\"current_step\":\"req\"}},\"updated_at\":\"2026-01-02T03:04:05Z\"}"
+      End
+
+      It "[Normal] T-LIB-SSMO-03: a given prog replaces the legacy lang in one kv_save call"
+        _write_session '{"lang":"python","modules":{}}'
+        eval "_orig_$(declare -f kv_save)"
+        # shellcheck disable=SC2329
+        kv_save() {
+          echo call >>"${DECKRD_LOCAL}/save.log"
+          _orig_kv_save "$@"
+        }
+        When call _save_my_mod go
+        The status should equal 0
+        The result of function session_json_sorted should equal "{\"active\":\"my-ns/my-mod\",\"modules\":{\"my-ns/my-mod\":${_new_entry}},\"prog\":\"go\",\"updated_at\":\"2026-01-02T03:04:05Z\"}"
+        The contents of file "${DECKRD_LOCAL}/save.log" should equal "call"
+      End
+    End
+
+    Describe "T-LIB-SACT: session_set_active"
+      It "[Normal] T-LIB-SACT-01: sets active and updated_at only, keeping every module entry and other key"
+        _write_session '{"active":"ns/a","lang":"python","modules":{"ns/a":{"current_step":"req"},"ns/b":{"current_step":"spec"}},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
+        When call session_set_active "$_SESSION_PATH" ns/b 2026-01-02T03:04:05Z
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+        The result of function session_json_sorted should equal '{"active":"ns/b","created_at":"2026-01-01T00:00:00Z","lang":"python","modules":{"ns/a":{"current_step":"req"},"ns/b":{"current_step":"spec"}},"updated_at":"2026-01-02T03:04:05Z"}'
+      End
+    End
+
+    Describe "T-LIB-SCRE: session_create"
+      _created_iso() { session_query '.created_at == .updated_at and (.created_at | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"))'; }
+      _without_timestamps() { jq -cS 'del(.created_at, .updated_at)' "$_SESSION_PATH"; }
+
+      It "[Normal] T-LIB-SCRE-01: creates a new session.json without lang"
+        When call session_create "$_SESSION_PATH" typescript sonnet
+        The status should equal 0
+        The stderr should include "Session created: ${_SESSION_PATH}"
+        The result of function _without_timestamps should equal '{"active":null,"ai_model":"sonnet","modules":{},"prog":"typescript"}'
+        The result of function _created_iso should equal "true"
+      End
+
+      It "[Normal] T-LIB-SCRE-02: a given lang is written to the new file"
+        When call session_create "$_SESSION_PATH" go opus ja
+        The status should equal 0
+        The stderr should include "Session created: ${_SESSION_PATH}"
+        The result of function _without_timestamps should equal '{"active":null,"ai_model":"opus","lang":"ja","modules":{},"prog":"go"}'
+      End
+
+      _timestamps() { jq -r '"\(.created_at) \(.updated_at)"' "$_SESSION_PATH" | tr -d '\r'; }
+
+      It "[Normal] T-LIB-SCRE-03: created_at and updated_at are the value of utc_timestamp"
+        utc_timestamp() { echo "2000-01-02T03:04:05Z"; }
+        When call session_create "$_SESSION_PATH" go sonnet
+        The status should equal 0
+        The stderr should include "Session created: ${_SESSION_PATH}"
+        The result of function _timestamps should equal "2000-01-02T03:04:05Z 2000-01-02T03:04:05Z"
+      End
+    End
+
+    Describe "T-LIB-SPRE: session_preserve"
+      _preserve_fixture='{"active":"core/auth","prog":"go","lang":"en","ai_model":"opus","modules":{},"extra":1,"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
+      _preserve() { session_preserve "$_SESSION_PATH" "$@"; }
+
+      It "[Normal] T-LIB-SPRE-01: with no option the file is kept byte for byte"
+        _write_session "$_preserve_fixture"
+        When call _preserve
+        The status should equal 0
+        The stderr should include "Session preserved: ${_SESSION_PATH}"
+        The result of function _session_unchanged should be successful
+      End
+
+      It "[Normal] T-LIB-SPRE-02: only ai_model given changes only ai_model"
+        _write_session "$_preserve_fixture"
+        When call _preserve ai_model=sonnet
+        The status should equal 0
+        The stderr should include "Session preserved: ${_SESSION_PATH}"
+        The result of function session_json_sorted should equal '{"active":"core/auth","ai_model":"sonnet","created_at":"2026-01-01T00:00:00Z","extra":1,"lang":"en","modules":{},"prog":"go","updated_at":"2026-01-01T00:00:00Z"}'
+      End
+
+      It "[Normal] T-LIB-SPRE-03: an old-format file is migrated and every given option is written"
+        _write_session '{"active":"core/auth","lang":"typescript","ai_model":"sonnet","modules":{},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}'
+        When call _preserve prog=go ai_model=opus lang=ja
+        The status should equal 0
+        The stderr should include "migrated programming language from 'lang' to 'prog'"
+        The stderr should include "Session preserved: ${_SESSION_PATH}"
+        The result of function session_json_sorted should equal '{"active":"core/auth","ai_model":"opus","created_at":"2026-01-01T00:00:00Z","lang":"ja","modules":{},"prog":"go","updated_at":"2026-01-01T00:00:00Z"}'
+      End
+    End
+
+    Describe "T-LIB-SAMD: session_active_module"
+      It "[Normal] T-LIB-SAMD-01: prints the active module"
+        _write_session '{"active":"ns/mod"}'
+        When call session_active_module "$_SESSION_PATH"
+        The status should equal 0
+        The output should equal "ns/mod"
+        The stderr should equal ""
+      End
+
+      It "[Error] T-LIB-SAMD-02: a broken session returns 1 with no output and keeps the file"
+        _write_session '{'
+        When call session_active_module "$_SESSION_PATH"
+        The status should equal 1
+        The output should equal ""
+        The stderr should include "Error:"
+        The result of function _session_unchanged should be successful
+      End
+
+      It "[Edge] T-LIB-SAMD-03: a 0-byte session has no active module and stays 0 bytes"
+        _write_session ''
+        When call session_active_module "$_SESSION_PATH"
+        The status should equal 0
+        The output should equal ""
+        The stderr should equal ""
+        The result of function _session_unchanged should be successful
+      End
+    End
+
+    Describe "T-LIB-SBDP: session_bdd_path"
+      It "[Normal] T-LIB-SBDP-01: prints a string path recorded in bdd_coder"
+        _write_session '{"bdd_coder":{"tasklist":"temp/tasklist/ns/mod/T-01.tasklist.md"}}'
+        When call session_bdd_path "$_SESSION_PATH" tasklist
+        The status should equal 0
+        The output should equal "temp/tasklist/ns/mod/T-01.tasklist.md"
+        The stderr should equal ""
+      End
+    End
+
+    Describe "T-LIB-SDBD: session_delete_bdd"
+      It "[Normal] T-LIB-SDBD-01: deletes only the bdd_coder entry"
+        _write_session '{"active":"ns/mod","bdd_coder":{"tasklist":"t"}}'
+        When call session_delete_bdd "$_SESSION_PATH"
+        The status should equal 0
+        The result of function session_json_sorted should equal '{"active":"ns/mod"}'
+      End
+    End
+
+    Describe "T-LIB-SBDE: session_bdd_entry"
+      It "[Normal] T-LIB-SBDE-01: prints the bdd_coder entry as JSON text"
+        _write_session '{"active":"ns/mod","bdd_coder":{"tasklist":"t"}}'
+        When call session_bdd_entry "$_SESSION_PATH"
+        The status should equal 0
+        The output should equal '{"tasklist":"t"}'
+        The stderr should equal ""
+      End
+    End
+
+    Describe "T-LIB-SDEF: session_default_file"
+      _default_with() {
+        local SESSION_FILE DECKRD_LOCAL_DATA="${DECKRD_TMPDIR}/local"
+        unset SESSION_FILE
+        [[ -z ${1-} ]] || SESSION_FILE="$1"
+        session_default_file && printf '%s\n' "$SESSION_FILE"
+      }
+
+      It "[Normal] T-LIB-SDEF-01: an unset SESSION_FILE gets session.json under DECKRD_LOCAL_DATA"
+        When call _default_with
+        The status should equal 0
+        The output should equal "${DECKRD_TMPDIR}/local/session.json"
+        The stderr should equal ""
+      End
+
+      It "[Normal] T-LIB-SDEF-02: a preset SESSION_FILE wins"
+        When call _default_with "${DECKRD_TMPDIR}/custom.json"
+        The status should equal 0
+        The output should equal "${DECKRD_TMPDIR}/custom.json"
+      End
+    End
+  End
+
+  Describe "T-LIB-SDFO: the SESSION_FILE default"
+    _default_definitions() {
+      (cd "${DECKRD_LIB_DIR}/.." && grep -rF --include='*.sh' --exclude-dir=__tests__ -o '${SESSION_FILE:-' .)
+    }
+
+    It "[Normal] T-LIB-SDFO-01: the default expansion appears only in libs/session.lib.sh"
+      When call _default_definitions
+      The status should equal 0
+      The output should equal './libs/session.lib.sh:${SESSION_FILE:-'
+    End
+  End
 End

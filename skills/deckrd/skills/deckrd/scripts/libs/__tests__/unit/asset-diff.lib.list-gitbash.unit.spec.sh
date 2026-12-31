@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# asset-diff.lib.list-gitbash.unit.spec.sh - ShellSpec tests for list_asset_files that need Git Bash
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/__tests__/unit/asset-diff.lib.list-gitbash.unit.spec.sh
+# @(#) : ShellSpec tests for list_asset_files that need Git Bash
 #
 # The cases need a case-insensitive filesystem or `cygpath`, which WSL does not give, so they are
 # skipped there. Run them with `pnpm run test:sh:gitbash`.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# skills/deckrd/skills/deckrd/scripts/libs/utils.lib.sh - Shared utility functions for deckrd runtime
+# src: ./skills/deckrd/skills/deckrd/scripts/libs/utils.lib.sh
+# @(#) : Shared utility functions for deckrd runtime
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -119,6 +120,16 @@ normalize_dir_path() {
 # @return 0 always
 strip_suffix() {
   printf '%s\n' "${1%"$2"}"
+}
+
+# utc_timestamp - Print the current time in UTC
+#
+# The one definition of the timestamp format recorded in the session and project files.
+#
+# @stdout ISO 8601 time to the second, such as `2026-01-02T03:04:05Z`, followed by a newline
+# @return The status of date
+utc_timestamp() {
+  date -u +"%Y-%m-%dT%H:%M:%SZ"
 }
 
 # ============================================================================

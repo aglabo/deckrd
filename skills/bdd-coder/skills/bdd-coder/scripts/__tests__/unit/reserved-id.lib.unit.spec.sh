@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/reserved-id.lib.unit.spec.sh
+# src: ./skills/bdd-coder/skills/bdd-coder/scripts/__tests__/unit/reserved-id.lib.unit.spec.sh
 # @(#) : BDD unit tests for the bdd-coder copy of reserved-id.lib.sh
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# spec_helper.sh - ShellSpec helper for deckrd scripts
+# src: ./skills/deckrd/skills/deckrd/scripts/__tests__/spec_helper.sh
+# @(#) : ShellSpec helper for deckrd scripts
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
 #
@@ -123,6 +124,13 @@ session_query() { jq -r "$1" "${DECKRD_LOCAL_DATA}/session.json"; }
 #
 # An absent prog prints as empty and an absent lang as `none`, so ",python" means no prog and lang python.
 session_prog_and_lang() { session_query '[.prog, (.lang // "none")] | join(",")'; }
+
+# _session_unchanged - Succeed when ${DECKRD_LOCAL}/session.json is byte-identical to its session.orig copy
+#
+# The spec writes the copy. A spec may define its own _session_unchanged; that local one wins there.
+_session_unchanged() {
+  cmp "${DECKRD_LOCAL}/session.json" "${DECKRD_LOCAL}/session.orig"
+}
 
 # project_query - Print the raw jq result of a filter applied to .project.json
 # @arg $1 string jq filter
