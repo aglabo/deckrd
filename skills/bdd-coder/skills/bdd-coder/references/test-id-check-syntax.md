@@ -20,9 +20,13 @@ An ID is `T-` plus two or more `-`-joined segments of uppercase letters and digi
 | ID    | Form                         | Example       |
 | ----- | ---------------------------- | ------------- |
 | Group | Any ID that is not a case ID | `T-CFG-GI`    |
-| Case  | `<group form>-NN[-NN]`       | `T-CFG-GI-01` |
+| Case  | `<group form>-<seq>[-NN]`    | `T-CFG-GI-01` |
 
-- A case ID ends with `-NN` or `-NN-NN` after at least two segments.
+- A case ID ends with `-<seq>` or `-<seq>-NN` after at least two segments.
+  `<seq>` is `NN` (2 digits), or 3 or more digits without a leading zero (`100`, not `0100`).
+- `T-ABC-10-100` is a group ID. Its last number is read as a too-long branch.
+  This applies when the segment before it is a number of 2 or more digits. `T-ABC-F12-100` is a case ID.
+- `T-API-ERR-404` is a case ID, so it cannot be a group ID. `T-API-404` is a group ID.
 - A word with other characters (e.g. `T-CFG-GI-01a`) is not an ID.
 - Segment length is not limited.
 
@@ -66,7 +70,7 @@ Outside a loop block                 : T-([A-Z0-9]+-)+[A-Z0-9]+-?   the last - i
 In a loop (ts, js, dart), each table : T-([A-Z0-9]+-)+[A-Z0-9]+-    the last - is required
 ```
 
-- In both, a case ID also ends with `-NN` or `-NN-NN` before that last `-`.
+- In both, a case ID also ends with `-<seq>` or `-<seq>-NN` before that last `-`.
 - Text right after the last `-` is part of the ID if it is letters, digits, or `-`.
   So `T-CFG-GI-03-case-${n}` is error 1 in both.
 - The blocks are those of `for (...) {`, `for await (...) {`, `await for (...) {` (see [Loop blocks](#loop-blocks)).
