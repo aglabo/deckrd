@@ -201,14 +201,17 @@ Cross-check the draft against the spec to find missing test cases.
 
    Then combine the files:
 
-   - Spec cases with the same input and expected value are one case, also across files.
+   - Compare spec cases only within one function (behavior) and the same conditions.
+     The same input for another function is a separate case: never merge it, never call it a conflict.
+   - Within that, spec cases with the same input and expected value are one case, also across files.
    - A rule ID (e.g. `R-003`) is local to its file.
-   - Files may expect different results for the same input. That is a **conflict**, not a gap.
+   - Within that, files may expect different results for the same input. That is a **conflict**, not a gap.
      Do not pick one: take no expected value from either file, and write no `GAPS:` or `NO-OWNER:` line.
      Record one `CONFLICT:` line.
      A Case whose expected value the instruction or `tasks.md` states stays as stated.
 
 3. Gap analysis, matching by input value, boundary condition, or rule ID (e.g. R-003).
+   A Case covers a spec case only if both are about the same function (behavior).
    With two or more spec files, a matching rule ID alone does not cover a case.
    The input value or condition must match too.
    - Task ID input (Scenario or Case ID).
@@ -333,7 +336,7 @@ TASKS: <count> targets, <count> scenarios, <count> cases
 COVERAGE: spec gaps found=<N>, category gaps found=<N>
 GAPS: <Target ID or N- ID> [<category>] <Input> -> <Expected>
 NO-OWNER: <function> [<category>] <Input> -> <Expected>
-CONFLICT: <Input> -> <Expected> (<file>) / <Expected> (<file>)
+CONFLICT: <function> <Input> -> <Expected> (<file>) / <Expected> (<file>)
 HANDOFF: /bdd-coder:bdd-coder --checklist <checklist_path>
 ```
 
