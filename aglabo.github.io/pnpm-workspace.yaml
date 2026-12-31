@@ -33,11 +33,10 @@ overrides:
   tar@<8.2.1: ^8.2.1
   # Dependabot #11: cross-spawn の Windows 上のコマンドインジェクション。7.1.0 で修正。
   cross-spawn@<7.1.0: ^7.1.0
-  # Dependabot #9, #12: minimatch 11 系の ReDoS・escape 不具合。11.0.8 で修正。
-  # Dependabot #43 (GHSA-p9q2-3w37-w9wr): 11.0.25 で修正。
-  minimatch@>=11.0.0 <11.0.25: ^11.0.25
   # Dependabot #8: glob の ignore パターンに braceExpandMax 制限がない。14.0.6 で修正。
-  glob@>=13.0.0 <14.0.6: ^14.0.6
+  # Dependabot #44 (GHSA-ph72-6qx5-m2gq), #45 (GHSA-w4g8-mp59-hhc3): 15.0.14 で修正。
+  # @vercel/nft が ^14 で引くため、15 系に上げる。
+  glob@>=13.0.0 <15.0.14: ^15.0.14
   # Dependabot #33: css-what の CSS 区切り文字再出力 (CSS インジェクション)。8.1.0 で修正。
   # css-select 4/5/6 が ^6/^7 で引くため 8 系に上げる (8 系は ESM-only、Node 24 の require(esm) で読み込む)。
   css-what@<8.1.0: ^8.1.0
