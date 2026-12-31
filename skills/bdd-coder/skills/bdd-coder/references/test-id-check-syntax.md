@@ -26,6 +26,7 @@ An ID is `T-` plus two or more `-`-joined segments of uppercase letters and digi
   `<seq>` is `NN` (2 digits), or 3 or more digits without a leading zero (`100`, not `0100`).
 - `T-ABC-10-100` is a group ID. Its last number is read as a too-long branch.
   This applies when the segment before it is a number of 2 or more digits. `T-ABC-F12-100` is a case ID.
+  With a branch number, `T-ABC-10-100-01` is a case ID.
 - `T-API-ERR-404` is a case ID, so it cannot be a group ID. `T-API-404` is a group ID.
 - A word with other characters (e.g. `T-CFG-GI-01a`) is not an ID.
 - Segment length is not limited.
