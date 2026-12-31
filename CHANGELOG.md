@@ -1,10 +1,10 @@
 ---
 title: "CHANGELOG"
-description: "ChangeLog: 0.11.0"
-version: "0.11.0"
-date: "2026-12-06"
+description: "ChangeLog: 0.12.0"
+version: "0.12.0"
+date: "2026-12-31"
 summary:
-  - "0.11.0: restored documents from tasks in deckrd rev (breaking), unified bdd-coder checklists and progress tracking, added id-manager and N- IDs, applied DECKRD_LOCAL_TEMP to the roles"
+  - "0.12.0: required WSL for shell tests and check scripts (breaking), added run-watched.sh, moved session files to nested kv-store, and consolidated script libs"
 ---
 
 <!-- textlint-disable
@@ -14,6 +14,110 @@ summary:
 <!-- markdownlint-disable line-length -->
 
 ## CHANGELOG
+
+## 0.12.0 - 2026-12-31
+
+### Breaking Changes
+
+- Require WSL on Windows for shell tests and the `bdd-coder` check scripts. `check-test-ids.sh` and
+  `check-test-abbrs.sh` re-run themselves in WSL through `wsl-rerun.lib.sh` and fail when it does
+  not work, without falling back to Git Bash. Do not set `SHELLSPEC_NO_WSL`.
+- Support nested JSON stores in `kv-store`, move the libs to them, and read and write the session
+  files through `kv-store`.
+- Accept only ASCII letters, digits, `+_.~:()@`, `/`, and `-` in paths checked by `path.lib.sh`.
+  `generate-doc --output` fails on spaces or non-ASCII characters in `DECKRD_BASE`, output paths, or the
+  environment directories.
+- Require `generate-doc --output` to be strictly under `DECKRD_BASE`. A relative path resolves
+  against `DECKRD_BASE`.
+
+### Features
+
+- Add `run-watched.sh` to run commands that may stall under a total time limit (600 seconds by
+  default, `--timeout`), with `--stdin-file` to pass a file as stdin. It prefers `gnutimeout`, and
+  on Windows it ends the whole process tree on a time limit or signal.
+- Limit test runs in `bdd-coder` to the task's test files, and run the whole suite once per run in
+  the Phase 4 quality gate.
+- Group consecutive tasks of the same Target into one `bdd-coder` delegation in multi-task runs,
+  and run the gates once per group and the code review once after the last group.
+- Print scan progress on stderr in `check-test-ids.sh` and `check-test-abbrs.sh`
+  (`DECKRD_PROGRESS_INTERVAL`, default 10 seconds).
+- Add `--prog` to `deckrd module`, and keep an explicit `--prog` in sync with `session.json`.
+- Access `session.json` from `bdd-coder` through `bdd-session.sh`.
+- Read context from stdin when `generate-doc` gets `-`, and pass context through heredocs in the
+  `deckrd` commands.
+- Add `tempfile.lib.sh` (`temp_name`, `make_temp`, `make_temp_beside`) and `path.lib.sh`
+  (`normalize_path`, `to_shell_path`, `convert_drive_letter`) with repeatable `--allow`
+  directories.
+- Add `args_passthrough` and `--` handling to `args.lib.sh`, and treat a bare `-` as a positional
+  argument.
+- Add `kv_reset`, and store the schema default when `session_set` or `config_set` gets no value.
+
+### Bug Fixes
+
+- Keep `ai_model` in `session.json` and `.project.json`, and apply an explicit `--ai-model` to an
+  existing session.
+- Migrate the legacy `lang` and `language` keys to `prog`, and set a missing `created_at`.
+- Validate inputs before writing local files: AI model, test scope, frontmatter, module name, and
+  `PROJECT_ROOT`. `status.sh` rejects unknown arguments.
+- Strip provider prefixes from model names before calling the AI CLI, and reject a provider and
+  model that do not match.
+- Reject modules that are not `<namespace>/<module>` in `generate-doc`, and skip the progress reset
+  with a warning when there is no session file.
+- Keep `module.md` permissions when writing `test_scope`.
+- Output the decision records of the harden review as unnumbered DR proposals. Add them with
+  `/deckrd dr --add`.
+- Let the `bdd-coder` explorer write `env-profile.md`, and read `prog` from `.project.json` when
+  `session.json` has none.
+- Reserve N- IDs as empty files under `noclobber`, and reject counts over 1000.
+- Accept indented rows, list-marker code fences, longer fences, and a BOM in
+  `check-test-abbrs.sh`.
+- Escape regex operators in glob patterns, and show `none` in `status` for empty completed lists.
+- Reject `kv-store` files that are not a single JSON object, and keep the current values when
+  loading fails.
+- Print the AI model error only once in `init.sh`, and remove "Broken pipe" messages from the libs.
+- Fix the root resolution, default input, and commit message detection in the repository `scripts/`.
+
+### Refactor
+
+- Merge the frontmatter, module declaration, document type, language, and environment libs into
+  `doc.lib.sh` and `utils.lib.sh`.
+- Move session and `.project.json` access into `session.lib.sh` and `project.lib.sh`, and split
+  `run_ai` and the `module.sh` `main` into smaller functions.
+- Remove the unused filename generator, glob matcher, `CONFIG` alias, `review_phase` config key,
+  and the hacker name dictionary.
+- Unify argument parsing in the runners and scripts, consolidate the runner helpers, and replace
+  `scripts/libs` with a symbolic link to `runners/libs`.
+- Unify the script file headers into `src:` and `@(#)` lines.
+
+### Testing
+
+- Add boundary cases and remove redundant specs for the libs and scripts, and split the large lib
+  specs by function.
+- Create temporary directories in specs through `make_spec_tmpdir`, and share the fake WSL commands
+  and `run-watched` fixtures.
+- Add Git Bash specs to `test:sh:gitbash` for behavior that WSL cannot cover.
+- Remove the specs of the repository `runners/` and `scripts/`.
+
+### Docs
+
+- Document the WSL requirement in the READMEs, guides, references, and rule templates.
+- Add the `run-watched.md` references to `bdd-coder` and `deckrd`, and the "commands that may
+  stall" rule to the runners rule and role documents.
+- Document the multi-task run flow, `ai_model` and `prog` handling, lint target selection, and the
+  `betterleaks` and `arbitre` tools.
+
+### Tooling
+
+- Add a ShellSpec CI workflow on `ubuntu-24.04` that uploads the job outputs on failure, and remove
+  the `pullfrog.yml` workflow.
+- Resolve lint targets in one place for `markdownlint` and `textlint`, and accept directory
+  arguments in the ShellSpec runner.
+- Scan secrets through `betterleaks` stdin, commit list, and filesystem modes.
+- Add the text, Markdown, and spell lint hooks to the `lefthook` pre-commit hook.
+- Upgrade the `ci-platform` workflows and actions to `v0.9.4` and `actions/checkout` to `v7.0.1`.
+- Update pnpm to 12.31.0 and the dprint plugins, and rewrite `.editorconfig` and `.gitignore`.
+- Upgrade `blume` to 2.3.2 in `aglabo.github.io`, add OG image fonts, and apply security overrides,
+  including a fix for quadratic complexity in `postcss-selector-parser`.
 
 ## 0.11.0 - 2026-12-06
 
