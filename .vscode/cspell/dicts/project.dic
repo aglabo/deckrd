@@ -6,6 +6,7 @@ blume
 cksum
 clippy
 CONV
+ctrlz
 deckrd
 envrc
 EPIPE
@@ -34,6 +35,7 @@ proxieddb
 pylint
 pyproject
 pytest
+qwen
 rcfile
 reinit
 Retarget
@@ -55,3 +57,4 @@ unset
 uutils
 worktree
 wslfx
+xbfabc
