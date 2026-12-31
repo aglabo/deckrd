@@ -297,6 +297,8 @@ A line there such as `- Scenario: x` makes no item.
    - A Scenario depends on itself, directly or through others (circular dependency).
 2. Make one item per Scenario line (`- N-NNN-YY: <title>`).
    - Task ID: the Scenario ID, as printed (`N-007-01`, `N-1000-01`). `NNN` takes more digits over 999.
+     Scenario numbers over 99 also take more digits (`N-007-100`).
+     Use them as printed.
    - Target: the name on the `- N-NNN:` line above the Scenario.
    - Title: the title of the Scenario line.
    - Handoff: the Handoff body, unchanged.

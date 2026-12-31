@@ -42,6 +42,19 @@ _fixture_file() {
   printf '%s\n' "$@" >"$path"
 }
 
+# Creates a fixture task list with one well-formed Task ID line per ID.
+# $1: path relative to the fixture directory
+# $@: the IDs
+_fixture_task() {
+  local path="$1"
+  shift
+  local id lines=()
+  for id; do
+    lines+=("  - Task ID: \`${id}\`")
+  done
+  _fixture_file "$path" "${lines[@]}"
+}
+
 # Creates a symlink in the fixture directory, with its parent directories.
 # $1: the target, relative to the fixture directory, which may not exist
 # $2: path of the link, relative to the fixture directory
@@ -99,7 +112,7 @@ Describe 'T-IDR-FNT: find_n_tasklist'
 
   Context 'When: 正常系'
     It '[Normal] T-IDR-FNT-01: Scenario ID in one file -> prints its path'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
       When call find_n_tasklist "$_D" N-007-02
       The status should be success
       The output should equal "$_D/tasklist/a.tasklist.md"
@@ -107,7 +120,7 @@ Describe 'T-IDR-FNT: find_n_tasklist'
     End
 
     It '[Normal] T-IDR-FNT-02: Target ID -> prints the file with a Scenario line of it'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-01`'
+      _fixture_task tasklist/a.tasklist.md N-007-01
       When call find_n_tasklist "$_D" N-007
       The status should be success
       The output should equal "$_D/tasklist/a.tasklist.md"
@@ -115,7 +128,7 @@ Describe 'T-IDR-FNT: find_n_tasklist'
     End
 
     It '[Normal] T-IDR-FNT-03: two Scenarios in one file -> prints the path once'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-01`' '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-01 N-007-02
       When call find_n_tasklist "$_D" N-007
       The status should be success
       The output should equal "$_D/tasklist/a.tasklist.md"
@@ -123,7 +136,7 @@ Describe 'T-IDR-FNT: find_n_tasklist'
     End
 
     It '[Normal] T-IDR-FNT-04: file in a subdirectory -> prints its path'
-      _fixture_file tasklist/deckrd/libs/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/deckrd/libs/a.tasklist.md N-007-02
       When call find_n_tasklist "$_D" N-007-02
       The status should be success
       The output should equal "$_D/tasklist/deckrd/libs/a.tasklist.md"
@@ -139,7 +152,7 @@ Describe 'T-IDR-FNT: find_n_tasklist'
     End
 
     It '[Normal] T-IDR-FNT-06: run as a script -> prints the path'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
       When run command bash "$_SCRIPT" "$_D" N-007-02
       The status should be success
       The output should equal "$_D/tasklist/a.tasklist.md"
@@ -155,7 +168,7 @@ Describe 'T-IDR-FNT: find_n_tasklist'
 
     It '[Normal] T-IDR-FNT-45: file under a symlinked directory -> prints its path through the link'
       Skip if 'symlinks are not available' _no_symlinks
-      _fixture_file real/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task real/a.tasklist.md N-007-02
       _fixture_link real tasklist/link
       When call find_n_tasklist "$_D" N-007-02
       The status should be success
@@ -165,7 +178,7 @@ Describe 'T-IDR-FNT: find_n_tasklist'
 
     It '[Normal] T-IDR-FNT-46: symlinked task list file -> prints the path of the link'
       Skip if 'symlinks are not available' _no_symlinks
-      _fixture_file real/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task real/a.tasklist.md N-007-02
       _fixture_link real/a.tasklist.md tasklist/a.tasklist.md
       When call find_n_tasklist "$_D" N-007-02
       The status should be success
@@ -210,7 +223,7 @@ Describe 'T-IDR-FNT: find_n_tasklist'
       The error should start with 'Error:'
     End
 
-    It '[Error] T-IDR-FNT-12: three-digit Scenario number -> fails with an error'
+    It '[Error] T-IDR-FNT-12: three-digit Scenario number with a leading zero -> fails with an error'
       When call find_n_tasklist "$_D" N-007-002
       The status should equal 1
       The output should equal ''
@@ -232,7 +245,7 @@ Describe 'T-IDR-FNT: find_n_tasklist'
     End
 
     It '[Error] T-IDR-FNT-15: no matching Task ID -> asks to decompose again'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-001-01`'
+      _fixture_task tasklist/a.tasklist.md N-001-01
       When call find_n_tasklist "$_D" N-007-02
       The status should equal 2
       The output should equal ''
@@ -249,8 +262,8 @@ Describe 'T-IDR-FNT: find_n_tasklist'
     End
 
     It '[Error] T-IDR-FNT-17: same Scenario ID in two files -> lists both paths'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
-      _fixture_file tasklist/sub/b.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
+      _fixture_task tasklist/sub/b.tasklist.md N-007-02
       When call find_n_tasklist "$_D" N-007-02
       The status should equal 3
       The output should equal ''
@@ -259,8 +272,8 @@ Describe 'T-IDR-FNT: find_n_tasklist'
     End
 
     It '[Error] T-IDR-FNT-18: Target ID in two files -> lists both paths'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-01`'
-      _fixture_file tasklist/b.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-01
+      _fixture_task tasklist/b.tasklist.md N-007-02
       When call find_n_tasklist "$_D" N-007
       The status should equal 3
       The output should equal ''
@@ -269,7 +282,7 @@ Describe 'T-IDR-FNT: find_n_tasklist'
     End
 
     It '[Error] T-IDR-FNT-28: grep fails without output -> reports the failure'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
       _stub_failing_grep
       When call find_n_tasklist "$_D" N-007-02
       The status should equal 4
@@ -280,7 +293,7 @@ Error:'
     End
 
     It '[Error] T-IDR-FNT-29: grep prints a match and fails -> prints no path'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
       _stub_failing_grep "$_D/tasklist/a.tasklist.md"
       When call find_n_tasklist "$_D" N-007-02
       The status should equal 4
@@ -290,7 +303,7 @@ Error:'
     End
 
     It '[Error] T-IDR-FNT-30: run as a script and grep fails -> reports the failure'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
       _stub_failing_grep
       When run command bash "$_SCRIPT" "$_D" N-007-02
       The status should equal 4
@@ -301,7 +314,7 @@ Error:'
     End
 
     It '[Error] T-IDR-FNT-33: three arguments -> fails with an error'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
       When call find_n_tasklist "$_D" N-007 extra
       The status should equal 1
       The output should equal ''
@@ -309,7 +322,7 @@ Error:'
     End
 
     It '[Error] T-IDR-FNT-34: run as a script with three arguments -> fails with an error'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
       When run command bash "$_SCRIPT" "$_D" N-007 extra
       The status should equal 1
       The output should equal ''
@@ -318,7 +331,7 @@ Error:'
 
     It '[Error] T-IDR-FNT-38: unsearchable temp directory -> reports the failure'
       Skip if 'chmod 000 has no effect' _cannot_lock
-      _fixture_file temp/tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task temp/tasklist/a.tasklist.md N-007-02
       chmod 000 "$_D/temp"
       When call find_n_tasklist "$_D/temp" N-007-02
       The status should equal 4
@@ -328,7 +341,7 @@ Error:'
 
     It '[Error] T-IDR-FNT-39: unreadable subdirectory beside a match -> reports the failure'
       Skip if 'chmod 000 has no effect' _cannot_lock
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
       mkdir "$_D/tasklist/locked"
       chmod 000 "$_D/tasklist/locked"
       When call find_n_tasklist "$_D" N-007-02
@@ -360,6 +373,13 @@ Error:'
       The status should equal 4
       The output should equal ''
       The error should include 'Error:'
+    End
+
+    It '[Error] T-IDR-FNT-56: Scenario number of 100 and higher with a leading zero -> fails with an error'
+      When call find_n_tasklist "$_D" N-007-0100
+      The status should equal 1
+      The output should equal ''
+      The error should start with 'Error:'
     End
 
     Describe 'an empty or padded ID'
@@ -429,7 +449,7 @@ Error:'
     End
 
     It '[Edge] T-IDR-FNT-22: Target ID against a longer Target number -> not found'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-0070-01`'
+      _fixture_task tasklist/a.tasklist.md N-0070-01
       When call find_n_tasklist "$_D" N-007
       The status should equal 2
       The output should equal ''
@@ -437,7 +457,7 @@ Error:'
     End
 
     It '[Edge] T-IDR-FNT-23: Target ID against a line without a Scenario number -> not found'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007`'
+      _fixture_task tasklist/a.tasklist.md N-007
       When call find_n_tasklist "$_D" N-007
       The status should equal 2
       The output should equal ''
@@ -445,7 +465,7 @@ Error:'
     End
 
     It '[Edge] T-IDR-FNT-24: ID only in a file not named *.tasklist.md -> not found'
-      _fixture_file tasklist/a.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.md N-007-02
       When call find_n_tasklist "$_D" N-007-02
       The status should equal 2
       The output should equal ''
@@ -453,7 +473,7 @@ Error:'
     End
 
     It '[Edge] T-IDR-FNT-25: four-digit Target number -> prints the path'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-1000-01`'
+      _fixture_task tasklist/a.tasklist.md N-1000-01
       When call find_n_tasklist "$_D" N-1000-01
       The status should be success
       The output should equal "$_D/tasklist/a.tasklist.md"
@@ -461,7 +481,7 @@ Error:'
     End
 
     It '[Edge] T-IDR-FNT-26: path with a space -> prints the path'
-      _fixture_file 'local data/tasklist/a.tasklist.md' '  - Task ID: `N-007-02`'
+      _fixture_task 'local data/tasklist/a.tasklist.md' N-007-02
       When call find_n_tasklist "$_D/local data" N-007-02
       The status should be success
       The output should equal "$_D/local data/tasklist/a.tasklist.md"
@@ -476,7 +496,7 @@ Error:'
     End
 
     It '[Edge] T-IDR-FNT-31: grep exits above 2 -> reports the failure'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
       grep() { return 127; }
       When call find_n_tasklist "$_D" N-007-02
       The status should equal 4
@@ -485,7 +505,7 @@ Error:'
     End
 
     It '[Edge] T-IDR-FNT-35: empty third argument -> fails with an error'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task tasklist/a.tasklist.md N-007-02
       When call find_n_tasklist "$_D" N-007 ''
       The status should equal 1
       The output should equal ''
@@ -493,7 +513,7 @@ Error:'
     End
 
     It '[Edge] T-IDR-FNT-36: Scenario ID against a longer Scenario number -> not found'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-020`'
+      _fixture_task tasklist/a.tasklist.md N-007-020
       When call find_n_tasklist "$_D" N-007-02
       The status should equal 2
       The output should equal ''
@@ -501,7 +521,7 @@ Error:'
     End
 
     It '[Edge] T-IDR-FNT-37: Target ID against a longer Scenario number -> not found'
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-020`'
+      _fixture_task tasklist/a.tasklist.md N-007-020
       When call find_n_tasklist "$_D" N-007
       The status should equal 2
       The output should equal ''
@@ -510,7 +530,7 @@ Error:'
 
     It '[Edge] T-IDR-FNT-40: unsearchable parent of the temp directory -> reports the failure'
       Skip if 'chmod 000 has no effect' _cannot_lock
-      _fixture_file locked/temp/tasklist/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task locked/temp/tasklist/a.tasklist.md N-007-02
       chmod 000 "$_D/locked"
       When call find_n_tasklist "$_D/locked/temp" N-007-02
       The status should equal 4
@@ -520,7 +540,7 @@ Error:'
 
     It '[Edge] T-IDR-FNT-44: Target ID against a fullwidth Scenario number -> not found'
       Skip if 'en_US.UTF-8 does not match fullwidth digits' _no_wide_digit_locale
-      _fixture_file tasklist/a.tasklist.md '  - Task ID: `N-007-０１`'
+      _fixture_task tasklist/a.tasklist.md N-007-０１
       When run command env LC_ALL=en_US.UTF-8 bash "$_SCRIPT" "$_D" N-007
       The status should equal 2
       The output should equal ''
@@ -529,9 +549,52 @@ Error:'
 
     It '[Edge] T-IDR-FNT-48: symlink not named *.tasklist.md to a task list -> not found'
       Skip if 'symlinks are not available' _no_symlinks
-      _fixture_file real/a.tasklist.md '  - Task ID: `N-007-02`'
+      _fixture_task real/a.tasklist.md N-007-02
       _fixture_link real/a.tasklist.md tasklist/a.md
       When call find_n_tasklist "$_D" N-007-02
+      The status should equal 2
+      The output should equal ''
+      The error should start with 'Error:'
+    End
+
+    # Boundaries of the Scenario number. Each row: branch, ID, exit status,
+    # path of the printed file relative to _D (none when empty), and stderr
+    Describe 'a Scenario number at a boundary'
+      Parameters
+        '01' 'N-007-00' 1 '' 'Error: the ID must be N-<Target> or N-<Target>-<Scenario> (Target: 3 or more digits; Scenario: 01-99, then 100 and higher; 00 is not allowed): N-007-00'
+        '02' 'N-007-01' 0 'tasklist/a.tasklist.md' ''
+        '03' 'N-007-99' 0 'tasklist/a.tasklist.md' ''
+        '04' 'N-007-100' 0 'tasklist/a.tasklist.md' ''
+      End
+
+      It "[Edge] T-IDR-FNT-53-$1: $2 -> exit status $3"
+        _fixture_task tasklist/a.tasklist.md "$2"
+        When call find_n_tasklist "$_D" "$2"
+        The status should equal "$3"
+        The output should equal "${4:+$_D/$4}"
+        The error should equal "$5"
+      End
+    End
+
+    It '[Edge] T-IDR-FNT-54: Target ID against a Scenario number of 100 and higher -> prints the path'
+      _fixture_task tasklist/a.tasklist.md N-007-100
+      When call find_n_tasklist "$_D" N-007
+      The status should be success
+      The output should equal "$_D/tasklist/a.tasklist.md"
+      The error should equal ''
+    End
+
+    It '[Edge] T-IDR-FNT-55: Scenario ID N-007-10 against a N-007-100 line -> not found'
+      _fixture_task tasklist/a.tasklist.md N-007-100
+      When call find_n_tasklist "$_D" N-007-10
+      The status should equal 2
+      The output should equal ''
+      The error should start with 'Error:'
+    End
+
+    It '[Edge] T-IDR-FNT-58: Target ID against a Scenario number of 00 -> not found'
+      _fixture_task tasklist/a.tasklist.md N-007-00
+      When call find_n_tasklist "$_D" N-007
       The status should equal 2
       The output should equal ''
       The error should start with 'Error:'

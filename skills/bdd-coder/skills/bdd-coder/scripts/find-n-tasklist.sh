@@ -9,12 +9,18 @@
 
 set -euo pipefail
 
+# ERE of a Scenario number: 01-99, then 100 and higher with no leading zero (no 00)
+_SCENARIO_NO='(0[1-9]|[1-9][0-9]+)'
+
 #
 # @description Check the arguments of find_n_tasklist
 # @arg $1 string The temp directory
 # @arg $2 string The natural task ID. Its digits are ASCII 0-9 only, in any locale
 # @stderr The rejected argument
-# @exitcode 0 The directory is not empty and the ID is N-NNN or N-NNN-NN
+# @exitcode 0 The directory is not empty and the ID is N-<Target> or
+#   N-<Target>-<Scenario>. The Target number takes three or more digits. The
+#   Scenario number is 01-99, then 100 and higher with no leading zero; 00 is
+#   not allowed
 # @exitcode 1 Otherwise
 #
 _check_args() {
@@ -23,8 +29,9 @@ _check_args() {
     echo 'Error: the temp directory is required' >&2
     return 1
   }
-  [[ $2 =~ ^N-[0-9]{3,}(-[0-9]{2})?$ ]] || {
-    echo "Error: the ID must be N-NNN or N-NNN-NN: $2" >&2
+  local form="^N-[0-9]{3,}(-${_SCENARIO_NO})?\$"
+  [[ $2 =~ $form ]] || {
+    echo "Error: the ID must be N-<Target> or N-<Target>-<Scenario> (Target: 3 or more digits; Scenario: 01-99, then 100 and higher; 00 is not allowed): $2" >&2
     return 1
   }
 }
@@ -46,11 +53,12 @@ _check_absent() {
 
 #
 # @description Print the *.tasklist.md files under a directory that have a
-#   "  - Task ID: `<ID>`" line starting at the line head. A Target ID (N-NNN)
-#   matches the lines of its Scenarios (N-NNN-NN) only. The line end is not
-#   anchored, so CRLF files match too. Symlinks to directories and files are
-#   followed, and --include applies to the name of the link. A broken symlink
-#   named *.tasklist.md fails the search
+#   "  - Task ID: `<ID>`" line starting at the line head. A Target ID (N-<Target>)
+#   matches the lines of its Scenarios only, whose number is _SCENARIO_NO
+#   (grep -E). The closing backquote ends the ID, so a longer number does not
+#   match. The line end is not anchored, so CRLF files match too. Symlinks to
+#   directories and files are followed, and --include applies to the name of the
+#   link. A broken symlink named *.tasklist.md fails the search
 # @arg $1 string The task list directory, which may not exist
 # @arg $2 string The checked natural task ID
 # @stdout The matching paths, one per file
@@ -61,12 +69,12 @@ _check_absent() {
 #
 _list_matches() {
   local pattern="$2"
-  [[ $2 == N-*-* ]] || pattern="$2-[0-9][0-9]"
+  [[ $2 == N-*-* ]] || pattern="$2-${_SCENARIO_NO}"
   [[ -d $1 ]] || {
     _check_absent "$1"
     return
   }
-  grep -Rl --include='*.tasklist.md' "^  - Task ID: \`${pattern}\`" "$1" || {
+  grep -RlE --include='*.tasklist.md' "^  - Task ID: \`${pattern}\`" "$1" || {
     local status=$?
     [[ $status -eq 1 ]] || return "$status"
   }
@@ -76,9 +84,10 @@ _list_matches() {
 # @description Find the one task list file that holds a natural task ID, searching
 #   <temp_dir>/tasklist recursively
 # @arg $1 string The temp directory
-# @arg $2 string The natural task ID, N-NNN (Target) or N-NNN-NN (Scenario).
-#   The Target number takes three or more digits. A third argument is rejected,
-#   even an empty one
+# @arg $2 string The natural task ID, N-<Target> or N-<Target>-<Scenario>.
+#   The Target number takes three or more digits. The Scenario number is 01-99,
+#   then 100 and higher with no leading zero; 00 is not allowed. A third
+#   argument is rejected, even an empty one
 # @stdout The path of the file, only on success
 # @stderr The rejected argument or the number of arguments, that no file has the
 #   ID, the files that have it, or that the search failed

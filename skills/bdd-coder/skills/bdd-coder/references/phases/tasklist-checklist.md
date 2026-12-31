@@ -196,12 +196,24 @@ An old-format list has items without a `Task ID` or `Checklist` field. Migrate i
 An `N-` ID runs Scenarios of a task list a natural-language input already wrote.
 Spawn neither id-manager nor tasklist-builder, and never build a list here.
 
-| Form     | Pattern                              | Selects                                              |
-| -------- | ------------------------------------ | ---------------------------------------------------- |
-| Scenario | `^N-[0-9]{3,}-[0-9]{2}$`             | That Scenario                                        |
-| Range    | `^N-[0-9]{3,}-[0-9]{2}\.\.[0-9]{2}$` | Scenarios `YY` to `ZZ` of the Target, both included  |
-| All      | `^N-[0-9]{3,}-\*$`                   | Every `pending` Scenario of the Target               |
-| Target   | `^N-[0-9]{3,}$`                      | One `pending` Scenario of the Target, picked by user |
+| Form     | Selects                                              |
+| -------- | ---------------------------------------------------- |
+| Scenario | That Scenario                                        |
+| Range    | Scenarios `YY` to `ZZ` of the Target, both included  |
+| All      | Every `pending` Scenario of the Target               |
+| Target   | One `pending` Scenario of the Target, picked by user |
+
+The patterns of the forms, one per line, in table order:
+
+```text
+^N-[0-9]{3,}-(0[1-9]|[1-9][0-9]+)$
+^N-[0-9]{3,}-(0[1-9]|[1-9][0-9]+)\.\.(0[1-9]|[1-9][0-9]+)$
+^N-[0-9]{3,}-\*$
+^N-[0-9]{3,}$
+```
+
+A Scenario number is `01`-`99`, then `100` and higher with no leading zero.
+A range expands and compares its ends numerically: `N-007-98..101` is `98`, `99`, `100`, `101`.
 
 Any other `N-` form, such as a Case ID (`N-007-01-01`), is invalid.
 Report it and end the session (Phase 6).
