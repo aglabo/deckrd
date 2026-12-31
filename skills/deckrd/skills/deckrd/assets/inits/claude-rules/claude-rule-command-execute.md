@@ -10,7 +10,8 @@ version: 1.0.1
 
 On `/<command> <arguments>` (slash command):
 
-- Launch the matching skill with the Skill tool.
+- Launch the matching skill with the Skill tool. If a `<command-name>` block shows it is already loaded,
+  follow that skill body. Do not relaunch it.
 - **Pass the arguments uninterpreted and unaltered.** Process them as the skill body says.
 - **Do not substitute your own argument parsing, target selection, or command construction.**
 - **Follow parsing rules and execution steps in the skill body literally.**
