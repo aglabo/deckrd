@@ -1,7 +1,7 @@
 ---
 title: "Claude Rule: Command Execution"
 description: "Pass slash command arguments to the skill as is; do not change explicit flags by guesswork"
-version: 1.0.1
+version: 1.0.2
 ---
 
 ## Claude Rule: Command Execution
@@ -10,8 +10,8 @@ version: 1.0.1
 
 On `/<command> <arguments>` (slash command):
 
-- Launch the matching skill with the Skill tool. If a `<command-name>` block shows it is already loaded,
-  follow that skill body without launching it again.
+- Launch the matching skill with the Skill tool. If a `<command-name>` block shows the skill is already loaded,
+  do not launch it again. Follow that skill body.
 - **Pass the arguments uninterpreted and unaltered.** Process them as the skill body says.
 - **Do not substitute your own argument parsing, target selection, or command construction.**
 - **Follow parsing rules and execution steps in the skill body literally.**
