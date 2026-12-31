@@ -1,13 +1,13 @@
 ---
 title: "Implementation Checklist"
-source: "natural-language instruction"
+source: "{{SOURCE}}"
 status: Active
 created: "{{ YYYY-MM-DD HH:MM:SS }}"
 ---
 
 <!-- markdownlint-disable line-length -->
 
-> Derived from a natural-language implementation request.
+> {{DERIVED_FROM}}
 > Each test case expands into Red-Green-Refactor check items with unique task IDs.
 
 ---
