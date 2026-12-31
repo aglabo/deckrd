@@ -1,7 +1,7 @@
 ---
 title: "Role: checklist-builder"
 description: "Procedure for translating a natural-language request or a Task ID into a BDD implementation checklist. Canonical steps for the checklist-builder agent"
-version: 1.5.2
+version: 1.6.0
 ---
 
 ## Role: checklist-builder
@@ -121,6 +121,15 @@ Fill all `{{...}}` placeholders of the template `assets/templates/implementation
 | `{{INPUT_EXAMPLE}}`     | Concrete input value (literal, not abstract)       |
 | `{{EXPECTED_EXAMPLE}}`  | Concrete expected output value                     |
 | `YYYY-MM-DD HH:MM:SS`   | Current timestamp                                  |
+| `{{SOURCE}}`            | By input type, see the table below                 |
+| `{{DERIVED_FROM}}`      | By input type, see the table below                 |
+
+| Input type       | `{{SOURCE}}`                   | `{{DERIVED_FROM}}`                                        |
+| ---------------- | ------------------------------ | --------------------------------------------------------- |
+| Task ID          | `task`                         | ``Derived from task `<ID>` in tasks.md.``                 |
+| Natural language | `natural-language instruction` | `Derived from a natural-language implementation request.` |
+
+`<ID>` is the task ID of [Phase 2](#phase-2-checklist-path).
 
 Guidelines:
 
@@ -175,12 +184,14 @@ Accept them as equivalent. When updating a file that uses them, keep them.
 
 Cross-check the draft against the spec to find missing test cases.
 
-1. Locate the spec.
-   The path is `<docs_dir>/<namespace>/<module>/specifications/specifications.md`.
+1. Locate the spec files.
+   Read every file matching `<docs_dir>/<namespace>/<module>/specifications/specifications*.md`.
+   A module may split its spec into several files.
+   Skip `*.rev.md` drafts.
    ([`<docs_dir>`](../../SKILL.md#document-root-docs_dir) is defined in `SKILL.md`).
-   If none exists, skip this phase.
+   If no file is left, skip this phase.
 
-2. Collect:
+2. Collect from every file:
    - All entries in the **Edge Cases** table (Section 5 or equivalent)
    - Any `Condition → Outcome` rules in the Decision Rules section not yet covered (judged as in step 3)
 
@@ -188,7 +199,18 @@ Cross-check the draft against the spec to find missing test cases.
    It is a future extension.
    It is not a gap. It gets no Case and no `GAPS:` line.
 
-3. Gap analysis, matching by input value, boundary condition, or rule ID (e.g. R-003):
+   Then combine the files:
+
+   - Spec cases with the same input and expected value are one case, also across files.
+   - A rule ID (e.g. `R-003`) is local to its file.
+   - Files may expect different results for the same input. That is a **conflict**, not a gap.
+     Do not pick one: take no expected value from either file, and write no `GAPS:` or `NO-OWNER:` line.
+     Record one `CONFLICT:` line.
+     A Case whose expected value the instruction or `tasks.md` states stays as stated.
+
+3. Gap analysis, matching by input value, boundary condition, or rule ID (e.g. R-003).
+   With two or more spec files, a matching rule ID alone does not cover a case.
+   The input value or condition must match too.
    - Task ID input (Scenario or Case ID).
      A spec case is covered when any Case of `tasks_md` has it,
      in whichever Target or Scenario. Do not judge by the checklist alone.
@@ -311,6 +333,7 @@ TASKS: <count> targets, <count> scenarios, <count> cases
 COVERAGE: spec gaps found=<N>, category gaps found=<N>
 GAPS: <Target ID or N- ID> [<category>] <Input> -> <Expected>
 NO-OWNER: <function> [<category>] <Input> -> <Expected>
+CONFLICT: <Input> -> <Expected> (<file>) / <Expected> (<file>)
 HANDOFF: /bdd-coder:bdd-coder --checklist <checklist_path>
 ```
 
@@ -321,6 +344,8 @@ HANDOFF: /bdd-coder:bdd-coder --checklist <checklist_path>
 - Use the form the [`add-gaps`](id-manager.md#operation-add-gaps) operation reads, e.g. `GAPS: T-01 [Error] "" -> error "empty path"`.
 - With no gap, write no `GAPS:` line, not even `GAPS: none`.
 - One `NO-OWNER:` line per ownerless spec gap of a Task ID input (Phase 3.5). With none, write no `NO-OWNER:` line.
+- One `CONFLICT:` line per conflict (Phase 3.5), for every input type. With none, write no `CONFLICT:` line.
+  A conflict is not counted in `spec gaps found`.
 
 Value rules:
 

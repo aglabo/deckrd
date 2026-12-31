@@ -329,6 +329,8 @@ Handling:
 - With no `GAPS:` line, do not spawn id-manager: go on to the next Phase.
 - A `NO-OWNER:` line is a spec gap with no Target in `tasks.md`. Never pass it to `add-gaps`:
   report it to the user, and repeat it in the final report.
+- A `CONFLICT:` line means two spec files disagree. Never pass it to `add-gaps`:
+  report it to the user, and repeat it in the final report.
 - For a natural-language item, do not spawn it either (no `tasks.md`).
   Keep the `GAPS:` lines in the report to the user. They are outside the item's `Handoff`,
   so the checklist has no Case for them.
