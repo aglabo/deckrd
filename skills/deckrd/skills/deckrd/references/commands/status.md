@@ -38,7 +38,7 @@ Module Path:   docs/.deckrd/agt-kind/is-collection  (DECKRD_DOCS_DIR default)
 Configuration:
   Program:     typescript
   Language:    ja
-  AI Model:    claude-sonnet-4-5
+  AI Model:    sonnet
 
 Session Info:
   Created:     2025-01-15T10:00:00Z

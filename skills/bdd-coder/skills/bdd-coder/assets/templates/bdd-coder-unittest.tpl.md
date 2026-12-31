@@ -101,7 +101,7 @@ describe('T-PF-OS: getRawOSPlatform', () => {
 
 **Before Starting**:
 
-- [ ] Read bdd-coder.md "Append-first principle" section
+- [ ] Read the append-first principle in references/roles/implementer.md, "Core Principles"
 - [ ] Understand Given/When/Then context matching
 - [ ] Review existing test patterns in project
 

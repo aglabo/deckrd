@@ -45,7 +45,7 @@ Common stops:
 
 - Task ID given but no tasks.md: run up to `/deckrd tasks`, or give a natural-language instruction
 - Tests fail in Phase 4: return to Phase 3 and re-delegate the task. Never skip Phase 4
-- A Phase skipped without announcement: announce and restart from the beginning
+- A Phase was skipped: announce it and run it before going on
 
 ## Phase 0: Environment Detection
 

@@ -45,6 +45,16 @@ func TestFunctionName(t *testing.T) {
 }
 ```
 
+The test ID check reads every `t.Run(` line, so each one needs an ID.
+Write Given, When, and Then in the test case title.
+
+## Complexity and Coverage
+
+<!-- cspell:words gocyclo -->
+
+- Complexity: `gocyclo -avg <files>`
+- Coverage: `go test -coverprofile=cover.out ./...`, then parse it with `go tool cover`
+
 ## Project Conventions
 
 | Item           | Value                          |

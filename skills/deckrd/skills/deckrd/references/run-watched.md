@@ -7,8 +7,7 @@ version: 1.1.0
 ## Commands that may stall
 
 Run every command that may stall through `scripts/run-watched.sh`.
-Examples are tests with coverage, lint, and type check.
-The check scripts and `codex exec` are also examples.
+Examples are tests with coverage, lint, type check, and `codex exec`.
 
 ```bash
 bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] [--stdin-file FILE] -- <command> [args...]
@@ -29,9 +28,8 @@ bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] [--stdin-file FILE] --
 - `--stdin-file` without a value exits 2 and runs nothing.
   So does a FILE that is missing, not a regular file or not readable.
 - `--stdin-file` does not change the time limit, the output, or the exit codes.
-- It does not enter WSL by itself.
-  On Windows, shell tests still go through the project's test script.
-  The check scripts re-run themselves in WSL.
+- It runs the command in the current environment.
+  Run tests the way the project defines them.
 
 ## Exit codes
 

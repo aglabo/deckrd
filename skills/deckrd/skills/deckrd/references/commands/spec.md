@@ -92,18 +92,18 @@ Requirements of the session's active module:
 `@` marks a file reference:
 
 ```bash
-specifications @requirements/requirements.md
+@requirements/requirements.md
 ```
 
 ## Output
 
-**Single file** (≤ 7 FRs):
+**Single file** (≤ 7 FRs, or 8–14 FRs when the user chooses it):
 
 ```bash
 <docs_dir>/<namespace>/<module>/specifications/specifications.md
 ```
 
-**Split files** (≥ 8 FRs or user choice):
+**Split files** (≥ 15 FRs, or 8–14 FRs when the user chooses it):
 
 ```bash
 <docs_dir>/<namespace>/<module>/specifications/specifications-<area>.md
@@ -142,17 +142,19 @@ deckrd/assets/
 Execute: [generate-doc.sh](../../scripts/subcommands/generate-doc.sh)
 
 ```bash
-bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications \
-  "@requirements/requirements.md" \
-  "@universal-dictionary.md" \
-  --lang <DOC_LANG> \
-  --output "specifications/specifications.md"
+# Phase 9: dictionary first
 bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @universal-dictionary \
   "@requirements/requirements.md" \
   "@universal-dictionary.md" \
   "@decision-records.md" \
   --lang <DOC_LANG> \
   --output "universal-dictionary.md"
+# Phase 10: then the specifications
+bash "<DECKRD_SKILL_DIR>/scripts/subcommands/generate-doc.sh" @specifications \
+  "@requirements/requirements.md" \
+  "@universal-dictionary.md" \
+  --lang <DOC_LANG> \
+  --output "specifications/specifications.md"
 ```
 
 > **Note**:

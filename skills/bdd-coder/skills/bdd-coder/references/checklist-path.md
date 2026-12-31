@@ -45,8 +45,7 @@ Make one checklist per Target
   It uses the same path, with every Case unchecked.
   The old file is overwritten. No state is compared and no progress is carried over.
 - An explicitly given Scenario ID or Case ID runs even when its task is done.
-
-  tell the user first, then build the checklist again.
+  In that case, tell the user first, then build the checklist again.
   A selection from a list cannot pick a `done` item.
 - `--resume` is the only way to continue an interrupted task. It uses the recorded checklist as is.
   Never rebuild it.

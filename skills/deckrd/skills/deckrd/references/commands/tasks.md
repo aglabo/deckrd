@@ -145,7 +145,9 @@ T-02-01-01  → isSingleValue, Single value, returns true
 
 ## BDD Structure Mapping
 
-```typescript
+This is pseudocode, not the syntax of one language.
+
+```text
 // T-XX: Test Target (describe level 1)
 describe('<TestTarget>', () => {
   // T-XX-YY: Given/When Scenario (describe level 2)
@@ -257,7 +259,7 @@ Add `--force` only when the user gave it ([Regeneration](#regeneration---force))
 
 ## Verification Gate (REQUIRED before Session Update)
 
-YOU MUST verify `tasks.md` by reading it directly, not from memory.
+Verify `tasks.md` by reading the file. Do not verify from memory.
 
 ### tasks.md checks
 
@@ -271,8 +273,8 @@ YOU MUST verify `tasks.md` by reading it directly, not from memory.
 | Scenarios per Test Target              | Count T-XX-YY IDs per T-XX      | <=40 each                |
 | Tasks trace to specifications          | Cross-ref spec sections         | Each task maps to a spec |
 
-If any check fails: YOU MUST regenerate the failing section. No partial approval.
-ONLY after all checks pass: proceed to Session Update.
+If any check fails, regenerate the failing section.
+Proceed to Session Update only after all checks pass.
 
 ---
 

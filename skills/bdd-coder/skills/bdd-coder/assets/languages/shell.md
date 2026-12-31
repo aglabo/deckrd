@@ -81,6 +81,20 @@ Template: [templates/shell-header.tpl.sh](../templates/shell-header.tpl.sh)
 - Add `set -euo pipefail` immediately after the header block.
 - Do not duplicate the shebang. The header includes it.
 
+## Running Tests on Windows: WSL Required
+
+On Windows, run shell tests in WSL.
+Also run modified or added shell scripts in WSL when you verify their behavior.
+
+- When WSL does not work, report `BLOCKED`. Never fall back to Git Bash.
+- Do not set `SHELLSPEC_NO_WSL`.
+- AI calls, such as `codex exec`, do not require WSL.
+
+## Complexity and Coverage
+
+- Complexity: count `if` / `case` / `while` / `for` / `&&` / `||` in each function.
+- Coverage: use the `test-file` command of the ENV PROFILE, and count manually.
+
 ## Test Quality (Shell-specific)
 
 Canonical host-safety, idempotency, and mock rules:

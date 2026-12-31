@@ -7,7 +7,6 @@ version: 1.5.2
 ## Role: checklist-builder
 
 <!-- markdownlint-disable line-length -->
-<!-- cspell:words MECE -->
 
 This Role is the **canonical procedure** for building one implementation checklist.
 
@@ -130,11 +129,11 @@ Guidelines:
 - Task ID hierarchy: `T-<Target>-<Scenario>-<Case>`.
 - Append `-TF` items after every Scenario group; append `-CF` after all Scenarios.
 
-#### WBS 100% rule and MECE
+#### No gaps, no overlaps
 
-The checklist MUST be MECE (no gaps, no overlaps) at every level.
+At every level, the checklist MUST have no gaps and no overlaps.
 
-**100% rule per level:**
+**What each level must cover:**
 
 | Level    | Meaning                                                                 |
 | -------- | ----------------------------------------------------------------------- |
@@ -142,14 +141,14 @@ The checklist MUST be MECE (no gaps, no overlaps) at every level.
 | Scenario | List every behavior of each T-XX as a Scenario. No overlaps.            |
 | Case     | Assign every equivalence class of each Scenario to a Case. No overlaps. |
 
-**Equivalence partitioning + boundary value analysis (for MECE Cases):**
+**How to choose the Cases:**
 
 1. Partition the input domain into **equivalence classes**:
    - Valid: inputs that work as expected (one class per value range)
    - Invalid: wrong type / null / undefined / empty string / out of range etc. (1 Case per class)
 2. Boundaries: add Cases for each class's upper and lower limits and ±1
-3. No two Cases from the same equivalence class (ME)
-4. Every equivalence class has at least one Case (CE)
+3. No two Cases from the same equivalence class
+4. Every equivalence class has at least one Case
 
 **1 Case = 1 input (valid and invalid classes):**
 
@@ -226,11 +225,11 @@ Cross-check the draft against the spec to find missing test cases.
 
    If there are no gaps, go to Phase 3.6 without changes.
 
-### Phase 3.6: MECE Review
+### Phase 3.6: Gap and Duplicate Review
 
-Verify the draft is MECE.
+Verify that the draft has no gaps and no duplicates.
 
-1. Duplicate detection (ME)
+1. Duplicate detection
 
    Per Target, check for **multiple Cases of the same equivalence class**.
 
@@ -238,7 +237,7 @@ Verify the draft is MECE.
    - Different Task IDs with the same Expected value and input meaning → merge
    - After merging, reassign the next free Case IDs
 
-2. Gap detection (CE)
+2. Gap detection
 
    Skip for Case ID input (add no Case).
 
@@ -312,7 +311,7 @@ TASKS: <count> targets, <count> scenarios, <count> cases
 COVERAGE: spec gaps found=<N>, category gaps found=<N>
 GAPS: <Target ID or N- ID> [<category>] <Input> -> <Expected>
 NO-OWNER: <function> [<category>] <Input> -> <Expected>
-HANDOFF: /bdd-coder --checklist <checklist_path>
+HANDOFF: /bdd-coder:bdd-coder --checklist <checklist_path>
 ```
 
 - One `GAPS:` line per gap:
