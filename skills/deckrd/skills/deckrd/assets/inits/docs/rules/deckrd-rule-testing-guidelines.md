@@ -130,6 +130,7 @@ test case ID    T-<scope>-<target>-<seq>[-<branch>]
 - `seq` of 3 or more digits has no leading zero (`100`, not `0100`).
   After a `target` that is a number of 2 or more digits, it is read as a too-long branch.
   The ID is then a group ID.
+  With a `branch`, it is a case ID (`T-ABC-10-100-01`).
 - Do not end a group ID of three or more segments with a number of `100` or higher.
   `T-API-ERR-404` is read as a case ID. `T-API-404` is still a group ID.
 - Digits help resolve a clash with an existing abbreviation (e.g. `T-CF2-GI2`).
