@@ -382,20 +382,6 @@ Error:'
       The error should start with 'Error:'
     End
 
-    It '[Error] T-IDR-FNT-57: Scenario number 00 -> fails with an error'
-      When call find_n_tasklist "$_D" N-007-00
-      The status should equal 1
-      The output should equal ''
-      The error should start with 'Error:'
-    End
-
-    It '[Error] T-IDR-FNT-60: Scenario number 00 -> error message says 00 is not allowed'
-      When call find_n_tasklist "$_D" N-007-00
-      The status should equal 1
-      The output should equal ''
-      The error should equal 'Error: the ID must be N-<Target> or N-<Target>-<Scenario> (Target: 3 or more digits; Scenario: 01-99, then 100 and higher; 00 is not allowed): N-007-00'
-    End
-
     Describe 'an empty or padded ID'
       Parameters
         '01' 'empty' ''
@@ -571,12 +557,23 @@ Error:'
       The error should start with 'Error:'
     End
 
-    It '[Edge] T-IDR-FNT-53: Scenario ID with a number of 100 and higher -> prints its path'
-      _fixture_task tasklist/a.tasklist.md N-007-100
-      When call find_n_tasklist "$_D" N-007-100
-      The status should be success
-      The output should equal "$_D/tasklist/a.tasklist.md"
-      The error should equal ''
+    # Boundaries of the Scenario number. Each row: branch, ID, exit status,
+    # path of the printed file relative to _D (none when empty), and stderr
+    Describe 'a Scenario number at a boundary'
+      Parameters
+        '01' 'N-007-00' 1 '' 'Error: the ID must be N-<Target> or N-<Target>-<Scenario> (Target: 3 or more digits; Scenario: 01-99, then 100 and higher; 00 is not allowed): N-007-00'
+        '02' 'N-007-01' 0 'tasklist/a.tasklist.md' ''
+        '03' 'N-007-99' 0 'tasklist/a.tasklist.md' ''
+        '04' 'N-007-100' 0 'tasklist/a.tasklist.md' ''
+      End
+
+      It "[Edge] T-IDR-FNT-53-$1: $2 -> exit status $3"
+        _fixture_task tasklist/a.tasklist.md "$2"
+        When call find_n_tasklist "$_D" "$2"
+        The status should equal "$3"
+        The output should equal "${4:+$_D/$4}"
+        The error should equal "$5"
+      End
     End
 
     It '[Edge] T-IDR-FNT-54: Target ID against a Scenario number of 100 and higher -> prints the path'
@@ -601,22 +598,6 @@ Error:'
       The status should equal 2
       The output should equal ''
       The error should start with 'Error:'
-    End
-
-    It '[Edge] T-IDR-FNT-59: Scenario number 99 -> prints the path'
-      _fixture_task tasklist/a.tasklist.md N-007-99
-      When call find_n_tasklist "$_D" N-007-99
-      The status should be success
-      The output should equal "$_D/tasklist/a.tasklist.md"
-      The error should equal ''
-    End
-
-    It '[Edge] T-IDR-FNT-61: Scenario number 01 -> prints the path'
-      _fixture_task tasklist/a.tasklist.md N-007-01
-      When call find_n_tasklist "$_D" N-007-01
-      The status should be success
-      The output should equal "$_D/tasklist/a.tasklist.md"
-      The error should equal ''
     End
   End
 End
