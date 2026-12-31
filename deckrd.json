@@ -1,7 +1,7 @@
 {
   "name": "deckrd",
   "description": "Your goals to tasks framework",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "stage": "experimental",
   "artifact": {
     "type": "skills",
