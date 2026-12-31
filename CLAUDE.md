@@ -31,9 +31,9 @@ deckrd/
 | ------------------------ | ------------------------------------------------------------------------------------------ | ---------------------------- |
 | `skills/deckrd/`         | `/deckrd` (init, project, module, req, dr, spec, impl, tasks, status, review, rev, update) | `.local/deckrd/session.json` |
 | `skills/bdd-coder/`      | `/bdd-coder:bdd-coder` — BDD implementation for any coding task                            | —                            |
-| IDD Framework (external) | `/idd/issue:*`, `/idd-pr`, `/idd-commit-message`                                           | `temp/idd/`                  |
+| IDD Framework (external) | `/idd:idd:issue:*`, `/idd:idd-pr`, `/idd:idd-commit-message`                               | `temp/idd/`                  |
 
-IDD Framework location: `~/.claude/plugins/marketplaces/claude-idd-framework-marketplace/plugins/claude-idd-framework`
+IDD Framework location: `~/.claude/plugins/marketplaces/idd-framework/plugins/idd-framework`
 
 ## Workflow
 
@@ -41,7 +41,7 @@ IDD Framework location: `~/.claude/plugins/marketplaces/claude-idd-framework-mar
 `/deckrd init <project> <type>` → `module <ns>/<mod>` (or `<mod>`) → `req` → `dr` (opt) → `spec` → `impl` → `tasks`
 
 **Execution (IDD)**:
-`/idd/issue:new` → branch → implement → `/idd-commit-message` → `/idd-pr`
+`/idd:idd:issue:new` → branch → implement → `/idd:idd-commit-message` → `/idd:idd-pr`
 
 > Details: [Workflow Guide](docs/developer-guides/workflow.md) | [Deckrd Commands](docs/developer-guides/deckrd-commands.md)
 
@@ -67,7 +67,6 @@ IDD Framework location: `~/.claude/plugins/marketplaces/claude-idd-framework-mar
 | Documentation search | Read, Grep                                                   |
 | deckrd commands      | `skills/deckrd/skills/deckrd/references/commands/`           |
 | bdd-coder skill      | `skills/bdd-coder/skills/bdd-coder/`                         |
-| IDD commands         | IDD Framework path above                                     |
 
 ## Key Docs
 
