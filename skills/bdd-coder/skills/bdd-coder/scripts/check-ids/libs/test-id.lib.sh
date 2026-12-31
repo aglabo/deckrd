@@ -19,10 +19,13 @@ readonly _LIB_TEST_ID_LOADED=1
 # The first blank-separated word of a title that starts like T-<segment>-, up to a
 # character other than a letter, a digit, or '-'
 declare -g _ID_PATTERN='(^|[[:blank:]])(T-[A-Z0-9]+-[A-Za-z0-9-]*)'
-# A case ID is an ID followed by -NN[-NN]. Any other ID is a group ID
+# A case ID is an ID followed by -<sequence>[-NN]; the sequence is NN, or 3 or more
+# digits without a leading zero. Any other ID is a group ID
 declare -g _ID_FORM='^T(-[A-Z0-9]+){2,}$'
-declare -g _CASE_SUFFIX='(-[0-9]{2}){1,2}$'
+declare -g _CASE_SUFFIX='-([0-9]{2}|[1-9][0-9]{2,})(-[0-9]{2})?$'
 declare -g _CASE_FORM="${_ID_FORM%\$}${_CASE_SUFFIX}"
+# Two numbers where the last has 3 or more digits: a too-long branch, not a sequence
+declare -g _LONG_BRANCH_FORM='-[0-9]{2,}-[0-9]{3,}$'
 # A line that starts a for loop: for (, for await (, or await for (
 declare -g _FOR_PATTERN='^([[:blank:]]*)(await[[:blank:]]+)?for([[:blank:]]+await)?[[:blank:]]*\('
 # A line that opens the block of a forEach callback: .forEach( and a final '{'
@@ -61,7 +64,7 @@ parse_title_id() {
     [[ ${BASH_REMATCH[2]} != *- ]] || _ID_TRAILING_HYPHEN=-
   fi
   [[ ! $_ID =~ $_ID_FORM ]] || _ID_KIND=group
-  [[ ! $_ID =~ $_CASE_FORM ]] || _ID_KIND=case
+  [[ ! $_ID =~ $_CASE_FORM || $_ID =~ $_LONG_BRANCH_FORM ]] || _ID_KIND=case
 }
 
 #
@@ -84,8 +87,9 @@ group_id_reset() {
 
 #
 # @description Check an ID against earlier declarations and record it. A group ID
-#   owns the cases after it; a case ID must be it plus -NN[-NN], so a case before the
-#   first group ID is outside. Errors go through report_error (report.lib.sh)
+#   owns the cases after it; a case ID must be it plus -<seq>[-NN] (seq: NN, or 3 or
+#   more digits without a leading zero), so a case before the first group ID is
+#   outside. Errors go through report_error (report.lib.sh)
 # @arg $1 string group or case
 # @arg $2 string The ID
 # @arg $3 string The file and line number of an error

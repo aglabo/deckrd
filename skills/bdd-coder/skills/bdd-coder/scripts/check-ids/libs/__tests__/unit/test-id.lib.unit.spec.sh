@@ -91,8 +91,20 @@ Describe 'T-RUN-TIP: parse_title_id'
       '07' 'a group of two segments ending in a number' 'T-AB-01: x' 'T-AB-01|group'
       '08' 'segments of any length' 'T-A-ABCDE: x' 'T-A-ABCDE|group'
       '09' 'a one-digit sequence number as a group' 'T-ABC-AA-5: x' 'T-ABC-AA-5|group'
-      '10' 'a three-digit sequence number as a group' 'T-ABC-AA-001: x' 'T-ABC-AA-001|group'
+      '10' 'a zero-padded three-digit number as a group' 'T-ABC-AA-001: x' 'T-ABC-AA-001|group'
       '11' 'an ID with surrounding blanks' $' \tT-ABC-AA-01 \t' 'T-ABC-AA-01|case'
+      '12' 'a three-digit sequence number as a case' 'T-ABC-FN-100' 'T-ABC-FN-100|case'
+      '13' 'a three-digit sequence number with a branch number as a case' 'T-ABC-FN-100-01' 'T-ABC-FN-100-01|case'
+      '14' 'a four-digit sequence number as a case' 'T-ABC-FN-1000' 'T-ABC-FN-1000|case'
+      '15' 'a three-digit branch number as a group' 'T-ABC-FN-01-100: x' 'T-ABC-FN-01-100|group'
+      '16' 'a three-digit branch number after a three-digit sequence number as a group' 'T-ABC-FN-100-100: x' 'T-ABC-FN-100-100|group'
+      '17' 'a three-digit sequence number with a leading zero as a group' 'T-ABC-FN-001: x' 'T-ABC-FN-001|group'
+      '18' 'a four-digit sequence number with a leading zero as a group' 'T-ABC-FN-0100: x' 'T-ABC-FN-0100|group'
+      '19' 'a one-digit sequence number after two segments as a group' 'T-ABC-FN-5: x' 'T-ABC-FN-5|group'
+      '20' 'the largest two-digit sequence number as a case' 'T-ABC-AA-99' 'T-ABC-AA-99|case'
+      '21' 'a three-digit sequence number with a branch number after a two-digit segment as a case' 'T-ABC-10-100-01' 'T-ABC-10-100-01|case'
+      '22' 'a three-digit branch number after a two-digit segment as a group' 'T-ABC-10-100: x' 'T-ABC-10-100|group'
+      '23' 'a three-digit sequence number after a segment of letters and digits as a case' 'T-ABC-F12-100' 'T-ABC-F12-100|case'
     End
 
     It "Then: [Normal] T-RUN-TIP-01-$1: reads $2"
@@ -154,6 +166,8 @@ Describe 'T-RUN-CDI: check_declared_id'
     Parameters
       '01' 'a case of the second group' 'group T-ABC-AA' 'group T-ABC-BB' 'case T-ABC-BB-01'
       '02' 'case IDs that differ only in the branch number' 'group T-ABC-AA' 'case T-ABC-AA-01-01' 'case T-ABC-AA-01-02'
+      '03' 'a case with a three-digit sequence number' 'group T-ABC-FN' 'case T-ABC-FN-100'
+      '04' 'a case with a three-digit sequence number and a branch number' 'group T-ABC-FN' 'case T-ABC-FN-100-01'
     End
 
     It "Then: [Normal] T-RUN-CDI-01-$1: accepts $2"
@@ -171,6 +185,8 @@ Describe 'T-RUN-CDI: check_declared_id'
       '03' 'a case with no group ID before it' 'Error: a.spec.sh:1: case ID outside the group: T-ABC-AA-01' 'group_id_reset' 'case T-ABC-AA-01 a.spec.sh:1'
       '04' 'the second and the third declaration of an ID' $'Error: a.spec.sh:3: duplicate ID: T-ABC-AA-01\nError: a.spec.sh:4: duplicate ID: T-ABC-AA-01' 'group T-ABC-AA' 'case T-ABC-AA-01 a.spec.sh:2' 'case T-ABC-AA-01 a.spec.sh:3' 'case T-ABC-AA-01 a.spec.sh:4'
       '05' 'the outside-group error before the duplicate error' $'Error: sub/b.spec.sh:2: case ID outside the group: T-ABC-AA-01\nError: sub/b.spec.sh:2: duplicate ID: T-ABC-AA-01' 'group T-ABC-AA' 'case T-ABC-AA-01' 'group_id_reset' 'group T-ABC-BB sub/b.spec.sh:1' 'case T-ABC-AA-01 sub/b.spec.sh:2'
+      '06' 'a case ID with a three-digit branch number' 'Error: a.spec.sh:2: case ID outside the group: T-ABC-FN-01-100' 'group T-ABC-FN' 'case T-ABC-FN-01-100 a.spec.sh:2'
+      '07' 'a case ID with a zero-padded three-digit sequence number' 'Error: a.spec.sh:2: case ID outside the group: T-ABC-FN-001' 'group T-ABC-FN' 'case T-ABC-FN-001 a.spec.sh:2'
     End
 
     It "Then: [Error] T-RUN-CDI-02-$1: reports $2"

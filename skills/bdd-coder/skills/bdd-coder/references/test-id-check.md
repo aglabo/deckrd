@@ -43,7 +43,9 @@ describe('T-CFG-GI: getInstance', ...)
 | `go`           | `*_test.go`                                                                                           | `t.Run(`                            | `t.Run(`                 |
 
 - Group ID: `T-` plus two or more `-`-joined segments of uppercase letters and digits.
-- Case ID: the group ID declared last in the file plus `-NN` or `-NN-NN`.
+- Case ID: the group ID declared last in the file plus `-<seq>` or `-<seq>-NN`.
+  `<seq>` is `NN`, or 3 or more digits without a leading zero. `NN` is 2 digits.
+  For IDs that end in 3 or more digits, see the exceptions in [Rules](test-id-check-syntax.md#rules).
 - In `ts`, `js`, `dart`, a case title may start on the next line.
   That is the line after `it(`, `test(`, or `testWidgets(`.
   See [wrapped case declarations](test-id-check-syntax.md#wrapped-case-declarations).
@@ -62,7 +64,7 @@ In a loop (ts, js, dart), each table : T-([A-Z0-9]+-)+[A-Z0-9]+-    the last - i
 | No | Error                                                                              | Fix                                                |
 | -- | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
 | 1  | A case declaration whose title holds no case ID                                    | Write the case ID literally in the title           |
-| 2  | A case ID that is not the group ID declared last in the file plus `-NN[-NN]`       | Match the case ID to the group above it            |
+| 2  | A case ID that is not the group ID declared last in the file plus `-<seq>[-NN]`    | Match the case ID to the group above it            |
 | 3  | A group ID or a case ID declared twice among the checked files                     | Use another sequence number or target abbreviation |
 | 4  | A selected language with no test file, or with no group ID                         | Check `--lang` and the file names                  |
 | 5  | A listing that fails, or a test file that cannot be read                           | Check the path and its permissions                 |
