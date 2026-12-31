@@ -32,15 +32,4 @@ export default defineConfig({
       { code: 'ja', label: '日本語' },
     ],
   },
-  integrations: [
-    {
-      name: 'deckrd-chunk-size-limit',
-      hooks: {
-        'astro:config:setup': ({ updateConfig }) => {
-          // Mermaid's lazy-loaded parser chunk is about 661 kB and cannot be split here.
-          updateConfig({ vite: { build: { chunkSizeWarningLimit: 700 } } });
-        },
-      },
-    },
-  ],
 });
