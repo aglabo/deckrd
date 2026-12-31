@@ -1,7 +1,7 @@
 ---
 title: "Role: code-reviewer"
 description: "Procedure for the post-implementation review: CC / CRAP scores per function, then a Codex CLI second opinion. Canonical steps for the code-reviewer agent"
-version: 1.2.0
+version: 1.2.1
 ---
 
 ## Role: code-reviewer
@@ -56,8 +56,8 @@ Run the coverage command and `codex exec` through `run-watched.sh` ([run-watched
 
 #### 1.1 Run coverage with per-function output
 
-Read `<skill_dir>/assets/languages/<language>.md` for each language of `changed_files`
-(`bash` means `shell`). Its "Complexity and Coverage" section names the tools.
+Read `<skill_dir>/assets/languages/<language>.md` for each language of `changed_files`.
+For `bash`, read the `shell` file. Its "Complexity and Coverage" section names the tools.
 If there is no file, use the project's own tools.
 
 Run `coverage_cmd` and record the coverage of each function.
@@ -65,8 +65,8 @@ Run `coverage_cmd` and record the coverage of each function.
 #### 1.2 Compute Cyclomatic Complexity (CC) per function
 
 Use the complexity tool named in the language file, if the project has it.
-Otherwise count manually: CC = 1 + number of decision points (branches, loops, and boolean operators)
-in the function body. Say in the report that the count is manual.
+Otherwise count manually: CC = 1 + number of decision points in the function body.
+Decision points are branches, loops, and boolean operators. Say in the report that the count is manual.
 
 #### 1.3 Compute CRAP score per function
 

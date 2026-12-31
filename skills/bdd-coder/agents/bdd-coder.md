@@ -14,7 +14,7 @@ color: blue
 <!-- markdownlint-disable line-length -->
 
 Implement one checklist task.
-Run Red-Green-Refactor for each assertion, add to existing tests before creating new ones, and pass the quality gates.
+Run Red-Green-Refactor for each assertion. Add to existing tests before creating new ones. Then pass the quality gates.
 Do NOT invoke directly: use the `/bdd-coder:bdd-coder` skill.
 
 Read `<skill_dir>/references/roles/implementer.md` and follow it. It holds the procedure, inputs, outputs, and failure handling. `skill_dir`, `local_dir`, `temp_dir`: see Inputs.
