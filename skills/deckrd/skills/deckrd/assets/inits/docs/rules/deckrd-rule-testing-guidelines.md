@@ -1,7 +1,7 @@
 ---
 title: "Deckrd Rule: Test Code Guidelines (General)"
 description: "Rules for test hierarchy, table-driven tests, test data, test IDs, and file layout"
-version: 4.0.0
+version: 4.1.0
 ---
 
 ## Deckrd Rule: Test Code Guidelines (General)
@@ -118,14 +118,20 @@ group ID        T-<scope>-<target>
 test case ID    T-<scope>-<target>-<seq>[-<branch>]
 ```
 
-| Segment     | Content                                      | Unique within              |
-| ----------- | -------------------------------------------- | -------------------------- |
-| `scope`     | `test_scope` declared by the module          | Whole declaring repository |
-| `target`    | Abbreviation of the function or class tested | Whole declaring repository |
-| seq, branch | 2-digit zero-padded                          | Within the group           |
+| Segment  | Content                                      | Unique within              |
+| -------- | -------------------------------------------- | -------------------------- |
+| `scope`  | `test_scope` declared by the module          | Whole declaring repository |
+| `target` | Abbreviation of the function or class tested | Whole declaring repository |
+| `seq`    | `01`-`99`, then `100` and higher             | Within the group           |
+| `branch` | 2-digit zero-padded                          | Within the group           |
 
 - `scope`: 2-4 uppercase letters or digits (convention; the ID check ignores length).
 - `target`: uppercase letters or digits.
+- `seq` of 3 or more digits has no leading zero (`100`, not `0100`).
+  After a `target` that is a number of 2 or more digits, it is read as a too-long branch.
+  The ID is then a group ID.
+- Do not end a group ID of three or more segments with a number of `100` or higher.
+  `T-API-ERR-404` is read as a case ID. `T-API-404` is still a group ID.
 - Digits help resolve a clash with an existing abbreviation (e.g. `T-CF2-GI2`).
 - **Start the target-level group name with the group ID:** `<group ID>: <name>`
 - **Always start the case name, after the category prefix, with the test case ID.**
