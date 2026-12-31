@@ -104,6 +104,7 @@ Describe 'T-RUN-TIP: parse_title_id'
       '20' 'the largest two-digit sequence number as a case' 'T-ABC-AA-99' 'T-ABC-AA-99|case'
       '21' 'a three-digit sequence number with a branch number after a two-digit segment as a case' 'T-ABC-10-100-01' 'T-ABC-10-100-01|case'
       '22' 'a three-digit branch number after a two-digit segment as a group' 'T-ABC-10-100: x' 'T-ABC-10-100|group'
+      '23' 'a three-digit sequence number after a segment of letters and digits as a case' 'T-ABC-F12-100' 'T-ABC-F12-100|case'
     End
 
     It "Then: [Normal] T-RUN-TIP-01-$1: reads $2"
