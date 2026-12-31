@@ -7,7 +7,6 @@ version: 2.6.0
 ## Role: tasklist-builder
 
 <!-- markdownlint-disable line-length -->
-<!-- cspell:words MECE -->
 
 This Role is the **canonical procedure** for building a task list before checklist-builder runs.
 
@@ -171,7 +170,7 @@ With both `instruction` and `tasks`, return `status: invalid-input`.
 5. Check:
    - No two Scenarios have the same title.
    - Each `Depends-on` value is exactly one of those titles.
-   - 100% rule: every Target, behavior, and constraint of the request is in at least one `Handoff`.
+   - No gaps: every Target, behavior, and constraint of the request is in at least one `Handoff`.
      This includes answers and derived Scenarios.
    - No two Scenarios cover the same behavior.
 6. Optional, when there are several Targets or you doubt coverage: ask `codex` for a second opinion.

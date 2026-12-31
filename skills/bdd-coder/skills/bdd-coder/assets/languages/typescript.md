@@ -48,6 +48,11 @@ describe('T-<scope>-<target>: <target>', () => {
 });
 ```
 
+## Complexity and Coverage
+
+- Complexity: `npx ts-complexity <files>`, or count the branches manually
+- Coverage: `vitest run --coverage --reporter=json`, then read `coverage-summary.json`
+
 ## Project Conventions
 
 | Item            | Value                                |
