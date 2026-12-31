@@ -1,12 +1,12 @@
 ---
-title: "deckrd v0.11.0 Release Note"
-description: "Release Note: v0.11.0"
-version: "0.11.0"
-date: "2026-12-06"
+title: "deckrd v0.12.0 Release Note"
+description: "Release Note: v0.12.0"
+version: "0.12.0"
+date: "2026-12-31"
 summary:
-  - "`/deckrd rev` now restores documents from tasks and checks them against the code (breaking change)"
-  - bdd-coder unifies checklists and progress tracking, and adds `id-manager` and N- IDs
-  - The location of temporary files can be set with `DECKRD_LOCAL_TEMP`
+  - "Windows now requires WSL for shell tests and the bdd-coder check scripts (breaking change)"
+  - deckrd document generation rejects paths with spaces or non-ASCII characters (breaking change)
+  - bdd-coder runs tests faster, and `run-watched.sh` stops commands that stall
 breaking: true
 ---
 
@@ -15,65 +15,64 @@ breaking: true
   ja-technical-writing/max-comma,
   -->
 
-## deckrd v0.11.0 - 2026-12-06
+## deckrd v0.12.0 - 2026-12-31
 
-In v0.11.0, `/deckrd rev` restores documents from tasks and checks them against the code.
-`--to` is now required and the handling of `bdd-coder` checklists has changed, so please read the Migration section.
+In v0.12.0, `bdd-coder` runs fewer tests while it works on a task, and commands that stall are stopped by a time limit.
+Windows now requires WSL, and some paths are no longer accepted, so please read the Migration section.
 
 ## Highlights
 
-### `rev` restores documents from tasks and checks them against the code (deckrd) - breaking change
+### WSL is required on Windows (deckrd / bdd-coder) - breaking change
 
-- The reverse chain is now code -> tasks -> impl -> spec -> req
-- `--to` is now required. Give one of `--to tasks|impl|spec|req`
-  - `--path` can be used only with `--to tasks`, where it is required
-  - `impl`, `spec`, and `req` work on the active module
-- The code is the truth. When it differs from a checklist or a source document, the difference is reported in Open Questions
-- `tasks` now requires `impl` to be completed
+- Shell tests and the `check-test-ids.sh` and `check-test-abbrs.sh` scripts run in WSL
+  - WSL needs `bash`, `git`, `rg`, and `jq`
+  - The check scripts move to WSL by themselves
+- There is no fallback to Git Bash. The scripts fail when WSL does not work
 
-### Unified checklists and progress tracking (bdd-coder)
+### Stricter paths in document generation (deckrd) - breaking change
 
-- Progress is now recorded in the Progress section of the checklist
-  - `progress_path` and `bdd-todo.md` are removed
-  - The checklist path is decided per scope
-- A run without `--resume` rebuilds the checklist and discards earlier progress
-- A run with `--resume` continues with the recorded checklist
-  - When `-R` / `-G` / `-F` are checked in every Case, Phase 3 is skipped and Phase 4 and Phase 5 run
+- Paths may contain only ASCII letters, digits, `+_.~:()@`, `/`, and `-`
+- Document generation fails when one of these paths has a space or a non-ASCII character, such as Japanese
+  - The project path, the document directory, and the output path
+  - `HOME`, `TEMP`, `TMP`, and `XDG_CONFIG_HOME`
+- The output path must be inside the deckrd document directory
 
-### ID management for natural-language tasks (bdd-coder)
+### Faster task runs (bdd-coder)
 
-- Added `id-manager` and `N-` IDs for natural-language tasks
-- Added `find-n-tasklist.sh` to find the task list of an `N-` ID
-- Added `decompose` to `tasklist-builder`
-- Natural-language input stops at an `N-` task list
-- `add-gaps` files spec gaps under the Target that owns them
+- A task runs only its own test files. The whole test suite runs once at the end of the run
+- In a multi-task run, consecutive tasks of the same Target are handled together,
+  and the code is reviewed once after the last group
 
-### Location of temporary files (deckrd / bdd-coder)
+### Commands that stall are stopped (deckrd / bdd-coder)
 
-- Applied `DECKRD_LOCAL_TEMP` (`temp_dir`) to the deckrd and bdd-coder roles
-  - Outputs such as task lists move from `<local_dir>/temp` to `<temp_dir>`
-  - `session.json` and `.project.json` stay under `<local_dir>` as before
-- If the `DECKRD_LOCAL_TEMP` directory is deleted, `--resume` can no longer continue
+- Added `run-watched.sh` to run a command under a time limit (600 seconds by default)
+  - `--timeout` changes the limit, and `--stdin-file` passes a file as input
+  - On Windows, the whole process tree is stopped
+- The check scripts show their progress during a long scan.
+  `DECKRD_PROGRESS_INTERVAL` sets the interval in seconds
+
+### Choose the language per module (deckrd)
+
+- Added `--prog` to `/deckrd module`
+- A `--prog` that you give is also saved to the current session
 
 ## Other Changes
 
-- `check-test-ids` now also checks tables, `forEach`, and `*.test.*` files (bdd-coder)
-- `generate-doc` now accepts multiple contexts and globs (deckrd)
-- `SKILL.md` now resolves the document root with `resolve-docs-dir.sh` and defines the rules for the bdd-coder agents
-  called by `/deckrd tasks`
-- Added two checks to the task list procedure: each Handoff stands alone, and every Target and behavior is covered (bdd-coder)
-- Translated the plugin docs to English and condensed the prose
-- Described the new `rev` flow in the READMEs and guides
-- Dev environment: pinned the pullfrog CI actions, added shfmt to dprint, and updated pnpm to 12.26.0
-- Dev environment: moved the outgoing secret scan to `run-betterleaks.sh --outgoing` and allowlisted `.local/deckrd`
-  in `.gitignore`
+- Context passed to document generation is no longer expanded by the shell, so backticks and `$(...)` stay as written
+  (deckrd)
+- The harden review now lists DR proposals. Add the ones you want with `/deckrd dr --add` (deckrd)
+- Fixed the `--ai-model` value being lost from the session (deckrd)
+- Model names with a provider prefix now work, and a provider that does not match the model is rejected
+- Invalid input is rejected before any file is written, such as an unknown AI model or a broken `module.md` (deckrd)
+- Writing the test scope keeps the permissions of `module.md` (deckrd)
+- `status` shows `none` when nothing is completed (deckrd)
+- Fixed glob patterns with symbols such as `+` or `(` (deckrd / bdd-coder)
+- `check-test-abbrs.sh` now reads indented table rows, fences in lists, and files with a BOM (bdd-coder)
+- Up to 1000 `N-` IDs can be reserved at once (bdd-coder)
 
 ## Migration
 
-- Always give `--to tasks|impl|spec|req` to `/deckrd rev`.
-  To create documents from existing code, start with `rev --to tasks --path <path>`.
-- Run `/deckrd tasks` after `impl` is completed.
-- `bdd-todo.md` and `progress_path` are no longer used. Add `--resume` to continue interrupted work.
-  Without it, the checklist is rebuilt and progress is discarded.
-- If `DECKRD_LOCAL_TEMP` is set, outputs go under `<temp_dir>`.
-  If it points to another directory inside the project, add the ignore setting for that directory.
+- On Windows, install WSL with `bash`, `git`, `rg`, and `jq`. Do not set `SHELLSPEC_NO_WSL`.
+- Check that the project path and the `HOME`, `TEMP`, and `TMP` directories have no spaces or non-ASCII characters.
+  A Windows user name with a space or Japanese characters is a common case.
+- The old `lang` and `language` settings for the programming language move to `prog` automatically.
