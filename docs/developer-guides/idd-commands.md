@@ -4,7 +4,7 @@ description: "Complete reference for Issue-Driven Development framework commands
 category: "developer-guides"
 tags: ["idd-framework", "commands", "reference", "github"]
 created: "2026-01-14"
-version: "0.5.1"
+version: "0.5.2"
 authors:
   - atsushifx <https://github.com/atsushifx>
 changes:
@@ -13,6 +13,7 @@ changes:
   - 0.4.0   2026-06-19  Rename deckrd-coder to bdd-coder
   - 0.5.0   2026-09-06  Remove /sdd and /serena (absent from IDD 0.6.0), drop serena-mcp reference
   - 0.5.1   2026-09-09  Convert bold-label lists to tables for textlint
+  - 0.5.2   2026-12-31  Describe issue-generator delegation as the codex CLI
 copyright:
   - Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
   - This software is released under the MIT License.
@@ -274,7 +275,7 @@ feat(auth): add user authentication with JWT
 **Features**:
 
 - Template-based generation
-- Codex-mcp delegation
+- Delegation to the codex CLI (`codex exec`)
 - Markdown output
 
 **Use Case**: Structured issue creation
