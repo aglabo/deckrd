@@ -397,6 +397,23 @@ Describe 'T-RUN-DCL: check-test-ids.sh declarations'
         The output should equal "$_ONE_EACH"
       End
     End
+
+    Describe 'a sequence number of 3 or more digits'
+      # Branch number, description, group ID, case ID
+      Parameters
+        '01' 'a 3-digit sequence number' T-ABC-AA T-ABC-AA-100
+        '02' 'a 3-digit sequence number with a branch number' T-ABC-AA T-ABC-AA-100-01
+        '03' 'a 4-digit sequence number' T-ABC-AA T-ABC-AA-1000
+        '04' 'a 3-digit sequence number with a branch number after a numeric group' T-ABC-10 T-ABC-10-100-01
+      End
+
+      It "Then: [Normal] T-RUN-DCL-07-$1: reads $2"
+        _write_spec "Describe '$3: x'" "It '$4: x'"
+        When run _run_check
+        The status should be success
+        The output should equal "$_ONE_EACH"
+      End
+    End
   End
 
   Describe 'When: error cases'
@@ -432,6 +449,23 @@ Describe 'T-RUN-DCL: check-test-ids.sh declarations'
       The status should equal 1
       The output should equal ''
       The stderr should equal 'Error: sub/b.spec.sh:1: case ID outside the group: T-ABC-AA-01'
+    End
+
+    Describe 'a case declaration whose ID is read as a group ID'
+      # Branch number, description, group ID, ID of the case line
+      Parameters
+        '01' 'a 3-digit sequence number that starts with 0' T-ABC-AA T-ABC-AA-001
+        '02' 'a sequence number of 100 after a branch number' T-ABC-AA T-ABC-AA-01-100
+        '03' 'a sequence number of 100 after a numeric group' T-ABC-10 T-ABC-10-100
+      End
+
+      It "Then: [Error] T-RUN-DCL-08-$1: reports $2"
+        _write_spec "Describe '$3: x'" "It '$4: x'"
+        When run _run_check
+        The status should equal 1
+        The output should equal ''
+        The stderr should equal "$_NO_CASE_ERROR"
+      End
     End
   End
 End

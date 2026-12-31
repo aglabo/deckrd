@@ -102,6 +102,8 @@ Describe 'T-RUN-TIP: parse_title_id'
       '18' 'a four-digit sequence number with a leading zero as a group' 'T-ABC-FN-0100: x' 'T-ABC-FN-0100|group'
       '19' 'a one-digit sequence number after two segments as a group' 'T-ABC-FN-5: x' 'T-ABC-FN-5|group'
       '20' 'the largest two-digit sequence number as a case' 'T-ABC-AA-99' 'T-ABC-AA-99|case'
+      '21' 'a three-digit sequence number with a branch number after a two-digit segment as a case' 'T-ABC-10-100-01' 'T-ABC-10-100-01|case'
+      '22' 'a three-digit branch number after a two-digit segment as a group' 'T-ABC-10-100: x' 'T-ABC-10-100|group'
     End
 
     It "Then: [Normal] T-RUN-TIP-01-$1: reads $2"
