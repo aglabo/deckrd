@@ -8,9 +8,7 @@ description: List or refresh deployed deckrd assets that are missing or older th
 List deckrd assets missing from the project or older than the plugin's bundled source.
 With `--update`, copy or overwrite them. Without it, change nothing.
 
-`update` shares routines with `init`.
-The file picker is `list_asset_files` (`scripts/libs/asset-diff.lib.sh`).
-`copy_assets` (`scripts/libs/asset-copy.lib.sh`) copies them.
+`update` handles the same files as `init`.
 
 ## Usage
 
@@ -29,8 +27,6 @@ The file picker is `list_asset_files` (`scripts/libs/asset-diff.lib.sh`).
 ## Targets
 
 Same source/destination pairs as `init` Phase 0, in this order.
-Both read `init_asset_dirs`.
-It is in `scripts/libs/asset-diff.lib.sh`.
 Source directories are checked recursively.
 Subdirectory files are reported by relative path, e.g. `[docs] rules/a.md`.
 

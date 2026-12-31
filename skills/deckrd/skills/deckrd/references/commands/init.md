@@ -44,7 +44,7 @@ Bootstrap and initialize a DECKRD project.
 /deckrd init myapp lib --prog go --lang ja
 
 # Language and AI model
-/deckrd init myapp webapp --prog typescript --ai-model claude-sonnet-4-5
+/deckrd init myapp webapp --prog typescript --ai-model opus
 
 # Reset all deployed assets to bundled versions
 /deckrd init myapp webapp --force
@@ -55,9 +55,7 @@ Bootstrap and initialize a DECKRD project.
 ### Phase 0: Bootstrap (always runs)
 
 Copies each asset source directory recursively into the project.
-`list_asset_files` (`scripts/libs/asset-diff.lib.sh`) picks files.
-`copy_assets` (`scripts/libs/asset-copy.lib.sh`) copies them.
-`init` uses `copy_assets --missing-only`. `update` uses the same routines and also refreshes outdated files.
+`init` copies only missing files. `update` also refreshes outdated files.
 
 Per source file:
 

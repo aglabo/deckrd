@@ -100,7 +100,7 @@ Otherwise use the table below and **state in the report which rule was used**:
 | TypeScript | `*.spec.*` / `*.test.*` / `__tests__/` |
 | Go         | `*_test.go`                            |
 | Rust       | `tests/` / `#[cfg(test)]` in-file      |
-| Shell      | `*_spec.sh` / `spec/`                  |
+| Shell      | `*.spec.sh` / `*_spec.sh` / `spec/`    |
 
 ### Step 3: Resolve `task_id`
 

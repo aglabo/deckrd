@@ -145,9 +145,9 @@ If the target document exists, stop with an error before Phase 0.
 
 `generate-doc.sh` checks the same before it runs the AI.
 
-## Commitment Declaration (REQUIRED)
+## Phase Announcement
 
-Before Phase 0, YOU MUST output:
+Before Phase 0, say:
 
 > "I am executing /deckrd rev for module [MODULE_NAME].
 > Target document: [TARGET]. Source: [code | tasks.md + code | implementation.md + code | specifications.md + code].
@@ -267,7 +267,7 @@ Proceed to generate the [TARGET] document? (Y / add more context)
 
 If the user adds context:
 
-- Ask EXACTLY 1 question per round. No exceptions.
+- Ask exactly one question per round.
 - Accumulate answers as **GAP NOTES**
 
 **Termination conditions** (stop as soon as either is met):
@@ -282,7 +282,6 @@ If the user adds context:
 Combined prompt context:
 
 ```text
-TARGET:             <--to value>
 TARGET:             <--to value>
 EXTRACTION CONTEXT: <Phase 0 findings>      # --to tasks
 CHECKLIST:          <bdd-coder checklists>  # --to tasks, when found

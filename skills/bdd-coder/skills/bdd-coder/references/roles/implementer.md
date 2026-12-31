@@ -65,6 +65,10 @@ instead of one `checklist_path`. They belong to tasks of one Target and come in 
 7. Test hierarchy, from the outside in:
    `describe(Target) > describe(Given) > describe(When) > describe(Then: [TaskID]) > it(assertion)`.
 
+`describe`, `it`, `it.each`, and similar names in this Role are pseudocode.
+They are not the syntax of one language.
+The language file gives the real syntax ([Language rules](#language-rules)).
+
 ## Test Scope
 
 In this role, "run tests" means the **task's test files**, never the whole suite.
@@ -86,14 +90,13 @@ bash "<skill_dir>/scripts/run-watched.sh" [--timeout SEC] [--stdin-file FILE] --
 
 The time limit, the retry rule, and the exit codes are in [run-watched.md](../run-watched.md).
 
-### Windows: WSL required
+### Language rules
 
-On Windows, run shell tests in WSL.
-Also run modified or added shell scripts in WSL when you verify their behavior.
-
-- When WSL does not work, report `BLOCKED`. Never fall back to Git Bash.
-- Do not set `SHELLSPEC_NO_WSL`.
-- AI calls, such as `codex exec`, do not require WSL.
+Before you write code or run tests, read `<skill_dir>/assets/languages/<language>.md`.
+Read the file for each language of the task, and follow it.
+Take the language from the ENV PROFILE (`bash` means `shell`).
+It covers test structure and rules for running tests.
+If there is no file for the language, follow the project's existing conventions.
 
 ## Test Hierarchy Routing
 
@@ -106,6 +109,8 @@ For task `T-<xx>-<yy>-<zz>`:
 5. Find or create `describe('Then: [T-<xx>-<yy>] - <title>')` under When
 6. Append the assertion to the existing `it/it.each`; create a leaf `it` for the first assertion
 
+If the framework cannot nest groups, put Given, When, and Then in the test case name.
+
 ### Test IDs
 
 The test ID check reads these titles.
@@ -117,7 +122,6 @@ The test ID check reads these titles.
 - `scope`: `test_scope` from the module's `module.md`; otherwise follow the existing tests.
 - `target`: reuse the abbreviation already used for it. Otherwise pick an unused one
   and add it to the module's abbreviation table when that file exists.
-- `go`: every `t.Run(` line needs an ID, so write Given/When/Then in the case title.
 
 ## Workflow
 
@@ -278,7 +282,7 @@ Otherwise leave it for the caller (bdd-coder skill Phase 5).
    Do so only when all branches test the same subject. Not for unrelated conditions or mixed subjects
 3. Functional loop conversion:
    - Result-building `for`/`while` → `map` / `filter` / `reduce` / `flatMap`
-   - Sequential async loops (`for…of` + `await`) with independent iterations → `Promise.all` + `map`
+   - Independent `for` + `await` iterations → run them concurrently (`Promise.all` + `map`)
    - Keep loops with intentional side effects (I/O, external mutation).
    - Keep loops with no idiomatic functional alternative.
 4. Extract common logic, improve naming, follow project conventions
@@ -346,13 +350,14 @@ Splitting rules:
 
 ## Status Report to Caller
 
-```bash
+```text
 TASK: <Task ID>
 STATUS: <DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED>
 CASES: <first Case ID>..<last Case ID> (<N> done)
 PHASES: R=<pass|fail> G=<pass|fail> F=<pass|fail>
 REGRESSION: <pass|fail|not-run>
 QUALITY_GATE: <pass|fail>
+CRAP: <function=score, ... | cov=N/A with CC verdict>
 CHANGED_FILES: <comma-separated paths, or "none">
 NOTES: <required if not DONE>
 ```

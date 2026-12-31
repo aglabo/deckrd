@@ -9,6 +9,9 @@ version: 1.1.0
 On Windows, tests run in WSL.
 Do not set `SHELLSPEC_NO_WSL` yourself.
 
+> Note: the script `test:sh:gitbash`, the `--gitbash` option, and the test ID `T-LIB-LAF-54` are from the deckrd repository.
+> In another project, read them as examples and use that project's own script and test IDs.
+
 ## Exception
 
 Some cases need what only Git Bash on Windows gives, so they are skipped in WSL:

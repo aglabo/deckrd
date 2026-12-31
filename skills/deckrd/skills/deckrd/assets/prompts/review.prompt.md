@@ -292,7 +292,7 @@ When generating DR entries, follow this guide:
 
 Key rules:
 
-- No Issue/PR numbers
+- An Issue or PR number never carries the explanation; list the originating ones under Related
 - No tasks or implementation detail
 - A rejection reason for every alternative
 
@@ -314,6 +314,10 @@ Why this decision was needed during review.
 
 What was decided (requirement promoted, gap filled, etc.)
 
+### Scope
+
+Where the decision applies, and what it does not decide.
+
 ### Alternatives Considered
 
 - Option A: Description
@@ -329,6 +333,12 @@ Why this option was chosen.
   - Benefit 1
 - Negative:
   - Trade-off 1
+- Revisit Trigger:
+  - Fact that would reopen this decision
+
+### Related
+
+- <file relative to the module>: <ID>
 
 ---
 ```

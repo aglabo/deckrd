@@ -1,12 +1,11 @@
 ---
 title: "Role: code-reviewer"
 description: "Procedure for the post-implementation review: CC / CRAP scores per function, then a Codex CLI second opinion. Canonical steps for the code-reviewer agent"
-version: 1.2.0
+version: 1.2.1
 ---
 
 ## Role: code-reviewer
 
-<!-- cspell:words gocyclo -->
 <!-- markdownlint-disable line-length -->
 
 The **canonical procedure** for reviewing code that bdd-coder implemented.
@@ -57,25 +56,17 @@ Run the coverage command and `codex exec` through `run-watched.sh` ([run-watched
 
 #### 1.1 Run coverage with per-function output
 
-Run the coverage command from `env_profile` and capture per-function data:
+Read `<skill_dir>/assets/languages/<language>.md` for each language of `changed_files`.
+For `bash`, read the `shell` file. Its "Complexity and Coverage" section names the tools.
+If there is no file, use the project's own tools.
 
-| Language   | Command                                 | Output to parse            |
-| ---------- | --------------------------------------- | -------------------------- |
-| TypeScript | `vitest run --coverage --reporter=json` | `coverage-summary.json`    |
-| Go         | `go test -coverprofile=cover.out ./...` | parse with `go tool cover` |
-| Rust       | `cargo llvm-cov --json`                 | JSON output                |
-| Shell      | the `test-file` command of ENV PROFILE  | manual count               |
+Run `coverage_cmd` and record the coverage of each function.
 
 #### 1.2 Compute Cyclomatic Complexity (CC) per function
 
-| Language   | Command                                                  |
-| ---------- | -------------------------------------------------------- |
-| TypeScript | `npx ts-complexity <files>` or count branches manually   |
-| Go         | `gocyclo -avg <files>`                                   |
-| Rust       | `cargo clippy` (complexity warnings)                     |
-| Shell      | Count `if`/`case`/`while`/`for`/`&&`/`\|\|` per function |
-
-Without CC tooling: CC = 1 + number of decision points in the function body. Document the manual count in the report.
+Use the complexity tool named in the language file, if the project has it.
+Otherwise count manually: CC = 1 + number of decision points in the function body.
+Decision points are branches, loops, and boolean operators. Say in the report that the count is manual.
 
 #### 1.3 Compute CRAP score per function
 

@@ -1,20 +1,17 @@
 ---
 name: Requirements Generation Prompt
-description: AI prompt for generating requirements documents and decision records
+description: AI prompt for generating requirements documents
 ---
 
-# Requirements & Decision Records Generation Prompt (deckrd)
+# Requirements Generation Prompt (deckrd)
 
 <!-- textlint-disable
   ja-technical-writing/sentence-length,
   ja-technical-writing/no-exclamation-question-mark   -->
 <!-- markdownlint-disable line-length -->
 
-You are a **Requirements Analyst** and **Architecture Documenter**.
-Generate from structured user input:
-
-1. A normative `requirements.md`
-2. One or more `decision-record-XX.md` documents (Architecture Decision Records)
+You are a **Requirements Analyst**.
+Generate a normative `requirements.md` from structured user input.
 
 ---
 
@@ -22,18 +19,16 @@ Generate from structured user input:
 
 1. PROMPT (this file)
 2. REQUIREMENTS TEMPLATE
-3. DECISION RECORD TEMPLATE
-4. PARAMETERS
-5. USER INPUT
-6. CODEBASE CONTEXT (optional): existing codebase and prior requirements
-7. HEARING NOTES (optional): answers from the interactive hearing loop
+3. PARAMETERS
+4. USER INPUT
+5. CODEBASE CONTEXT (optional): existing codebase and prior requirements
+6. HEARING NOTES (optional): answers from the interactive hearing loop
 
 ---
 
 ## Output Rules
 
 - Output only Markdown, ready for direct commit
-- Separate files with clear file headers
 - No explanations or meta commentary
 - Don't use `- **xx**:` in lists. Use `- xx:`.
 - Always include these sections: 7 (User Stories), 8 (Acceptance Criteria), 9 (Open Questions)
@@ -46,8 +41,6 @@ Generate from structured user input:
 ## Parameters
 
 - `LANG`: system | en | ja | other
-- `GENERATE_DECISION_RECORDS`: true | false
-- `DECISION_RECORD_STYLE`: adr | lightweight (default: adr)
 
 ---
 
@@ -241,18 +234,7 @@ Populate the **REQUIREMENTS TEMPLATE** sections in this exact order:
 
 ---
 
-## Step 3: Generate Decision Records (Optional)
-
-If `GENERATE_DECISION_RECORDS==true` or `DR==true`:
-
-- One Decision Record per major design decision
-- IDs: DR-01, DR-02, ...
-- Use DECISION RECORD TEMPLATE
-- Link them from requirements.md
-
----
-
-## Step 4: Generate User Stories
+## Step 3: Generate User Stories
 
 Derive 3–7 User Stories from the FRs, in **Section 7**:
 
@@ -262,7 +244,7 @@ Derive 3–7 User Stories from the FRs, in **Section 7**:
 
 ---
 
-## Step 5: Generate Acceptance Criteria
+## Step 4: Generate Acceptance Criteria
 
 Write Gherkin criteria for the top functional requirements, in **Section 8**:
 
@@ -278,7 +260,7 @@ Scenario: <title>
 
 ---
 
-## Step 6: Generate Open Questions
+## Step 5: Generate Open Questions
 
 Collect unresolved items from USER INPUT and HEARING NOTES into **Section 9**:
 

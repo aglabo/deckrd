@@ -232,7 +232,7 @@ Each task MUST include:
 - NEVER include progress tracking tables, except the `## Task Summary` table
 - NEVER omit the `## Task Summary` table before the first test target:
   `| Test Target | Scenarios | Cases | Status |`, one row per `T-XX`, Status `pending`
-- NEVER create overly granular tasks (combine related assertions)
+- NEVER split one failure reason across tasks (expectations of one behavioral contract stay in one task)
 - NEVER generate two tasks that cover the same equivalence class (MECE — ME violation)
 - NEVER list multiple alternative inputs ("A or B", "any of ...") in one task's Scenario
 - NEVER leave a required category or equivalence class without a task (MECE — CE violation)

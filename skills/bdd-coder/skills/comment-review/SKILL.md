@@ -31,7 +31,7 @@ Use it when the user says any of:
 - "review the comments"
 - "コメントをレビューして"
 - "コメントを整理して"
-- "simplify the shdoc"
+- "simplify the doc comments"
 - "clean up comments"
 
 Rules:

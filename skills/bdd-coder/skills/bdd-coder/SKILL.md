@@ -17,13 +17,11 @@ metadata:
 Orchestrate strict BDD (Red → Green → Refactor) for any coding instruction.
 Resolve one task and build its checklist. Then delegate, verify, and write back.
 
-## Skill Announcement (REQUIRED)
+## Skill Announcement
 
-Before every phase, YOU MUST output:
+Before each phase, say which task and phase you are starting:
 
 > "I am executing /bdd-coder:bdd-coder [TASK_ID] — Phase [N]: [Phase Name]."
-
-No announcement = violation. Restart with announcement.
 
 ## Before You Begin (REQUIRED)
 

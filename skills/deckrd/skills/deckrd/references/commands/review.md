@@ -209,6 +209,10 @@ Why this decision was needed during review
 
 What was decided (requirement promoted, gap filled, etc.)
 
+### Scope
+
+Where the decision applies, and what it does not decide.
+
 ### Alternatives Considered
 
 - Option A: ...
@@ -222,6 +226,11 @@ Why this option was chosen
 
 - Positive: ...
 - Negative: ...
+- Revisit Trigger: ...
+
+### Related
+
+- <file relative to the module>: <ID>
 ```
 
 ## Preconditions (STRICT)

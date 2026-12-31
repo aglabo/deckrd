@@ -39,7 +39,7 @@ It is the absolute path of the directory containing this `SKILL.md`, the path yo
 
 Reference files run scripts as `bash "<DECKRD_SKILL_DIR>/scripts/..."`.
 Replace the placeholder with that path first.
-No environment variable is needed: the scripts resolve their root from `BASH_SOURCE`.
+No environment variable is needed: the scripts find their own location.
 
 ## Document Root (`<docs_dir>`)
 
@@ -96,13 +96,11 @@ Every `<temp_dir>` in a reference file means this value.
 The rules above do not apply to them: pass no `skill_dir`, and do not follow their Roles yourself.
 [tasks.md](references/commands/tasks.md#detailed-task-lists) says what to pass and when to skip.
 
-## Skill Announcement (REQUIRED)
+## Skill Announcement
 
-Before every command, YOU MUST output:
+Before each command, say which command and module you are starting:
 
 > "I am executing /deckrd [COMMAND] for module [MODULE_NAME]."
-
-No announcement = violation. Restart with announcement.
 
 ## Before Every Command (REQUIRED)
 
@@ -110,6 +108,8 @@ No announcement = violation. Restart with announcement.
 2. Validate command order — if out of order, STOP and report
 3. Load the reference listed below — NEVER proceed without it
 4. Resolve the document language (`DOC_LANG`)
+
+`init` creates the session, so skip steps 1 and 2 for `init`.
 
 **Document language (`DOC_LANG`):**
 

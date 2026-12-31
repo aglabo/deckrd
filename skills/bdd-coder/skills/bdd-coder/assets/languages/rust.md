@@ -59,6 +59,11 @@ fn given_context_when_action_then_result() {
 }
 ```
 
+## Complexity and Coverage
+
+- Complexity: `cargo clippy` (complexity warnings)
+- Coverage: `cargo llvm-cov --json`
+
 ## Project Conventions
 
 | Item           | Value                           |

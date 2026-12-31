@@ -186,7 +186,6 @@ Active module documents:
 <docs_dir>/<namespace>/<module>/<document-type>/<filename>
 ```
 
-`bootstrap.lib.sh` exports `DECKRD_DOCS_DIR`.
 For `<docs_dir>`, see [Document Root](../SKILL.md#document-root-docs_dir).
 
 Default (`DECKRD_DOCS_DIR` = `<repo-root>/docs/.deckrd`):
