@@ -7,7 +7,7 @@ description: >
 license: MIT
 metadata:
   author: aglabo
-  version: 0.12.0
+  version: 0.12.1
 argument-hint: "[--branch [<base>] | <paths...>]"
 ---
 
