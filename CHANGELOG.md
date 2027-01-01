@@ -1,10 +1,10 @@
 ---
 title: "CHANGELOG"
-description: "ChangeLog: 0.12.0"
-version: "0.12.0"
-date: "2026-12-31"
+description: "ChangeLog: 0.12.1"
+version: "0.12.1"
+date: "2027-01-01"
 summary:
-  - "0.12.0: required WSL for shell tests and check scripts (breaking), added run-watched.sh, moved session files to nested kv-store, and consolidated script libs"
+  - "0.12.1: read split specification files in the bdd-coder spec coverage review, and accepted test ID numbers of 100 and higher"
 ---
 
 <!-- textlint-disable
@@ -14,6 +14,27 @@ summary:
 <!-- markdownlint-disable line-length -->
 
 ## CHANGELOG
+
+## 0.12.1 - 2027-01-01
+
+### Bug Fixes
+
+- Read every `specifications*.md` file of a module, except `*.rev.md` drafts, in the spec coverage
+  review of `bdd-coder`. Compare spec cases only within the same function and conditions, and report
+  differing expected results as `CONFLICT:` lines.
+- Record the input type (Task ID or natural language) in the `bdd-coder` checklist header.
+- Accept `N-` ID Scenario numbers of 100 and higher (`N-007-100`), compare range ends numerically,
+  and reject `00`.
+- Accept case ID sequence numbers of 100 and higher in `check-test-ids.sh`. IDs with a branch number
+  of 3 or more digits remain group IDs. A group ID of three or more segments that ends in `100` or
+  higher, such as `T-API-ERR-404`, is now read as a case ID.
+
+### Docs
+
+- Define the case ID sequence as 2 digits, or 3 or more digits without a leading zero, in the
+  `bdd-coder` test ID check references.
+- Define the test ID `seq` as `01`-`99`, then `100` and higher, in the `deckrd` testing guidelines
+  rule.
 
 ## 0.12.0 - 2026-12-31
 
